@@ -153,16 +153,16 @@ void Desktop::showTray(bool on)
         m_tray->setTitle(u"Homilia"_s);
         m_tray->setStatus(KStatusNotifierItem::Active);
         m_tray->setStandardActionsEnabled(false);
-        m_menu = std::make_unique<QMenu>();
-        connect(m_menu->addAction(tr("Open Homilia")), &QAction::triggered, this, &Desktop::raise);
-        m_menu->addSeparator();
-        connect(m_menu->addAction(tr("Quit")), &QAction::triggered, this, &Desktop::quitRequested);
-        m_tray->setContextMenu(m_menu.get());
+        // The tray deletes its menu
+        auto *menu = new QMenu;
+        connect(menu->addAction(tr("Open Homilia")), &QAction::triggered, this, &Desktop::raise);
+        menu->addSeparator();
+        connect(menu->addAction(tr("Quit")), &QAction::triggered, this, &Desktop::quitRequested);
+        m_tray->setContextMenu(menu);
         connect(m_tray, &KStatusNotifierItem::activateRequested, this, &Desktop::toggleRequested);
         refreshTray();
     } else {
         delete std::exchange(m_tray, nullptr);
-        m_menu.reset();
     }
     Q_EMIT trayChanged();
 }

@@ -234,6 +234,7 @@ impl App {
         {
             log::error!("the folders could not be created: {error}");
         }
+        crate::journal::start((!options.demo).then(|| app_dirs.log_file()).as_deref());
         let settings_file = app_dirs.settings_file();
         let settings = if options.demo { Settings::default() } else { Settings::load(&settings_file) };
         let waker = Waker::default();

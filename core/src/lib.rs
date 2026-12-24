@@ -11,6 +11,7 @@ mod demo;
 mod emoji;
 mod events;
 mod info;
+mod journal;
 mod names;
 mod output;
 mod pictures;

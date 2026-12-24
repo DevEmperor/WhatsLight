@@ -91,7 +91,6 @@ private:
     int m_unread = 0;
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;
-    std::unique_ptr<QMenu> m_menu;
     QHash<QString, QPointer<KNotification>> m_notifications;
     QPointer<KNotification> m_call;
     QHash<QString, QSoundEffect *> m_sounds;

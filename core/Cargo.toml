@@ -18,6 +18,7 @@ egui = { path = "../engine/compat/egui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 base64 = "0.23"
+jiff = "1.0"
 log = "0.4"
 qrcode = { version = "0.14", default-features = false }
 emojis = "0.9"

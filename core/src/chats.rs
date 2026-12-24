@@ -153,7 +153,13 @@ impl App {
             return (format!("search {query}"), self.search_rows(&query));
         }
         let now = util::now();
-        let of = if self.show_archived { "archived".into() } else { self.settings.filter.clone() };
+        let of = if self.show_archived {
+            "archived".into()
+        } else if self.page == "channels" {
+            "channels".into()
+        } else {
+            self.settings.filter.clone()
+        };
         let mut chats: Vec<&Chat> = self.chats.iter().filter(|chat| self.listed(chat)).collect();
         chats.sort_by(|a, b| {
             let recent = |chat: &Chat| chat.last_activity;
@@ -177,6 +183,9 @@ impl App {
         }
         if self.show_archived {
             return true;
+        }
+        if self.page == "channels" {
+            return chat.is_channel();
         }
         let open = self.open_chat.as_deref() == Some(chat.id.as_str());
         // People from the address book nobody ever wrote to

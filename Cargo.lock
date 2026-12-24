@@ -1950,6 +1950,7 @@ dependencies = [
  "egui",
  "emojis",
  "homilia-engine",
+ "jiff 1.0.3",
  "log",
  "mime_guess2",
  "qrcode",

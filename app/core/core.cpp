@@ -86,6 +86,26 @@ void Core::stop()
         homilia_stop(std::exchange(m_core, nullptr));
 }
 
+// Compiled QML hands over lists and objects of a script as they are, and JSON knows nothing of those
+static QVariant plain(const QVariant &value)
+{
+    if (value.metaType() == QMetaType::fromType<QJSValue>())
+        return plain(value.value<QJSValue>().toVariant());
+    if (value.metaType() == QMetaType::fromType<QVariantList>()) {
+        QVariantList list = value.toList();
+        for (QVariant &entry : list)
+            entry = plain(entry);
+        return list;
+    }
+    if (value.metaType() == QMetaType::fromType<QVariantMap>()) {
+        QVariantMap map = value.toMap();
+        for (QVariant &entry : map)
+            entry = plain(entry);
+        return map;
+    }
+    return value;
+}
+
 void Core::send(const QVariantMap &request)
 {
     if (!m_core)
@@ -93,8 +113,9 @@ void Core::send(const QVariantMap &request)
     QJsonObject object;
     for (auto it = request.begin(); it != request.end(); ++it) {
         // Something undefined counts as left out
-        if (it->isValid())
-            object.insert(it.key(), QJsonValue::fromVariant(*it));
+        const QVariant value = plain(*it);
+        if (value.isValid())
+            object.insert(it.key(), QJsonValue::fromVariant(value));
     }
     homilia_send(m_core, QJsonDocument(object).toJson(QJsonDocument::Compact).constData());
 }

@@ -81,7 +81,9 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                     visible: !parent.count
-                    text: panel.gifs.waiting ? qsTr("Searching") : panel.gifs.error || (gifSearch.text ? qsTr("No GIFs found") : qsTr("GIFs come from GIPHY. It needs a free key, see Settings"))
+                    text: panel.gifs.waiting ? qsTr("Searching")
+                        : panel.gifs.error === "key" ? qsTr("GIFs come from GIPHY and need a free key. You can enter it in the settings under Chats.")
+                        : panel.gifs.error || qsTr("No GIFs found")
                     size: 14
                     dim: true
                 }

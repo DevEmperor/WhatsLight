@@ -52,6 +52,7 @@ pub(crate) struct Demo {
     count: u32,
     /// Of the next message that is sent
     mentions: Vec<engine::model::MentionRef>,
+    running: Option<CallUpdate>,
     unlinked: bool,
 }
 
@@ -171,6 +172,7 @@ impl Demo {
             waiting: Vec::new(),
             count: 0,
             mentions: Vec::new(),
+            running: None,
             unlinked,
         };
         demo.write_chats();
@@ -557,6 +559,15 @@ impl Demo {
             }
             self.later(after, Event::Call(Box::new(update.clone())));
         }
+        self.running = Some(update);
+    }
+
+    fn change_call(&mut self, change: impl FnOnce(&mut CallUpdate)) {
+        if let Some(call) = self.running.as_mut() {
+            change(call);
+            let call = Box::new(call.clone());
+            self.later(20, Event::Call(call));
+        }
     }
 
     pub fn answer(&mut self, command: Command) {
@@ -594,7 +605,11 @@ impl Demo {
                     .into_iter()
                     .map(|id| engine::model::MentionRef { user: id.split('@').next().unwrap_or_default().into(), id })
                     .collect();
+                let ring = text == "Call me";
                 self.send(&chat, Content::text(text), quoting.map(|quoting| quoting.id));
+                if ring {
+                    self.ring();
+                }
             }
             Command::SendFiles { chat, paths, caption, documents, .. } => {
                 for path in paths {
@@ -835,7 +850,35 @@ impl Demo {
                 let created = engine::new_group::Created { chat: id, unadded: Vec::new() };
                 self.later(320, Event::GroupCreated { request, result: Ok(created) });
             }
-            Command::HangupCall => self.waiting.retain(|(_, event)| !matches!(event, Event::Call(_))),
+            Command::HangupCall | Command::DeclineCall => {
+                self.waiting.retain(|(_, event)| !matches!(event, Event::Call(_)));
+                self.running = None;
+            }
+            Command::AnswerCall => {
+                if let Some(mut update) = self.running.take() {
+                    update.phase = CallPhase::Accepted;
+                    self.later(50, Event::Call(Box::new(update.clone())));
+                    update.phase = CallPhase::Active;
+                    update.started = Some(Instant::now());
+                    self.later(600, Event::Call(Box::new(update.clone())));
+                    self.running = Some(update);
+                }
+            }
+            Command::SetCallMuted(on) => self.change_call(|call| call.muted = on),
+            Command::SetCallSpeakerMuted(on) => self.change_call(|call| call.speaker_muted = on),
+            Command::SetCallCamera(on) => self.change_call(|call| call.camera_on = on),
+            Command::Forward { from_chat, messages, to_chats } => {
+                let contents: Vec<Content> = messages
+                    .iter()
+                    .filter_map(|id| self.message_mut(&from_chat, id).map(|message| message.content.clone()))
+                    .collect();
+                for chat in to_chats {
+                    for content in &contents {
+                        self.send(&chat, content.clone(), None);
+                    }
+                }
+            }
+            Command::MarkUnread(chat) => self.change_chat(&chat, |chat| chat.marked_unread = true),
             Command::PairWithPhone(phone) => self.later(
                 300,
                 Event::Link(LinkStatus::Unlinked {
@@ -876,7 +919,8 @@ impl Demo {
         let mut update = CallUpdate::placing(engine::calls::next_generation(), EMMA.into(), true);
         update.direction = CallDirection::Incoming;
         update.phase = CallPhase::Incoming;
-        self.later(0, Event::Call(Box::new(update)));
+        self.later(400, Event::Call(Box::new(update.clone())));
+        self.running = Some(update);
     }
 }
 

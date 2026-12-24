@@ -17,6 +17,7 @@ src/call_audio.rs
 src/call_diag.rs
 src/calls.rs
 src/camera.rs
+src/diagnostics.rs
 src/group_admin.rs
 src/i18n.rs
 src/lottie.rs

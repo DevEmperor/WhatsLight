@@ -76,9 +76,10 @@ int main(int argc, char *argv[])
     QCommandLineOption script(u"script"_s, u"Demo: file with JavaScript that runs inside the window"_s, u"file"_s);
     QCommandLineOption grab(u"grab"_s, u"Demo: save a picture of the window and quit"_s, u"file"_s);
     QCommandLineOption wait(u"wait"_s, u"Demo: milliseconds before the picture"_s, u"time"_s, u"1500"_s);
-    for (QCommandLineOption *option : {&unlinked, &theme, &size, &script, &grab, &wait})
+    QCommandLineOption outside(u"outside"_s, u"Demo: with tray, notifications and sounds"_s);
+    for (QCommandLineOption *option : {&unlinked, &theme, &size, &script, &grab, &wait, &outside})
         option->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({hidden, demo, unlinked, theme, size, script, grab, wait});
+    parser.addOptions({hidden, demo, unlinked, theme, size, script, grab, wait, outside});
     parser.process(app);
     const bool madeUp = parser.isSet(demo);
 
@@ -100,7 +101,7 @@ int main(int argc, char *argv[])
         folder = std::make_unique<QTemporaryDir>();
         writeDemoPictures(folder->path());
         options = {{u"demo"_s, true}, {u"unlinked"_s, parser.isSet(unlinked)}, {u"folder"_s, folder->path()}};
-        desktop.setOutside(false);
+        desktop.setOutside(parser.isSet(outside));
     }
 
     QQmlApplicationEngine engine;
