@@ -13,7 +13,7 @@ Core *theCore = nullptr;
 
 // Values that were never set would make "undefined" out of every binding, and no binding would notice the first one
 constexpr const char *values[] = {"link", "me", "settings", "chat", "info", "statuses", "communities", "call", "voice",
-                                  "devices", "invite", "preview", "uploads", "stickers", "gifs", "privacy", "storage",
+                                  "devices", "speech", "invite", "preview", "uploads", "stickers", "gifs", "privacy", "storage",
                                   "counts"};
 constexpr const char *lists[] = {"chats", "contacts", "found", "starred", "calls"};
 } // namespace

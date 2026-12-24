@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "engine", "engine/compat/egui", "engine/compat/fastframe-shell"]
+members = ["ai", "core", "engine", "engine/compat/egui", "engine/compat/fastframe-shell"]
 
 [workspace.package]
 edition = "2024"

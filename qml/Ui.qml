@@ -133,6 +133,13 @@ QtObject {
         }
     }
 
+    // The first time it needs a model, which is only downloaded after asking
+    function transcribe(id) {
+        Core.send({ do: "transcribe", message: id })
+        if (!Core.state.speech.ready)
+            dialog("speech", { waiting: true })
+    }
+
     function select(id) {
         const next = Object.assign({}, selected)
         if (next[id])

@@ -108,6 +108,12 @@ pub(crate) enum Request {
     Seek { message: String, to: f32 },
     StopVoice,
     Speed,
+    Transcribe { message: String },
+    /// Goes on with what waited for the model
+    LoadModel { model: String },
+    CancelModel,
+    DeleteModel { model: String },
+    ForgetTranscripts,
     Record,
     CancelRecording,
     SendRecording { #[serde(default)] reply: Option<Reply> },
@@ -532,6 +538,16 @@ impl App {
                 self.voice.set_speed(speed);
                 self.change_setting("voice_speed", json!(speed));
             }
+            Request::Transcribe { message } => self.transcribe(&message),
+            Request::LoadModel { model } => self.load_model(&model),
+            Request::CancelModel => self.cancel_model(),
+            Request::DeleteModel { model } => self.delete_model(&model),
+            Request::ForgetTranscripts => {
+                self.transcripts.clear();
+                self.send(Command::ClearTranscripts);
+                self.timeline_changed = true;
+                self.changes.side = true;
+            }
             Request::Record => self.record(),
             Request::CancelRecording => self.cancel_recording(),
             Request::SendRecording { reply } => self.send_recording(reply),
@@ -810,6 +826,7 @@ impl App {
             "keep_archived" => self.send(Command::SetKeepChatsArchived(self.settings.keep_archived)),
             "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
             "devices" => self.send(Command::SetPreferredDevices(self.settings.devices.clone())),
+            "speech_model" => self.continue_speech(),
             _ => {}
         }
         if self.demo.is_none() {

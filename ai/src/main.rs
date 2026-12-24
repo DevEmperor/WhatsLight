@@ -1,0 +1,73 @@
+//! Speech to text in a process of its own. Homilia starts it with the first voice message and lets it go a few minutes
+//! after the last one, so the memory of the model is only taken while it is needed.
+//!
+//! `homilia-ai <kind> <folder of the model> <language> <threads>`
+//!
+//! A request is a line `{"id": "…", "samples": 480000}` followed by that many samples, little endian 32 bit floats,
+//! mono, 16 kHz. The answers are lines: `{"ready": true}` once the model is there, `{"id": "…", "part": 1, "of": 3}`
+//! while it works, and `{"id": "…", "text": "…"}` or `{"error": "…"}`. Nothing is written to a file.
+
+mod speech;
+
+use std::io::{BufRead, BufReader, Read, Write};
+
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+#[derive(Deserialize)]
+struct Request {
+    id: String,
+    samples: usize,
+}
+
+/// Half an hour, far more than a voice message has
+const LONGEST: usize = 30 * 60 * speech::RATE;
+
+fn answer(value: Value) {
+    let mut out = std::io::stdout().lock();
+    let _ = writeln!(out, "{value}");
+    let _ = out.flush();
+}
+
+fn read_samples(input: &mut impl Read, count: usize) -> std::io::Result<Vec<f32>> {
+    let mut bytes = vec![0; count * 4];
+    input.read_exact(&mut bytes)?;
+    Ok(bytes.chunks_exact(4).map(|bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]])).collect())
+}
+
+fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    let [kind, folder, language, threads] = arguments.as_slice() else {
+        eprintln!("Homilia starts this program itself.");
+        std::process::exit(2);
+    };
+    let recognizer = match speech::Recognizer::load(kind, folder.as_ref(), language, threads.parse().unwrap_or(4)) {
+        Ok(recognizer) => recognizer,
+        Err(error) => {
+            answer(json!({ "error": error }));
+            std::process::exit(1);
+        }
+    };
+    answer(json!({ "ready": true }));
+
+    let mut input = BufReader::new(std::io::stdin().lock());
+    let mut line = String::new();
+    // The end of the input is the end of the program
+    while input.read_line(&mut line).is_ok_and(|length| length > 0) {
+        let request: Request = match serde_json::from_str(&line) {
+            Ok(request) => request,
+            Err(_) => break,
+        };
+        line.clear();
+        if request.samples > LONGEST {
+            break;
+        }
+        let Ok(samples) = read_samples(&mut input, request.samples) else { break };
+        let id = request.id;
+        let text = recognizer.text(&samples, |part, of| answer(json!({ "id": id, "part": part, "of": of })));
+        answer(match text {
+            Ok(text) => json!({ "id": id, "text": text }),
+            Err(error) => json!({ "id": id, "error": error }),
+        });
+    }
+}

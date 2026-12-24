@@ -388,6 +388,14 @@ pub enum Command {
         message: String,
         starred: bool,
     },
+    /// Asks for the voice messages that were turned into text, answered by `Event::Transcripts`.
+    LoadTranscripts,
+    SaveTranscript {
+        chat: ChatId,
+        message: String,
+        text: String,
+    },
+    ClearTranscripts,
     /// Asks for the starred messages.
     LoadStarred,
     /// Result of a star or unstar request.
@@ -1429,6 +1437,8 @@ pub enum Event {
     },
     /// The starred messages, newest star first.
     StarredList(Vec<crate::archive::Starred>),
+    /// Every transcript by the id of its message.
+    Transcripts(Vec<(String, String)>),
     /// Messages in one chat matching a search, newest first, echoing the
     /// query and range asked for so a stale answer can be told apart.
     ChatHits {

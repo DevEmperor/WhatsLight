@@ -1,7 +1,6 @@
 //! Voice messages: playing them one after the other, and recording.
 
 use std::collections::HashSet;
-use std::path::Path;
 use std::time::Duration;
 
 use engine::audio::{Player, Recorder, State};
@@ -87,7 +86,7 @@ impl App {
         self.changes.side = true;
     }
 
-    pub(crate) fn voice_arrived(&mut self, message: &str, _path: &Path) {
+    pub(crate) fn voice_arrived(&mut self, message: &str) {
         if self.voice.wanted.as_deref() == Some(message) {
             self.play(message);
         }

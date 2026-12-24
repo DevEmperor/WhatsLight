@@ -914,6 +914,13 @@ impl Demo {
         }
     }
 
+    pub fn transcribe(&mut self, id: &str) {
+        let text = "Hi, it's me! I looked at the timetable again, and the train at ten past eight is the better one. \
+                    We would be at the station by twenty to ten, that leaves plenty of time for a coffee before we \
+                    start. Let me know if that works for you.";
+        self.later(600, Event::Transcripts(vec![(id.to_owned(), text.to_owned())]));
+    }
+
     /// A friend calls, for pictures of the call window.
     pub fn ring(&mut self) {
         let mut update = CallUpdate::placing(engine::calls::next_generation(), EMMA.into(), true);

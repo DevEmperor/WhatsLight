@@ -21,6 +21,7 @@ use crate::demo::Demo;
 use crate::names::LOCALE;
 use crate::output::Output;
 use crate::settings::Settings;
+use crate::speech::Speech;
 use crate::timeline::{Conversation, Divider};
 use crate::voice::Voice;
 use crate::{Input, Options, Window};
@@ -123,7 +124,9 @@ pub(crate) struct App {
     pub pins: HashMap<String, Vec<Pinned>>,
     pub downloads: HashMap<String, u8>,
     pub uploads: Vec<Upload>,
+    /// Voice messages as text, by the id of the message
     pub transcripts: HashMap<String, String>,
+    pub speech: Speech,
 
     /// "chats", "calls", "status", "channels", "communities", "archived", "starred", "settings"
     pub page: String,
@@ -205,8 +208,10 @@ pub(crate) fn run(options: Options, window: Window, wake: Sender<Input>, receive
             break;
         }
         for input in inputs {
-            if let Input::Request(json) = input {
-                app.request(&json);
+            match input {
+                Input::Request(json) => app.request(&json),
+                Input::Speech(news) => app.speech_news(news),
+                Input::Wake | Input::Stop => {}
             }
         }
         app.collect_events();
@@ -237,6 +242,7 @@ impl App {
         crate::journal::start((!options.demo).then(|| app_dirs.log_file()).as_deref());
         let settings_file = app_dirs.settings_file();
         let settings = if options.demo { Settings::default() } else { Settings::load(&settings_file) };
+        let speech = Speech::new(&app_dirs.state, wake.clone());
         let waker = Waker::default();
         waker.attach(&egui::Context::new(move |_| {
             let _ = wake.send(Input::Wake);
@@ -281,6 +287,7 @@ impl App {
             downloads: HashMap::new(),
             uploads: Vec::new(),
             transcripts: HashMap::new(),
+            speech,
             page: "chats".into(),
             focused: false,
             search: String::new(),
@@ -333,6 +340,7 @@ impl App {
         if !self.settings.proxy.is_empty() {
             self.send(Command::SetProxy(self.settings.proxy.clone()));
         }
+        self.send(Command::LoadTranscripts);
         self.send(Command::LoadCallLog);
         self.send(Command::LoadStatuses);
         for event in self.demo.as_mut().map(Demo::beginning).unwrap_or_default() {
@@ -343,6 +351,7 @@ impl App {
     fn end(&mut self) {
         self.stop_composing();
         self.voice.stop();
+        self.end_speech();
         self.backend.request_shutdown();
         self.backend.wait_for_shutdown(Instant::now() + Duration::from_secs(4));
     }
@@ -381,8 +390,8 @@ impl App {
         if let Some(due) = self.demo.as_ref().and_then(Demo::next) {
             pause = pause.min(due);
         }
-        if let Some(voice) = self.voice.pause() {
-            pause = pause.min(voice);
+        for own in [self.voice.pause(), self.speech.pause()].into_iter().flatten() {
+            pause = pause.min(own);
         }
         Some(pause.max(Duration::from_millis(5)))
     }
@@ -405,6 +414,7 @@ impl App {
         }
         self.tick_call();
         self.tick_voice();
+        self.tick_speech();
     }
 
     pub(crate) fn stop_composing(&mut self) {

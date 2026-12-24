@@ -34,6 +34,7 @@ mod reconcile;
 mod reconcile_tests;
 mod stars;
 mod stickers;
+mod transcripts;
 pub use polls::PollVote;
 pub use stars::Starred;
 pub use stickers::FavoriteSticker;
@@ -505,7 +506,8 @@ const SEARCHED_TEXT: &str = "search_key(
     coalesce(json_extract(content, '$.file_name'), '') || char(10) ||
     coalesce(json_extract(content, '$.question'), '') || char(10) ||
     coalesce(json_extract(content, '$.display_name'), '') || char(10) ||
-    coalesce(json_extract(content, '$.name'), '')
+    coalesce(json_extract(content, '$.name'), '') || char(10) ||
+    coalesce((SELECT t.text FROM transcripts t WHERE t.chat = messages.chat AND t.id = messages.id), '')
 )";
 
 /// The SQL function that folds text as [`crate::util::search_key`] does, so
@@ -711,6 +713,7 @@ impl Archive {
         connection.execute_batch(favorites::SCHEMA)?;
         connection.execute_batch(stars::SCHEMA)?;
         connection.execute_batch(pins::SCHEMA)?;
+        connection.execute_batch(transcripts::SCHEMA)?;
         for (table, column, definition) in MIGRATIONS {
             let exists = connection
                 .prepare(&format!("PRAGMA table_info({table})"))?

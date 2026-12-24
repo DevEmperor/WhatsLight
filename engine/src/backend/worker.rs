@@ -8614,6 +8614,20 @@ impl Worker {
                 until,
             } => self.search_chat_messages(chat, query, from, until),
             Command::LoadStarred => self.emit_starred(),
+            Command::LoadTranscripts => match self.archive.transcripts() {
+                Ok(list) => self.emit(Event::Transcripts(list)),
+                Err(error) => self.emit(Event::Error(error.to_string())),
+            },
+            Command::SaveTranscript { chat, message, text } => {
+                if let Err(error) = self.archive.save_transcript(&chat, &message, &text) {
+                    self.emit(Event::Error(error.to_string()));
+                }
+            }
+            Command::ClearTranscripts => {
+                if let Err(error) = self.archive.clear_transcripts() {
+                    self.emit(Event::Error(error.to_string()));
+                }
+            }
             Command::SetStar {
                 chat,
                 message,

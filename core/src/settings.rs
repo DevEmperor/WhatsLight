@@ -37,6 +37,9 @@ pub(crate) struct Settings {
     pub download_folder: Option<String>,
     pub keep_archived: bool,
     pub voice_speed: f32,
+    /// The model that turns voice messages into text, and the language it is told, "" follows the system
+    pub speech_model: String,
+    pub speech_language: String,
     pub recent_emoji: Vec<String>,
     /// 0 is yellow, 1 to 5 are the skin tones
     pub skin_tone: u8,
@@ -70,6 +73,8 @@ impl Default for Settings {
             download_folder: None,
             keep_archived: true,
             voice_speed: 1.0,
+            speech_model: "cohere-transcribe-2-nano".into(),
+            speech_language: String::new(),
             recent_emoji: Vec::new(),
             skin_tone: 0,
             giphy_key: String::new(),

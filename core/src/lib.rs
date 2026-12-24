@@ -17,6 +17,7 @@ mod output;
 mod pictures;
 mod requests;
 mod settings;
+mod speech;
 mod text;
 mod timeline;
 mod voice;
@@ -27,6 +28,7 @@ use std::sync::mpsc::{Sender, channel};
 pub(crate) enum Input {
     Request(String),
     Wake,
+    Speech(speech::News),
     Stop,
 }
 

@@ -507,6 +507,8 @@ impl App {
                 row.file = Some(file(media, self.percent(message)));
                 if let Some(text) = self.transcripts.get(&message.id) {
                     row.extra = json!({ "transcript": text });
+                } else if let Some(percent) = self.speech.progress(&message.id) {
+                    row.extra = json!({ "transcribing": percent });
                 }
             }
             Content::Document { media, file_name, pages, .. } => {

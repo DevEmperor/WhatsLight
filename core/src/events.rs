@@ -187,6 +187,12 @@ impl App {
                 }
                 self.timeline_changed = true;
             }
+            Event::Transcripts(list) => {
+                self.speech_done(&list);
+                self.transcripts.extend(list);
+                self.timeline_changed = true;
+                self.changes.side = true;
+            }
             Event::StarredList(list) => {
                 self.starred = list;
                 self.changes.side = true;
@@ -545,6 +551,7 @@ impl App {
         self.pins.clear();
         self.starred.clear();
         self.transcripts.clear();
+        self.forget_waiting();
         self.statuses.clear();
         self.call_log.clear();
         self.search_hits.clear();
@@ -675,8 +682,9 @@ impl App {
         }
         if let Ok(path) = &result {
             self.out.event("file", json!({ "message": id, "path": path }));
-            self.voice_arrived(id, path);
+            self.voice_arrived(id);
         }
+        self.speech_file(id, result.as_deref().ok());
         self.timeline_changed = true;
     }
 

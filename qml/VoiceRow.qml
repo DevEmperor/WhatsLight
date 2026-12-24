@@ -13,8 +13,12 @@ Bubble {
     readonly property bool running: playing !== null && (playing.state === "playing" || playing.state === "loading")
     readonly property real progress: playing && playing.total > 0 ? playing.position / playing.total : 0
     readonly property bool here: message.media.length > 0
-    readonly property string transcript: message.extra.transcript || ""
+    readonly property bool transcribing: message.extra.transcribing !== undefined
+    readonly property bool written: message.extra.transcript !== undefined
+    readonly property string transcript: transcribing ? qsTr("Transcribing") + (message.extra.transcribing ? " " + message.extra.transcribing + " %" : "…")
+                                       : message.extra.transcript || (written ? qsTr("No words recognized") : "")
 
+    canTranscribe: !written && !transcribing && !!Core.state.speech && Core.state.speech.available
     paddingTop: 6
     paddingRight: 6
     paddingBottom: 6
@@ -161,6 +165,8 @@ Bubble {
         visible: row.transcript
         text: row.transcript
         wrapMode: Text.Wrap
+        elide: Text.ElideNone
         size: 14
+        dim: row.transcribing || !row.message.extra.transcript
     }
 }

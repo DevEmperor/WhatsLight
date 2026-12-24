@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import Homilia
 
 // Creates the dialogs by name. Each lives only as long as it is open.
@@ -23,7 +24,7 @@ Item {
         contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, poll: poll,
         location: location, choose: choose, input: input, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
         about: about, textStatus: textStatus, photoStatus: photoStatus, addMembers: addMembers, inviteLink: inviteLink,
-        removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink
+        speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink
     })
 
     component Choice: Item {
@@ -52,6 +53,73 @@ Item {
             Repeater {
                 model: [{ text: qsTr("8 hours"), seconds: 8 * 3600 }, { text: qsTr("1 week"), seconds: 7 * 86400 }, { text: qsTr("Always"), seconds: 0 }]
                 Choice { required property var modelData; text: modelData.text; checked: dialog.seconds === modelData.seconds; onClicked: dialog.seconds = modelData.seconds }
+            }
+        }
+    }
+    // Offers the speech model, shows the download and closes once it is there
+    Component {
+        id: speech
+        Dialog {
+            id: dialog
+            property var given: ({})
+            readonly property var state_: Core.state.speech
+            readonly property var chosen: state_.models.find(model => model.id === state_.model)
+            readonly property var loading: state_.models.find(model => model.percent !== null) || null
+            title: qsTr("Transcribe voice messages")
+            text: qsTr("Voice messages are turned into text on this computer and are never sent anywhere. This needs a speech model, which is downloaded once from GitHub and can be deleted in the settings.")
+            confirm: loading ? "" : qsTr("Download %1").arg(chosen.size)
+            cancel: loading ? "" : qsTr("Cancel")
+            closePolicy: loading ? Controls.Popup.NoAutoClose : Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+            function accept() { Core.send({ do: "load_model", model: state_.model }) }
+            onClosed: if (given.waiting && !state_.ready && !loading) Core.send({ do: "cancel_model" })
+            readonly property bool done: chosen.installed
+            onDoneChanged: if (done) close()
+            Repeater {
+                model: dialog.loading ? [] : dialog.state_.models
+                Item {
+                    id: option
+                    required property var modelData
+                    width: parent.width
+                    height: 56
+                    CheckMark { anchors.verticalCenter: parent.verticalCenter; round: true; checked: dialog.state_.model === option.modelData.id }
+                    Column {
+                        x: 36
+                        width: parent.width - x
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 2
+                        Label { width: parent.width; text: option.modelData.name + ", " + option.modelData.size; size: 15 }
+                        Label { width: parent.width; text: option.modelData.text; size: 13.5; dim: true }
+                    }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: Ui.set("speech_model", option.modelData.id) }
+                }
+            }
+            SettingRow {
+                visible: !dialog.loading && dialog.state_.languages.length > 0
+                margin: -16
+                title: qsTr("Language of the voice messages")
+                value: dialog.state_.languageName
+                onClicked: Ui.menu(dialog.state_.languages.map(language => ({ text: language.label, run: () => Ui.set("speech_language", language.key) })), this, width - 220, 40)
+            }
+            Column {
+                width: parent.width
+                visible: !!dialog.loading
+                spacing: 10
+                Label { width: parent.width; text: dialog.loading ? qsTr("Downloading %1, %2 %").arg(dialog.loading.name).arg(dialog.loading.percent) : ""; size: 14.5 }
+                Rectangle {
+                    width: parent.width
+                    height: 4
+                    radius: 2
+                    color: Theme.surfaceEmphasized
+                    Rectangle { height: 4; radius: 2; color: Theme.accent; width: dialog.loading ? parent.width * dialog.loading.percent / 100 : 0; Behavior on width { NumberAnimation { duration: 200 } } }
+                }
+                Row {
+                    anchors.right: parent.right
+                    spacing: 10
+                    topPadding: 8
+                    PushButton { outlined: true; text: qsTr("Stop"); onClicked: { Core.send({ do: "cancel_model" }); dialog.close() } }
+                    PushButton { text: qsTr("Continue in the background"); onClicked: dialog.close() }
+                }
             }
         }
     }

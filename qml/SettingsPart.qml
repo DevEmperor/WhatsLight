@@ -11,7 +11,7 @@ Item {
     readonly property var privacy: Core.state.privacy || ({ rows: [], blocked: [] })
     readonly property var titles: ({
         general: qsTr("General"), privacy: qsTr("Privacy"), chats: qsTr("Chats"), notifications: qsTr("Notifications"),
-        calls: qsTr("Calls"), storage: qsTr("Storage"), blocked: qsTr("Blocked contacts")
+        calls: qsTr("Calls"), storage: qsTr("Storage"), speech: qsTr("Transcription"), blocked: qsTr("Blocked contacts")
     })
 
     onNameChanged: {
@@ -51,6 +51,7 @@ Item {
                 case "notifications": return notifications
                 case "calls": return calls
                 case "storage": return storage
+                case "speech": return speech
                 }
                 return null
             }
@@ -207,6 +208,60 @@ Item {
             }
             Item { width: 1; height: 10 }
             PushButton { x: 26; outlined: true; text: qsTr("Delete downloaded files"); onClicked: Ui.dialog("clearCache") }
+        }
+    }
+    Component {
+        id: speech
+        Column {
+            id: part
+            readonly property var state_: Core.state.speech
+            width: page.width
+            Label {
+                x: 26
+                width: parent.width - 52
+                topPadding: 14
+                text: qsTr("Move the pointer over a voice message and click the button beside it. The text is made on this computer and never sent anywhere.")
+                size: 14
+                dim: true
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+            }
+            Section { text: qsTr("Speech model") }
+            Repeater {
+                model: part.state_.models
+                Item {
+                    id: option
+                    required property var modelData
+                    readonly property bool loading: modelData.percent !== null
+                    width: parent.width
+                    height: words.height + 48
+                    SettingRow {
+                        id: words
+                        title: option.modelData.name
+                        text: option.modelData.text + "\n" + option.modelData.size + (option.modelData.installed ? ", " + qsTr("downloaded") : "")
+                        value: part.state_.model === option.modelData.id ? qsTr("Chosen") : ""
+                        onClicked: Ui.set("speech_model", option.modelData.id)
+                    }
+                    PushButton {
+                        x: 26
+                        y: words.height + 2
+                        height: 36
+                        outlined: true
+                        text: option.loading ? qsTr("Stop, %1 %").arg(option.modelData.percent) : option.modelData.installed ? qsTr("Delete") : qsTr("Download")
+                        onClicked: option.loading ? Core.send({ do: "cancel_model" })
+                                 : Core.send({ do: option.modelData.installed ? "delete_model" : "load_model", model: option.modelData.id })
+                    }
+                }
+            }
+            SettingRow {
+                visible: part.state_.languages.length > 0
+                title: qsTr("Language of the voice messages")
+                text: qsTr("The chosen model cannot detect it by itself")
+                value: part.state_.languageName
+                onClicked: Ui.dialog("choose", { title: title, chosen: part.state_.language, choices: part.state_.languages, run: key => Ui.set("speech_language", key) })
+            }
+            Item { width: 1; height: 10 }
+            PushButton { x: 26; outlined: true; enabled: part.state_.kept > 0; text: qsTr("Delete all transcripts"); onClicked: Core.send({ do: "forget_transcripts" }) }
         }
     }
     FolderDialog {

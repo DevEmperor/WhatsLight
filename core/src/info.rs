@@ -57,6 +57,8 @@ impl App {
         self.out.set("call", &call);
         let voice = self.voice_view();
         self.out.set("voice", &voice);
+        let speech = self.speech_view();
+        self.out.set("speech", &speech);
         let devices = json!({
             "microphones": self.devices.microphones.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
             "speakers": self.devices.speakers.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),

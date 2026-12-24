@@ -10,6 +10,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(HOMILIA_DEVELOPMENT "Build the program that measures the message list, and let scripts use the demo" OFF)
+option(HOMILIA_TRANSCRIPTION "Build the program that turns voice messages into text" ON)
 set(HOMILIA_CARGO_DIR "${CMAKE_BINARY_DIR}/cargo" CACHE PATH "Where cargo puts its files")
 set(HOMILIA_CARGO_PROFILE "release" CACHE STRING "dev builds faster, release runs faster")
 
@@ -41,6 +42,21 @@ add_custom_target(homilia_cargo
     USES_TERMINAL
     COMMENT "Building the Rust core"
 )
+# The transcription helper is a program of its own, so its memory is free again when it ends. After the core, two cargo
+# runs would wait for each other anyway.
+if(HOMILIA_TRANSCRIPTION)
+    cmake_path(REPLACE_FILENAME CARGO_OUTPUT homilia-ai OUTPUT_VARIABLE HELPER_OUTPUT)
+    add_custom_target(homilia_ai ALL
+        COMMAND cargo build --locked --package homilia-ai --profile ${HOMILIA_CARGO_PROFILE} --target-dir "${HOMILIA_CARGO_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HELPER_OUTPUT}" "${CMAKE_BINARY_DIR}/homilia-ai"
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        BYPRODUCTS "${HELPER_OUTPUT}" "${CMAKE_BINARY_DIR}/homilia-ai"
+        DEPENDS homilia_cargo
+        USES_TERMINAL
+        COMMENT "Building the transcription helper"
+    )
+    install(PROGRAMS "${CMAKE_BINARY_DIR}/homilia-ai" DESTINATION ${CMAKE_INSTALL_LIBDIR}/homilia)
+endif()
 add_library(homilia_core STATIC IMPORTED)
 set_target_properties(homilia_core PROPERTIES IMPORTED_LOCATION "${CARGO_OUTPUT}")
 # The engine brings its own OpenSSL. Its symbols stay inside, Qt loads the one of the system.

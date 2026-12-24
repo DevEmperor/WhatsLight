@@ -20,6 +20,7 @@ Item {
     property bool background: true
     property bool lightMeta: false // white time on a picture
     property bool metaChip: false  // time on its own ground, for stickers
+    property bool canTranscribe: false
 
     default property alias content: contentItem.data
     readonly property alias bubble: bubble
@@ -56,6 +57,12 @@ Item {
             entries.push({ icon: "copy", text: qsTr("Copy selection"), run: () => Desktop.copy(text) })
         if (can.includes("copy"))
             entries.push({ icon: "copy", text: qsTr("Copy"), run: () => Core.send({ do: "copy", messages: [id] }) })
+        if (canTranscribe)
+            entries.push({ icon: "transcribe", text: qsTr("Transcribe"), run: () => Ui.transcribe(id) })
+        if ((message.kind === MessageKind.Voice || message.kind === MessageKind.Audio) && message.extra.transcript) {
+            const words = message.extra.transcript
+            entries.push({ icon: "copy", text: qsTr("Copy transcript"), run: () => Desktop.copy(words) })
+        }
         if (message.kind === MessageKind.Image && message.media) {
             const path = message.media
             entries.push({ icon: "image", text: qsTr("Copy image"), run: () => Desktop.copyPicture(path) })
@@ -307,18 +314,33 @@ Item {
         }
     }
 
-    // Quick reaction beside the bubble
+    component SideButton: IconButton {
+        width: 30
+        height: 30
+        iconSize: 20
+        tint: Theme.dark ? Theme.contentDim : "white"
+        fill: Theme.dark ? Theme.bubbleIncoming : Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.35)
+    }
+
+    // Quick reaction beside the bubble, and next to it the button that turns a voice message into text
     Lazy {
         x: row.message.outgoing ? bubble.x - 38 : bubble.x + bubble.width + 8
         y: Math.max(0, (bubble.height - 30) / 2)
+        wanted: hover.hovered && !Ui.selecting && row.canTranscribe
+        sourceComponent: SideButton {
+            iconName: "transcribe"
+            iconSize: 18
+            hint: qsTr("Transcribe")
+            onClicked: Ui.transcribe(row.message.messageId)
+        }
+    }
+    Lazy {
+        readonly property int beside: row.canTranscribe ? 36 : 0
+        x: row.message.outgoing ? bubble.x - 38 - beside : bubble.x + bubble.width + 8 + beside
+        y: Math.max(0, (bubble.height - 30) / 2)
         wanted: hover.hovered && !Ui.selecting && row.message.can.includes("react")
-        sourceComponent: IconButton {
-            width: 30
-            height: 30
+        sourceComponent: SideButton {
             iconName: "emoji"
-            iconSize: 20
-            tint: Theme.dark ? Theme.contentDim : "white"
-            fill: Theme.dark ? Theme.bubbleIncoming : Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.35)
             hint: qsTr("React")
             onClicked: Ui.menu([], this, row.message.outgoing ? -330 : 0, -58, { id: row.message.messageId, mine: row.message.myReaction })
         }
