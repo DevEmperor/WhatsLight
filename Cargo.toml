@@ -1,0 +1,24 @@
+[workspace]
+resolver = "3"
+members = ["engine", "engine/compat/egui", "engine/compat/fastframe-shell"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.98"
+license = "MIT"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+# Matches dev, so crates used by build scripts and tests alike are built once
+[profile.dev.build-override]
+debug = "line-tables-only"
+
+# Decryption, pictures and calls are too slow without optimization
+[profile.dev.package."*"]
+opt-level = 2

@@ -1,0 +1,13 @@
+[package]
+name = "fastframe-shell"
+version = "0.20.0"
+edition = "2024"
+license = "MIT"
+description = "Stand-in for the waker the engine uses from the real fastframe-shell"
+publish = false
+
+[dependencies]
+egui = { path = "../egui" }
+
+[lib]
+doctest = false

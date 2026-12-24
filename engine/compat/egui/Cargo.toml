@@ -1,0 +1,10 @@
+[package]
+name = "egui"
+version = "0.38.0"
+edition = "2024"
+license = "MIT"
+description = "Stand-in for the few plain data types the engine uses from the real egui"
+publish = false
+
+[lib]
+doctest = false

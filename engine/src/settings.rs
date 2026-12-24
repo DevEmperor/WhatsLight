@@ -321,14 +321,6 @@ impl WallpaperColor {
         })
     }
 
-    /// The colour drawn under `palette`: [`Self::Theme`] is its chat colour,
-    /// read at draw time so a theme switch or Omarchy reload shows at once.
-    pub fn color32(self, palette: &crate::theme::Palette) -> egui::Color32 {
-        match self.rgb() {
-            Some([r, g, b]) => egui::Color32::from_rgb(r, g, b),
-            None => palette.chat,
-        }
-    }
 }
 
 /// How long ZapFast may go without input before the app lock locks it:
@@ -438,18 +430,6 @@ pub struct Settings {
     pub interface_language: Option<crate::i18n::Locale>,
     /// Filename of the selected local JSON palette.
     pub custom_theme: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "fastframe_theme::read_cached_theme",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub custom_theme_cache: Option<crate::theme::CustomTheme>,
-    #[serde(
-        default,
-        deserialize_with = "fastframe_theme::read_cached_theme",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub system_theme_cache: Option<crate::theme::CustomTheme>,
     /// egui zoom factor.
     pub zoom: f32,
     pub sidebar_width: f32,
@@ -688,8 +668,6 @@ impl Default for Settings {
             custom_titlebar: false,
             interface_language: None,
             custom_theme: None,
-            custom_theme_cache: None,
-            system_theme_cache: None,
             zoom: 1.0,
             sidebar_width: 300.0,
             search_pane_width: 380.0,
@@ -761,22 +739,6 @@ impl Settings {
         }
     }
 
-    /// The wallpaper colour for `palette`, with Theme resolved against it.
-    pub fn wallpaper_background(&self, palette: &crate::theme::Palette) -> egui::Color32 {
-        self.wallpaper_color_for(palette.dark).color32(palette)
-    }
-
-    pub(crate) fn cached_palette(&self) -> Option<crate::theme::Palette> {
-        let theme = if self.custom_theme.is_some() {
-            self.custom_theme_cache.as_ref()
-        } else if self.theme == ThemeChoice::System {
-            self.system_theme_cache.as_ref()
-        } else {
-            None
-        };
-        theme.map(|theme| theme.palette)
-    }
-
     /// Returns the user key, built-in key, or `None`.
     pub fn effective_giphy_key(&self) -> Option<String> {
         let own = self.giphy_key.trim();
@@ -787,26 +749,6 @@ impl Settings {
             .map(str::trim)
             .filter(|key| !key.is_empty())
             .map(str::to_owned)
-    }
-
-    /// The remembered window geometry for the next window. A size or
-    /// position counts only when both of its values are there.
-    pub fn window_geometry(&self) -> fastframe_shell::window::Geometry {
-        fastframe_shell::window::Geometry {
-            size: self
-                .window_width
-                .zip(self.window_height)
-                .map(<[f32; 2]>::from),
-            position: self.window_x.zip(self.window_y).map(<[f32; 2]>::from),
-            maximized: self.window_maximized,
-        }
-    }
-
-    /// Stores the window geometry in the settings' own fields.
-    pub fn set_window_geometry(&mut self, geometry: fastframe_shell::window::Geometry) {
-        (self.window_width, self.window_height) = geometry.size.map(|[w, h]| (w, h)).unzip();
-        (self.window_x, self.window_y) = geometry.position.map(|[x, y]| (x, y)).unzip();
-        self.window_maximized = geometry.maximized;
     }
 
     pub fn load(path: &Path) -> Self {
@@ -1187,44 +1129,6 @@ mod tests {
         assert_eq!(saved["font"], "inter");
     }
 
-    /// The Messages theme is saved by name, and palettes cached before
-    /// bubble styles existed keep WhatsApp's bubbles.
-    #[test]
-    fn messages_theme_round_trips_and_old_palettes_keep_whatsapp_bubbles() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        let settings = Settings {
-            theme: ThemeChoice::Messages,
-            ..Settings::default()
-        };
-        settings.save(&path).unwrap();
-        // Releases before Messages read the file, and see Follow system.
-        let written: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written["theme"], "system");
-        assert_eq!(written["messages_theme"], true);
-        assert_eq!(Settings::load(&path).theme, ThemeChoice::Messages);
-        // Follow system stays Follow system, without the mark.
-        let system = Settings {
-            theme: ThemeChoice::System,
-            ..Settings::default()
-        };
-        system.save(&path).unwrap();
-        assert!(
-            !std::fs::read_to_string(&path)
-                .unwrap()
-                .contains("messages_theme")
-        );
-        assert_eq!(Settings::load(&path).theme, ThemeChoice::System);
-        // Files written by development builds before this still load.
-        let parsed: Settings = serde_json::from_str(r#"{"theme":"messages"}"#).expect("parses");
-        assert_eq!(parsed.theme, ThemeChoice::Messages);
-        let mut cached = serde_json::to_value(crate::theme::Palette::dark()).unwrap();
-        cached.as_object_mut().unwrap().remove("bubbles");
-        let cached: crate::theme::Palette = serde_json::from_value(cached).unwrap();
-        assert_eq!(cached.bubbles, crate::theme::BubbleStyle::WhatsApp);
-    }
-
     #[test]
     fn unknown_and_missing_fields_are_tolerated() {
         let parsed: Settings =
@@ -1241,71 +1145,6 @@ mod tests {
         assert_eq!(parsed.window_x, None);
         assert_eq!(parsed.window_y, None);
         assert!(!parsed.window_maximized);
-    }
-
-    #[test]
-    fn the_window_geometry_defaults_to_unset() {
-        // Files written before the window was remembered open with the
-        // default size.
-        let settings = Settings::default();
-        assert_eq!(
-            settings.window_geometry(),
-            fastframe_shell::window::Geometry::default()
-        );
-        let older: Settings = serde_json::from_str(r#"{"zoom":1.25}"#).unwrap();
-        assert_eq!(
-            older.window_geometry(),
-            fastframe_shell::window::Geometry::default()
-        );
-        // Half a size or position is no size or position.
-        let half = Settings {
-            window_width: Some(1280.0),
-            window_x: Some(100.0),
-            ..Settings::default()
-        };
-        assert_eq!(
-            half.window_geometry(),
-            fastframe_shell::window::Geometry::default()
-        );
-    }
-
-    /// The geometry fastframe-shell remembers lands in the settings' own
-    /// fields and comes back from a saved file unchanged.
-    #[test]
-    fn the_window_geometry_round_trips_through_the_settings_file() {
-        let geometry = fastframe_shell::window::Geometry {
-            size: Some([1280.0, 800.0]),
-            position: Some([100.0, 50.0]),
-            maximized: true,
-        };
-        let mut remembered = Settings {
-            zoom: 1.25,
-            ..Settings::default()
-        };
-        remembered.set_window_geometry(geometry);
-        assert_eq!(
-            (
-                remembered.window_width,
-                remembered.window_height,
-                remembered.window_x,
-                remembered.window_y,
-                remembered.window_maximized
-            ),
-            (Some(1280.0), Some(800.0), Some(100.0), Some(50.0), true)
-        );
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("settings.json");
-        remembered.save(&path).unwrap();
-        let loaded = Settings::load(&path);
-        assert_eq!(loaded, remembered);
-        assert_eq!(loaded.window_geometry(), geometry);
-
-        // Without a position (Wayland) none is stored.
-        remembered.set_window_geometry(fastframe_shell::window::Geometry {
-            position: None,
-            ..geometry
-        });
-        assert_eq!((remembered.window_x, remembered.window_y), (None, None));
     }
 
     fn load_from(contents: &str) -> (Settings, serde_json::Value) {
@@ -1365,14 +1204,6 @@ mod tests {
         assert!(merged(r#"{"pause_media_while_recording":true}"#));
         assert!(merged("{}"), "on by default");
         assert!(!merged(r#"{"pause_other_media":false}"#));
-    }
-
-    #[test]
-    fn damaged_theme_cache_does_not_discard_other_settings() {
-        let settings: Settings = serde_json::from_str(r#"{"custom_theme":"mine.json","custom_theme_cache":{"damaged":true},"enter_sends":false}"#).unwrap();
-        assert!(!settings.enter_sends);
-        assert!(settings.custom_theme_cache.is_none());
-        assert_eq!(settings.custom_theme.as_deref(), Some("mine.json"));
     }
 
     #[test]
@@ -1582,31 +1413,6 @@ mod tests {
         assert_eq!(WallpaperColor::Beige.rgb(), Some([245, 241, 235]));
         assert_eq!(WallpaperColor::Black.rgb(), Some([22, 23, 23]));
         assert_eq!(WallpaperColor::WillowBrook.label(), "Willow Brook");
-    }
-
-    #[test]
-    fn the_theme_wallpaper_is_the_palettes_chat_colour() {
-        use crate::theme::Palette;
-        let settings = Settings::default();
-        assert_eq!(settings.wallpaper_color, WallpaperColor::Theme);
-        assert_eq!(settings.dark_wallpaper_color, WallpaperColor::Theme);
-        let light = Palette::light();
-        let dark = Palette::dark();
-        assert_eq!(settings.wallpaper_background(&light), light.chat);
-        assert_eq!(settings.wallpaper_background(&dark), dark.chat);
-        let mut custom = Palette::dark();
-        custom.chat = egui::Color32::from_rgb(30, 30, 46);
-        assert_eq!(settings.wallpaper_background(&custom), custom.chat);
-        // A fixed colour ignores the palette.
-        let chosen = Settings {
-            dark_wallpaper_color: WallpaperColor::Nordic,
-            ..Settings::default()
-        };
-        assert_eq!(
-            chosen.wallpaper_background(&custom),
-            egui::Color32::from_rgb(15, 36, 36)
-        );
-        assert_eq!(chosen.wallpaper_background(&light), light.chat);
     }
 
     /// Saves handed to the file writer write the same files `save` does,
