@@ -22,7 +22,7 @@ Built: stage 1, and from the later stages
 - voice messages with transcription, playing on in other chats, speed
 - stickers, GIFs with an own GIPHY key, polls, message info, stars, pinned messages, selecting several messages
 - creating and managing groups, invite links, communities, watching and posting status, followed channels
-- voice and video calls, joining group calls and call links, calls page
+- voice and video calls, starting and joining group calls, joining call links, calls page
 - privacy settings, blocked contacts, profile, storage
 
 Still missing from stage 1:
@@ -31,6 +31,7 @@ Still missing from stage 1:
 |---|---|
 | Fast full-text search | Every message is searched one by one |
 | Failed messages | Marked, but without "Try again" |
+| Writing without a connection | The text stays in the field with a hint, it is not sent later by itself |
 | Several captions | One caption for all files sent together |
 | Low memory in the background | The window is hidden, not unloaded |
 | Passkeys | Accounts that require one cannot be linked |

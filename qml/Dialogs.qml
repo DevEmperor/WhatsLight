@@ -290,6 +290,7 @@ Item {
         Dialog {
             property var given: ({})
             title: given.video ? qsTr("Video call %1?").arg(given.title) : qsTr("Call %1?").arg(given.title)
+            text: given.group ? qsTr("It rings for everyone in this group") : ""
             confirm: qsTr("Call")
             onConfirmed: Core.send({ do: "call", chat: given.chat, video: given.video })
         }

@@ -16,6 +16,9 @@ use crate::names::LOCALE;
 /// How a call ended stays readable for this long.
 const FAREWELL: Duration = Duration::from_millis(2500);
 
+/// WhatsApp's limit, with ourselves
+const MOST_IN_A_CALL: usize = 32;
+
 impl App {
     pub(crate) fn call_changed(&mut self, update: CallUpdate) {
         if self.call_dismissed == Some(update.generation) {
@@ -132,6 +135,9 @@ impl App {
         }
         if self.blocklist.contains(&chat) {
             return self.fail("Unblock this contact to call them");
+        }
+        if self.chat(&chat).is_some_and(|chat| chat.is_group() && chat.participants.len() > MOST_IN_A_CALL) {
+            return self.fail(format!("Group calls work with up to {MOST_IN_A_CALL} people"));
         }
         let generation = next_generation();
         let cancel = Arc::new(AtomicBool::new(false));

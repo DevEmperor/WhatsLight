@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use engine::archive::{Pinned, Pinner, Starred};
 use engine::backend::{Command, Event, LinkStatus};
-use engine::calls::{CallPhase, CallUpdate};
+use engine::calls::{CallPhase, CallUpdate, GroupCall, Participant};
 use engine::model::{
     CallDirection, CallStatus, Chat, ChatActivity, ChatMedia, CommunityInfo, CommunitySubgroup, Contact, Content,
     Delivery, GroupSettings, LastMessage, LinkPreview, Media, MediaItem, MediaState, Message, MessageReceipts,
@@ -549,11 +549,22 @@ impl Demo {
     }
 
     fn call(&mut self, chat: String, video: bool, generation: u64) {
+        let mut people: Vec<String> = self.chats.iter().find(|known| known.id == chat && known.is_group())
+            .map(|group| group.participants.iter().filter(|id| *id != ME).cloned().collect())
+            .unwrap_or_default();
+        people.truncate(5);
         let mut update = CallUpdate::placing(generation, chat, video);
         for (after, phase) in
             [(500, CallPhase::Dialing), (1100, CallPhase::Ringing), (3500, CallPhase::Connecting), (4200, CallPhase::Active)]
         {
             update.phase = phase;
+            if !people.is_empty() {
+                // One after the other picks up, the last one never does
+                let joined = if phase == CallPhase::Active { people.len() - 1 } else { 0 };
+                let participants = people.iter().enumerate()
+                    .map(|(at, id)| Participant { id: id.clone(), joined: at < joined, video: false }).collect();
+                update.group = Some(GroupCall { participants, ..GroupCall::default() });
+            }
             if phase == CallPhase::Active {
                 update.started = Some(Instant::now() + Duration::from_millis(after));
             }

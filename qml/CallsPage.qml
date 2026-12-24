@@ -48,7 +48,7 @@ Item {
                 Row {
                     id: buttons
                     anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                    IconButton { iconName: item.row.video ? "video" : "call"; tint: Theme.contentDim; hint: qsTr("Call again"); onClicked: Core.send({ do: "call", chat: item.row.id, video: item.row.video }) }
+                    IconButton { iconName: item.row.video ? "video" : "call"; tint: Theme.contentDim; hint: qsTr("Call again"); onClicked: Ui.call(item.row.id, item.row.title, item.row.group, item.row.video) }
                 }
                 HoverHandler { id: hover }
                 TapHandler { onTapped: Ui.openChat(item.row.id) }

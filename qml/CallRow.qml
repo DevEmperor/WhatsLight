@@ -43,6 +43,6 @@ Bubble {
             Label { width: parent.width - 50; text: row.call.text || ""; size: 13; dim: true }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: !row.call.group; onTapped: Ui.dialog("callAgain", { chat: Ui.chat.id, title: Ui.chat.title, video: !!row.call.video }) }
+        TapHandler { onTapped: Ui.dialog("callAgain", { chat: Ui.chat.id, title: Ui.chat.title, group: !!Ui.chat.group, video: !!row.call.video }) }
     }
 }

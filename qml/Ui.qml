@@ -96,6 +96,13 @@ QtObject {
     function menu(entries, item, x, y, header) {
         menuRequested(entries, item.mapToItem(null, x, y), header || null)
     }
+    // A group rings for everybody in it, so that asks first
+    function call(chat, title, group, video) {
+        if (group)
+            dialog("callAgain", { chat: chat, title: title, group: true, video: video })
+        else
+            Core.send({ do: "call", chat: chat, video: video })
+    }
     function dialog(name, data) { dialogRequested(name, data || {}) }
     function toast(text, error) { toastRequested(text, error || false) }
 

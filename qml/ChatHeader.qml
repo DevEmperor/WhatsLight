@@ -5,7 +5,7 @@ Rectangle {
     id: header
 
     readonly property var chat: Ui.chat || ({})
-    readonly property bool callable: !chat.group && !chat.channel && !chat.me && !chat.closed
+    readonly property bool callable: !!chat.id && !chat.channel && !chat.me && !chat.bot && !chat.closed
 
     height: Theme.headerHeight
     color: Theme.surface
@@ -39,8 +39,8 @@ Rectangle {
         id: buttons
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         spacing: 6
-        IconButton { visible: header.callable; iconName: "video"; hint: qsTr("Video call"); onClicked: Core.send({ do: "call", chat: header.chat.id, video: true }) }
-        IconButton { visible: header.callable; iconName: "call"; iconSize: 22; hint: qsTr("Voice call"); onClicked: Core.send({ do: "call", chat: header.chat.id, video: false }) }
+        IconButton { visible: header.callable; iconName: "video"; hint: qsTr("Video call"); onClicked: Ui.call(header.chat.id, header.chat.title, header.chat.group, true) }
+        IconButton { visible: header.callable; iconName: "call"; iconSize: 22; hint: qsTr("Voice call"); onClicked: Ui.call(header.chat.id, header.chat.title, header.chat.group, false) }
         IconButton {
             iconName: "search"
             hint: qsTr("Search")
