@@ -35,6 +35,19 @@ pub(super) fn key_for(path: &Path) -> Result<Zeroizing<[u8; 32]>> {
     key_from_entry(path, &entry)
 }
 
+/// The key of the session database. It shares the archive's key, both lie in one folder and are lost or
+/// deleted together.
+#[cfg(not(test))]
+pub fn session_key(path: &Path) -> Result<Zeroizing<[u8; 32]>> {
+    key_for(path)
+}
+
+/// Tests have no keyring.
+#[cfg(test)]
+pub fn session_key(_path: &Path) -> Result<Zeroizing<[u8; 32]>> {
+    Ok(Zeroizing::new([7; 32]))
+}
+
 /// Copies the keyring entry when an archive moves to another folder.
 pub fn copy_archive_key(old_archive: &Path, new_archive: &Path) -> Result<()> {
     if plaintext(old_archive)? {
@@ -227,7 +240,7 @@ fn create_key(entry: &keyring_core::Entry) -> Result<Zeroizing<[u8; 32]>> {
     Ok(key)
 }
 
-fn key_literal(key: &[u8; 32]) -> Zeroizing<String> {
+pub(crate) fn key_literal(key: &[u8; 32]) -> Zeroizing<String> {
     use std::fmt::Write;
     let mut literal = Zeroizing::new(String::with_capacity(67));
     literal.push_str("x'");
