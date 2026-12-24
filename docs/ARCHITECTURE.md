@@ -131,16 +131,17 @@ Homilia therefore has its own list element in `app/timeline/`:
 - `MessageText` draws the text and leaves room for the time behind the last word.
 
 `homilia-benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
-(24 December 2026), computing time per frame in milliseconds, median and worst:
+(25 December 2026), computing time per frame in milliseconds, median and worst:
 
 | Case | Main thread | Render thread |
 |---|---|---|
-| Slow scrolling | 0.2, 5.8 | 1.0, 6.8 |
-| Fast scrolling, 120 px per frame | 0.6, 6.0 | 1.2, 6.1 |
-| Jump to any message | 3.1, 5.2 | 2.2, 4.2 |
-| Changing the window width | 3.6, 5.3 | 2.5, 8.0 |
+| Slow scrolling | 0.2, 4.1 | 1.2, 5.7 |
+| Fast scrolling, 120 px per frame | 0.8, 6.6 | 1.6, 6.1 |
+| Jump to any message | 3.7, 8.5 | 2.5, 6.5 |
+| Changing the window width | 3.3, 5.2 | 3.2, 8.1 |
 
-The process used 83 MB at the start and 141 MB at the end, with all messages in memory. On an invisible screen
+The process used 128 MB at the start and 187 MB at the end, with all messages in memory. The finished app takes about
+130 MB with the made-up chats and no processor time while nothing happens. On an invisible screen
 the time between frames says nothing, since Qt waits up to 100 ms for the compositor there.
 
 ```bash
