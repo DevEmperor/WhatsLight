@@ -1,0 +1,14 @@
+# Files downloaded from WhatsApp Web, used only for measuring. Never commit them.
+/reference/
+
+# Build output
+/build/
+/target/
+*.pkg.tar.zst
+
+# Local data and models
+/models/
+*.db
+*.log
+.cache/
+.claude/

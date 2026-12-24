@@ -1,0 +1,132 @@
+# Design reference
+
+Homilia should look and behave like WhatsApp Web. The values below were read from the public files of
+WhatsApp Web (client revision 1060685110, fetched on 2026-12-24) without a login. They come from the code and
+style sheets, not from a running chat. What still has to be compared with one is listed at the end.
+
+How to repeat or extend a measurement:
+
+```bash
+tools/wa-reference/fetch.sh
+python3 -I tools/wa-reference/sizes.py 'WAWeb(ChatCell|DrawerHeader)\.react'
+```
+
+The downloaded files stay in `reference/` and are never committed. Icons, wallpaper, sounds and the logo
+belong to WhatsApp, so Homilia needs its own drawings with the same size, weight and position.
+
+## Colours
+
+WhatsApp Web ships ten named colour sets, for example for iPhone, Android and business accounts. On a private
+account it uses `WDSLightTheme` and `WDSDarkTheme`, and with "System" one of the two. All 207 values per set are
+in `reference/wa-web/wds-themes.json`. The most important ones:
+
+| Token | Light | Dark |
+|---|---|---|
+| surface-default | `#FFFFFF` | `#161717` |
+| surface-emphasized | `#F7F5F3` | `#1D1F1F` |
+| surface-elevated-default | `#FFFFFF` | `#1D1F1F` |
+| surface-elevated-emphasized | `#F7F5F3` | `#242626` |
+| surface-highlight (selected row) | `rgba(194,189,184,.15)` | `rgba(255,255,255,.1)` |
+| surface-pressed | `rgba(0,0,0,.2)` | `rgba(255,255,255,.2)` |
+| surface-inverse | `#242626` | `#EEEEEE` |
+| components-surface-nav-bar | `#F7F5F3` | `#1D1F1F` |
+| components-filter-surface-selected | `#D9FDD3` | `#103529` |
+| content-default | `#0A0A0A` | `#FAFAFA` |
+| content-deemphasized | `rgba(0,0,0,.6)` | `rgba(255,255,255,.6)` |
+| content-disabled | `#BDBDBD` | `#424445` |
+| content-action-emphasized | `#1B8755` | `#21C063` |
+| content-external-link | `#1B8755` | `#21C063` |
+| content-read (ticks) | `#007BFC` | `#53BDEB` |
+| content-on-accent | `#FFFFFF` | `#0A0A0A` |
+| accent | `#1DAA61` | `#21C063` |
+| accent-deemphasized | `#D9FDD3` | `#103529` |
+| accent-emphasized | `#15603E` | `#D9FDD3` |
+| secondary-negative | `#EA0038` | `#FB5061` |
+| lines-divider | `rgba(0,0,0,.1)` | `rgba(255,255,255,.1)` |
+| bubble incoming | `#FFFFFF` | `#242626` |
+| bubble outgoing | `#D9FDD3` | `#144D37` |
+| bubble system | `rgba(255,255,255,.9)` | `#1D1F1F` |
+| bubble encryption notice, text | `#FFF0D4`, `rgba(0,0,0,.6)` | `#1D1F1F`, `#FFD279` |
+| bubble overlay (quote, file) | `rgba(194,189,184,.15)` | `rgba(0,0,0,.2)` |
+| bubble content-deemphasized (time) | `rgba(0,0,0,.6)` | `rgba(255,255,255,.6)` |
+| chat wallpaper background | `#F5F1EB` | `#161717` |
+| chat wallpaper pattern | `#EAE0D3` | `rgba(255,255,255,.1)` |
+| composer | `#FFFFFF` | `#242626` |
+
+Chat themes (blue, pink, purple and others) replace the outgoing bubble, wallpaper and accent per chat.
+
+## Spacing, radius, type
+
+| Name | Value |
+|---|---|
+| Spacing scale | 2, 4, 8, 12, 16, 20, 28, 32, 40 px |
+| Radius | bubble 7.5 px, small 4 px, control 8 px, list row 12 px, app window 12 px |
+| Font stack | Segoe UI, Helvetica, Arial, sans-serif; on Linux the system sans-serif |
+| Message text line height | 20 px |
+| Time in a bubble | 11 px (0.6875 rem), line height 15 px |
+| System message | 14.2 px (0.8875 rem) |
+| Quoted text | 13.2 px (0.825 rem), at most 3 lines |
+| Reaction | 16 px, line height 20 px |
+
+## Layout
+
+| Part | Size |
+|---|---|
+| Window minimum | 748 × 512 px |
+| Navigation bar | 64 px wide |
+| Chat list | 30 % wide, at most 566 px; Windows app 34.3 %, 265 to 380 px |
+| Right drawer (contact info, search) | `min(30 %, 566 px)`, slides in 200 ms |
+| Header | 64 px high, padding 10 px, title 15 px / 24 px, weight 500 |
+| Search field | 35 px high, radius 8 px |
+| Chat row | at least 72 px high; margin 10 px left and right, radius 12 px |
+| Avatar in a chat row | 48 px column, padding 10 px left and 14 px right |
+| Composer | at least 52 px high, conversation content at most 1600 px wide |
+| Side padding of system messages | 9 % |
+| Text bubble | padding 6 px top, 7 px right, 8 px bottom, 9 px left |
+| Portrait media bubble | at most 246 px wide |
+| Landscape media bubble | at most 336 px wide |
+| Voice message bubble | 336 px wide, padding 6 px, play button 34 px |
+| Quote in a bubble | colour bar 4 px, 42 to 82 px high, thumbnail 58 px |
+| Date and system bubble | padding 4 px and 12 px |
+
+## Labels and shortcuts
+
+The app starts in English and uses the same wording as WhatsApp Web. All English labels are in
+`reference/wa-web/strings_en.json`, grouped by component. Every label goes through the translation layer
+from the start, so other languages can be added later.
+
+Shortcuts follow the WhatsApp desktop app, since browser restrictions do not apply:
+
+| Action | Keys |
+|---|---|
+| Search chats / search in chat | Ctrl+F / Ctrl+Shift+F |
+| New chat / new group | Ctrl+N / Ctrl+Shift+N |
+| Next / previous chat | Ctrl+Tab / Ctrl+Shift+Tab, also Ctrl+] and Ctrl+[ |
+| Open chat 1 to 9 | Ctrl+1 to Ctrl+9 |
+| Close chat | Esc, Ctrl+W, Ctrl+F4 |
+| Archive / mute / mark as unread | Ctrl+Shift+A / Ctrl+Shift+M / Ctrl+Shift+U |
+| Pin chat | Ctrl+Alt+Shift+P |
+| Label chat | Ctrl+Alt+Shift+L |
+| Chat info / block | Alt+I / Ctrl+Shift+B |
+| Profile / settings | Ctrl+P / Alt+S |
+| Lock app | Alt+L |
+| Command palette | Alt+K |
+| Reply / reply privately / forward / star | Alt+R / Ctrl+Alt+R / Ctrl+Alt+D / Alt+8 |
+| Edit last message | Ctrl+Up |
+| Attach | Alt+A |
+| Emoji / GIF / sticker panel | Ctrl+Shift+E / Ctrl+Shift+G / Ctrl+Shift+S |
+| Record / pause / send voice message | Ctrl+Alt+Shift+R / Alt+P / Ctrl+Enter |
+| Voice message faster / slower | Shift+. / Shift+, |
+| Bold, italic, strikethrough | Ctrl+B, Ctrl+I, Ctrl+Shift+X |
+| Inline code, code block, quote | Ctrl+Shift+I, Ctrl+Shift+K, Ctrl+Shift+. |
+| Numbered / bulleted list | Ctrl+Shift+7 / Ctrl+Shift+8 |
+| Zoom in, out, reset | Ctrl++, Ctrl+-, Ctrl+0 |
+| In a call: mute, camera, react, raise hand, share screen, end | M, V, R, H, S, W with Ctrl+Alt |
+
+## Open points
+
+- Exact baseline and wrap of the time next to the text, the bubble tail (probably only on the first of several
+  bubbles from one author) and the hover menu. They need a side-by-side comparison with a logged-in
+  WhatsApp Web.
+- `Open chat 1 to 9` and the modifiers of shortcuts that name none are read from the code and still have to
+  be checked in the running app.
