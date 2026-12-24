@@ -1,0 +1,946 @@
+//! The messages of the open chat as the window draws them: one row per bubble, with days, the unread divider and
+//! notices in between.
+
+use engine::app::PAGE;
+use engine::backend::{Command, LinkStatus};
+use engine::model::{
+    CallStatus, Content, InteractiveAction, InteractiveCard, Media, MediaState, Message, OnceMedia,
+    Quoted, phone_of,
+};
+use engine::util;
+use serde::Serialize;
+use serde_json::{Value, json};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use crate::app::App;
+use crate::chats::{status, symbol};
+use crate::names::{LOCALE, colour};
+use crate::output::Line;
+use crate::pictures;
+use crate::text::{Styled, emoji_only, one_line, styled};
+
+/// Pictures in a row become one album from this number on, even if the sender's app did not say so.
+const LOOSE_ALBUM: usize = 4;
+const LOOSE_ALBUM_PAUSE: i64 = 120;
+
+#[derive(Default)]
+pub(crate) struct Conversation {
+    pub messages: Vec<Message>,
+    pub requested: bool,
+    pub loading_older: bool,
+    /// The archive has nothing older
+    pub complete: bool,
+    pub fetching_phone: bool,
+    pub phone_exhausted: bool,
+    phone_delivered: bool,
+    phone_misses: u32,
+    phone_answered: Option<Instant>,
+}
+
+impl Conversation {
+    /// Adds messages or replaces known ones. Downloads in progress and files we already have stay.
+    pub fn merge(&mut self, incoming: Vec<Message>) {
+        let mut positions: std::collections::HashMap<String, usize> =
+            self.messages.iter().enumerate().map(|(index, message)| (message.id.clone(), index)).collect();
+        for message in incoming {
+            if let Some(&index) = positions.get(&message.id) {
+                replace(&mut self.messages[index], message);
+            } else {
+                positions.insert(message.id.clone(), self.messages.len());
+                self.messages.push(message);
+            }
+        }
+        self.sort();
+    }
+
+    pub fn sort(&mut self) {
+        self.messages.sort_by_key(|message| (message.timestamp, message.history_order.unwrap_or(i64::MAX)));
+    }
+
+    /// Forgets all but the newest pages. They come back from the archive when somebody scrolls there.
+    pub fn trim(&mut self) {
+        let kept = 4 * PAGE;
+        if self.messages.len() > kept {
+            self.messages.drain(..self.messages.len() - kept);
+            self.complete = false;
+        }
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Message> {
+        self.messages.iter().rev().find(|message| message.id == id)
+    }
+
+    pub fn get_mut(&mut self, id: &str) -> Option<&mut Message> {
+        self.messages.iter_mut().rev().find(|message| message.id == id)
+    }
+}
+
+/// Takes over a newer version of a message without losing what only this window knows.
+pub(crate) fn replace(known: &mut Message, fresh: Message) {
+    let media = known.content.media().map(|media| (media.state.clone(), media.path.clone()));
+    let cards: Vec<_> = match &known.content {
+        Content::Interactive { card: Some(card), .. } => {
+            card.carousel.iter().map(|card| card.image.as_ref().map(|media| media.state.clone())).collect()
+        }
+        _ => Vec::new(),
+    };
+    *known = fresh;
+    if let (Some((state, path)), Some(media)) = (media, known.content.media_mut()) {
+        if media.path.is_none() {
+            media.path = path;
+            media.state = state;
+        }
+    }
+    for (index, state) in cards.into_iter().enumerate() {
+        if let (Some(state), Some(media)) = (state, known.content.media_at_mut(Some(index))) {
+            media.state = state;
+        }
+    }
+}
+
+fn no(value: &bool) -> bool {
+    !value
+}
+
+#[derive(Serialize)]
+struct Quote {
+    id: String,
+    /// Set if the quoted message is in another chat
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat: Option<String>,
+    author: String,
+    colour: u32,
+    text: String,
+    symbol: &'static str,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    thumbnail: String,
+}
+
+/// File of a message: where it is, how far it is, how large it is.
+#[derive(Default, Serialize)]
+struct File {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    path: Option<PathBuf>,
+    /// "", "loading" or "failed"
+    state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    percent: Option<u8>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    error: String,
+    size: u64,
+    mime: String,
+}
+
+#[derive(Default, Serialize)]
+pub(crate) struct Row {
+    pub kind: &'static str,
+    pub id: String,
+    #[serde(skip_serializing_if = "no")]
+    out: bool,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    status: &'static str,
+    #[serde(skip_serializing_if = "no")]
+    first: bool,
+    #[serde(skip_serializing_if = "no")]
+    last: bool,
+    sender: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    author: String,
+    colour: u32,
+    time: String,
+    day: String,
+    #[serde(flatten)]
+    styled: Styled,
+    #[serde(skip_serializing_if = "is_zero")]
+    emoji: u8,
+    #[serde(skip_serializing_if = "no")]
+    edited: bool,
+    #[serde(skip_serializing_if = "no")]
+    starred: bool,
+    #[serde(skip_serializing_if = "no")]
+    pinned: bool,
+    #[serde(skip_serializing_if = "no")]
+    forwarded: bool,
+    #[serde(skip_serializing_if = "no")]
+    played: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quote: Option<Quote>,
+    /// Emoji joined, at most three
+    #[serde(skip_serializing_if = "String::is_empty")]
+    reactions: String,
+    #[serde(skip_serializing_if = "is_zero_count")]
+    reaction_count: usize,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    my_reaction: String,
+    #[serde(skip_serializing_if = "is_zero_size")]
+    width: u32,
+    #[serde(skip_serializing_if = "is_zero_size")]
+    height: u32,
+    #[serde(skip_serializing_if = "is_zero_size")]
+    seconds: u32,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    waveform: Vec<u8>,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    thumbnail: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file: Option<File>,
+    /// What only this kind of message has
+    #[serde(skip_serializing_if = "Value::is_null")]
+    extra: Value,
+    /// Which actions the menu offers
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    can: Vec<&'static str>,
+}
+
+fn is_zero(value: &u8) -> bool {
+    *value == 0
+}
+fn is_zero_count(value: &usize) -> bool {
+    *value == 0
+}
+fn is_zero_size(value: &u32) -> bool {
+    *value == 0
+}
+
+/// Marks where new messages began when the chat was opened. It stays until another chat is opened.
+#[derive(Clone)]
+pub(crate) struct Divider {
+    pub count: u32,
+    /// The first unread message, once it is loaded
+    pub at: Option<String>,
+}
+
+fn is_notice(content: &Content) -> bool {
+    matches!(content, Content::DisappearingTimer { .. })
+}
+
+fn album_id(message: &Message) -> Option<&str> {
+    match &message.content {
+        Content::Image { media, .. } | Content::Video { media, note: false, gif: false, .. } => media.album.as_deref(),
+        _ => None,
+    }
+}
+
+fn loose_picture(message: &Message) -> bool {
+    matches!(&message.content, Content::Image { caption: None, media, .. } if media.album.is_none())
+        && message.quoted.is_none()
+        && message.reactions.is_empty()
+}
+
+/// Number of messages from the first one that belong into one album, or 1.
+fn album_length(messages: &[Message]) -> usize {
+    let Some(first) = messages.first() else { return 0 };
+    let together = |a: &Message, b: &Message| {
+        a.sender == b.sender && a.from_me == b.from_me && util::day_key(a.timestamp) == util::day_key(b.timestamp)
+    };
+    if let Some(album) = album_id(first) {
+        return messages.iter().take_while(|message| album_id(message) == Some(album) && together(first, message)).count();
+    }
+    if !loose_picture(first) {
+        return 1;
+    }
+    let mut length = 1;
+    while let [earlier, later, ..] = &messages[length - 1..]
+        && loose_picture(later)
+        && together(earlier, later)
+        && later.timestamp - earlier.timestamp <= LOOSE_ALBUM_PAUSE
+    {
+        length += 1;
+    }
+    if length >= LOOSE_ALBUM { length } else { 1 }
+}
+
+fn file(media: &Media, percent: Option<u8>) -> File {
+    let (state, error) = match &media.state {
+        MediaState::Idle => ("", String::new()),
+        MediaState::Downloading => ("loading", String::new()),
+        MediaState::Failed(error) => ("failed", error.clone()),
+    };
+    File {
+        path: media.path.clone(),
+        state,
+        percent: percent.filter(|_| state == "loading"),
+        error,
+        size: media.size,
+        mime: media.mime.clone(),
+    }
+}
+
+/// Name and first number of a shared contact, and the account it belongs to.
+pub(crate) fn shared_contacts(vcard: &str, fallback: &str) -> Vec<Value> {
+    let mut found = Vec::new();
+    // Long lines are folded with a line break and a space
+    let unfolded = vcard.replace("\r\n", "\n").replace("\n ", "").replace("\n\t", "");
+    for card in unfolded.split("BEGIN:VCARD").skip(1) {
+        let (mut name, mut phone, mut account) = (String::new(), String::new(), String::new());
+        for line in card.lines() {
+            let Some((head, value)) = line.split_once(':') else { continue };
+            let head = head.to_ascii_lowercase();
+            let property = head.split(';').next().unwrap_or_default();
+            let property = property.rsplit('.').next().unwrap_or(property);
+            let value = value.replace("\\,", ",").replace("\\;", ";").replace("\\n", " ").replace("\\\\", "\\");
+            match property {
+                "fn" if name.is_empty() => name = value.trim().to_owned(),
+                "tel" if phone.is_empty() || account.is_empty() => {
+                    if phone.is_empty() {
+                        phone = value.trim().trim_start_matches("tel:").to_owned();
+                    }
+                    if let Some(id) = head.split(';').find_map(|part| part.strip_prefix("waid=")) {
+                        let digits: String = id.chars().take_while(char::is_ascii_digit).collect();
+                        if !digits.is_empty() {
+                            account = format!("{digits}@s.whatsapp.net");
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if name.is_empty() {
+            name = fallback.to_owned();
+        }
+        if !name.is_empty() || !phone.is_empty() {
+            found.push(json!({ "name": name, "phone": phone, "id": account }));
+        }
+    }
+    if found.is_empty() && !fallback.is_empty() {
+        found.push(json!({ "name": fallback, "phone": "", "id": "" }));
+    }
+    found
+}
+
+impl App {
+    pub(crate) fn timeline(&mut self) -> Option<(String, Vec<Line>)> {
+        let chat_id = self.open_chat.clone()?;
+        let chat = self.chat(&chat_id)?.clone();
+        let conversation = self.conversations.get(&chat_id)?;
+        let messages = &conversation.messages;
+        let group = chat.is_group();
+        let mut lines: Vec<Line> = Vec::with_capacity(messages.len() + 16);
+        let push = |lines: &mut Vec<Line>, row: &Row| lines.push(Line::new(&row.id, row));
+
+        let at_start = conversation.complete && (conversation.phone_exhausted || !conversation.fetching_phone);
+        if conversation.requested && (at_start || messages.is_empty()) && !chat.is_channel() {
+            push(&mut lines, &Row { kind: "encryption", id: "encryption".into(), ..Row::default() });
+        }
+        let mut previous: Option<&Message> = None;
+        let mut index = 0;
+        while index < messages.len() {
+            let message = &messages[index];
+            let day = util::day_key(message.timestamp);
+            let new_day = previous.is_none_or(|previous| util::day_key(previous.timestamp) != day);
+            if new_day {
+                let label = util::day_label(LOCALE, message.timestamp);
+                let row = Row {
+                    kind: "day",
+                    id: format!("day {day:?}"),
+                    styled: Styled { text: label.clone(), ..Styled::default() },
+                    day: label,
+                    ..Row::default()
+                };
+                push(&mut lines, &row);
+            }
+            let unread = self.divider.as_ref().filter(|divider| divider.at.as_deref() == Some(&message.id));
+            if let Some(divider) = unread {
+                let text = match divider.count {
+                    1 => "1 unread message".into(),
+                    count => format!("{count} unread messages"),
+                };
+                let row = Row { kind: "unread", id: "unread".into(), styled: Styled { text, ..Styled::default() }, ..Row::default() };
+                push(&mut lines, &row);
+            }
+            let length = album_length(&messages[index..]).max(1);
+            let last = &messages[index + length - 1];
+            let next = messages.get(index + length);
+            let same = |a: &Message, b: &Message| {
+                a.from_me == b.from_me && a.sender == b.sender && !is_notice(&a.content) && !is_notice(&b.content)
+            };
+            let first = new_day || unread.is_some() || previous.is_none_or(|previous| !same(previous, message));
+            let ends = next.is_none_or(|next| !same(last, next) || util::day_key(next.timestamp) != day);
+            let mut row = self.message_row(&chat, message, group);
+            row.first = first;
+            row.last = ends;
+            if !first {
+                row.author.clear();
+            }
+            if length > 1 {
+                self.make_album(&mut row, &messages[index..index + length]);
+            }
+            row.day = util::day_label(LOCALE, message.timestamp);
+            push(&mut lines, &row);
+            previous = Some(last);
+            index += length;
+        }
+        if let Some(typing) = self.typing.get(&chat_id).filter(|typing| !typing.is_empty()) {
+            // Dots in a bubble while somebody writes
+            let row = Row {
+                kind: "typing",
+                id: "typing".into(),
+                first: true,
+                last: true,
+                sender: if group { typing[0].sender.clone() } else { String::new() },
+                author: if group { self.short(&typing[0].sender, None) } else { String::new() },
+                colour: colour(&typing[0].sender),
+                extra: json!({ "recording": typing[0].activity == engine::model::ChatActivity::RecordingAudio }),
+                ..Row::default()
+            };
+            push(&mut lines, &row);
+        }
+        Some((chat_id, lines))
+    }
+
+    fn make_album(&self, row: &mut Row, messages: &[Message]) {
+        let items: Vec<Value> = messages
+            .iter()
+            .map(|message| {
+                let media = message.content.media();
+                json!({
+                    "id": message.id,
+                    "video": matches!(message.content, Content::Video { .. }),
+                    "file": media.map(|media| file(media, self.percent(message))),
+                    "thumbnail": message.thumbnail.as_ref().map(|bytes| pictures::keep(&message.id, bytes)),
+                    "seconds": match message.content { Content::Video { seconds, .. } => seconds, _ => None },
+                    "time": util::clock(message.timestamp),
+                    "status": status(message.status),
+                })
+            })
+            .collect();
+        row.kind = "album";
+        // The caption of an album belongs to its last picture
+        if let Some(message) = messages.iter().rev().find(|message| caption(&message.content).is_some()) {
+            row.styled = styled(caption(&message.content).unwrap_or_default(), &self.mentions(&message.mentions), false);
+        }
+        if let Some(last) = messages.last() {
+            row.time = util::clock(last.timestamp);
+            row.status = if last.from_me { status(messages.iter().map(|m| m.status).min().unwrap_or(last.status)) } else { "" };
+        }
+        row.file = None;
+        row.thumbnail.clear();
+        row.extra = json!({ "items": items });
+    }
+
+    fn percent(&self, message: &Message) -> Option<u8> {
+        self.downloads.get(&message.id).copied()
+    }
+
+    fn quote(&self, quoted: &Quoted) -> Quote {
+        let plain = engine::markup::plain(&quoted.summary, &self.mentions(&quoted.mentions));
+        let (symbol, text) = if quoted.labelled == Some(false) { ("", plain) } else { symbol(&plain) };
+        let source = quoted.chat.as_deref().or(self.open_chat.as_deref());
+        let original = source
+            .and_then(|chat| self.conversations.get(chat))
+            .and_then(|conversation| conversation.get(&quoted.id));
+        Quote {
+            id: quoted.id.clone(),
+            chat: quoted.chat.clone(),
+            author: self.person(&quoted.sender, quoted.sender_name.as_deref()),
+            colour: colour(&quoted.sender),
+            text,
+            symbol,
+            thumbnail: original
+                .filter(|message| !matches!(message.content, Content::Text { .. }))
+                .and_then(|message| message.thumbnail.as_ref().map(|bytes| pictures::keep(&message.id, bytes)))
+                .unwrap_or_default(),
+        }
+    }
+
+    pub(crate) fn message_row(&self, chat: &engine::model::Chat, message: &Message, group: bool) -> Row {
+        let mentions = self.mentions(&message.mentions);
+        let whole = self.unfolded.contains(&message.id);
+        let mut row = Row {
+            id: message.id.clone(),
+            out: message.from_me,
+            status: if message.from_me { status(message.status) } else { "" },
+            sender: message.sender.clone(),
+            author: if group && !message.from_me {
+                self.person(&message.sender, message.sender_name.as_deref())
+            } else {
+                String::new()
+            },
+            colour: colour(&message.sender),
+            time: util::clock(message.timestamp),
+            edited: message.edited,
+            starred: self.stars.get(&message.chat).is_some_and(|stars| stars.contains(&message.id)),
+            pinned: self.pins.get(&message.chat).is_some_and(|pins| pins.iter().any(|pin| pin.id == message.id)),
+            forwarded: message.forwarded,
+            played: message.status == engine::model::Delivery::Played,
+            quote: message.quoted.as_ref().map(|quoted| self.quote(quoted)),
+            thumbnail: message.thumbnail.as_ref().map(|bytes| pictures::keep(&message.id, bytes)).unwrap_or_default(),
+            ..Row::default()
+        };
+        self.count_reactions(message, &mut row);
+        let size = |media: &Media| (media.width.unwrap_or_default(), media.height.unwrap_or_default());
+        match &message.content {
+            Content::Text { text, preview } => {
+                row.kind = "text";
+                row.emoji = if message.quoted.is_none() { emoji_only(text) } else { 0 };
+                row.styled = styled(text, &mentions, whole);
+                if let Some(preview) = preview {
+                    let host = preview.url.split("://").nth(1).unwrap_or(&preview.url).split('/').next().unwrap_or_default();
+                    row.extra = json!({ "link": {
+                        "url": preview.url,
+                        "title": preview.title.as_deref().map(one_line),
+                        "text": preview.description.as_deref().map(one_line),
+                        "host": host.trim_start_matches("www."),
+                        "invite": engine::safety::group_invite_code(&preview.url),
+                    }});
+                } else {
+                    // The preview belongs to the card, not to the text
+                    row.thumbnail.clear();
+                }
+            }
+            Content::Image { media, .. } => {
+                row.kind = "image";
+                (row.width, row.height) = size(media);
+                row.file = Some(file(media, self.percent(message)));
+            }
+            Content::Video { media, seconds, gif, note, .. } => {
+                row.kind = if *note { "note" } else if *gif { "gif" } else { "video" };
+                (row.width, row.height) = size(media);
+                row.seconds = seconds.unwrap_or_default();
+                row.file = Some(file(media, self.percent(message)));
+            }
+            Content::Audio { media, seconds, voice_note, waveform } => {
+                row.kind = if *voice_note { "voice" } else { "audio" };
+                row.seconds = seconds.unwrap_or_default();
+                row.waveform = waveform.clone();
+                row.file = Some(file(media, self.percent(message)));
+                if let Some(text) = self.transcripts.get(&message.id) {
+                    row.extra = json!({ "transcript": text });
+                }
+            }
+            Content::Document { media, file_name, pages, .. } => {
+                row.kind = "document";
+                row.file = Some(file(media, self.percent(message)));
+                let ending = std::path::Path::new(file_name).extension().and_then(|ending| ending.to_str());
+                row.extra = json!({
+                    "name": engine::safety::plain_file_name(file_name),
+                    "ending": ending.filter(|ending| ending.len() <= 5).unwrap_or_default().to_uppercase(),
+                    "pages": pages,
+                    "size": util::bytes(media.size),
+                });
+            }
+            Content::Sticker { media, animated, .. } => {
+                row.kind = "sticker";
+                (row.width, row.height) = size(media);
+                row.file = Some(file(media, self.percent(message)));
+                row.extra = json!({ "animated": animated });
+            }
+            Content::StickerPack { name, publisher, count, .. } => {
+                row.kind = "pack";
+                row.extra = json!({ "name": name, "publisher": publisher, "count": count });
+            }
+            Content::Location { latitude, longitude, name, address } => {
+                row.kind = "location";
+                row.extra = json!({ "latitude": latitude, "longitude": longitude, "name": name, "address": address });
+            }
+            Content::LiveLocation { latitude, longitude, updated, .. } => {
+                row.kind = "location";
+                let over = message.content.live_location_over(message.timestamp, util::now());
+                let seen = if *updated > 0 { *updated } else { message.timestamp };
+                row.extra = json!({
+                    "latitude": latitude, "longitude": longitude, "live": !over,
+                    "name": if over { "Live location ended" } else { "Live location" },
+                    "address": format!("Updated {}", util::moment_stamp(LOCALE, seen)),
+                });
+            }
+            Content::Contact { display_name, vcard } => {
+                row.kind = "contact";
+                row.extra = json!({ "people": shared_contacts(vcard, display_name) });
+            }
+            Content::Poll { question, options, state } => {
+                row.kind = "poll";
+                let most = state.counts.iter().copied().max().unwrap_or_default().max(1);
+                let options: Vec<Value> = options
+                    .iter()
+                    .enumerate()
+                    .map(|(index, option)| {
+                        let votes = state.counts.get(index).copied().unwrap_or_default();
+                        let voters: Vec<&str> = state
+                            .votes
+                            .iter()
+                            .filter(|vote| vote.choices.contains(&index))
+                            .map(|vote| vote.id.as_str())
+                            .take(3)
+                            .collect();
+                        json!({
+                            "text": option, "votes": votes, "share": votes as f64 / most as f64,
+                            "mine": state.selected.contains(&index), "voters": voters,
+                        })
+                    })
+                    .collect();
+                row.extra = json!({
+                    "question": question, "options": options, "several": state.selectable != 1,
+                    "voters": state.voters, "open": state.can_vote,
+                    "sending": self.poll_voting.contains(&message.id), "incomplete": state.refresh_failed,
+                });
+            }
+            Content::Interactive { text, card } => {
+                row.kind = "business";
+                row.styled = styled(text, &mentions, whole);
+                row.extra = json!({ "card": card.as_deref().map(|card| self.card(card, message)) });
+            }
+            Content::Revoked => {
+                row.kind = "deleted";
+                row.styled.text =
+                    if message.from_me { "You deleted this message" } else { "This message was deleted" }.into();
+            }
+            Content::DisappearingTimer { seconds } => {
+                row.kind = "notice";
+                let who = self.person(&message.sender, message.sender_name.as_deref());
+                row.styled.text = util::disappearing_change(LOCALE, &who, *seconds);
+            }
+            Content::Unsupported { what } => {
+                row.kind = "unknown";
+                row.styled.text = engine::model::unsupported_kind(LOCALE, what).into_owned();
+            }
+            Content::PhoneOnly { view_once, live_location, once } => {
+                row.kind = "phone";
+                let what = match once {
+                    Some(OnceMedia::Photo) => "photo",
+                    Some(OnceMedia::Video) => "video",
+                    Some(OnceMedia::Voice | OnceMedia::Audio) => "voice message",
+                    None => "message",
+                };
+                row.styled.text = match (view_once, message.from_me) {
+                    _ if *live_location => "Live location. Open WhatsApp on your phone to see it".into(),
+                    (true, true) => format!("You sent a view once {what}. View once messages only open on your phone"),
+                    (true, false) => {
+                        format!("You received a view once {what}. For added privacy, you can only open it on your phone")
+                    }
+                    (false, _) => "This message can only be opened on your phone".into(),
+                };
+                row.extra = json!({ "once": view_once });
+            }
+            Content::Call { video, status, duration, group, participants } => {
+                row.kind = "call";
+                row.extra = self.call_entry(message.from_me, *video, *status, *duration, *group, *participants);
+            }
+        }
+        if let Some(caption) = caption(&message.content) {
+            row.styled = styled(caption, &mentions, whole);
+        }
+        row.can = self.actions(chat, message);
+        row
+    }
+
+    fn card(&self, card: &InteractiveCard, message: &Message) -> Value {
+        let buttons: Vec<Value> = card
+            .buttons
+            .iter()
+            .map(|button| {
+                let (action, options) = match &button.action {
+                    InteractiveAction::Unavailable if button.url.is_some() => ("open", Vec::new()),
+                    InteractiveAction::Unavailable => ("", Vec::new()),
+                    InteractiveAction::Reply => ("reply", Vec::new()),
+                    InteractiveAction::Copy(_) => ("copy", Vec::new()),
+                    InteractiveAction::Select(options) => (
+                        "select",
+                        options
+                            .iter()
+                            .map(|option| json!({ "section": option.section, "title": option.title, "text": option.description }))
+                            .collect(),
+                    ),
+                };
+                let copy = match &button.action {
+                    InteractiveAction::Copy(text) => text.as_str(),
+                    _ => "",
+                };
+                json!({ "label": button.label, "url": button.url, "action": action, "options": options, "copy": copy })
+            })
+            .collect();
+        json!({
+            "text": card.body,
+            "buttons": buttons,
+            "image": card.image.as_ref().map(|media| file(media, None)),
+            "phone": card.needs_phone,
+            "sending": self.interactive_sending.contains(&message.id),
+            "cards": card.carousel.iter().map(|card| self.card(card, message)).collect::<Vec<_>>(),
+        })
+    }
+
+    pub(crate) fn call_entry(
+        &self,
+        outgoing: bool,
+        video: bool,
+        status: CallStatus,
+        duration: u64,
+        group: bool,
+        people: Option<u32>,
+    ) -> Value {
+        let missed = !outgoing && matches!(status, CallStatus::Missed | CallStatus::NoAnswer | CallStatus::ConnectionLost);
+        let what = if video { "video" } else { "voice" };
+        let title = match (missed, group) {
+            (true, false) => format!("Missed {what} call"),
+            (true, true) => format!("Missed group {what} call"),
+            (false, true) => format!("Group {what} call"),
+            (false, false) => format!("{}{} call", what[..1].to_uppercase(), &what[1..]),
+        };
+        let text = match status {
+            CallStatus::Answered if duration > 0 => util::call_length(LOCALE, duration),
+            CallStatus::Answered => "Answered".into(),
+            CallStatus::AnsweredElsewhere => "Answered on another device".into(),
+            CallStatus::DeclinedElsewhere => "Declined on another device".into(),
+            CallStatus::Declined => "Declined".into(),
+            CallStatus::Busy => "Line busy".into(),
+            CallStatus::Failed => "Could not connect".into(),
+            CallStatus::ConnectionLost => "Connection lost".into(),
+            CallStatus::Missed | CallStatus::NoAnswer if outgoing => "No answer".into(),
+            CallStatus::Missed | CallStatus::NoAnswer => "Click to call back".into(),
+        };
+        json!({ "title": title, "text": text, "video": video, "missed": missed, "group": group, "people": people })
+    }
+
+    fn count_reactions(&self, message: &Message, row: &mut Row) {
+        let mut counts: Vec<(&str, usize)> = Vec::new();
+        for reaction in &message.reactions {
+            match counts.iter_mut().find(|(emoji, _)| *emoji == reaction.emoji) {
+                Some((_, count)) => *count += 1,
+                None => counts.push((&reaction.emoji, 1)),
+            }
+            if reaction.from_me {
+                row.my_reaction.clone_from(&reaction.emoji);
+            }
+        }
+        counts.sort_by_key(|(_, count)| std::cmp::Reverse(*count));
+        row.reaction_count = message.reactions.len();
+        row.reactions = counts.iter().take(3).map(|(emoji, _)| *emoji).collect();
+    }
+
+    fn actions(&self, chat: &engine::model::Chat, message: &Message) -> Vec<&'static str> {
+        let mut can = Vec::new();
+        let known = message.known_to_phone();
+        let age = util::now() - message.timestamp;
+        let real = !matches!(
+            message.content,
+            Content::Revoked | Content::Call { .. } | Content::DisappearingTimer { .. } | Content::Unsupported { .. }
+        );
+        if real && known {
+            if chat.can_send() {
+                can.push("reply");
+                can.push("react");
+            }
+            if message.private_reply_recipient().is_some_and(|sender| phone_of(sender).is_some()) {
+                can.push("private");
+            }
+            if !matches!(
+                message.content,
+                Content::PhoneOnly { .. } | Content::Poll { .. } | Content::Interactive { .. }
+            ) {
+                can.push("forward");
+            }
+            can.push("star");
+            if chat.can_send() && (!chat.is_group() || chat.admin || chat.info_locked == Some(false)) {
+                can.push("pin");
+            }
+            if message.from_me {
+                can.push("info");
+                if age < 15 * 60 && matches!(message.content, Content::Text { .. }) && chat.can_send() {
+                    can.push("edit");
+                }
+                if age < 48 * 3600 + 720 && !chat.is_channel() {
+                    can.push("revoke");
+                }
+            }
+        }
+        if real && !caption(&message.content).unwrap_or_default().is_empty()
+            || matches!(message.content, Content::Text { .. } | Content::Interactive { .. })
+        {
+            can.push("copy");
+        }
+        if message.content.media().is_some() {
+            can.push("save");
+        }
+        can.push("delete");
+        can
+    }
+
+    /// Asks for the newest messages of a chat, once.
+    pub(crate) fn ensure_loaded(&mut self, chat: &str) {
+        let conversation = self.conversations.entry(chat.to_owned()).or_default();
+        if !std::mem::replace(&mut conversation.requested, true) {
+            self.send(Command::LoadChat { chat: chat.to_owned(), before: None });
+            self.send(Command::LoadPins(chat.to_owned()));
+        }
+    }
+
+    /// The window shows the beginning of what is loaded.
+    pub(crate) fn load_older(&mut self) {
+        let Some(chat) = self.open_chat.clone() else { return };
+        let Some(conversation) = self.conversations.get_mut(&chat) else { return };
+        let Some(oldest) = conversation.messages.first() else { return };
+        if conversation.loading_older {
+            return;
+        }
+        if conversation.complete {
+            self.ask_phone(&chat, true);
+            return;
+        }
+        conversation.loading_older = true;
+        let before = (oldest.timestamp, oldest.id.clone());
+        self.send(Command::LoadChat { chat, before: Some(before) });
+    }
+
+    /// Older messages than the archive has can only come from the phone. It answers slowly or not at all, so every
+    /// answer without messages makes the pause before the next question longer.
+    pub(crate) fn ask_phone(&mut self, chat: &str, explicit: bool) {
+        let connected = matches!(self.link, LinkStatus::Connected);
+        let Some(conversation) = self.conversations.get_mut(chat) else { return };
+        let pause = Duration::from_secs(5 * 2_u64.pow(conversation.phone_misses)).min(Duration::from_secs(600));
+        if !connected
+            || conversation.phone_exhausted
+            || conversation.fetching_phone
+            || conversation.phone_answered.is_some_and(|answered| answered.elapsed() < pause)
+        {
+            return;
+        }
+        conversation.fetching_phone = true;
+        self.send(Command::FetchOlder { chat: chat.to_owned(), explicit });
+    }
+
+    pub(crate) fn messages_arrived(&mut self, chat: &str, messages: Vec<Message>, older: bool, complete: bool) {
+        let conversation = self.conversations.entry(chat.to_owned()).or_default();
+        let was_empty = conversation.messages.is_empty();
+        if older && !messages.is_empty() {
+            conversation.phone_delivered = true;
+        }
+        conversation.merge(messages);
+        if older {
+            conversation.loading_older = false;
+            conversation.complete = complete;
+        } else if was_empty {
+            conversation.complete = complete;
+        }
+        // The first sync may leave a chat without any message
+        let bare = !older && complete && conversation.messages.is_empty();
+        if self.open_chat.as_deref() == Some(chat) {
+            self.place_divider(chat);
+            if bare {
+                self.ask_phone(chat, false);
+            }
+            self.go_to_wanted();
+        }
+        self.timeline_changed = true;
+    }
+
+    /// Finds the first unread message once enough messages are loaded.
+    pub(crate) fn place_divider(&mut self, chat: &str) {
+        let Some(divider) = self.divider.as_mut().filter(|divider| divider.at.is_none()) else { return };
+        let Some(conversation) = self.conversations.get(chat) else { return };
+        let incoming = conversation.messages.iter().rev().filter(|message| !message.from_me && !is_notice(&message.content));
+        let mut unread = incoming.take(divider.count as usize);
+        let found = unread.by_ref().last();
+        if let Some(found) = found.filter(|_| divider.count as usize <= PAGE) {
+            divider.at = Some(found.id.clone());
+        }
+    }
+
+    pub(crate) fn older_answered(&mut self, chat: &str, more: bool, silent: bool) {
+        let conversation = self.conversations.entry(chat.to_owned()).or_default();
+        // The archive has more now, whoever asked for it
+        conversation.complete = false;
+        if silent {
+            return;
+        }
+        conversation.fetching_phone = false;
+        conversation.phone_exhausted = !more;
+        conversation.phone_answered = Some(Instant::now());
+        conversation.phone_misses =
+            if conversation.phone_delivered { 0 } else { (conversation.phone_misses + 1).min(7) };
+        conversation.phone_delivered = false;
+        self.timeline_changed = true;
+    }
+
+    /// Shows a message, after loading everything between it and what is loaded already.
+    pub(crate) fn go_to(&mut self, message: String) {
+        self.wanted = Some((message, false));
+        self.go_to_wanted();
+    }
+
+    fn go_to_wanted(&mut self) {
+        let Some((message, asked)) = self.wanted.clone() else { return };
+        let Some(chat) = self.open_chat.clone() else { return };
+        let Some(conversation) = self.conversations.get_mut(&chat) else { return };
+        if conversation.get(&message).is_some() {
+            self.wanted = None;
+            self.show_message = Some(message);
+            return;
+        }
+        let Some(oldest) = conversation.messages.first().filter(|_| !asked) else {
+            // Asked already and still not here: it was deleted or never reached this computer
+            if asked && !conversation.loading_older {
+                self.wanted = None;
+                self.toast("This message is not on this computer");
+            }
+            return;
+        };
+        let before = (oldest.timestamp, oldest.id.clone());
+        conversation.loading_older = true;
+        self.wanted = Some((message.clone(), true));
+        self.send(Command::LoadUntil { chat, id: message, before });
+    }
+}
+
+pub(crate) fn caption(content: &Content) -> Option<&str> {
+    match content {
+        Content::Image { caption, .. }
+        | Content::Video { caption, .. }
+        | Content::Document { caption, .. }
+        | Content::StickerPack { caption, .. } => caption.as_deref().filter(|caption| !caption.trim().is_empty()),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn picture(id: &str, at: i64, album: Option<&str>) -> Message {
+        let mut message = crate::demo::text(id, "a@s.whatsapp.net", "b@s.whatsapp.net", at, "");
+        message.content = Content::Image {
+            caption: None,
+            media: Media {
+                mime: "image/jpeg".into(),
+                size: 1,
+                width: None,
+                height: None,
+                album: album.map(str::to_owned),
+                path: None,
+                state: MediaState::Idle,
+            },
+            motion: None,
+        };
+        message
+    }
+
+    #[test]
+    fn albums_follow_their_mark_or_the_pace_of_sending() {
+        let marked: Vec<_> = (0..3).map(|n| picture(&n.to_string(), 1000 + n, Some(if n < 2 { "x" } else { "y" }))).collect();
+        assert_eq!(album_length(&marked), 2);
+        let loose: Vec<_> = (0..4).map(|n| picture(&n.to_string(), 1000 + n * 60, None)).collect();
+        assert_eq!(album_length(&loose), 4);
+        assert_eq!(album_length(&loose[1..]), 1);
+        let slow: Vec<_> = (0..4).map(|n| picture(&n.to_string(), 1000 + n * 600, None)).collect();
+        assert_eq!(album_length(&slow), 1);
+    }
+
+    #[test]
+    fn an_update_keeps_the_downloaded_file() {
+        let mut conversation = Conversation::default();
+        let mut known = picture("1", 5, None);
+        known.content.media_mut().unwrap().path = Some("/tmp/a.jpg".into());
+        conversation.merge(vec![known]);
+        conversation.merge(vec![picture("1", 5, None), picture("0", 1, None)]);
+        assert_eq!(conversation.messages.len(), 2);
+        assert_eq!(conversation.messages[0].id, "0");
+        assert!(conversation.get("1").unwrap().content.media().unwrap().path.is_some());
+    }
+
+    #[test]
+    fn every_card_of_a_shared_contact_is_read() {
+        let vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Anna\\, B\r\nitem1.TEL;waid=4915112345678:+49 151 12345\r\n 678\r\nEND:VCARD\nBEGIN:VCARD\nTEL:112\nEND:VCARD";
+        let people = shared_contacts(vcard, "Two contacts");
+        assert_eq!(people[0], json!({ "name": "Anna, B", "phone": "+49 151 12345678", "id": "4915112345678@s.whatsapp.net" }));
+        assert_eq!(people[1], json!({ "name": "Two contacts", "phone": "112", "id": "" }));
+    }
+}

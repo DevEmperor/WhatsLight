@@ -1,0 +1,258 @@
+//! The current call. Tones are played by the window, which gets told which one belongs to the moment.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use engine::backend::Command;
+use engine::calls::{CallPhase, CallUpdate, DeviceKind, GroupCall, PeerAudio, next_generation};
+use engine::model::{CallDirection, CallStatus, ChatKind};
+use engine::util;
+use serde_json::{Value, json};
+
+use crate::app::App;
+use crate::names::LOCALE;
+
+/// How a call ended stays readable for this long.
+const FAREWELL: Duration = Duration::from_millis(2500);
+
+impl App {
+    pub(crate) fn call_changed(&mut self, update: CallUpdate) {
+        if self.call_dismissed == Some(update.generation) {
+            return;
+        }
+        if let Some(current) = &self.call {
+            let older = current.generation > update.generation && current.phase != CallPhase::Placing;
+            let other_ended =
+                !update.phase.is_live() && current.generation != update.generation && current.phase.is_live();
+            if older || other_ended {
+                return;
+            }
+        }
+        let known = self.call.as_ref().is_some_and(|current| current.generation == update.generation);
+        if update.phase != CallPhase::Incoming && self.call.as_ref().is_some_and(|call| call.phase == CallPhase::Incoming)
+        {
+            self.out.event("call_answered", json!({ "chat": update.chat }));
+        }
+        if update.phase == CallPhase::Incoming && !known {
+            self.announce_call(&update);
+        }
+        if update.phase.is_live() {
+            self.call_farewell = None;
+        } else {
+            self.call_cancel = None;
+            if self.call.is_none() {
+                return;
+            }
+            self.call_farewell = Some(Instant::now() + FAREWELL);
+            self.clear_call_pictures(|_| false);
+        }
+        if !update.camera_on {
+            self.clear_call_pictures(|slot| slot != "local");
+        }
+        if !update.remote_video {
+            self.clear_call_pictures(|slot| slot != "remote");
+        }
+        if let Some(group) = &update.group {
+            let sending: Vec<&str> =
+                group.participants.iter().filter(|person| person.video).map(|person| person.id.as_str()).collect();
+            self.clear_call_pictures(|slot| slot == "local" || slot == "remote" || sending.contains(&slot));
+        }
+        self.call = Some(update);
+        self.changes.side = true;
+    }
+
+    fn clear_call_pictures(&mut self, keep: impl Fn(&str) -> bool) {
+        let gone: Vec<String> = self.call_slots.iter().filter(|slot| !keep(slot)).cloned().collect();
+        for slot in gone {
+            self.out.frame(&slot, None);
+            self.call_slots.remove(&slot);
+        }
+    }
+
+    pub(crate) fn call_picture(
+        &mut self,
+        local: Option<Arc<egui::ColorImage>>,
+        remote: Option<Arc<egui::ColorImage>>,
+        from: Option<String>,
+    ) {
+        if !self.call.as_ref().is_some_and(|call| call.phase.is_live()) {
+            return;
+        }
+        let remote_slot = from.unwrap_or_else(|| "remote".into());
+        for (slot, image) in [("local", local), (remote_slot.as_str(), remote)] {
+            if let Some(image) = image {
+                self.out.frame(slot, Some(&image));
+                self.call_slots.insert(slot.to_owned());
+            }
+        }
+    }
+
+    fn announce_call(&mut self, call: &CallUpdate) {
+        let quiet = self.chat(&call.chat).is_some_and(|chat| {
+            chat.muted(util::now()) || chat.archived || chat.locked
+        });
+        if quiet {
+            return;
+        }
+        let picture = self.dirs.avatar_file(&call.chat, false);
+        let picture = picture.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(picture);
+        let view = json!({
+            "chat": call.chat,
+            "title": if self.settings.previews { self.title_of(&call.chat) } else { "Homilia".into() },
+            "body": self.incoming_text(call),
+            "picture": picture.filter(|_| self.settings.previews),
+            "notify": self.settings.notifications,
+        });
+        self.out.event("call", view);
+    }
+
+    fn incoming_text(&self, call: &CallUpdate) -> String {
+        let what = if call.video { "video" } else { "voice" };
+        match &call.group {
+            Some(GroupCall { caller: Some(caller), .. }) => {
+                format!("Group {what} call from {}", self.person(caller, None).trim_start_matches('~'))
+            }
+            Some(_) => format!("Incoming group {what} call"),
+            None => format!("Incoming {what} call"),
+        }
+    }
+
+    pub(crate) fn phone_only_call(&mut self, call: &CallUpdate) {
+        if call.phase == CallPhase::Incoming {
+            let title = self.title_of(&call.chat);
+            let text = self.incoming_text(call);
+            self.toast(format!("{title}: {text}. Answer it on your phone"));
+        }
+    }
+
+    pub(crate) fn place_call(&mut self, chat: String, video: bool) {
+        if self.call.as_ref().is_some_and(|call| call.phase.is_live()) {
+            return self.fail("You are already in a call");
+        }
+        if self.blocklist.contains(&chat) {
+            return self.fail("Unblock this contact to call them");
+        }
+        let generation = next_generation();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let mut call = CallUpdate::placing(generation, chat.clone(), video);
+        if ChatKind::from_id(&chat) == ChatKind::Group {
+            call.group = Some(GroupCall::default());
+        }
+        self.want_picture(&chat);
+        self.send(Command::StartCall { chat, video, generation, cancel: cancel.clone() });
+        self.call_changed(call);
+        self.call_cancel = Some(cancel);
+    }
+
+    pub(crate) fn join_call(&mut self, token: String, video: bool) {
+        if self.call.as_ref().is_some_and(|call| call.phase.is_live()) {
+            return self.fail("You are already in a call");
+        }
+        let generation = next_generation();
+        let cancel = Arc::new(AtomicBool::new(false));
+        self.send(Command::JoinCallLink { token, video, generation, cancel: cancel.clone() });
+        let mut call = CallUpdate::placing(generation, String::new(), video);
+        call.group = Some(GroupCall { link: true, ..GroupCall::default() });
+        self.call_changed(call);
+        self.call_cancel = Some(cancel);
+    }
+
+    /// Whoever hangs up knows how the call ended, so the window closes at once.
+    pub(crate) fn dismiss_call(&mut self) {
+        if let Some(cancel) = self.call_cancel.take() {
+            cancel.store(true, Ordering::Relaxed);
+        }
+        if let Some(call) = self.call.take() {
+            self.call_dismissed = Some(call.generation);
+            self.out.event("call_answered", json!({ "chat": call.chat }));
+        }
+        self.call_farewell = None;
+        self.clear_call_pictures(|_| false);
+        self.changes.side = true;
+    }
+
+    pub(crate) fn tick_call(&mut self) {
+        if self.call_farewell.is_some_and(|until| Instant::now() >= until) {
+            self.call_farewell = None;
+            self.call = None;
+            self.changes.side = true;
+        }
+        self.changes.side |= self.call.as_ref().is_some_and(|call| call.started.is_some());
+    }
+
+    pub(crate) fn choose_device(&mut self, kind: &str, id: Option<String>, name: Option<String>) {
+        let id = id.filter(|id| !id.is_empty());
+        let (kind, command) = match kind {
+            "microphone" => (DeviceKind::Microphone, Command::SetCallMicrophone(id.clone())),
+            "speaker" => (DeviceKind::Speaker, Command::SetCallSpeaker(id.clone())),
+            _ => (DeviceKind::Camera, Command::SetCallCameraDevice(id.clone())),
+        };
+        let mut devices = self.settings.devices.clone();
+        devices.set(kind, id, name);
+        self.change_setting("devices", serde_json::to_value(devices).unwrap_or_default());
+        if self.call.is_some() {
+            self.send(command);
+        }
+    }
+
+    pub(crate) fn call_view(&self) -> Value {
+        let Some(call) = &self.call else { return Value::Null };
+        let outgoing = call.direction == CallDirection::Outgoing;
+        let seconds = call.started.map(|started| started.elapsed().as_secs());
+        let text = match call.phase {
+            CallPhase::Placing | CallPhase::Dialing => "Calling…".into(),
+            CallPhase::Ringing => "Ringing…".into(),
+            CallPhase::Incoming => self.incoming_text(call),
+            CallPhase::Connecting | CallPhase::Accepted => "Connecting…".into(),
+            CallPhase::Active => match call.peer_audio {
+                Some(PeerAudio::Stalled) => "Reconnecting…".into(),
+                _ => seconds.map(util::call_duration).unwrap_or_default(),
+            },
+            CallPhase::Ended | CallPhase::Failed => match call.outcome {
+                Some(CallStatus::Busy) => "Line busy".into(),
+                Some(CallStatus::Declined) if outgoing => "Call declined".into(),
+                Some(CallStatus::NoAnswer | CallStatus::Missed) if outgoing => "No answer".into(),
+                Some(CallStatus::AnsweredElsewhere) => "Answered on another device".into(),
+                Some(CallStatus::DeclinedElsewhere) => "Declined on another device".into(),
+                Some(CallStatus::ConnectionLost) => "Connection lost".into(),
+                Some(CallStatus::Failed) => "Could not connect".into(),
+                _ => "Call ended".into(),
+            },
+        };
+        let quiet = self.chat(&call.chat).is_some_and(|chat| chat.muted(util::now()) || chat.archived);
+        let tone = match call.phase {
+            CallPhase::Ringing if outgoing => "ringback",
+            CallPhase::Incoming if self.settings.ringtone && !quiet => "ringtone",
+            _ => "",
+        };
+        let people: Vec<Value> = call
+            .group
+            .iter()
+            .flat_map(|group| &group.participants)
+            .map(|person| {
+                json!({
+                    "id": person.id, "name": self.person(&person.id, None).trim_start_matches('~'),
+                    "joined": person.joined, "video": person.video,
+                })
+            })
+            .collect();
+        let title = if call.group.as_ref().is_some_and(|group| group.link) {
+            "Call link".into()
+        } else {
+            self.title_of(&call.chat)
+        };
+        json!({
+            "chat": call.chat, "title": title, "text": text, "tone": tone,
+            "phase": format!("{:?}", call.phase).to_lowercase(),
+            "live": call.phase.is_live(), "active": call.phase == CallPhase::Active,
+            "incoming": call.phase == CallPhase::Incoming, "video": call.video,
+            "muted": call.muted, "camera": call.camera_on, "speakerMuted": call.speaker_muted,
+            "remoteVideo": call.remote_video, "videoRequested": call.video_requested,
+            "group": call.group.is_some(), "people": people,
+            "lost": call.lost_devices.iter().map(|device| device.name.as_str()).collect::<Vec<_>>(),
+            "microphone": call.microphone, "speaker": call.speaker, "cameraDevice": call.camera,
+            "disappearing": util::disappearing_value(LOCALE, 0),
+        })
+    }
+}

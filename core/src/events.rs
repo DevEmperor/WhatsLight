@@ -1,0 +1,758 @@
+//! What the engine reports.
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use engine::backend::{Event, LinkStatus, Refusal, Unsent};
+use engine::model::{Chat, Content, Media, MediaState, Message};
+use engine::privacy::PrivacyKind;
+use engine::{group_admin, new_group, util};
+use serde_json::json;
+
+use crate::app::{App, Presence, Typing};
+use crate::names::LOCALE;
+
+/// Older messages than this arrive after a time offline and notify nobody.
+const FRESH: i64 = 60;
+
+impl App {
+    pub(crate) fn event(&mut self, event: Event) {
+        match event {
+            Event::Link(status) => self.link_changed(status),
+            Event::Me { id, lid, name, about } => {
+                (self.me, self.me_lid, self.me_name, self.me_about) = (Some(id), lid, name, about);
+                self.linked = true;
+                self.changes.contacts = true;
+                self.changed_everywhere();
+            }
+            Event::Syncing(on) => {
+                self.syncing = on;
+                if !on {
+                    self.sync_percent = None;
+                }
+                self.changes.side = true;
+            }
+            Event::SyncProgress(percent) => {
+                self.sync_percent = Some(percent);
+                self.changes.side = true;
+            }
+            Event::ConnectionError(text) => self.fail(text),
+
+            // Chats and people
+            Event::Chats(chats) => self.chats_loaded(chats),
+            Event::ChatUpdated(chat) => self.chat_updated(*chat),
+            Event::ChatRemoved { chat } => {
+                self.chats.retain(|known| known.id != chat);
+                self.index_chats();
+                self.conversations.remove(&chat);
+                self.drafts.remove(&chat);
+                if self.open_chat.as_deref() == Some(chat.as_str()) {
+                    self.open_chat = None;
+                    self.info = None;
+                    self.divider = None;
+                }
+                self.changed_everywhere();
+            }
+            Event::ChatCleared { chat, through } => {
+                if let Some(conversation) = self.conversations.get_mut(&chat) {
+                    conversation.messages.retain(|message| message.timestamp > through);
+                    conversation.complete = true;
+                }
+                self.pins.remove(&chat);
+                self.stars.remove(&chat);
+                self.starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                self.divider = None;
+                self.changed_everywhere();
+            }
+            Event::Contacts(contacts) => {
+                for contact in contacts {
+                    self.contacts.insert(contact.id.clone(), contact);
+                }
+                self.changes.contacts = true;
+                self.changed_everywhere();
+            }
+            Event::Avatar { id, full, path, changed } => {
+                if full {
+                    if path.is_some() {
+                        self.out.event("picture_full", json!({ "id": id, "path": path }));
+                    }
+                    return;
+                }
+                let known = self.avatars.insert(id.clone(), path.clone()).flatten();
+                if changed || known != path {
+                    *self.avatar_versions.entry(id.clone()).or_default() += 1;
+                    let version = self.avatar_versions[&id];
+                    self.out.event("picture", json!({ "id": id, "path": path, "version": version }));
+                }
+            }
+            Event::Blocklist { state, error } => {
+                self.blocklist = state;
+                if let Some(error) = error {
+                    self.fail(error.message(LOCALE));
+                }
+                self.changes.chats = true;
+                self.changes.side = true;
+            }
+            Event::BlocklistMapped { chats, state, .. } => {
+                self.blocklist = state;
+                self.chats_loaded(chats);
+            }
+            Event::Communities(communities) => {
+                self.communities = communities;
+                self.changes.chats = true;
+                self.changes.side = true;
+            }
+            Event::CommunitiesRefreshFailed(error) => log::warn!("the communities could not be read: {error}"),
+            Event::SubgroupJoined { subgroup, error, .. } => match error {
+                Some(error) => self.fail(error),
+                None => self.open_chat(subgroup, None),
+            },
+            Event::Presence { id, online, last_seen } => {
+                self.presence.insert(id, Presence { online, last_seen });
+                self.changes.side = true;
+            }
+            Event::Typing { chat, sender, activity } => {
+                let typing = self.typing.entry(chat.clone()).or_default();
+                typing.retain(|one| one.sender != sender);
+                if let Some(activity) = activity {
+                    typing.push(Typing { sender, activity, since: Instant::now() });
+                }
+                if typing.is_empty() {
+                    self.typing.remove(&chat);
+                }
+                self.changes.chats = true;
+                self.timeline_changed |= self.open_chat.as_deref() == Some(chat.as_str());
+            }
+            Event::Drafts(drafts) => {
+                for (chat, text) in drafts {
+                    self.drafts.entry(chat).or_insert(text);
+                }
+                self.changes.chats = true;
+            }
+
+            // Messages
+            Event::Messages { chat, messages, older, complete } => {
+                if messages.iter().any(|message| matches!(message.content, Content::Call { .. })) {
+                    self.send(engine::backend::Command::LoadCallLog);
+                }
+                self.messages_arrived(&chat, messages, older, complete);
+            }
+            Event::MessageUpdated(message) => self.message_updated(*message),
+            Event::MessageDeleted { chat, id } => self.message_deleted(&chat, &id),
+            Event::Incoming { chat, message, notify } => {
+                if let Some(typing) = self.typing.get_mut(&chat) {
+                    typing.retain(|one| one.sender != message.sender);
+                    if typing.is_empty() {
+                        self.typing.remove(&chat);
+                    }
+                    self.changes.chats = true;
+                    self.timeline_changed = true;
+                }
+                if notify {
+                    self.notify(&chat, &message);
+                }
+            }
+            Event::OlderFetched { chat, more, silent } => {
+                self.older_answered(&chat, more, silent);
+                if !silent && more && self.open_chat.as_deref() == Some(chat.as_str()) {
+                    // What the phone sent is in the archive now
+                    self.load_older();
+                }
+            }
+            Event::HistoryUnavailable { chat, error } => {
+                if let Some(conversation) = self.conversations.get_mut(&chat) {
+                    conversation.loading_older = false;
+                }
+                self.wanted = None;
+                self.fail(error);
+            }
+            Event::PhoneSilent(text) => self.toast(text),
+            Event::PhoneAnswered => {}
+            Event::Stars { chat, ids } => {
+                self.stars.insert(chat, ids.into_iter().collect());
+                self.timeline_changed = true;
+            }
+            Event::StarChanged { chat, message, starred, local } => {
+                let stars = self.stars.entry(chat).or_default();
+                if starred {
+                    stars.insert(message);
+                } else {
+                    stars.remove(&message);
+                }
+                if local {
+                    self.toast(if starred { "Message starred" } else { "Message unstarred" });
+                }
+                if self.page == "starred" {
+                    self.send(engine::backend::Command::LoadStarred);
+                }
+                self.timeline_changed = true;
+            }
+            Event::StarredList(list) => {
+                self.starred = list;
+                self.changes.side = true;
+            }
+            Event::Pins { chat, items } => {
+                self.pins.insert(chat, items);
+                self.timeline_changed = true;
+            }
+            Event::PinChanged { chat, pinned, .. } => {
+                self.toast(if pinned { "Message pinned for 7 days" } else { "Message unpinned" });
+                self.send(engine::backend::Command::LoadPins(chat));
+            }
+            Event::SearchHits { query, messages } => {
+                if query == self.search.trim() {
+                    self.search_hits = messages;
+                    self.search_hits_for = query;
+                    self.changes.chats = true;
+                }
+            }
+            Event::ChatHits { chat, query, messages, .. } => {
+                if self.open_chat.as_deref() == Some(chat.as_str()) && query == self.chat_search.trim() {
+                    self.chat_search_hits = messages;
+                    self.changes.side = true;
+                }
+            }
+            Event::Receipts(receipts) => {
+                let message = self.find(&receipts.message).cloned();
+                self.receipts = Some(receipts);
+                if let Some(message) = message {
+                    self.tell_receipts(&message);
+                }
+            }
+            Event::ForwardLimit { limit, .. } => self.out.event("forward_limit", json!({ "limit": limit })),
+            Event::SendRefused { chat, quoting, unsent, reason } => self.refused(&chat, quoting, unsent, reason),
+            Event::PollCreated { error, .. } => {
+                if let Some(error) = error {
+                    let said = engine::model::PollRefusal::of_text(LOCALE, &error).map(|said| said.into_owned());
+                    self.fail(said.unwrap_or(error));
+                }
+            }
+            Event::PollVoted { message, error, .. } => {
+                self.poll_voting.remove(&message);
+                self.timeline_changed = true;
+                if let Some(error) = error {
+                    self.fail(error);
+                }
+            }
+            Event::InteractiveReplyState { message, pending, .. } => {
+                if pending {
+                    self.interactive_sending.insert(message);
+                } else {
+                    self.interactive_sending.remove(&message);
+                }
+                self.timeline_changed = true;
+            }
+            Event::LinkPreview { url, preview } => {
+                if let Some((known, page)) = &mut self.preview
+                    && *known == url
+                {
+                    *page = preview;
+                    self.changes.side = true;
+                }
+            }
+
+            // Files
+            Event::Media { card, chat, message, result } => self.file_arrived(&chat, &message, card, result),
+            Event::DownloadProgress { message, percent, .. } => {
+                self.downloads.insert(message, percent);
+                self.timeline_changed = true;
+            }
+            Event::UploadProgress { id, gate, chat, name, percent, seconds_left } => {
+                match self.uploads.iter_mut().find(|upload| upload.id == id) {
+                    Some(upload) => (upload.percent, upload.seconds_left) = (percent, seconds_left),
+                    // A later report belongs to an upload that was cancelled
+                    None if percent == 0 => {
+                        self.uploads.push(engine::model::Upload { id, gate, chat, name, percent, seconds_left });
+                    }
+                    None => {}
+                }
+                self.changes.side = true;
+            }
+            Event::UploadEnded { id } => {
+                self.uploads.retain(|upload| upload.id != id);
+                self.changes.side = true;
+            }
+            Event::ChatMedia { chat, around, items } => {
+                let title = self.title_of(&chat);
+                let items: Vec<_> = items
+                    .iter()
+                    .map(|item| {
+                        let me = self.is_me(&item.sender);
+                        json!({
+                            "message": item.id, "video": item.video, "path": item.path, "sender": item.sender,
+                            "name": if me { "You".into() } else { self.person(&item.sender, item.sender_name.as_deref()) },
+                            "time": util::moment_stamp(LOCALE, item.timestamp),
+                            "thumbnail": item.thumbnail.as_ref().map(|bytes| crate::pictures::keep(&item.id, bytes)),
+                        })
+                    })
+                    .collect();
+                self.out.event("gallery", json!({ "chat": chat, "title": title, "around": around, "items": items }));
+            }
+            Event::ChatShared { request, result } => {
+                if let Some(info) = self.info.as_mut().filter(|info| info.request == request)
+                    && let Ok(shared) = result
+                {
+                    info.shared = Some(shared);
+                    self.changes.side = true;
+                }
+            }
+            Event::ChatSharedChanged(chat) => {
+                let request = self.next_request();
+                if let Some(info) = self.info.as_mut().filter(|info| info.chat == chat) {
+                    info.request = request;
+                    self.send(engine::backend::Command::ListChatShared { chat, request });
+                }
+            }
+            Event::StorageStats { stats, cleared, .. } => {
+                if cleared {
+                    let folder = self.dirs.media_cache_dir();
+                    for message in self.conversations.values_mut().flat_map(|known| &mut known.messages) {
+                        message.content.forget_files_in(&folder);
+                    }
+                    self.timeline_changed = true;
+                    self.toast("Downloaded files deleted");
+                }
+                self.storage = stats.or(self.storage.take());
+                self.changes.side = true;
+            }
+            Event::DownloadFolderPicked(path) => {
+                self.change_setting("download_folder", json!(path));
+            }
+
+            // Stickers and GIFs
+            Event::Stickers { favorites, packs, recent, received, .. } => {
+                self.stickers = crate::app::Stickers { favorites, packs, recent, received };
+                self.changes.side = true;
+            }
+            Event::Gifs { request, results, offset, .. } => {
+                if request != self.gifs.request {
+                    return;
+                }
+                self.gifs.waiting = false;
+                match results {
+                    Ok(page) => {
+                        self.gifs.next = page.next_offset;
+                        if offset == 0 {
+                            self.gifs.found.clear();
+                        }
+                        for gif in page.gifs {
+                            if !self.gifs.found.iter().any(|known| known.id == gif.id) {
+                                self.gifs.found.push(gif);
+                            }
+                        }
+                    }
+                    Err(error) => {
+                        self.gifs.error = if error.bad_key { "key".into() } else { error.message };
+                    }
+                }
+                self.changes.side = true;
+            }
+            Event::GifAnimated { id, path } => {
+                if let Some(gif) = self.gifs.found.iter_mut().find(|gif| gif.id == id) {
+                    gif.animated = path;
+                    self.changes.side = true;
+                }
+            }
+
+            // Status
+            Event::Statuses(statuses) => {
+                self.statuses = statuses;
+                self.changes.chats = true;
+                self.changes.side = true;
+            }
+            Event::StatusPosted { .. } => {
+                self.toast("Status update sent");
+                self.send(engine::backend::Command::LoadStatuses);
+            }
+            Event::StatusFailed { error, .. } => self.fail(error),
+
+            // Calls
+            Event::Call(update) => self.call_changed(*update),
+            Event::PhoneOnlyCall(update) => self.phone_only_call(&update),
+            Event::CallDevices(devices) => {
+                self.devices = *devices;
+                self.changes.side = true;
+            }
+            Event::CallLog(calls) => {
+                self.call_log = calls;
+                self.changes.chats = true;
+                self.changes.side = true;
+            }
+            Event::CallVideo { local, remote, from } => self.call_picture(local, remote, from),
+
+            // Groups and new contacts
+            Event::InvitePreview { code, result } => {
+                if let Some(invite) = self.invite.as_mut().filter(|invite| invite.code == code) {
+                    match result {
+                        Ok(found) => invite.found = Some(found),
+                        Err(error) => invite.error = error,
+                    }
+                    self.changes.side = true;
+                }
+            }
+            Event::InviteJoined { code, result } => {
+                if self.invite.as_ref().is_none_or(|invite| invite.code != code) {
+                    return;
+                }
+                self.changes.side = true;
+                match result {
+                    Ok((chat, waiting)) => {
+                        self.invite = None;
+                        if waiting {
+                            self.toast("Request sent. An admin has to approve it before you can join");
+                        } else {
+                            self.open_chat(chat, None);
+                        }
+                    }
+                    Err(error) => {
+                        if let Some(invite) = &mut self.invite {
+                            invite.joining = false;
+                            invite.error = error;
+                        }
+                    }
+                }
+            }
+            Event::GroupInviteLink { chat, reset, result } => match result {
+                Ok(link) => {
+                    if let Some(info) = self.info.as_mut().filter(|info| info.chat == chat) {
+                        info.invite_link = link.as_str().to_owned();
+                        self.changes.side = true;
+                    }
+                    if reset {
+                        self.toast("Invite link reset");
+                    }
+                }
+                Err(error) => self.fail(error.link_message(LOCALE)),
+            },
+            Event::GroupMembersAdded { result, .. } => match result {
+                Ok(added) => {
+                    let refused: Vec<_> =
+                        added.refused.iter().map(|(id, why)| (self.person(id, None), *why)).collect();
+                    for text in group_admin::refused_messages(LOCALE, &refused) {
+                        self.fail(text);
+                    }
+                    if !added.added.is_empty() {
+                        self.toast("Members added");
+                    }
+                }
+                Err(error) => self.fail(error.message(LOCALE)),
+            },
+            Event::GroupPermissionSaved { result, .. } => {
+                if let Err(error) = result {
+                    self.fail(error.message(LOCALE));
+                }
+            }
+            Event::GroupMemberChanged { member, change, result, .. } => match result {
+                Ok(()) => {
+                    let name = self.person(&member, None);
+                    self.toast(group_admin::changed_message(LOCALE, change, &name));
+                }
+                Err(error) => self.fail(error.message(LOCALE)),
+            },
+            Event::GroupCreated { result, .. } => match result {
+                Ok(created) => {
+                    let unadded: Vec<_> = created.unadded.iter().map(|id| self.person(id, None)).collect();
+                    if !unadded.is_empty() {
+                        self.toast(new_group::unadded_message(LOCALE, &unadded));
+                    }
+                    self.out.event("group", json!({ "chat": created.chat }));
+                    self.open_chat(created.chat, None);
+                }
+                Err(error) => self.out.event("group", json!({ "error": error.message(LOCALE) })),
+            },
+            Event::NewGroupPicture(result) => match result {
+                Ok(path) => self.out.event("group_picture", json!({ "path": path })),
+                Err(error) => self.fail(error),
+            },
+            Event::ContactFailed { error, .. } => self.out.event("contact", json!({ "error": error })),
+            Event::ContactReady { id, name, .. } => {
+                if let Some(name) = name.filter(|_| self.chat(&id).is_none()) {
+                    self.chats.push(Chat::new(id.clone(), name));
+                    self.index_chats();
+                }
+                self.out.event("contact", json!({ "chat": id }));
+                self.open_chat(id, None);
+            }
+
+            // Privacy
+            Event::AccountPrivacy { values, failed } => {
+                self.privacy.apply_fetch(values, failed);
+                self.changes.side = true;
+            }
+            Event::AccountPrivacySaved { kind } => {
+                self.privacy.finish_set(kind);
+                self.changes.side = true;
+            }
+            Event::AccountPrivacyFailed { kind } => {
+                self.privacy.fail_set(kind);
+                self.changes.side = true;
+                self.fail("The setting could not be saved");
+            }
+
+            Event::ArchiveFailed { failure, .. } => log::warn!("archiving a chat failed: {failure:?}"),
+            Event::Info(text) => self.toast(text),
+            Event::Error(text) => self.fail(text),
+            _ => {}
+        }
+    }
+
+    fn changed_everywhere(&mut self) {
+        self.changes.chats = true;
+        self.changes.side = true;
+        self.timeline_changed = true;
+    }
+
+    fn link_changed(&mut self, status: LinkStatus) {
+        match &status {
+            LinkStatus::Connected => {
+                self.linked = true;
+                for message in self.conversations.values_mut().flat_map(|known| &mut known.messages) {
+                    if let Content::Poll { state, .. } = &mut message.content {
+                        state.refresh_needed = true;
+                        state.refreshing = false;
+                    }
+                }
+                if let Some(chat) = self.open_chat.clone() {
+                    self.ensure_loaded(&chat);
+                }
+            }
+            LinkStatus::Unlinked { .. } => self.linked = false,
+            LinkStatus::LoggedOut => {
+                self.linked = false;
+                self.forget_account();
+                self.fail("This device was unlinked from your phone");
+            }
+            LinkStatus::Failed(error) => self.fail(error.clone()),
+            _ => {}
+        }
+        self.link = status;
+        self.changes.side = true;
+    }
+
+    /// Nothing of an account stays after it was unlinked.
+    fn forget_account(&mut self) {
+        self.chats.clear();
+        self.chat_index.clear();
+        self.contacts.clear();
+        self.communities.clear();
+        self.conversations.clear();
+        self.avatars.clear();
+        self.presence.clear();
+        self.typing.clear();
+        self.blocklist = Default::default();
+        self.drafts.clear();
+        self.stars.clear();
+        self.pins.clear();
+        self.starred.clear();
+        self.transcripts.clear();
+        self.statuses.clear();
+        self.call_log.clear();
+        self.search_hits.clear();
+        self.chat_search_hits.clear();
+        self.privacy = Default::default();
+        self.poll_voting.clear();
+        self.interactive_sending.clear();
+        self.open_chat = None;
+        self.info = None;
+        self.invite = None;
+        self.divider = None;
+        (self.me, self.me_lid, self.me_name, self.me_about) = (None, None, None, None);
+        crate::pictures::forget_all();
+        self.changes.contacts = true;
+        self.changed_everywhere();
+    }
+
+    fn chats_loaded(&mut self, chats: Vec<Chat>) {
+        self.chats = chats;
+        self.index_chats();
+        if let Some(open) = self.open_chat.clone() {
+            if self.chat(&open).is_none_or(|chat| chat.locked) {
+                self.open_chat = None;
+            } else {
+                self.ensure_loaded(&open);
+                self.read_if_seen(&open);
+            }
+        }
+        self.changed_everywhere();
+    }
+
+    fn chat_updated(&mut self, chat: Chat) {
+        let id = chat.id.clone();
+        let known = self.chat(&id);
+        if chat.unread == 0 && known.is_some_and(|known| known.unread > 0) {
+            // Read on the phone
+            self.out.event("notify_close", json!({ "chat": id }));
+        }
+        let locked = chat.locked;
+        match self.chat_mut(&id) {
+            Some(known) => *known = chat,
+            None => {
+                self.chats.push(chat);
+                self.index_chats();
+            }
+        }
+        if self.open_chat.as_deref() == Some(id.as_str()) {
+            if locked {
+                self.open_chat = None;
+                self.timeline_changed = true;
+            }
+            self.read_if_seen(&id);
+        }
+        self.changes.chats = true;
+        self.changes.side = true;
+    }
+
+    fn message_updated(&mut self, message: Message) {
+        if matches!(message.content, Content::Revoked) {
+            if let Some(stars) = self.stars.get_mut(&message.chat) {
+                stars.remove(&message.id);
+            }
+            self.starred.retain(|star| star.message.id != message.id || star.message.chat != message.chat);
+            if let Some(pins) = self.pins.get_mut(&message.chat) {
+                pins.retain(|pin| pin.id != message.id);
+            }
+        }
+        for star in &mut self.starred {
+            if star.message.id == message.id && star.message.chat == message.chat {
+                star.message = message.clone();
+            }
+        }
+        if let Some(conversation) = self.conversations.get_mut(&message.chat) {
+            let sort = match conversation.get_mut(&message.id) {
+                Some(known) => {
+                    // The server's time may differ from ours
+                    let moved = known.timestamp != message.timestamp;
+                    crate::timeline::replace(known, message);
+                    moved
+                }
+                None => false,
+            };
+            if sort {
+                conversation.sort();
+            }
+            self.timeline_changed = true;
+        }
+    }
+
+    fn message_deleted(&mut self, chat: &str, id: &str) {
+        if let Some(conversation) = self.conversations.get_mut(chat) {
+            conversation.messages.retain(|message| message.id != id);
+        }
+        if let Some(pins) = self.pins.get_mut(chat) {
+            pins.retain(|pin| pin.id != id);
+        }
+        if let Some(stars) = self.stars.get_mut(chat) {
+            stars.remove(id);
+        }
+        self.starred.retain(|star| star.message.id != id || star.message.chat != chat);
+        self.changes.side = true;
+        self.timeline_changed = true;
+    }
+
+    fn file_arrived(&mut self, chat: &str, id: &str, card: Option<usize>, result: Result<PathBuf, String>) {
+        self.downloads.remove(id);
+        let put = |media: &mut Media| match &result {
+            Ok(path) => {
+                media.path = Some(path.clone());
+                media.state = MediaState::Idle;
+            }
+            Err(error) => media.state = MediaState::Failed(error.clone()),
+        };
+        if let Some(media) = self
+            .conversations
+            .get_mut(chat)
+            .and_then(|conversation| conversation.get_mut(id))
+            .and_then(|message| message.content.media_at_mut(card))
+        {
+            put(media);
+        }
+        if let Some(shared) = self.info.as_mut().and_then(|info| info.shared.as_mut()).filter(|shared| shared.chat == chat)
+            && let Some(row) = shared.media.iter_mut().chain(&mut shared.docs).find(|row| row.id == id)
+            && let Some(media) = row.content.media_at_mut(card)
+        {
+            put(media);
+            self.changes.side = true;
+        }
+        if let Ok(path) = &result {
+            self.out.event("file", json!({ "message": id, "path": path }));
+            self.voice_arrived(id, path);
+        }
+        self.timeline_changed = true;
+    }
+
+    fn refused(
+        &mut self,
+        chat: &str,
+        reply: Option<engine::model::ReplyTarget>,
+        unsent: Unsent,
+        reason: Refusal,
+    ) {
+        self.fail(match reason {
+            Refusal::Blocked => "Unblock this contact to send messages",
+            Refusal::Offline => "Not connected. Your message was not sent",
+            Refusal::QuoteUnavailable => "The message you reply to is not available anymore",
+            Refusal::UnsupportedViewOnce => "Only a single photo can be sent as view once",
+        });
+        match unsent {
+            Unsent::Text(text) => self.restore(chat, &text, reply.as_ref()),
+            Unsent::Voice(samples) => self.voice.keep(samples),
+            Unsent::Files { paths, documents, caption, .. } => {
+                let files = json!({ "chat": chat, "paths": paths, "documents": documents, "caption": caption });
+                self.out.event("files", files);
+            }
+            _ => {}
+        }
+        self.changes.side = true;
+    }
+
+    /// Whether a message in a group is meant for us in particular.
+    fn addresses_us(&self, message: &Message) -> bool {
+        let ours = self.our_ids();
+        message.mentions.iter().any(|mention| engine::mentions::names_us(mention, &ours))
+            || message.quoted.as_ref().is_some_and(|quoted| self.is_me(&quoted.sender))
+    }
+
+    fn notify(&mut self, id: &str, message: &Message) {
+        let Some(chat) = self.chat(id) else { return };
+        let now = util::now();
+        let quiet = chat.archived || chat.locked || chat.unread == 0 || now - message.timestamp > FRESH;
+        let for_us = chat.is_group() && self.addresses_us(message);
+        let reading = self.focused && self.open_chat.as_deref() == Some(id);
+        if quiet || reading || (chat.muted(now) && !for_us) || !self.settings.notifications {
+            return;
+        }
+        let group = chat.is_group();
+        let title = self.title(chat);
+        let mut body = self.plain(message);
+        if group {
+            body = format!("{}: {body}", self.short(&message.sender, message.sender_name.as_deref()));
+        }
+        let picture = [id, message.sender.as_str()].into_iter().find_map(|id| {
+            let file = self.dirs.avatar_file(id, false);
+            file.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(file)
+        });
+        let sound = if group { self.settings.group_sound } else { self.settings.message_sound };
+        let private = !self.settings.previews;
+        self.out.event(
+            "notify",
+            json!({
+                "chat": id,
+                "message": message.id,
+                "title": if private { "Homilia".into() } else { title },
+                "body": if private { "New message".into() } else { body },
+                "picture": picture.filter(|_| !private),
+                "sound": sound,
+                "reply": !private && self.chat(id).is_some_and(Chat::can_send),
+            }),
+        );
+    }
+
+    pub(crate) fn set_privacy(&mut self, kind: &str, choice: &str) {
+        let Some(kind) = PrivacyKind::ALL.into_iter().find(|known| known.wire_name() == kind) else { return };
+        let Some(choice) = kind.choices().iter().copied().find(|known| format!("{known:?}") == choice) else { return };
+        if self.privacy.begin_set(kind, choice) {
+            self.changes.side = true;
+            self.send(engine::backend::Command::SetAccountPrivacy { kind, choice });
+        }
+    }
+}

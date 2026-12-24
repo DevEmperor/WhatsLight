@@ -1,0 +1,560 @@
+//! Everything beside the two big lists: the header of the open chat, the drawer with details, people's status, the
+//! account and its settings.
+
+use std::collections::BTreeMap;
+
+use engine::backend::LinkStatus;
+use engine::model::{Chat, Content, Message, phone_of};
+use engine::privacy::PrivacyKind;
+use engine::util;
+use serde_json::{Value, json};
+
+use crate::app::App;
+use crate::chats::status;
+use crate::names::{LOCALE, colour};
+use crate::output::Line;
+use crate::pictures;
+use crate::text::{one_line, styled};
+
+fn qr(text: &str) -> Value {
+    let Ok(code) = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L) else {
+        return Value::Null;
+    };
+    let bits: String =
+        code.to_colors().iter().map(|colour| if *colour == qrcode::Color::Dark { '1' } else { '0' }).collect();
+    json!({ "size": code.width(), "bits": bits })
+}
+
+impl App {
+    pub(crate) fn tell_side(&mut self) {
+        let link = self.link_view();
+        self.out.set("link", &link);
+        let me = json!({
+            "id": self.me, "name": self.me_name, "about": self.me_about,
+            "phone": self.me.as_deref().and_then(phone_of).map(util::phone),
+        });
+        self.out.set("me", &me);
+        let settings = serde_json::to_value(&self.settings).unwrap_or_default();
+        self.out.set("settings", &settings);
+        let header = self.header();
+        self.out.set("chat", &header);
+        let info = self.info_view();
+        self.out.set("info", &info);
+
+        let found = self.chat_search_rows();
+        let of = self.chat_search.clone();
+        self.out.list("found", &of, found);
+        let starred = self.starred_rows();
+        self.out.list("starred", "", starred);
+        let calls = self.call_rows();
+        self.out.list("calls", "", calls);
+
+        let statuses = self.status_view();
+        self.out.set("statuses", &statuses);
+        let communities = self.communities_view();
+        self.out.set("communities", &communities);
+        let call = self.call_view();
+        self.out.set("call", &call);
+        let voice = self.voice_view();
+        self.out.set("voice", &voice);
+        let devices = json!({
+            "microphones": self.devices.microphones.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
+            "speakers": self.devices.speakers.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
+            "cameras": self.devices.cameras.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
+        });
+        self.out.set("devices", &devices);
+
+        let invite = self.invite.as_ref().map(|invite| {
+            json!({
+                "code": invite.code, "error": invite.error, "joining": invite.joining,
+                "id": invite.found.as_ref().map(|found| &found.id),
+                "title": invite.found.as_ref().map(|found| &found.subject),
+                "text": invite.found.as_ref().and_then(|found| found.description.as_ref()),
+                "members": invite.found.as_ref().map(|found| found.members),
+                "approval": invite.found.as_ref().is_some_and(|found| found.approval),
+                "member": invite.found.as_ref().is_some_and(|found| {
+                    self.chat(&found.id).is_some_and(|chat| !chat.left && chat.lists_any(&self.our_ids()))
+                }),
+            })
+        });
+        self.out.set("invite", &invite);
+        let preview = self.preview.as_ref().and_then(|(url, page)| {
+            let page = page.as_ref()?;
+            Some(json!({
+                "url": url,
+                "title": page.preview.title,
+                "text": page.preview.description,
+                "host": url.split("://").nth(1).and_then(|rest| rest.split('/').next()),
+                "thumbnail": page.thumbnail.as_ref().map(|bytes| pictures::keep(&format!("composer {url}"), bytes)),
+            }))
+        });
+        self.out.set("preview", &preview);
+        let uploads: Vec<Value> = self
+            .uploads
+            .iter()
+            .map(|upload| {
+                json!({ "id": upload.id, "chat": upload.chat, "name": upload.name, "percent": upload.percent })
+            })
+            .collect();
+        self.out.set("uploads", &uploads);
+        let stickers = json!({
+            "favorites": self.stickers.favorites, "recent": self.stickers.recent, "received": self.stickers.received,
+            "packs": self.stickers.packs.iter().map(|pack| {
+                json!({ "name": pack.name, "stickers": pack.stickers })
+            }).collect::<Vec<_>>(),
+        });
+        self.out.set("stickers", &stickers);
+        let gifs = json!({
+            "waiting": self.gifs.waiting, "error": self.gifs.error, "more": self.gifs.next.is_some(),
+            "found": self.gifs.found.iter().map(|gif| {
+                json!({ "id": gif.id, "still": gif.still, "animated": gif.animated, "width": gif.width, "height": gif.height })
+            }).collect::<Vec<_>>(),
+        });
+        self.out.set("gifs", &gifs);
+        let privacy: Vec<Value> = PrivacyKind::ALL
+            .into_iter()
+            .map(|kind| {
+                json!({
+                    "kind": kind.wire_name(),
+                    "label": kind.label(LOCALE),
+                    "value": self.privacy.get(kind).map(|choice| choice.label(LOCALE)),
+                    "chosen": self.privacy.get(kind).map(|choice| format!("{choice:?}")),
+                    "saving": self.privacy.pending(kind),
+                    "choices": kind.choices().iter().map(|choice| {
+                        json!({ "key": format!("{choice:?}"), "label": choice.label(LOCALE) })
+                    }).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        let blocked: Vec<Value> = self
+            .blocklist
+            .ids
+            .iter()
+            .flatten()
+            .map(|id| json!({ "id": id, "name": self.person(id, None) }))
+            .collect();
+        self.out.set(
+            "privacy",
+            &json!({ "loaded": self.privacy.loaded, "editable": self.privacy.editable(), "rows": privacy, "blocked": blocked }),
+        );
+        let storage = self.storage.map(|storage| {
+            json!([
+                { "label": "Photos", "files": storage.images, "size": util::bytes(storage.image_bytes) },
+                { "label": "Videos", "files": storage.videos, "size": util::bytes(storage.video_bytes) },
+                { "label": "Stickers", "files": storage.stickers, "size": util::bytes(storage.sticker_bytes) },
+                { "label": "Other files", "files": storage.other, "size": util::bytes(storage.other_bytes) },
+                { "label": "Total", "files": storage.files_total(), "size": util::bytes(storage.bytes_total()) },
+            ])
+        });
+        self.out.set("storage", &storage);
+    }
+
+    fn link_view(&self) -> Value {
+        let mut view = json!({
+            "linked": self.linked && !matches!(self.link, LinkStatus::Unlinked { .. } | LinkStatus::LoggedOut),
+            "syncing": self.syncing, "percent": self.sync_percent, "chats": self.chats.len(),
+        });
+        let state = match &self.link {
+            LinkStatus::Starting => "starting",
+            LinkStatus::Unlinked { qr: code, pair_code, pairing_phone } => {
+                view["qr"] = code.as_deref().map(qr).unwrap_or_default();
+                view["code"] = json!(pair_code);
+                view["phone"] = json!(pairing_phone.as_deref().map(util::phone));
+                "unlinked"
+            }
+            LinkStatus::Connecting => "connecting",
+            LinkStatus::Connected => "connected",
+            LinkStatus::Disconnected { reason } => {
+                view["reason"] = json!(reason);
+                "disconnected"
+            }
+            LinkStatus::LoggedOut => "unlinked",
+            LinkStatus::Failed(error) => {
+                view["reason"] = json!(error);
+                "failed"
+            }
+        };
+        view["state"] = json!(state);
+        view
+    }
+
+    /// "online", "last seen today at 14:05", members of a group.
+    fn subtitle(&self, chat: &Chat) -> String {
+        let activity = self.activity(chat, false);
+        if !activity.is_empty() {
+            return activity;
+        }
+        if chat.is_channel() {
+            return "Channel".into();
+        }
+        if chat.is_group() {
+            return self.members_line(chat);
+        }
+        if self.is_me(&chat.id) {
+            return "Message yourself".into();
+        }
+        match self.presence.get(&chat.id) {
+            Some(presence) if presence.online => "online".into(),
+            Some(presence) => presence.last_seen.map(|time| util::last_seen(LOCALE, time)).unwrap_or_default(),
+            None => String::new(),
+        }
+    }
+
+    fn header(&self) -> Value {
+        let Some(chat) = self.open_chat.as_deref().and_then(|id| self.chat(id)) else { return Value::Null };
+        let blocked = self.blocklist.contains(&chat.id);
+        let closed = if blocked {
+            "blocked"
+        } else if chat.left {
+            "left"
+        } else if chat.is_channel() {
+            "channel"
+        } else if !chat.can_send() {
+            "admins"
+        } else {
+            ""
+        };
+        let conversation = self.conversations.get(&chat.id);
+        let members: Vec<Value> = if chat.is_group() {
+            chat.participants
+                .iter()
+                .filter(|id| !self.is_me(id))
+                .map(|id| json!({ "id": id, "name": self.mention_name(id) }))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let pins: Vec<Value> = self
+            .pins
+            .get(&chat.id)
+            .into_iter()
+            .flatten()
+            .map(|pin| json!({ "message": pin.id, "text": one_line(&self.name_tokens(&pin.text)), "me": pin.from_me }))
+            .collect();
+        json!({
+            "id": chat.id,
+            "title": self.title(chat),
+            "subtitle": self.subtitle(chat),
+            "group": chat.is_group(),
+            "channel": chat.is_channel(),
+            "me": self.is_me(&chat.id),
+            "bot": engine::model::is_bot(&chat.id),
+            "closed": closed,
+            "blocked": blocked,
+            "muted": chat.muted(util::now()),
+            "archived": chat.archived,
+            "pinned": chat.pinned,
+            "favorite": chat.favorite,
+            "leavable": chat.can_leave(&self.our_ids()),
+            "disappearing": chat.disappearing_timer(),
+            "stranger": !chat.is_group() && !chat.is_channel() && !self.is_me(&chat.id)
+                && self.contacts.get(&chat.id).is_none_or(|contact| contact.full_name.is_none()),
+            "members": members,
+            "everyone": chat.can_mention_everyone(),
+            "pins": pins,
+            "loading": conversation.is_some_and(|known| known.loading_older || known.fetching_phone),
+            "loaded": conversation.is_some_and(|known| !known.messages.is_empty() || known.complete),
+            "complete": conversation.is_some_and(|known| known.complete && known.phone_exhausted),
+        })
+    }
+
+    fn info_view(&self) -> Value {
+        let Some(info) = &self.info else { return Value::Null };
+        let empty = Chat::new(info.chat.clone(), String::new());
+        let chat = self.chat(&info.chat).unwrap_or(&empty);
+        let settings = chat.group_settings.as_ref();
+        let mut members: Vec<Value> = Vec::new();
+        if chat.is_group() {
+            let mut ids: Vec<&String> = chat.participants.iter().collect();
+            ids.sort_by_cached_key(|id| {
+                (!self.is_me(id), !chat.is_group_admin(id), self.person(id, None).trim_start_matches('~').to_lowercase())
+            });
+            ids.dedup();
+            let ours = self.our_ids();
+            for id in ids {
+                let me = self.is_me(id);
+                members.push(json!({
+                    "id": id,
+                    "name": self.person(id, None),
+                    "text": if me { self.me_about.clone().unwrap_or_default() } else {
+                        phone_of(id).map(util::phone).unwrap_or_default()
+                    },
+                    "me": me,
+                    "admin": chat.is_group_admin(id),
+                    "changes": engine::group_admin::member_changes(chat, id, &ours).iter().map(|change| change.kind()).collect::<Vec<_>>(),
+                }));
+            }
+        }
+        let common: Vec<Value> = if chat.is_group() || chat.is_channel() {
+            Vec::new()
+        } else {
+            self.chats
+                .iter()
+                .filter(|group| group.is_group() && !group.left && group.participants.contains(&chat.id))
+                .map(|group| json!({ "id": group.id, "name": self.title(group), "text": self.members_line(group) }))
+                .collect()
+        };
+        let shared = info.shared.as_ref();
+        let media: Vec<Value> =
+            shared.map(|shared| shared.media.iter().map(|message| self.tile(message)).collect()).unwrap_or_default();
+        let docs: Vec<Value> =
+            shared.map(|shared| shared.docs.iter().map(|message| self.tile(message)).collect()).unwrap_or_default();
+        let links: Vec<Value> = shared
+            .map(|shared| {
+                shared
+                    .links
+                    .iter()
+                    .map(|link| {
+                        json!({
+                            "message": link.message, "url": link.url, "title": link.title,
+                            "time": util::chat_stamp(LOCALE, link.timestamp),
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        json!({
+            "id": info.chat,
+            "title": self.title(chat),
+            "group": chat.is_group(),
+            "channel": chat.is_channel(),
+            "me": self.is_me(&info.chat),
+            "phone": phone_of(&info.chat).map(util::phone),
+            "name": self.contacts.get(&info.chat).and_then(|contact| contact.full_name.clone()),
+            "pushName": self.contacts.get(&info.chat).and_then(|contact| contact.push_name.clone()),
+            "description": chat.group_description.as_deref().map(|text| styled(text, &[], true)),
+            "descriptionText": chat.group_description,
+            "count": chat.participants.len(),
+            "members": members,
+            "common": common,
+            "muted": chat.muted(util::now()),
+            "blocked": self.blocklist.contains(&chat.id),
+            "favorite": chat.favorite,
+            "disappearing": util::disappearing_value(LOCALE, chat.disappearing_timer().unwrap_or(0)),
+            "disappearingSeconds": chat.disappearing_timer().unwrap_or(0),
+            "starred": self.stars.get(&chat.id).map_or(0, |stars| stars.len()),
+            "canEdit": chat.can_edit_info(),
+            "canAdd": chat.can_add_members(),
+            "canShare": chat.can_share_invite_link(),
+            "admin": chat.can_manage_group(),
+            "leavable": chat.can_leave(&self.our_ids()),
+            "left": chat.left,
+            "permissions": settings.map(|settings| json!({
+                "info": chat.info_locked == Some(false), "send": !settings.announce,
+                "add": settings.members_add, "approve": settings.approval,
+            })),
+            "inviteLink": info.invite_link,
+            "loaded": shared.is_some(),
+            "media": media,
+            "docs": docs,
+            "links": links,
+        })
+    }
+
+    fn tile(&self, message: &Message) -> Value {
+        let media = message.content.media();
+        let (name, ending) = match &message.content {
+            Content::Document { file_name, .. } => {
+                let name = engine::safety::plain_file_name(file_name);
+                let ending = std::path::Path::new(&name)
+                    .extension()
+                    .map(|ending| ending.to_string_lossy().to_uppercase())
+                    .unwrap_or_default();
+                (name, ending)
+            }
+            _ => Default::default(),
+        };
+        json!({
+            "message": message.id,
+            "path": media.and_then(|media| media.path.as_ref()),
+            "thumbnail": message.thumbnail.as_ref().map(|bytes| pictures::keep(&message.id, bytes)),
+            "video": matches!(message.content, Content::Video { .. }),
+            "seconds": match message.content { Content::Video { seconds, .. } => seconds, _ => None },
+            "name": name,
+            "ending": ending,
+            "size": media.map(|media| util::bytes(media.size)),
+            "time": util::chat_stamp(LOCALE, message.timestamp),
+            "month": util::day_key(message.timestamp).map(|day| util::month_heading(LOCALE, day)),
+        })
+    }
+
+    pub(crate) fn tell_receipts(&mut self, message: &Message) {
+        let group = self.chat(&message.chat).is_some_and(Chat::is_group);
+        let stamp = |time: i64| util::moment_stamp(LOCALE, time);
+        let mut view = json!({
+            "message": message.id, "group": group, "status": status(message.status),
+            "read": message.read_at.map(stamp), "delivered": message.delivered_at.map(stamp),
+            "voice": matches!(message.content, Content::Audio { voice_note: true, .. }),
+        });
+        if let Some(receipts) = self.receipts.as_ref().filter(|receipts| group && receipts.message == message.id) {
+            let rows = |people: Vec<&engine::model::Recipient>, time: fn(&engine::model::Recipient) -> Option<i64>| {
+                people
+                    .into_iter()
+                    .map(|person| {
+                        json!({ "id": person.id, "name": self.person(&person.id, None), "time": time(person).map(stamp) })
+                    })
+                    .collect::<Vec<_>>()
+            };
+            view["played"] = json!(rows(receipts.played(), |person| person.played_at));
+            view["readBy"] = json!(rows(receipts.read(), |person| person.read_at));
+            view["deliveredTo"] = json!(rows(receipts.delivered(), |person| person.delivered_at));
+            view["remaining"] = json!(receipts.remaining());
+        }
+        self.out.event("receipts", view);
+    }
+
+    pub(crate) fn unseen_statuses(&self) -> usize {
+        let now = util::now();
+        self.statuses.iter().filter(|status| !status.viewed && !status.from_me && status.is_live(now)).count()
+    }
+
+    /// Everybody's updates of the last day: our own first, then the unseen ones.
+    fn status_view(&self) -> Value {
+        let now = util::now();
+        let mut people: BTreeMap<&str, Vec<&engine::model::StatusUpdate>> = BTreeMap::new();
+        for status in self.statuses.iter().filter(|status| status.is_live(now)) {
+            people.entry(if status.from_me { "me" } else { status.sender.as_str() }).or_default().push(status);
+        }
+        let mut people: Vec<_> = people.into_iter().collect();
+        for (_, updates) in &mut people {
+            updates.sort_by_key(|status| status.timestamp);
+        }
+        people.sort_by_key(|(id, updates)| {
+            let seen = updates.iter().all(|status| status.viewed);
+            (*id != "me", seen, std::cmp::Reverse(updates.last().map_or(0, |status| status.timestamp)))
+        });
+        let rows: Vec<Value> = people
+            .into_iter()
+            .map(|(id, updates)| {
+                let items: Vec<Value> = updates.iter().map(|status| self.status_item(status)).collect();
+                let mine = id == "me";
+                json!({
+                    "id": if mine { self.me.clone().unwrap_or_default() } else { id.to_owned() },
+                    "me": mine,
+                    "name": if mine { "My status".into() } else {
+                        self.person(id, updates.last().and_then(|status| status.sender_name.as_deref()))
+                    },
+                    "time": updates.last().map(|status| util::moment_stamp(LOCALE, status.timestamp)),
+                    "seen": updates.iter().filter(|status| status.viewed || mine).count(),
+                    "items": items,
+                })
+            })
+            .collect();
+        json!(rows)
+    }
+
+    fn status_item(&self, status: &engine::model::StatusUpdate) -> Value {
+        let (kind, text) = match &status.content {
+            Content::Text { text, .. } => ("text", text.as_str()),
+            Content::Image { caption, .. } => ("image", caption.as_deref().unwrap_or_default()),
+            Content::Video { caption, .. } => ("video", caption.as_deref().unwrap_or_default()),
+            Content::Audio { .. } => ("audio", ""),
+            _ => ("other", "This status update can only be opened on your phone"),
+        };
+        let seconds = match status.content {
+            Content::Video { seconds, .. } | Content::Audio { seconds, .. } => seconds,
+            _ => None,
+        };
+        json!({
+            "id": status.id, "kind": kind, "text": styled(text, &[], true), "seconds": seconds,
+            "path": status.content.media().and_then(|media| media.path.as_ref()),
+            "failed": status.download_failed, "viewed": status.viewed,
+            "background": status.background.map(|colour| format!("#{:06x}", colour & 0xff_ffff)),
+            "time": util::moment_stamp(LOCALE, status.timestamp),
+        })
+    }
+
+    fn communities_view(&self) -> Value {
+        let rows: Vec<Value> = self
+            .communities
+            .iter()
+            .map(|community| {
+                let groups: Vec<Value> = community
+                    .subgroups
+                    .iter()
+                    .filter(|group| !group.is_hidden_group)
+                    .map(|group| {
+                        let chat = self.chat(&group.id);
+                        json!({
+                            "id": group.id,
+                            "name": if group.is_default_sub_group { "Announcements".into() } else { group.name.clone() },
+                            "announcements": group.is_default_sub_group,
+                            "member": chat.is_some_and(|chat| !chat.left),
+                            "members": group.participant_count,
+                            "row": chat.map(|chat| self.chat_row(chat, util::now())),
+                        })
+                    })
+                    .collect();
+                json!({ "id": community.id, "name": community.name, "text": community.description, "groups": groups })
+            })
+            .collect();
+        json!(rows)
+    }
+
+    pub(crate) fn missed_calls(&self) -> usize {
+        self.call_log
+            .iter()
+            .filter(|entry| entry.timestamp > self.calls_seen && !entry.from_me)
+            .filter(|entry| {
+                use engine::model::CallStatus::{ConnectionLost, Missed, NoAnswer};
+                matches!(entry.content, Content::Call { status: Missed | NoAnswer | ConnectionLost, .. })
+            })
+            .count()
+    }
+
+    /// The calls page. Calls with the same person one after the other share a row.
+    fn call_rows(&self) -> Vec<Line> {
+        struct Entry {
+            key: String,
+            chat: String,
+            view: Value,
+            count: usize,
+            incoming: bool,
+            time: i64,
+        }
+        let mut entries: Vec<Entry> = Vec::new();
+        for message in &self.call_log {
+            let Content::Call { video, status, duration, group, participants } = message.content else { continue };
+            if self.chat(&message.chat).is_some_and(|chat| chat.locked) {
+                continue;
+            }
+            let view = self.call_entry(message.from_me, video, status, duration, group, participants);
+            if let Some(last) = entries.last_mut()
+                && last.chat == message.chat
+                && last.incoming == !message.from_me
+                && last.view["missed"] == view["missed"]
+                && last.view["video"] == view["video"]
+                && util::day_key(last.time) == util::day_key(message.timestamp)
+            {
+                last.count += 1;
+                continue;
+            }
+            entries.push(Entry {
+                key: message.id.clone(),
+                chat: message.chat.clone(),
+                view,
+                count: 1,
+                incoming: !message.from_me,
+                time: message.timestamp,
+            });
+        }
+        entries
+            .iter()
+            .map(|entry| {
+                let missed = entry.view["missed"].as_bool().unwrap_or_default();
+                let direction = match (entry.incoming, missed) {
+                    (_, true) => "Missed",
+                    (true, _) => "Incoming",
+                    (false, _) => "Outgoing",
+                };
+                let row = json!({
+                    "id": entry.chat, "title": self.title_of(&entry.chat), "group": entry.view["group"],
+                    "count": entry.count, "text": direction, "detail": entry.view["text"],
+                    "time": util::moment_stamp(LOCALE, entry.time), "video": entry.view["video"],
+                    "missed": missed, "incoming": entry.incoming, "colour": colour(&entry.chat),
+                });
+                Line::new(entry.key.clone(), &row)
+            })
+            .collect()
+    }
+}

@@ -1,0 +1,502 @@
+//! The chat list: order, filters, search and what each row shows.
+
+use engine::archive::Starred;
+use engine::markup;
+use engine::model::{Chat, ChatActivity, ChatKind, Delivery, Message, phone_of};
+use engine::util;
+use serde::Serialize;
+
+use crate::app::App;
+use crate::names::LOCALE;
+use crate::output::Line;
+use crate::text::one_line;
+
+fn no(value: &bool) -> bool {
+    !value
+}
+
+/// One row of the chat list. Rows for contacts, messages and headings of a search have the same shape.
+#[derive(Default, Serialize)]
+pub(crate) struct Row {
+    pub key: String,
+    /// "chat", "contact", "message" or "heading"
+    pub kind: &'static str,
+    pub id: String,
+    pub title: String,
+    #[serde(skip_serializing_if = "no")]
+    pub group: bool,
+    pub time: String,
+    /// "Anna:" or "Draft:"
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub sender: String,
+    pub text: String,
+    /// Symbol before the text, for example "photo"
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub symbol: &'static str,
+    #[serde(skip_serializing_if = "str::is_empty")]
+    pub status: &'static str,
+    /// "typing…" replaces the text
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub activity: String,
+    pub unread: u32,
+    #[serde(skip_serializing_if = "no")]
+    pub marked: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub mentioned: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub muted: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub pinned: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub archived: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub favorite: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub blocked: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub draft: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub leavable: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub channel: bool,
+    /// The found message, to open the chat there
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub message: String,
+    /// Where the search words are in the text: start and length in UTF-16 units
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub found: Vec<(usize, usize)>,
+}
+
+pub(crate) fn status(delivery: Delivery) -> &'static str {
+    match delivery {
+        Delivery::None => "",
+        Delivery::Pending => "pending",
+        Delivery::Sent => "sent",
+        Delivery::Delivered => "delivered",
+        Delivery::Read | Delivery::Played => "read",
+        Delivery::Failed => "failed",
+    }
+}
+
+/// Splits "Photo: at the lake" into the symbol of a photo and the words. Without own words the label stays.
+pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
+    const LABELS: [(&str, &str); 22] = [
+        ("Photo", "photo"),
+        ("Video message", "video"),
+        ("Video call", "videocall"),
+        ("Voice call", "call"),
+        ("Missed voice call", "call-missed"),
+        ("Missed video call", "videocall-missed"),
+        ("Video", "video"),
+        ("GIF", "gif"),
+        ("Voice message", "mic"),
+        ("Audio", "headphones"),
+        ("Document", "document"),
+        ("Sticker pack", "sticker"),
+        ("Sticker", "sticker"),
+        ("Location", "location"),
+        ("Live location", "location"),
+        ("Contact", "person"),
+        ("Poll", "poll"),
+        ("This message was deleted", "deleted"),
+        ("View once", "view-once"),
+        ("Message on your phone", "phone"),
+        ("Disappearing messages", "timer"),
+        ("Unsupported message", "deleted"),
+    ];
+    for (label, symbol) in LABELS {
+        let Some(rest) = summary.strip_prefix(label) else { continue };
+        if rest.is_empty() || symbol == "view-once" {
+            return (symbol, summary.to_owned());
+        }
+        if let Some(words) = rest.strip_prefix(": ") {
+            // The question of a poll, a caption or a file name says it all
+            return match symbol {
+                "timer" => (symbol, summary.to_owned()),
+                _ => (symbol, words.to_owned()),
+            };
+        }
+        if rest.starts_with(" (") {
+            // A voice message shows its length
+            let inner = rest.trim_start_matches(" (").trim_end_matches(')');
+            return (symbol, if symbol == "mic" { inner.to_owned() } else { summary.to_owned() });
+        }
+        if rest == " ended" {
+            return (symbol, summary.to_owned());
+        }
+    }
+    ("", summary.to_owned())
+}
+
+/// Where words of a search are in a text, ignoring case.
+fn occurrences(text: &str, query: &str) -> Vec<(usize, usize)> {
+    let lower = text.to_lowercase();
+    // Lowercase letters of another length would shift every position after them
+    if query.is_empty() || lower.len() != text.len() {
+        return Vec::new();
+    }
+    let query = query.to_lowercase();
+    lower
+        .match_indices(&query)
+        .take(8)
+        .filter(|(at, _)| text.is_char_boundary(*at) && text.is_char_boundary(at + query.len()))
+        .map(|(at, _)| {
+            (text[..at].encode_utf16().count(), text[at..at + query.len()].encode_utf16().count())
+        })
+        .collect()
+}
+
+impl App {
+    pub(crate) fn chat_rows(&mut self) -> (String, Vec<Line>) {
+        let query = self.search.trim().to_owned();
+        if !query.is_empty() {
+            return (format!("search {query}"), self.search_rows(&query));
+        }
+        let now = util::now();
+        let of = if self.show_archived { "archived".into() } else { self.settings.filter.clone() };
+        let mut chats: Vec<&Chat> = self.chats.iter().filter(|chat| self.listed(chat)).collect();
+        chats.sort_by(|a, b| {
+            let recent = |chat: &Chat| chat.last_activity;
+            b.pinned
+                .cmp(&a.pinned)
+                .then_with(|| match (a.pinned && b.pinned, of == "favorites") {
+                    (true, _) => b.pinned_at.cmp(&a.pinned_at),
+                    (_, true) => a.favorite_position.cmp(&b.favorite_position),
+                    _ => recent(b).cmp(&recent(a)),
+                })
+                .then_with(|| a.id.cmp(&b.id))
+        });
+        let rows = chats.into_iter().map(|chat| self.chat_row(chat, now)).map(|row| Line::new(&row.key, &row)).collect();
+        (of, rows)
+    }
+
+    /// Whether a chat belongs in the list that is shown now.
+    fn listed(&self, chat: &Chat) -> bool {
+        if chat.locked || chat.is_parent_group || chat.id.ends_with("@broadcast") || chat.archived != self.show_archived {
+            return false;
+        }
+        if self.show_archived {
+            return true;
+        }
+        let open = self.open_chat.as_deref() == Some(chat.id.as_str());
+        // People from the address book nobody ever wrote to
+        let stranger = chat.kind == ChatKind::Direct
+            && chat.never_messaged()
+            && !chat.pinned
+            && !chat.favorite
+            && !chat.looks_unread()
+            && !self.drafts.contains_key(&chat.id);
+        if stranger && !open {
+            return false;
+        }
+        match self.settings.filter.as_str() {
+            "unread" => !chat.is_channel() && (chat.looks_unread() || self.kept_unread.contains(&chat.id)),
+            "favorites" => chat.favorite && !chat.is_channel(),
+            "groups" => chat.is_group(),
+            _ => !chat.is_channel(),
+        }
+    }
+
+    pub(crate) fn chat_row(&self, chat: &Chat, now: i64) -> Row {
+        let mut row = Row {
+            key: chat.id.clone(),
+            kind: "chat",
+            id: chat.id.clone(),
+            title: self.title(chat),
+            group: chat.is_group(),
+            unread: chat.unread,
+            marked: chat.marked_unread && chat.unread == 0,
+            mentioned: chat.unread_mention.is_some(),
+            muted: chat.muted(now),
+            pinned: chat.pinned,
+            archived: chat.archived,
+            favorite: chat.favorite,
+            blocked: self.blocklist.contains(&chat.id),
+            leavable: chat.is_group() && chat.can_leave(&self.our_ids()),
+            channel: chat.is_channel(),
+            activity: self.activity(chat, true),
+            ..Row::default()
+        };
+        if chat.last_activity > 0 {
+            row.time = util::chat_stamp(LOCALE, chat.last_activity);
+        }
+        let open = self.open_chat.as_deref() == Some(chat.id.as_str());
+        if let Some(draft) = self.drafts.get(&chat.id).filter(|draft| !open && !draft.trim().is_empty()) {
+            row.draft = true;
+            row.sender = "Draft:".into();
+            row.text = one_line(&markup::plain(draft, &[]));
+            return row;
+        }
+        if let Some(last) = &chat.last {
+            // Only labels like "Photo" become symbols, never words somebody typed
+            let (symbol, text) = if last.labelled { symbol(&last.full) } else { ("", last.full.clone()) };
+            row.symbol = symbol;
+            row.text = one_line(&self.name_tokens(&markup::plain(&text, &[])));
+            if last.from_me {
+                row.status = if symbol.contains("call") || symbol == "deleted" || symbol == "timer" { "" } else { status(last.status) };
+                if symbol == "deleted" {
+                    row.text = "You deleted this message".into();
+                }
+            } else if chat.is_group() && symbol != "timer" {
+                row.sender = format!("{}:", self.short(&last.sender, last.sender_name.as_deref()));
+            }
+        }
+        row
+    }
+
+    /// "typing…" or "Anna is typing…". `row` is for the list, where groups name the person too.
+    pub(crate) fn activity(&self, chat: &Chat, row: bool) -> String {
+        let Some(typing) = self.typing.get(&chat.id).filter(|typing| !typing.is_empty()) else {
+            return String::new();
+        };
+        let does = |activity: ChatActivity| match activity {
+            ChatActivity::Typing => "typing…",
+            ChatActivity::RecordingAudio => "recording audio…",
+        };
+        if !chat.is_group() {
+            return does(typing[0].activity).into();
+        }
+        match typing.as_slice() {
+            [one] => format!("{} is {}", self.short(&one.sender, None), does(one.activity)),
+            [one, two] if !row => {
+                format!("{} and {} are typing…", self.short(&one.sender, None), self.short(&two.sender, None))
+            }
+            several => format!("{} people are typing…", several.len()),
+        }
+    }
+
+    fn search_rows(&mut self, query: &str) -> Vec<Line> {
+        let needle = util::search_key(query);
+        let digits: String = query.chars().filter(char::is_ascii_digit).collect();
+        let by_number = |id: &str| digits.len() >= 3 && phone_of(id).is_some_and(|phone| phone.contains(&digits));
+        let now = util::now();
+        let heading = |title: &str| {
+            let row = Row { key: format!("heading {title}"), kind: "heading", title: title.into(), ..Row::default() };
+            Line::new(row.key.clone(), &row)
+        };
+        let mut lines = Vec::new();
+
+        let mut chats: Vec<(&Chat, String)> = self
+            .chats
+            .iter()
+            .filter(|chat| !chat.locked && !chat.is_parent_group && !chat.never_messaged())
+            .map(|chat| (chat, self.title(chat)))
+            .filter(|(chat, title)| util::search_matches(title.trim_start_matches('~'), &needle) || by_number(&chat.id))
+            .collect();
+        chats.sort_by_key(|(chat, _)| std::cmp::Reverse(chat.last_activity));
+        if !chats.is_empty() {
+            lines.push(heading("Chats"));
+            for (chat, title) in chats.into_iter().take(50) {
+                let mut row = self.chat_row(chat, now);
+                row.found = Vec::new();
+                row.title = title;
+                lines.push(Line::new(&row.key, &row));
+            }
+        }
+
+        let mut people: Vec<(String, String)> = self
+            .contacts
+            .values()
+            .filter(|contact| phone_of(&contact.id).is_some() && !self.is_me(&contact.id))
+            .filter(|contact| self.chat(&contact.id).is_none_or(Chat::never_messaged))
+            .filter_map(|contact| Some((contact.id.clone(), contact.label()?)))
+            .filter(|(id, name)| util::search_matches(name.trim_start_matches('~'), &needle) || by_number(id))
+            .collect();
+        people.sort_by_key(|(_, name)| name.to_lowercase());
+        if !people.is_empty() {
+            lines.push(heading("Contacts"));
+            for (id, title) in people.into_iter().take(30) {
+                let text = phone_of(&id).map(util::phone).unwrap_or_default();
+                let row = Row { key: format!("contact {id}"), kind: "contact", id, title, text, ..Row::default() };
+                lines.push(Line::new(row.key.clone(), &row));
+            }
+        }
+
+        let hits: Vec<&Message> = self
+            .search_hits
+            .iter()
+            .filter(|hit| self.chat(&hit.chat).is_some_and(|chat| !chat.locked))
+            .take(200)
+            .collect();
+        if self.search_hits_for == query && !hits.is_empty() {
+            lines.push(heading("Messages"));
+            for hit in hits {
+                let row = self.hit_row(hit, query);
+                lines.push(Line::new(row.key.clone(), &row));
+            }
+        }
+        lines
+    }
+
+    fn hit_row(&self, hit: &Message, query: &str) -> Row {
+        let chat = self.chat(&hit.chat);
+        let mut text = self.plain(hit);
+        // Bring the found words into the visible part of a long message
+        if let Some((at, _)) = text.to_lowercase().match_indices(&query.to_lowercase()).next()
+            && at > 40
+            && text.is_char_boundary(at)
+            && text.len() == text.to_lowercase().len()
+        {
+            let from = text[..at].char_indices().rev().nth(24).map_or(0, |(index, _)| index);
+            text = format!("…{}", &text[from..]);
+        }
+        let sender = if hit.from_me {
+            "You:".into()
+        } else if chat.is_some_and(Chat::is_group) {
+            format!("{}:", self.short(&hit.sender, hit.sender_name.as_deref()))
+        } else {
+            String::new()
+        };
+        Row {
+            key: format!("message {} {}", hit.chat, hit.id),
+            kind: "message",
+            id: hit.chat.clone(),
+            message: hit.id.clone(),
+            title: self.title_of(&hit.chat),
+            group: chat.is_some_and(Chat::is_group),
+            time: util::chat_stamp(LOCALE, hit.timestamp),
+            found: occurrences(&text, query),
+            sender,
+            text,
+            ..Row::default()
+        }
+    }
+
+    /// Results of the search inside one chat.
+    pub(crate) fn chat_search_rows(&self) -> Vec<Line> {
+        let query = self.chat_search.trim();
+        self.chat_search_hits
+            .iter()
+            .map(|hit| {
+                let mut row = self.hit_row(hit, query);
+                row.title = if hit.from_me { "You".into() } else { self.person(&hit.sender, hit.sender_name.as_deref()) };
+                row.sender = String::new();
+                row.status = if hit.from_me { status(hit.status) } else { "" };
+                Line::new(row.key.clone(), &row)
+            })
+            .collect()
+    }
+
+    pub(crate) fn starred_rows(&self) -> Vec<Line> {
+        self.starred
+            .iter()
+            .map(|Starred { message, .. }| {
+                let mut row = self.hit_row(message, "");
+                let chat = self.title_of(&message.chat);
+                row.title = if message.from_me {
+                    format!("You › {chat}")
+                } else if row.group {
+                    format!("{} › {chat}", self.person(&message.sender, message.sender_name.as_deref()))
+                } else {
+                    format!("{chat} › You")
+                };
+                let (symbol, text) = match &message.content {
+                    engine::model::Content::Text { .. } => ("", row.text),
+                    _ => symbol(&row.text),
+                };
+                (row.symbol, row.text, row.sender) = (symbol, text, String::new());
+                Line::new(row.key.clone(), &row)
+            })
+            .collect()
+    }
+
+    /// Everybody a chat can be started with, for "New chat", "Forward" and groups.
+    pub(crate) fn contact_rows(&self) -> Vec<Line> {
+        #[derive(Serialize)]
+        struct Person<'a> {
+            id: &'a str,
+            title: String,
+            text: String,
+            letter: String,
+            #[serde(skip_serializing_if = "no")]
+            me: bool,
+        }
+        let mut people: Vec<(String, String)> = self
+            .contacts
+            .values()
+            .filter(|contact| contact.full_name.as_deref().is_some_and(|name| !name.trim().is_empty()))
+            .filter(|contact| phone_of(&contact.id).is_some() && !self.is_me(&contact.id))
+            .map(|contact| (contact.id.clone(), contact.full_name.clone().unwrap_or_default()))
+            .collect();
+        people.sort_by_cached_key(|(id, name)| (util::search_key(name), id.clone()));
+        let mut lines = Vec::with_capacity(people.len() + 1);
+        if let Some(me) = &self.me {
+            let person = Person {
+                id: me,
+                title: self.title_of(me),
+                text: "Message yourself".into(),
+                letter: String::new(),
+                me: true,
+            };
+            lines.push(Line::new(me, &person));
+        }
+        for (id, title) in &people {
+            let letter = util::search_key(title).chars().next().filter(|c| c.is_alphabetic());
+            let person = Person {
+                id,
+                title: title.clone(),
+                text: self.contacts.get(id).and_then(|contact| contact.push_name.clone()).map_or_else(
+                    || phone_of(id).map(util::phone).unwrap_or_default(),
+                    |name| format!("~{name}"),
+                ),
+                letter: letter.map_or("#".into(), |letter| letter.to_uppercase().to_string()),
+                me: false,
+            };
+            lines.push(Line::new(id, &person));
+        }
+        lines
+    }
+
+    /// Numbers for the navigation bar and the tray.
+    pub(crate) fn counters(&self) -> serde_json::Value {
+        let now = util::now();
+        let mut counts = [0_u32; 5];
+        let [chats, messages, favorites, groups, archived] = &mut counts;
+        for chat in self.chats.iter().filter(|chat| chat.looks_unread() && !chat.locked && !chat.is_channel()) {
+            if chat.archived {
+                *archived += 1;
+                continue;
+            }
+            *chats += 1;
+            *favorites += u32::from(chat.favorite);
+            *groups += u32::from(chat.is_group());
+            if !chat.muted(now) {
+                *messages += chat.unread.max(1);
+            }
+        }
+        serde_json::json!({
+            "chats": chats, "messages": messages, "favorites": favorites, "groups": groups, "archived": archived,
+            "archivedChats": self.chats.iter().filter(|chat| chat.archived && !chat.locked).count(),
+            "missedCalls": self.missed_calls(),
+            "status": self.unseen_statuses(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_become_symbols_and_words_stay() {
+        for (summary, expected, text) in [
+            ("Photo", "photo", "Photo"),
+            ("Photo: at the lake", "photo", "at the lake"),
+            ("Voice message (0:12)", "mic", "0:12"),
+            ("Document: plan.pdf", "document", "plan.pdf"),
+            ("Missed voice call", "call-missed", "Missed voice call"),
+            ("Voice call (2 min)", "call", "Voice call (2 min)"),
+            ("Video call", "videocall", "Video call"),
+            ("Photography is nice", "", "Photography is nice"),
+            ("Live location ended", "location", "Live location ended"),
+        ] {
+            assert_eq!(symbol(summary), (expected, text.to_owned()), "{summary}");
+        }
+    }
+
+    #[test]
+    fn found_words_are_marked_in_utf16() {
+        assert_eq!(occurrences("😀 Lake and lake", "lake"), [(3, 4), (12, 4)]);
+        assert!(occurrences("text", "").is_empty());
+    }
+}

@@ -1,0 +1,859 @@
+//! Made-up chats for development, tests and pictures of the app. Nothing here connects to WhatsApp: the demo answers
+//! the commands the engine would get, a little later, the way a phone and a friend would.
+
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use engine::archive::{Pinned, Pinner, Starred};
+use engine::backend::{Command, Event, LinkStatus};
+use engine::calls::{CallPhase, CallUpdate};
+use engine::model::{
+    CallDirection, CallStatus, Chat, ChatActivity, ChatMedia, CommunityInfo, CommunitySubgroup, Contact, Content,
+    Delivery, GroupSettings, LastMessage, LinkPreview, Media, MediaItem, MediaState, Message, MessageReceipts,
+    PollState, PollVoter, Quoted, Reaction, Recipient, StatusUpdate,
+};
+use engine::util;
+
+const ME: &str = "491700000001@s.whatsapp.net";
+const EMMA: &str = "447700900101@s.whatsapp.net";
+const NOAH: &str = "447700900102@s.whatsapp.net";
+const MIA: &str = "447700900103@s.whatsapp.net";
+const LIAM: &str = "447700900104@s.whatsapp.net";
+const OLIVIA: &str = "447700900105@s.whatsapp.net";
+const SAM: &str = "447700900106@s.whatsapp.net";
+const GRACE: &str = "447700900107@s.whatsapp.net";
+const HARBOUR: &str = "447700900110@s.whatsapp.net";
+const STRANGER: &str = "447700900199@s.whatsapp.net";
+const HIKE: &str = "120363000000000001@g.us";
+const FAMILY: &str = "120363000000000002@g.us";
+const CHOIR: &str = "120363000000000003@g.us";
+const VILLAGE: &str = "120363000000000010@g.us";
+const NEWS: &str = "120363000000000020@newsletter";
+
+const PEOPLE: [(&str, &str, &str); 8] = [
+    (EMMA, "Emma Clarke", "Emma"),
+    (NOAH, "Noah Bennett", "Noah"),
+    (MIA, "Mia Fischer", "mia"),
+    (LIAM, "Liam O'Brien", "Liam"),
+    (OLIVIA, "Olivia Rossi", "Olivia R."),
+    (SAM, "Sam Whitaker", "Sam"),
+    (GRACE, "Grandma", "Grace"),
+    (HARBOUR, "Harbour Café", "Harbour Café"),
+];
+
+pub(crate) struct Demo {
+    folder: PathBuf,
+    chats: Vec<Chat>,
+    messages: HashMap<String, Vec<Message>>,
+    stars: HashSet<(String, String)>,
+    pins: Vec<Pinned>,
+    waiting: Vec<(Instant, Event)>,
+    count: u32,
+    unlinked: bool,
+}
+
+pub(crate) fn text(id: &str, chat: &str, sender: &str, at: i64, text: &str) -> Message {
+    let from_me = sender == ME;
+    Message {
+        id: id.into(),
+        chat: chat.into(),
+        sender: sender.into(),
+        sender_name: None,
+        from_me,
+        timestamp: at,
+        history_order: None,
+        content: Content::text(text),
+        status: if from_me { Delivery::Read } else { Delivery::None },
+        delivered_at: None,
+        read_at: None,
+        quoted: None,
+        reactions: Vec::new(),
+        edited: false,
+        mentions: Vec::new(),
+        forwarded: false,
+        thumbnail: None,
+    }
+}
+
+fn media(path: PathBuf, mime: &str, size: (u32, u32)) -> Media {
+    Media {
+        mime: mime.into(),
+        size: path.metadata().map_or(184_000, |metadata| metadata.len()),
+        width: Some(size.0).filter(|width| *width > 0),
+        height: Some(size.1).filter(|height| *height > 0),
+        album: None,
+        path: path.exists().then_some(path),
+        state: MediaState::Idle,
+    }
+}
+
+fn reaction(sender: &str, emoji: &str) -> Reaction {
+    Reaction { sender: sender.into(), from_me: sender == ME, emoji: emoji.into() }
+}
+
+fn quote(message: &Message) -> Quoted {
+    Quoted {
+        chat: None,
+        id: message.id.clone(),
+        sender: message.sender.clone(),
+        sender_name: None,
+        summary: message.summary(),
+        labelled: Some(message.content.labelled()),
+        mentions: Vec::new(),
+    }
+}
+
+/// Builds one chat, minute by minute.
+struct Script<'a> {
+    folder: &'a Path,
+    chat: &'a str,
+    now: i64,
+    messages: Vec<Message>,
+}
+
+impl Script<'_> {
+    fn say(&mut self, minutes_ago: i64, sender: &str, words: &str) -> &mut Message {
+        let id = format!("{}-{}", self.chat.split('@').next().unwrap_or_default(), self.messages.len());
+        self.messages.push(text(&id, self.chat, sender, self.now - minutes_ago * 60, words));
+        self.messages.last_mut().expect("just added")
+    }
+
+    fn show(&mut self, minutes_ago: i64, sender: &str, content: Content) -> &mut Message {
+        let message = self.say(minutes_ago, sender, "");
+        message.content = content;
+        message
+    }
+
+    fn picture(&self, name: &str, size: (u32, u32), caption: Option<&str>) -> Content {
+        Content::Image {
+            caption: caption.map(str::to_owned),
+            media: media(self.folder.join(name), "image/jpeg", size),
+            motion: None,
+        }
+    }
+
+    fn voice(seconds: u32, seed: u32) -> Content {
+        let waveform = (0..64_u32).map(|n| (18 + (n * 37 + seed * 13) % 60 * (n % 7 + 2) / 8) as u8).collect();
+        Content::Audio {
+            media: media(PathBuf::from("voice.ogg"), "audio/ogg; codecs=opus", (0, 0)),
+            seconds: Some(seconds),
+            voice_note: true,
+            waveform,
+        }
+    }
+}
+
+impl Demo {
+    pub fn new(folder: &Path, unlinked: bool) -> Self {
+        let mut demo = Self {
+            folder: folder.join("pictures"),
+            chats: Vec::new(),
+            messages: HashMap::new(),
+            stars: HashSet::new(),
+            pins: Vec::new(),
+            waiting: Vec::new(),
+            count: 0,
+            unlinked,
+        };
+        demo.write_chats();
+        demo
+    }
+
+    fn add(&mut self, id: &str, name: &str, script: impl FnOnce(&mut Script), change: impl FnOnce(&mut Chat)) {
+        let folder = self.folder.clone();
+        let mut writer = Script { folder: &folder, chat: id, now: util::now(), messages: Vec::new() };
+        script(&mut writer);
+        let messages = writer.messages;
+        let mut chat = Chat::new(id.into(), name.into());
+        chat.last_activity = messages.last().map_or(0, |last| last.timestamp);
+        chat.last = messages.last().map(last_of);
+        change(&mut chat);
+        self.chats.push(chat);
+        self.messages.insert(id.into(), messages);
+    }
+
+    fn write_chats(&mut self) {
+        self.add(
+            HIKE,
+            "Weekend hike 🥾",
+            |s| {
+                s.show(3 * 1440, EMMA, Content::DisappearingTimer { seconds: 0 });
+                s.say(1500, EMMA, "Morning everyone! Who is in for *Saturday*?");
+                s.say(1498, NOAH, "Me!");
+                s.say(1497, NOAH, "But I need to be back by six, my sister is visiting");
+                s.say(1490, ME, "I'm in too. Train at 8:12 from platform 4?");
+                let last = quote(s.messages.last().expect("written"));
+                s.say(1484, MIA, "Works for me, I'll bring the map and _way_ too many snacks").quoted = Some(last);
+                s.messages.last_mut().expect("written").reactions =
+                    vec![reaction(EMMA, "😂"), reaction(NOAH, "😂"), reaction(ME, "❤️")];
+                let content = Content::Poll {
+                    question: "Which route?".into(),
+                    options: vec!["Ridge path (14 km)".into(), "Lake loop (9 km)".into(), "Depends on the weather".into()],
+                    state: PollState {
+                        selectable: 1,
+                        counts: vec![2, 3, 1],
+                        selected: vec![1],
+                        voters: 6,
+                        can_vote: true,
+                        history_complete: true,
+                        votes: [(EMMA, 0), (LIAM, 0), (NOAH, 1), (MIA, 1), (ME, 1), (OLIVIA, 2)]
+                            .into_iter()
+                            .map(|(id, choice)| PollVoter {
+                                id: id.into(),
+                                name: String::new(),
+                                from_me: id == ME,
+                                timestamp: s.now - 1300 * 60,
+                                choices: vec![choice],
+                            })
+                            .collect(),
+                        ..PollState::default()
+                    },
+                };
+                s.show(1400, EMMA, content);
+                let picture = s.picture("lake.jpg", (1600, 1067), Some("Found this from last year. *That* spot for lunch again?"));
+                s.show(95, LIAM, picture).reactions = vec![reaction(MIA, "😍"), reaction(EMMA, "😍"), reaction(NOAH, "👍")];
+                s.show(90, LIAM, Script::voice(23, 5));
+                s.say(62, ME, "Perfect. I booked the return tickets, here is the plan:\n\n- 8:12 train\n- 9:40 start at the station\n- 13:00 lunch at the lake\n- 17:20 train home");
+                s.show(
+                    61,
+                    ME,
+                    Content::Document {
+                        media: Media { size: 248_310, ..media(s.folder.join("tickets.pdf"), "application/pdf", (0, 0)) },
+                        file_name: "Tickets Saturday.pdf".into(),
+                        caption: None,
+                        pages: Some(2),
+                    },
+                );
+                let mention = s.say(14, EMMA, "@491700000001 you're the best 🙌");
+                mention.mentions = vec![engine::model::MentionRef { user: "491700000001".into(), id: ME.into() }];
+                s.say(9, NOAH, "Weather looks great by the way: https://example.org/forecast");
+                s.messages.last_mut().expect("written").content = Content::Text {
+                    text: "Weather looks great by the way: https://example.org/forecast".into(),
+                    preview: Some(LinkPreview {
+                        url: "https://example.org/forecast".into(),
+                        title: Some("Mountain forecast for Saturday".into()),
+                        description: Some("Sunny, 17 °C, light wind from the west. No rain expected until Sunday evening.".into()),
+                    }),
+                };
+                s.say(3, MIA, "Then it's settled ☀️");
+            },
+            |chat| {
+                chat.participants = [EMMA, NOAH, MIA, LIAM, OLIVIA, ME].map(str::to_owned).to_vec();
+                chat.group_description = Some("Walks, views and sandwiches. Next one: Saturday".into());
+                chat.unread = 2;
+                chat.unread_mention = Some("x".into());
+                chat.pinned = true;
+                chat.pinned_at = 5;
+                chat.admin = true;
+                chat.info_locked = Some(false);
+                chat.group_settings = Some(GroupSettings {
+                    announce: false,
+                    members_add: true,
+                    approval: false,
+                    members_share_link: true,
+                    admins: vec![EMMA.into(), ME.into()],
+                    super_admins: vec![EMMA.into()],
+                });
+            },
+        );
+        self.add(
+            EMMA,
+            "Emma Clarke",
+            |s| {
+                s.say(2 * 1440 + 30, EMMA, "Did you find the recipe?");
+                s.say(2 * 1440 + 25, ME, "Yes! https://example.org/lemon-cake");
+                s.say(2 * 1440 + 24, ME, "🍋🍰");
+                s.show(1440 + 200, ME, Content::Call {
+                    video: true, status: CallStatus::Answered, duration: 1264, group: false, participants: None,
+                });
+                s.say(1440 + 90, EMMA, "That was so good to see you. We should do this every week and not wait until somebody has a birthday");
+                s.say(1440 + 88, ME, "Deal 🤝");
+                for name in ["cake.jpg", "lake.jpg", "street.jpg", "dinner.jpg", "cat.jpg"] {
+                    let picture = s.picture(name, (1200, 900), None);
+                    s.show(181, EMMA, picture);
+                }
+                s.say(180, EMMA, "Some pictures from the weekend");
+                s.show(120, ME, Script::voice(8, 2)).status = Delivery::Played;
+                s.show(44, EMMA, Script::voice(41, 9));
+                s.show(40, EMMA, Content::Revoked);
+                let last = quote(&s.messages[s.messages.len() - 3]);
+                s.say(38, ME, "Ha, I know exactly what you mean").quoted = Some(last);
+                s.say(36, ME, "Can you send me the address again? I'll come straight from work").edited = true;
+                s.show(31, EMMA, Content::Location {
+                    latitude: 51.4778, longitude: -0.0015, name: Some("Harbour Café".into()), address: Some("12 Quay Street".into()),
+                });
+                s.say(30, EMMA, "See you at 7 😊").reactions = vec![reaction(ME, "👍")];
+            },
+            |chat| {
+                chat.pinned = true;
+                chat.pinned_at = 4;
+                chat.favorite = true;
+            },
+        );
+        self.add(
+            FAMILY,
+            "Family",
+            |s| {
+                s.say(400, GRACE, "Dear all, dinner is at one o'clock on Sunday. Please tell me who comes. Love, Grandma");
+                s.say(380, SAM, "All four of us!");
+                s.show(300, ME, Content::Contact {
+                    display_name: "Harbour Café".into(),
+                    vcard: "BEGIN:VCARD\nVERSION:3.0\nFN:Harbour Café\nTEL;waid=447700900110:+44 7700 900110\nEND:VCARD".into(),
+                });
+                let picture = s.picture("cat.jpg", (900, 1200), None);
+                s.show(75, SAM, picture);
+            },
+            |chat| {
+                chat.participants = [GRACE, SAM, ME].map(str::to_owned).to_vec();
+                chat.unread = 1;
+                chat.favorite = true;
+                chat.info_locked = Some(false);
+            },
+        );
+        self.add(
+            NOAH,
+            "Noah Bennett",
+            |s| {
+                s.show(800, NOAH, Content::Call {
+                    video: false, status: CallStatus::Missed, duration: 0, group: false, participants: None,
+                });
+                s.say(140, ME, "Sorry, was in a meeting. What's up?");
+                s.say(135, NOAH, "Nothing urgent, just wanted to hear what you think about\n```cargo build --release```\ntaking *four minutes*");
+                s.say(110, ME, "That is what coffee is for").status = Delivery::Delivered;
+            },
+            |_| {},
+        );
+        self.add(
+            CHOIR,
+            "City choir",
+            |s| {
+                s.say(620, OLIVIA, "The hall is free from 18:30, so we can start with warming up a bit earlier");
+                s.show(540, LIAM, Content::Audio {
+                    media: Media { size: 3_400_000, ..media(PathBuf::from("tenor.mp3"), "audio/mpeg", (0, 0)) },
+                    seconds: Some(214), voice_note: false, waveform: Vec::new(),
+                });
+                s.say(500, LIAM, "Tenor part, bars 12 to 48");
+            },
+            |chat| {
+                chat.participants = [OLIVIA, LIAM, STRANGER, ME].map(str::to_owned).to_vec();
+                chat.muted_until = Some(0);
+                chat.unread = 12;
+                chat.ephemeral_expiration = Some(604_800);
+                chat.parent_group_jid = Some(VILLAGE.into());
+            },
+        );
+        self.add(
+            HARBOUR,
+            "Harbour Café",
+            |s| {
+                s.say(1440 + 700, ME, "Hello! Do you have a table for four tonight at 7?");
+                s.say(1440 + 690, HARBOUR, "Hello! Yes, we do. Which name may I write down?");
+                s.say(1440 + 688, ME, "Clarke, thank you!");
+            },
+            |_| {},
+        );
+        self.add(
+            MIA,
+            "Mia Fischer",
+            |s| {
+                s.say(3 * 1440, MIA, "👍");
+                s.say(3 * 1440 - 1, MIA, "Bis morgen!");
+            },
+            |chat| chat.marked_unread = true,
+        );
+        self.add(STRANGER, "", |s| {
+            s.say(4 * 1440, STRANGER, "Hi, is the bike still available?").sender_name = Some("Alex".into());
+        }, |_| {});
+        self.add(ME, "", |s| {
+            s.say(5 * 1440, ME, "Shopping: oats, apples, coffee, light bulbs");
+        }, |_| {});
+        for (index, (id, _, _)) in PEOPLE.iter().enumerate().skip(3).take(4) {
+            self.add(id, "", |s| {
+                s.say((6 + index as i64) * 1440, id, "Thanks, talk to you soon");
+            }, |chat| chat.archived = *id == SAM);
+        }
+        self.add(NEWS, "Mountain weather", |s| {
+            s.say(200, NEWS, "*Weekend outlook*\n\nHigh pressure brings two sunny days. Take enough water with you");
+        }, |chat| {
+            chat.unread = 1;
+            chat.read_only = false;
+        });
+        self.stars.insert((EMMA.into(), "447700900101-1".into()));
+        self.pins.push(Pinned {
+            chat: HIKE.into(),
+            id: "120363000000000001-10".into(),
+            pinned_at: util::now(),
+            expires_at: util::now() + 604_800,
+            text: "Perfect. I booked the return tickets, here is the plan".into(),
+            from_me: true,
+            sent_at: util::now(),
+            pinner: Pinner::here(),
+        });
+    }
+
+    pub fn beginning(&mut self) -> Vec<Event> {
+        if self.unlinked {
+            let qr = "2@Kd83hfLsnQ0vX7rTq1WmPz5bYcEo9uGaJk4iRtBvN6xMwDh2FyS8lCpUe3ZjAgTn,made/up+key==,for+the+demo==,only==";
+            return vec![Event::Link(LinkStatus::Unlinked { qr: Some(qr.into()), pair_code: None, pairing_phone: None })];
+        }
+        let contact = |(id, name, push): &(&str, &str, &str)| Contact {
+            id: (*id).into(),
+            full_name: Some((*name).into()),
+            first_name: None,
+            push_name: Some((*push).into()),
+            saved: true,
+        };
+        let mut contacts: Vec<Contact> = PEOPLE.iter().map(contact).collect();
+        contacts.push(Contact {
+            id: STRANGER.into(),
+            full_name: None,
+            first_name: None,
+            push_name: Some("Alex".into()),
+            saved: false,
+        });
+        let mut events = vec![
+            Event::Link(LinkStatus::Connected),
+            Event::Me { id: ME.into(), lid: None, name: Some("Robin Hale".into()), about: Some("At the lake 🏔️".into()) },
+            Event::Contacts(contacts),
+            Event::Chats(self.chats.clone()),
+            Event::Drafts(vec![(HARBOUR.into(), "Could we also get a table outside?".into())]),
+            Event::Presence { id: EMMA.into(), online: true, last_seen: None },
+            Event::Presence { id: NOAH.into(), online: false, last_seen: Some(util::now() - 4000) },
+        ];
+        for (chat, message) in &self.stars {
+            events.push(Event::Stars { chat: chat.clone(), ids: vec![message.clone()] });
+        }
+        events
+    }
+
+    fn later(&mut self, milliseconds: u64, event: Event) {
+        self.waiting.push((Instant::now() + Duration::from_millis(milliseconds), event));
+        self.waiting.sort_by_key(|(at, _)| *at);
+    }
+
+    pub fn next(&self) -> Option<Duration> {
+        self.waiting.first().map(|(at, _)| at.saturating_duration_since(Instant::now()))
+    }
+
+    pub fn due(&mut self) -> Option<Event> {
+        self.waiting.first().filter(|(at, _)| *at <= Instant::now())?;
+        Some(self.waiting.remove(0).1)
+    }
+
+    fn message_mut(&mut self, chat: &str, id: &str) -> Option<&mut Message> {
+        self.messages.get_mut(chat)?.iter_mut().find(|message| message.id == id)
+    }
+
+    fn chat_mut(&mut self, id: &str) -> Option<&mut Chat> {
+        self.chats.iter_mut().find(|chat| chat.id == id)
+    }
+
+    fn change_chat(&mut self, id: &str, change: impl FnOnce(&mut Chat)) {
+        if let Some(chat) = self.chat_mut(id) {
+            change(chat);
+            let chat = Box::new(chat.clone());
+            self.later(60, Event::ChatUpdated(chat));
+        }
+    }
+
+    fn change_message(&mut self, chat: &str, id: &str, after: u64, change: impl FnOnce(&mut Message)) {
+        if let Some(message) = self.message_mut(chat, id) {
+            change(message);
+            let message = Box::new(message.clone());
+            self.later(after, Event::MessageUpdated(message));
+        }
+    }
+
+    /// Sends a message of ours: a clock, one tick, two ticks, two blue ticks, and then an answer.
+    fn send(&mut self, chat: &str, content: Content, reply: Option<String>) {
+        self.count += 1;
+        let mut message = text(&format!("sent-{}", self.count), chat, ME, util::now(), "");
+        message.content = content;
+        message.status = Delivery::Pending;
+        message.quoted = reply
+            .and_then(|id| self.messages.get(chat)?.iter().find(|message| message.id == id))
+            .map(quote);
+        self.messages.entry(chat.into()).or_default().push(message.clone());
+        let arrived = |message: &Message| Event::Messages {
+            chat: message.chat.clone(),
+            messages: vec![message.clone()],
+            older: false,
+            complete: false,
+        };
+        self.later(0, arrived(&message));
+        for (after, status) in [(350, Delivery::Sent), (900, Delivery::Delivered), (1900, Delivery::Read)] {
+            message.status = status;
+            if let Some(known) = self.message_mut(chat, &message.id) {
+                known.status = status;
+            }
+            self.later(after, Event::MessageUpdated(Box::new(message.clone())));
+            let last = last_of(&message);
+            if let Some(known) = self.chat_mut(chat) {
+                known.last = Some(last);
+                known.last_activity = message.timestamp;
+                let known = Box::new(known.clone());
+                self.later(after, Event::ChatUpdated(known));
+            }
+        }
+        let Some(friend) = self.chats.iter().find(|known| known.id == chat).and_then(|known| {
+            if known.is_group() { known.participants.iter().find(|id| *id != ME).cloned() } else { Some(known.id.clone()) }
+        }) else {
+            return;
+        };
+        if friend == ME || friend.ends_with("@newsletter") {
+            return;
+        }
+        let words = ["Sounds good 👍", "Haha, really?", "Let me check and get back to you", "Yes!"];
+        let mut answer = text(
+            &format!("answer-{}", self.count),
+            chat,
+            &friend,
+            util::now() + 5,
+            words[self.count as usize % words.len()],
+        );
+        answer.sender_name = None;
+        self.later(
+            2600,
+            Event::Typing { chat: chat.into(), sender: friend, activity: Some(ChatActivity::Typing) },
+        );
+        self.later(5200, arrived(&answer));
+        if let Some(known) = self.chat_mut(chat) {
+            let mut known = known.clone();
+            known.last = Some(last_of(&answer));
+            known.unread += 1;
+            self.later(5200, Event::ChatUpdated(Box::new(known)));
+        }
+        self.later(5201, Event::Incoming { chat: chat.into(), message: Box::new(answer.clone()), notify: true });
+        self.messages.entry(chat.into()).or_default().push(answer);
+    }
+
+    fn call(&mut self, chat: String, video: bool, generation: u64) {
+        let mut update = CallUpdate::placing(generation, chat, video);
+        for (after, phase) in
+            [(500, CallPhase::Dialing), (1100, CallPhase::Ringing), (3500, CallPhase::Connecting), (4200, CallPhase::Active)]
+        {
+            update.phase = phase;
+            if phase == CallPhase::Active {
+                update.started = Some(Instant::now() + Duration::from_millis(after));
+            }
+            self.later(after, Event::Call(Box::new(update.clone())));
+        }
+    }
+
+    pub fn answer(&mut self, command: Command) {
+        match command {
+            Command::LoadChat { chat, before } => {
+                let messages = self.messages.get(&chat).cloned().unwrap_or_default();
+                let messages = if before.is_some() { Vec::new() } else { messages };
+                self.later(0, Event::Messages { chat, messages, older: before.is_some(), complete: true });
+            }
+            Command::FetchOlder { chat, .. } => {
+                self.later(400, Event::OlderFetched { chat, more: false, silent: false });
+            }
+            Command::LoadPins(chat) => {
+                let items = self.pins.iter().filter(|pin| pin.chat == chat).cloned().collect();
+                self.later(0, Event::Pins { chat, items });
+            }
+            Command::SetMessagePinned { chat, message, pinned } => {
+                self.pins.retain(|pin| pin.id != message);
+                if pinned && let Some(found) = self.message_mut(&chat, &message).cloned() {
+                    self.pins.push(Pinned {
+                        chat: chat.clone(),
+                        id: message.clone(),
+                        pinned_at: util::now(),
+                        expires_at: util::now() + 604_800,
+                        text: found.summary(),
+                        from_me: found.from_me,
+                        sent_at: found.timestamp,
+                        pinner: Pinner::here(),
+                    });
+                }
+                self.later(80, Event::PinChanged { chat, message, pinned });
+            }
+            Command::SendText { chat, text, quoting, .. } => {
+                self.send(&chat, Content::text(text), quoting.map(|quoting| quoting.id));
+            }
+            Command::SendFiles { chat, paths, caption, documents, .. } => {
+                for path in paths {
+                    let mime = mime_guess2::from_path(&path).first_or_octet_stream().to_string();
+                    let file_name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                    let caption = caption.clone();
+                    let content = if mime.starts_with("image/") && !documents {
+                        Content::Image { caption, media: media(path, &mime, (0, 0)), motion: None }
+                    } else {
+                        Content::Document { media: media(path, &mime, (0, 0)), file_name, caption, pages: None }
+                    };
+                    self.send(&chat, content, None);
+                }
+            }
+            Command::SendVoice { chat, samples, .. } => {
+                self.send(&chat, Script::voice((samples.len() / 48_000) as u32, 3), None);
+            }
+            Command::CreatePoll { chat, draft } => {
+                let state = PollState {
+                    selectable: draft.selectable(),
+                    counts: vec![0; draft.options.len()],
+                    can_vote: true,
+                    history_complete: true,
+                    ..PollState::default()
+                };
+                self.send(&chat, Content::Poll { question: draft.question, options: draft.options, state }, None);
+            }
+            Command::VotePoll { chat, message, choices } => {
+                self.change_message(&chat, &message, 150, |message| {
+                    let Content::Poll { state, .. } = &mut message.content else { return };
+                    for old in std::mem::replace(&mut state.selected, choices.clone()) {
+                        state.counts[old] -= 1;
+                    }
+                    for choice in &choices {
+                        state.counts[*choice] += 1;
+                    }
+                    state.votes.retain(|vote| !vote.from_me);
+                    let me = PollVoter { id: ME.into(), name: String::new(), from_me: true, timestamp: util::now(), choices };
+                    state.votes.push(me);
+                });
+                self.later(150, Event::PollVoted { chat, message, error: None });
+            }
+            Command::EditText { chat, id, text, .. } => self.change_message(&chat, &id, 50, |message| {
+                message.content = Content::text(text);
+                message.edited = true;
+            }),
+            Command::Revoke { chat, id } => {
+                self.change_message(&chat, &id, 50, |message| message.content = Content::Revoked);
+            }
+            Command::DeleteLocal { chat, id } => {
+                if let Some(messages) = self.messages.get_mut(&chat) {
+                    messages.retain(|message| message.id != id);
+                }
+                self.later(30, Event::MessageDeleted { chat, id });
+            }
+            Command::React { chat, message, emoji } => self.change_message(&chat, &message, 30, |message| {
+                message.reactions.retain(|reaction| !reaction.from_me);
+                if !emoji.is_empty() {
+                    message.reactions.push(reaction(ME, &emoji));
+                }
+            }),
+            Command::SetStar { chat, message, starred } => {
+                let key = (chat.clone(), message.clone());
+                if starred {
+                    self.stars.insert(key);
+                } else {
+                    self.stars.remove(&key);
+                }
+                self.later(30, Event::StarChanged { chat, message, starred, local: true });
+            }
+            Command::LoadStarred => {
+                let list = self
+                    .stars
+                    .iter()
+                    .filter_map(|(chat, id)| self.messages.get(chat)?.iter().find(|message| message.id == *id))
+                    .map(|message| Starred { message: message.clone(), starred_at: message.timestamp })
+                    .collect();
+                self.later(0, Event::StarredList(list));
+            }
+            Command::MarkRead { chat, .. } => self.change_chat(&chat, |chat| {
+                chat.unread = 0;
+                chat.marked_unread = false;
+                chat.unread_mention = None;
+            }),
+            Command::SetPinned(chat, on) => self.change_chat(&chat, |chat| chat.pinned = on),
+            Command::SetArchived(chat, on) => self.change_chat(&chat, |chat| chat.archived = on),
+            Command::SetMuted(chat, until) => self.change_chat(&chat, |chat| chat.muted_until = until),
+            Command::SetFavorite(chat, on) => self.change_chat(&chat, |chat| chat.favorite = on),
+            Command::SetDisappearingTimer { chat, seconds } => {
+                self.change_chat(&chat, |chat| chat.ephemeral_expiration = Some(seconds));
+            }
+            Command::SetGroupName { chat, name } => self.change_chat(&chat, |chat| chat.name = name),
+            Command::SetGroupDescription { chat, description } => {
+                self.change_chat(&chat, |chat| chat.group_description = Some(description));
+            }
+            Command::DeleteChat(chat) => self.later(60, Event::ChatRemoved { chat }),
+            Command::ClearChat(chat) => self.later(60, Event::ChatCleared { chat, through: util::now() }),
+            Command::SearchMessages { query } => {
+                let key = query.to_lowercase();
+                let mut messages: Vec<Message> = self
+                    .messages
+                    .values()
+                    .flatten()
+                    .filter(|message| message.text_matching(&key).is_some())
+                    .cloned()
+                    .collect();
+                messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp));
+                self.later(20, Event::SearchHits { query, messages });
+            }
+            Command::SearchChatMessages { chat, query, from, until } => {
+                let key = query.to_lowercase();
+                let mut messages: Vec<Message> = self.messages.get(&chat).cloned().unwrap_or_default();
+                messages.retain(|message| message.text_matching(&key).is_some());
+                messages.reverse();
+                self.later(20, Event::ChatHits { chat, query, from, until, messages, truncated: false });
+            }
+            Command::ListChatShared { chat, request } => {
+                let rows = self.messages.get(&chat).cloned().unwrap_or_default();
+                let result = Ok(ChatMedia::collect(chat, rows, 200));
+                self.later(20, Event::ChatShared { request, result });
+            }
+            Command::LoadChatMedia { chat, around } => {
+                let items = self.messages.get(&chat).into_iter().flatten().flat_map(MediaItem::of_message).collect();
+                self.later(0, Event::ChatMedia { chat, around, items });
+            }
+            Command::FetchAvatar { id, full, .. } => {
+                let name = PEOPLE.iter().find(|(known, _, _)| *known == id).map(|(_, _, push)| push.to_lowercase());
+                let name = match id.as_str() {
+                    HIKE => Some("lake".into()),
+                    ME => Some("street".into()),
+                    FAMILY => Some("dinner".into()),
+                    // Not everybody has a picture
+                    HARBOUR | LIAM | SAM => None,
+                    _ => name,
+                };
+                let path = name.map(|name| self.folder.join(format!("{name}.jpg"))).filter(|path| path.exists());
+                self.later(0, Event::Avatar { id, full, path, changed: false });
+            }
+            Command::LoadCallLog => {
+                let mut calls: Vec<Message> = self
+                    .messages
+                    .values()
+                    .flatten()
+                    .filter(|message| matches!(message.content, Content::Call { .. }))
+                    .cloned()
+                    .collect();
+                calls.sort_by_key(|call| std::cmp::Reverse(call.timestamp));
+                self.later(0, Event::CallLog(calls));
+            }
+            Command::LoadStatuses => {
+                let now = util::now();
+                let status = |id: &str, sender: &str, minutes: i64, content, background| StatusUpdate {
+                    id: id.into(),
+                    sender: sender.into(),
+                    sender_name: None,
+                    timestamp: now - minutes * 60,
+                    from_me: sender == ME,
+                    content,
+                    background,
+                    viewed: false,
+                    download_failed: false,
+                };
+                let picture = |name: &str, caption: &str| Content::Image {
+                    caption: Some(caption.into()),
+                    media: media(self.folder.join(name), "image/jpeg", (1200, 900)),
+                    motion: None,
+                };
+                let statuses = vec![
+                    status("s1", EMMA, 30, picture("cake.jpg", "Lemon cake, second try"), None),
+                    status("s2", EMMA, 28, Content::text("Now I only need somebody to eat it"), Some(0xff_7a_5c_a8)),
+                    status("s3", OLIVIA, 300, picture("street.jpg", "Back in town"), None),
+                ];
+                self.later(0, Event::Statuses(statuses));
+            }
+            Command::RefreshCommunities => {
+                let group = |id: &str, name: &str, count, default| CommunitySubgroup {
+                    id: id.into(),
+                    name: name.into(),
+                    participant_count: Some(count),
+                    is_default_sub_group: default,
+                    is_general_chat: false,
+                    is_hidden_group: false,
+                };
+                let community = CommunityInfo {
+                    id: VILLAGE.into(),
+                    name: "Riverside neighbours".into(),
+                    description: Some("Everything between the bridge and the mill".into()),
+                    participant_count: Some(148),
+                    subgroups: vec![
+                        group("120363000000000011@g.us", "Announcements", 148, true),
+                        group(CHOIR, "City choir", 32, false),
+                        group("120363000000000012@g.us", "Bikes and repairs", 41, false),
+                    ],
+                };
+                self.later(0, Event::Communities(vec![community]));
+            }
+            Command::RecentStickers => {
+                let stickers: Vec<PathBuf> = ["cat.jpg", "cake.jpg"].iter().map(|name| self.folder.join(name)).collect();
+                self.later(0, Event::Stickers {
+                    favorites: Vec::new(),
+                    packs: Vec::new(),
+                    recent: stickers,
+                    received: Vec::new(),
+                    emojis: HashMap::new(),
+                });
+            }
+            Command::WatchReceipts(Some((chat, message))) => {
+                let at = util::now() - 60;
+                let person = |id: &str, read: bool| Recipient {
+                    id: id.into(),
+                    expected: true,
+                    delivered_at: Some(at - 60),
+                    read_at: read.then_some(at),
+                    played_at: None,
+                };
+                let recipients = vec![person(EMMA, true), person(NOAH, true), person(MIA, false)];
+                self.later(30, Event::Receipts(MessageReceipts { chat, message, recipients }));
+            }
+            Command::FetchAccountPrivacy => {
+                let demo = engine::privacy::Snapshot::demo();
+                let values = engine::privacy::PrivacyKind::ALL
+                    .into_iter()
+                    .filter_map(|kind| Some((kind, demo.get(kind)?)))
+                    .collect();
+                self.later(80, Event::AccountPrivacy { values, failed: false });
+            }
+            Command::SetAccountPrivacy { kind, .. } => self.later(200, Event::AccountPrivacySaved { kind }),
+            Command::StartCall { chat, video, generation, .. } => self.call(chat, video, generation),
+            Command::HangupCall => self.waiting.retain(|(_, event)| !matches!(event, Event::Call(_))),
+            Command::PairWithPhone(phone) => self.later(
+                300,
+                Event::Link(LinkStatus::Unlinked {
+                    qr: None,
+                    pair_code: Some("K7WX-3MPD".into()),
+                    pairing_phone: Some(phone),
+                }),
+            ),
+            Command::LoadStorageStats { token } => {
+                let stats = engine::model::StorageStats {
+                    images: 412,
+                    image_bytes: 96_000_000,
+                    videos: 31,
+                    video_bytes: 540_000_000,
+                    stickers: 58,
+                    sticker_bytes: 4_100_000,
+                    other: 12,
+                    other_bytes: 18_000_000,
+                };
+                self.later(50, Event::StorageStats { stats: Some(stats), token, cleared: false });
+            }
+            Command::PreviewInvite(code) => {
+                let result = Ok(engine::model::InviteInfo {
+                    id: "120363000000000099@g.us".into(),
+                    subject: "Board game nights".into(),
+                    description: Some("Every second Friday".into()),
+                    members: 23,
+                    approval: false,
+                });
+                self.later(200, Event::InvitePreview { code, result });
+            }
+            _ => {}
+        }
+    }
+
+    /// A friend calls, for pictures of the call window.
+    pub fn ring(&mut self) {
+        let mut update = CallUpdate::placing(engine::calls::next_generation(), EMMA.into(), true);
+        update.direction = CallDirection::Incoming;
+        update.phase = CallPhase::Incoming;
+        self.later(0, Event::Call(Box::new(update)));
+    }
+}
+
+fn last_of(message: &Message) -> LastMessage {
+    LastMessage {
+        from_me: message.from_me,
+        sender: message.sender.clone(),
+        sender_name: message.sender_name.clone(),
+        summary: message.summary(),
+        full: message.content.full_summary(),
+        labelled: message.content.labelled(),
+        status: message.status,
+    }
+}

@@ -1,0 +1,28 @@
+# The state of the app between the engine and the window. See docs/ARCHITECTURE.md.
+[package]
+name = "homilia-core"
+version = "0.1.0"
+description = "State of Homilia between WhatsApp engine and interface"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "homilia_core"
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+homilia-engine = { path = "../engine" }
+egui = { path = "../engine/compat/egui" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+base64 = "0.23"
+log = "0.4"
+qrcode = { version = "0.14", default-features = false }
+emojis = "0.9"
+unicode-segmentation = "1"
+mime_guess2 = "2"
+
+[dev-dependencies]
+tempfile = "3"

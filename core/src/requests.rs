@@ -1,0 +1,1151 @@
+//! What the window asks for.
+
+use std::path::PathBuf;
+use std::time::Instant;
+
+use engine::backend::Command;
+use engine::group_admin::{MemberChange, Permission};
+use engine::model::{Content, MediaState, MentionRef, PollDraft, ReplyTarget};
+use engine::{opener, util};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::app::{App, Info, Invite};
+use crate::names::LOCALE;
+use crate::timeline::{Divider, caption};
+
+/// A person mentioned in the composer: "@Anna" in the text stands for this id.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Mentioned {
+    pub id: String,
+    pub name: String,
+}
+
+/// The answered message, and its chat if that is another one.
+#[derive(Clone, Debug, Deserialize)]
+pub(crate) struct Reply {
+    pub id: String,
+    #[serde(default)]
+    pub chat: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub(crate) enum Request {
+    /// The window is in front and used
+    Focus { on: bool },
+    Resumed,
+    Page { name: String },
+    Set { key: String, value: Value },
+
+    // Lists
+    Search { text: String },
+    SearchChat { text: String, #[serde(default)] day: i64 },
+    Avatar { id: String },
+    AvatarFull { id: String },
+
+    // One chat
+    OpenChat { chat: String, #[serde(default)] message: Option<String> },
+    CloseChat,
+    LoadOlder,
+    GoTo { message: String },
+    /// A message came into view and may need its file
+    Want { message: String },
+    Unfold { message: String },
+    Compose { chat: String, text: String },
+    DropPreview,
+    SendText {
+        chat: String,
+        text: String,
+        #[serde(default)]
+        reply: Option<Reply>,
+        #[serde(default)]
+        mentions: Vec<Mentioned>,
+    },
+    Edit { chat: String, message: String, text: String, #[serde(default)] mentions: Vec<Mentioned> },
+    EditSource { message: String },
+    SendFiles {
+        chat: String,
+        paths: Vec<PathBuf>,
+        #[serde(default)]
+        documents: bool,
+        #[serde(default)]
+        view_once: bool,
+        #[serde(default)]
+        caption: String,
+        #[serde(default)]
+        reply: Option<Reply>,
+        #[serde(default)]
+        mentions: Vec<Mentioned>,
+    },
+    SendLocation { chat: String, latitude: f64, longitude: f64 },
+    SendPoll { chat: String, question: String, options: Vec<String>, several: bool },
+    Vote { message: String, choices: Vec<usize> },
+    CancelUpload { id: u64 },
+    PressButton { message: String, button: usize, #[serde(default)] choice: Option<usize> },
+
+    // Messages
+    React { message: String, emoji: String },
+    Star { messages: Vec<String>, on: bool },
+    PinMessage { message: String, on: bool },
+    Delete { messages: Vec<String>, #[serde(default)] everyone: bool },
+    Forward { messages: Vec<String>, chats: Vec<String> },
+    ForwardLimit { messages: Vec<String> },
+    Copy { messages: Vec<String> },
+    Receipts { message: String },
+    Reactions { message: String },
+    Votes { message: String },
+    Download { message: String },
+    Open { message: String },
+    ShowInFolder { message: String },
+    SaveAs { message: String },
+    OpenLink { link: String },
+    /// Pictures and videos around one message, for the viewer
+    Gallery { message: String },
+
+    // Voice
+    Play { message: String },
+    Seek { message: String, to: f32 },
+    StopVoice,
+    Speed,
+    Record,
+    CancelRecording,
+    SendRecording { #[serde(default)] reply: Option<Reply> },
+
+    // Chats
+    MarkRead { chat: String },
+    MarkUnread { chat: String },
+    MarkAllRead,
+    Pin { chat: String, on: bool },
+    Archive { chat: String, on: bool },
+    Favorite { chat: String, on: bool },
+    /// Seconds from now, 0 for always, nothing to unmute
+    Mute { chat: String, #[serde(default)] seconds: Option<i64> },
+    ClearChat { chat: String },
+    DeleteChat { chat: String },
+    LeaveChat { chat: String },
+    Block { chat: String, on: bool },
+    Disappearing { chat: String, seconds: u32 },
+
+    // Details, people, groups
+    Info { chat: String },
+    CloseInfo,
+    SaveContact { id: String, name: String, #[serde(default)] phone: bool },
+    NewContact { phone: String, #[serde(default)] name: String, #[serde(default)] to_phone: bool },
+    CreateGroup { name: String, members: Vec<String>, #[serde(default)] picture: Option<PathBuf> },
+    GroupName { chat: String, name: String },
+    GroupDescription { chat: String, text: String },
+    GroupPicture { chat: String, #[serde(default)] remove: bool },
+    PickGroupPicture,
+    AddMembers { chat: String, members: Vec<String> },
+    Member { chat: String, member: String, change: String },
+    GroupPermission { chat: String, permission: String, members: bool },
+    InviteLink { chat: String, #[serde(default)] reset: bool },
+    PreviewInvite { code: String },
+    JoinInvite { code: String },
+    CloseInvite,
+    JoinSubgroup { community: String, group: String },
+
+    // Stickers and GIFs
+    Stickers,
+    SendSticker { chat: String, path: PathBuf, #[serde(default)] reply: Option<Reply> },
+    FavoriteSticker { path: PathBuf, on: bool },
+    FavoriteStickerOf { message: String },
+    ForgetSticker { path: PathBuf },
+    SearchGifs { query: String, #[serde(default)] more: bool },
+    GifPreview { id: String },
+    SendGif { chat: String, id: String, #[serde(default)] reply: Option<Reply> },
+    UsedEmoji { emoji: String },
+
+    // Status
+    SendStatus { #[serde(default)] text: String, #[serde(default)] path: Option<PathBuf>, #[serde(default)] background: u32 },
+    ViewedStatus { id: String },
+    FetchStatus { id: String },
+
+    // Calls
+    Call { chat: String, #[serde(default)] video: bool },
+    JoinCall { token: String, video: bool },
+    AnswerCall,
+    DeclineCall,
+    HangUp,
+    MuteCall { on: bool },
+    MuteSpeaker { on: bool },
+    Camera { on: bool },
+    CallDevice { kind: String, #[serde(default)] id: Option<String>, #[serde(default)] name: Option<String> },
+    Devices,
+    CallsSeen,
+
+    // Account
+    PairPhone { phone: String },
+    Relink,
+    Reconnect,
+    Unlink,
+    StartOver,
+    Profile { #[serde(default)] name: Option<String>, #[serde(default)] about: Option<String> },
+    ProfilePicture,
+    LoadPrivacy,
+    Privacy { kind: String, choice: String },
+    Storage,
+    ClearCache,
+    /// The demo gets a call
+    Ring,
+}
+
+fn target(reply: Option<Reply>, chat: &str) -> Option<ReplyTarget> {
+    reply.map(|reply| ReplyTarget { chat: reply.chat.filter(|source| source != chat), id: reply.id })
+}
+
+/// Replaces "@Anna" with "@4915…", which is how mentions travel, and names the people meant.
+fn encode_mentions(text: &str, mentions: &[Mentioned]) -> (String, Vec<String>) {
+    let mut text = text.to_owned();
+    let mut ids: Vec<String> = Vec::new();
+    // "Anna Lena" before "Anna"
+    let mut mentions = mentions.to_vec();
+    mentions.sort_by_key(|mention| std::cmp::Reverse(mention.name.len()));
+    for mention in &mentions {
+        let Some(user) = mention.id.split('@').next().filter(|user| !user.is_empty()) else { continue };
+        let shown = format!("@{}", mention.name);
+        let at = text.match_indices(&shown).map(|(at, _)| at).find(|at| {
+            text[at + shown.len()..].chars().next().is_none_or(|next| !next.is_alphanumeric())
+        });
+        if let Some(at) = at {
+            text.replace_range(at..at + shown.len(), &format!("@{user}"));
+            if !ids.contains(&mention.id) {
+                ids.push(mention.id.clone());
+            }
+        }
+    }
+    (text, ids)
+}
+
+impl App {
+    pub(crate) fn request(&mut self, json: &str) {
+        match serde_json::from_str::<Request>(json) {
+            Ok(request) => self.answer(request),
+            // Never the text itself, it may be a message
+            Err(error) => log::error!("the window sent something unknown: {error}"),
+        }
+    }
+
+    fn open(&self) -> Option<String> {
+        self.open_chat.clone()
+    }
+
+    /// The chat and the message with this id, of the open chat first.
+    pub(crate) fn find(&self, id: &str) -> Option<&engine::model::Message> {
+        let open = self.open_chat.as_ref().and_then(|chat| self.conversations.get(chat));
+        open.and_then(|conversation| conversation.get(id))
+            .or_else(|| self.starred.iter().map(|star| &star.message).find(|message| message.id == id))
+            .or_else(|| {
+                let shared = self.info.as_ref()?.shared.as_ref()?;
+                shared.media.iter().chain(&shared.docs).find(|message| message.id == id)
+            })
+            .or_else(|| self.conversations.values().find_map(|conversation| conversation.get(id)))
+    }
+
+    fn answer(&mut self, request: Request) {
+        match request {
+            Request::Focus { on } => {
+                self.focused = on;
+                self.send(Command::SetOnline(on));
+                if on && let Some(chat) = self.open() {
+                    self.read_if_seen(&chat);
+                }
+            }
+            Request::Resumed => self.send(Command::Resumed),
+            Request::Page { name } => self.show_page(name),
+            Request::Set { key, value } => self.change_setting(&key, value),
+
+            Request::Search { text } => {
+                self.search = text;
+                let query = self.search.trim().to_owned();
+                if query.is_empty() {
+                    self.search_hits.clear();
+                    self.search_hits_for.clear();
+                } else {
+                    self.send(Command::SearchMessages { query });
+                }
+                self.changes.chats = true;
+            }
+            Request::SearchChat { text, day } => {
+                self.chat_search = text;
+                let query = self.chat_search.trim().to_owned();
+                if let Some(chat) = self.open().filter(|_| !query.is_empty() || day > 0) {
+                    let bounds = util::day_key(day).filter(|_| day > 0).and_then(util::day_bounds);
+                    self.send(Command::SearchChatMessages {
+                        chat,
+                        query,
+                        from: bounds.map(|(from, _)| from),
+                        until: bounds.map(|(_, until)| until),
+                    });
+                } else {
+                    self.chat_search_hits.clear();
+                    self.changes.side = true;
+                }
+            }
+            Request::Avatar { id } => self.want_picture(&id),
+            Request::AvatarFull { id } => {
+                let file = self.dirs.avatar_file(&id, true);
+                if file.metadata().is_ok_and(|metadata| metadata.len() > 0) {
+                    self.out.event("picture_full", json!({ "id": id, "path": file }));
+                }
+                self.send(Command::FetchAvatar { id, full: true, force: false });
+            }
+
+            Request::OpenChat { chat, message } => self.open_chat(chat, message),
+            Request::CloseChat => self.close_chat(),
+            Request::LoadOlder => self.load_older(),
+            Request::GoTo { message } => self.go_to(message),
+            Request::Want { message } => self.want(&message),
+            Request::Unfold { message } => {
+                self.unfolded.insert(message);
+                self.timeline_changed = true;
+            }
+            Request::Compose { chat, text } => self.compose(chat, text),
+            Request::DropPreview => {
+                if let Some((_, page)) = &mut self.preview {
+                    *page = None;
+                }
+                self.changes.side = true;
+            }
+            Request::SendText { chat, text, reply, mentions } => self.send_text(chat, &text, reply, &mentions),
+            Request::Edit { chat, message, text, mentions } => {
+                let (text, ids) = encode_mentions(text.trim(), &mentions);
+                if text.is_empty() {
+                    return;
+                }
+                if let Some(message) = self.conversations.get_mut(&chat).and_then(|known| known.get_mut(&message)) {
+                    message.content = Content::text(text.clone());
+                    message.edited = true;
+                    message.mentions = references(&ids);
+                }
+                self.timeline_changed = true;
+                self.send(Command::EditText { chat, id: message, text, mentions: ids });
+            }
+            Request::EditSource { message } => {
+                let Some(message) = self.find(&message) else { return };
+                let Content::Text { text, .. } = &message.content else { return };
+                let mentions: Vec<Value> = message
+                    .mentions
+                    .iter()
+                    .map(|mention| json!({ "id": mention.id, "name": self.mention_name(&mention.id) }))
+                    .collect();
+                let text = engine::markup::name_mentions(text, &self.mentions(&message.mentions));
+                let id = message.id.clone();
+                self.out.event("editing", json!({ "message": id, "text": text, "mentions": mentions }));
+            }
+            Request::SendFiles { chat, paths, documents, view_once, caption, reply, mentions } => {
+                if paths.is_empty() {
+                    return;
+                }
+                let (caption, mentions) = encode_mentions(caption.trim(), &mentions);
+                self.stop_composing();
+                self.sent(&chat);
+                self.send(Command::SendFiles {
+                    quoting: target(reply, &chat),
+                    chat,
+                    paths,
+                    documents,
+                    view_once,
+                    caption: Some(caption).filter(|caption| !caption.is_empty()),
+                    mentions,
+                });
+            }
+            Request::SendLocation { chat, latitude, longitude } => {
+                self.sent(&chat);
+                self.send(Command::SendLocation { chat, latitude, longitude, quoting: None });
+            }
+            Request::SendPoll { chat, question, options, several } => {
+                let draft = PollDraft { question, options, multiple: several };
+                match draft.validated() {
+                    Ok(draft) => {
+                        self.sent(&chat);
+                        self.send(Command::CreatePoll { chat, draft });
+                    }
+                    Err(refusal) => self.fail(refusal.said(LOCALE)),
+                }
+            }
+            Request::Vote { message, choices } => {
+                let Some(chat) = self.open() else { return };
+                self.poll_voting.insert(message.clone());
+                self.timeline_changed = true;
+                self.send(Command::VotePoll { chat, message, choices });
+            }
+            Request::CancelUpload { id } => {
+                if let Some(upload) = self.uploads.iter().find(|upload| upload.id == id)
+                    && upload.gate.cancel()
+                {
+                    self.uploads.retain(|upload| upload.id != id);
+                    self.changes.side = true;
+                }
+            }
+            Request::PressButton { message, button, choice } => {
+                let Some(chat) = self.open() else { return };
+                self.send(Command::ReplyInteractive { chat, message, button, choice });
+            }
+
+            Request::React { message, emoji } => {
+                let Some(found) = self.find(&message) else { return };
+                let chat = found.chat.clone();
+                let mine = found.reactions.iter().any(|reaction| reaction.from_me && reaction.emoji == emoji);
+                if !mine && !emoji.is_empty() {
+                    self.remember_emoji(&emoji);
+                }
+                // The same emoji again takes the reaction back
+                let emoji = if mine { String::new() } else { emoji };
+                self.send(Command::React { chat, message, emoji });
+            }
+            Request::Star { messages, on } => {
+                for message in messages {
+                    let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { continue };
+                    self.send(Command::SetStar { chat, message, starred: on });
+                }
+            }
+            Request::PinMessage { message, on } => {
+                let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
+                self.send(Command::SetMessagePinned { chat, message, pinned: on });
+            }
+            Request::Delete { messages, everyone } => {
+                for id in messages {
+                    let Some(chat) = self.find(&id).map(|found| found.chat.clone()) else { continue };
+                    self.send(if everyone { Command::Revoke { chat, id } } else { Command::DeleteLocal { chat, id } });
+                }
+            }
+            Request::Forward { messages, chats } => {
+                let Some(from_chat) = messages.first().and_then(|id| self.find(id)).map(|found| found.chat.clone())
+                else {
+                    return;
+                };
+                // The oldest first, whatever the order of the clicks was
+                let mut messages = messages;
+                if let Some(conversation) = self.conversations.get(&from_chat) {
+                    messages.sort_by_key(|id| conversation.messages.iter().position(|message| message.id == *id));
+                }
+                for chat in &chats {
+                    self.make_chat(chat);
+                }
+                let only = chats.first().filter(|_| chats.len() == 1).cloned();
+                self.send(Command::Forward { from_chat, messages, to_chats: chats });
+                match only {
+                    Some(chat) => self.open_chat(chat, None),
+                    None => self.toast("Message forwarded"),
+                }
+            }
+            Request::ForwardLimit { messages } => {
+                let Some(from_chat) = self.open() else { return };
+                self.send(Command::ForwardLimit { from_chat, messages });
+            }
+            Request::Copy { messages } => self.copy(&messages),
+            Request::Receipts { message } => {
+                let watched = Some(message).filter(|message| !message.is_empty());
+                let chat = watched.as_ref().and_then(|id| self.find(id)).map(|found| found.chat.clone());
+                self.receipts = None;
+                self.send(Command::WatchReceipts(chat.clone().zip(watched.clone())));
+                if let Some(message) = watched.as_ref().and_then(|id| self.find(id)).cloned() {
+                    self.tell_receipts(&message);
+                }
+            }
+            Request::Reactions { message } => {
+                let Some(found) = self.find(&message) else { return };
+                let people: Vec<Value> = found
+                    .reactions
+                    .iter()
+                    .map(|reaction| {
+                        json!({
+                            "id": reaction.sender, "emoji": reaction.emoji, "me": reaction.from_me,
+                            "name": if reaction.from_me { "You".into() } else { self.person(&reaction.sender, None) },
+                        })
+                    })
+                    .collect();
+                self.out.event("reactions", json!({ "message": message, "people": people }));
+            }
+            Request::Votes { message } => {
+                let Some(found) = self.find(&message) else { return };
+                let Content::Poll { question, options, state } = &found.content else { return };
+                let options: Vec<Value> = options
+                    .iter()
+                    .enumerate()
+                    .map(|(index, option)| {
+                        let people: Vec<Value> = state
+                            .votes
+                            .iter()
+                            .filter(|vote| vote.choices.contains(&index))
+                            .map(|vote| {
+                                json!({
+                                    "id": vote.id, "time": util::moment_stamp(LOCALE, vote.timestamp),
+                                    "name": if vote.from_me { "You".into() } else { self.person(&vote.id, Some(&vote.name)) },
+                                })
+                            })
+                            .collect();
+                        json!({ "text": option, "votes": state.counts.get(index), "people": people })
+                    })
+                    .collect();
+                self.out.event("votes", json!({ "question": question, "options": options }));
+            }
+            Request::Download { message } => self.download(&message, true),
+            Request::Open { message } => {
+                let Some((chat, path)) = self.file_of(&message) else { return self.download(&message, true) };
+                if !path.exists() {
+                    return self.send(Command::AttachmentMissing { chat, message, card: None, path });
+                }
+                if !engine::safety::can_open_attachment(&path) {
+                    // Programs and scripts are shown in their folder and never started from here
+                    let _ = opener::show_in_folder(&path);
+                    return self.toast("This kind of file is shown in its folder instead of being opened");
+                }
+                if let Err(error) = opener::open_or_reveal(LOCALE, &path) {
+                    self.fail(error);
+                }
+            }
+            Request::ShowInFolder { message } => {
+                if let Some((chat, path)) = self.file_of(&message) {
+                    self.send(Command::ShowFileInFolder { chat, message, path });
+                }
+            }
+            Request::SaveAs { message } => {
+                let Some((_, source)) = self.file_of(&message) else {
+                    self.download(&message, true);
+                    return self.toast("The file is being downloaded. Try again in a moment");
+                };
+                let name = match self.find(&message).map(|found| &found.content) {
+                    Some(Content::Document { file_name, .. }) => engine::safety::plain_file_name(file_name),
+                    _ => source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+                };
+                self.send(Command::SaveAttachmentAs { source, name });
+            }
+            Request::OpenLink { link } => self.open_link(&link),
+            Request::Gallery { message } => {
+                let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
+                self.send(Command::LoadChatMedia { chat, around: Some(message) });
+            }
+
+            Request::Play { message } => self.play(&message),
+            Request::Seek { message, to } => self.seek(&message, to),
+            Request::StopVoice => {
+                self.voice.stop();
+                self.changes.side = true;
+            }
+            Request::Speed => {
+                let speed = engine::audio::next_cycled_speed(self.voice.speed());
+                self.voice.set_speed(speed);
+                self.change_setting("voice_speed", json!(speed));
+            }
+            Request::Record => self.record(),
+            Request::CancelRecording => self.cancel_recording(),
+            Request::SendRecording { reply } => self.send_recording(reply),
+
+            Request::MarkRead { chat } => self.mark_read(&chat),
+            Request::MarkUnread { chat } => {
+                if let Some(known) = self.chat_mut(&chat).filter(|known| known.unread == 0) {
+                    known.marked_unread = true;
+                    self.changes.chats = true;
+                    self.send(Command::MarkUnread(chat));
+                }
+            }
+            Request::MarkAllRead => {
+                let unread: Vec<String> = self
+                    .chats
+                    .iter()
+                    .filter(|chat| chat.looks_unread() && !chat.locked && !chat.is_channel())
+                    .map(|chat| chat.id.clone())
+                    .collect();
+                for chat in unread {
+                    self.mark_read(&chat);
+                }
+            }
+            Request::Pin { chat, on } => {
+                self.expect(&chat, |chat| {
+                    chat.pinned = on;
+                    chat.pinned_at = if on { util::now() } else { 0 };
+                });
+                self.send(Command::SetPinned(chat, on));
+            }
+            Request::Archive { chat, on } => {
+                self.expect(&chat, |chat| chat.archived = on);
+                self.send(Command::SetArchived(chat.clone(), on));
+                if on && self.open_chat.as_deref() == Some(chat.as_str()) {
+                    self.close_chat();
+                }
+                self.toast(if on { "Chat archived" } else { "Chat unarchived" });
+            }
+            Request::Favorite { chat, on } => {
+                self.expect(&chat, |chat| chat.favorite = on);
+                self.send(Command::SetFavorite(chat, on));
+            }
+            Request::Mute { chat, seconds } => {
+                let until = seconds.map(|seconds| if seconds == 0 { 0 } else { util::now() + seconds });
+                self.expect(&chat, |chat| chat.muted_until = until);
+                self.send(Command::SetMuted(chat, until));
+            }
+            Request::ClearChat { chat } => self.send(Command::ClearChat(chat)),
+            Request::DeleteChat { chat } => {
+                if self.open_chat.as_deref() == Some(chat.as_str()) {
+                    self.close_chat();
+                }
+                self.send(Command::DeleteChat(chat));
+            }
+            Request::LeaveChat { chat } => self.send(Command::LeaveGroup { chat, archive: false }),
+            Request::Block { chat, on } => self.send(Command::SetBlocked { chat, blocked: on }),
+            Request::Disappearing { chat, seconds } => self.send(Command::SetDisappearingTimer { chat, seconds }),
+
+            Request::Info { chat } => {
+                let request = self.next_request();
+                self.info = Some(Info { chat: chat.clone(), request, ..Info::default() });
+                self.send(Command::ListChatShared { chat, request });
+                self.changes.side = true;
+            }
+            Request::CloseInfo => {
+                self.info = None;
+                self.changes.side = true;
+            }
+            Request::SaveContact { id, name, phone } => {
+                let first_name = name.split_whitespace().next().map(str::to_owned);
+                self.send(Command::SaveContact { id, full_name: name.trim().to_owned(), first_name, to_phone: phone });
+            }
+            Request::NewContact { phone, name, to_phone } => {
+                let home = self.me.as_deref().and_then(engine::model::phone_of).and_then(util::home_region);
+                let Some(phone) = util::international_phone_with_default(&phone, home) else {
+                    return self.out.event("contact", json!({ "error": "Enter a phone number with its country code" }));
+                };
+                let name = name.trim().to_owned();
+                let request = self.next_request();
+                self.send(Command::NewContact {
+                    request,
+                    phone,
+                    first_name: name.split_whitespace().next().map(str::to_owned),
+                    full_name: Some(name).filter(|name| !name.is_empty()),
+                    to_phone,
+                });
+            }
+            Request::CreateGroup { name, members, picture } => {
+                let request = self.next_request();
+                self.send(Command::CreateGroup { request, subject: name.trim().to_owned(), members, picture });
+            }
+            Request::GroupName { chat, name } => self.send(Command::SetGroupName { chat, name: name.trim().to_owned() }),
+            Request::GroupDescription { chat, text } => {
+                self.send(Command::SetGroupDescription { chat, description: text.trim().to_owned() });
+            }
+            Request::GroupPicture { chat, remove } => self.send(if remove {
+                Command::SetGroupPicture { chat, jpeg: None }
+            } else {
+                Command::PickGroupPicture(chat)
+            }),
+            Request::PickGroupPicture => self.send(Command::PickNewGroupPicture),
+            Request::AddMembers { chat, members } => self.send(Command::AddGroupMembers { chat, members }),
+            Request::Member { chat, member, change } => {
+                let change = match change.as_str() {
+                    "promote" => MemberChange::Promote,
+                    "demote" => MemberChange::Demote,
+                    _ => MemberChange::Remove,
+                };
+                self.send(Command::ChangeGroupMember { chat, member, change });
+            }
+            Request::GroupPermission { chat, permission, members } => {
+                let permission = match permission.as_str() {
+                    "info" => Permission::EditInfo,
+                    "send" => Permission::SendMessages,
+                    "add" => Permission::AddMembers,
+                    _ => Permission::ApproveMembers,
+                };
+                self.send(Command::SetGroupPermission { chat, permission, members });
+            }
+            Request::InviteLink { chat, reset } => self.send(Command::GroupInviteLink { chat, reset }),
+            Request::PreviewInvite { code } => self.preview_invite(code),
+            Request::JoinInvite { code } => {
+                if let Some(invite) = &mut self.invite {
+                    invite.joining = true;
+                    invite.error.clear();
+                }
+                self.changes.side = true;
+                self.send(Command::JoinInvite(code));
+            }
+            Request::CloseInvite => {
+                self.invite = None;
+                self.changes.side = true;
+            }
+            Request::JoinSubgroup { community, group } => {
+                self.send(Command::JoinCommunitySubgroup { community, subgroup: group });
+            }
+
+            Request::Stickers => self.send(Command::RecentStickers),
+            Request::SendSticker { chat, path, reply } => {
+                self.sent(&chat);
+                self.send(Command::SendSticker { quoting: target(reply, &chat), chat, path });
+            }
+            Request::FavoriteSticker { path, on } => {
+                self.send(if on { Command::SaveSticker { path } } else { Command::ForgetSticker { path } });
+            }
+            Request::FavoriteStickerOf { message } => {
+                if let Some((_, path)) = self.file_of(&message) {
+                    self.send(Command::SaveSticker { path });
+                    self.toast("Sticker added to favorites");
+                }
+            }
+            Request::ForgetSticker { path } => self.send(Command::RemoveRecentSticker { path }),
+            Request::SearchGifs { query, more } => self.search_gifs(query, more),
+            Request::GifPreview { id } => {
+                let source = self.gifs.found.iter().find(|gif| gif.id == id && gif.animated.is_none());
+                if let Some((url, extension)) = source.and_then(|gif| gif.animated_source.clone()) {
+                    self.send(Command::FetchGifAnimation { id, url, extension });
+                }
+            }
+            Request::SendGif { chat, id, reply } => {
+                let Some(gif) = self.gifs.found.iter().find(|gif| gif.id == id).cloned() else { return };
+                self.sent(&chat);
+                self.send(Command::SendGif { quoting: target(reply, &chat), chat, gif });
+            }
+            Request::UsedEmoji { emoji } => self.remember_emoji(&emoji),
+
+            Request::SendStatus { text, path, background } => {
+                self.status_attempt += 1;
+                let attempt = self.status_attempt;
+                let text = text.trim().to_owned();
+                match path {
+                    Some(path) => {
+                        let caption = Some(text).filter(|text| !text.is_empty());
+                        self.send(Command::SendStatusImage { attempt, path, caption });
+                    }
+                    None if !text.is_empty() => self.send(Command::SendStatusText { attempt, text, background }),
+                    None => {}
+                }
+            }
+            Request::ViewedStatus { id } => {
+                let Some(status) = self.statuses.iter_mut().find(|status| status.id == id && !status.viewed) else {
+                    return;
+                };
+                status.viewed = true;
+                let sender = status.sender.clone();
+                self.changes = crate::app::Changes { side: true, chats: true, ..self.changes };
+                self.send(Command::MarkStatusViewed { id, sender, receipts: true });
+            }
+            Request::FetchStatus { id } => self.send(Command::FetchStatusMedia { id }),
+
+            Request::Call { chat, video } => self.place_call(chat, video),
+            Request::JoinCall { token, video } => self.join_call(token, video),
+            Request::AnswerCall => self.send(Command::AnswerCall),
+            Request::DeclineCall => {
+                self.send(Command::DeclineCall);
+                self.dismiss_call();
+            }
+            Request::HangUp => {
+                self.send(Command::HangupCall);
+                self.dismiss_call();
+            }
+            Request::MuteCall { on } => self.send(Command::SetCallMuted(on)),
+            Request::MuteSpeaker { on } => self.send(Command::SetCallSpeakerMuted(on)),
+            Request::Camera { on } => self.send(Command::SetCallCamera(on)),
+            Request::CallDevice { kind, id, name } => self.choose_device(&kind, id, name),
+            Request::Devices => self.send(Command::RefreshCallDevices),
+            Request::CallsSeen => {
+                self.calls_seen = util::now();
+                self.changes.chats = true;
+            }
+
+            Request::PairPhone { phone } => match util::international_phone(&phone) {
+                Some(phone) => self.send(Command::PairWithPhone(phone)),
+                None => self.fail("Enter your phone number with its country code"),
+            },
+            Request::Relink => self.send(Command::Relink),
+            Request::Reconnect => self.send(Command::Reconnect),
+            Request::Unlink => self.send(Command::Unlink),
+            Request::StartOver => self.send(Command::StartOverArchive),
+            Request::Profile { name, about } => self.send(Command::SetProfile { name, about }),
+            Request::ProfilePicture => self.send(Command::PickProfilePicture),
+            Request::LoadPrivacy => {
+                self.send(Command::FetchAccountPrivacy);
+                self.send(Command::FetchBlocklist);
+            }
+            Request::Privacy { kind, choice } => self.set_privacy(&kind, &choice),
+            Request::Storage => {
+                let token = self.next_request();
+                self.send(Command::LoadStorageStats { token });
+            }
+            Request::ClearCache => {
+                let token = self.next_request();
+                self.send(Command::ClearMediaCache { token });
+            }
+            Request::Ring => {
+                if let Some(demo) = &mut self.demo {
+                    demo.ring();
+                }
+            }
+        }
+    }
+
+    fn show_page(&mut self, name: String) {
+        if self.page == name {
+            return;
+        }
+        self.show_archived = name == "archived";
+        self.page = name;
+        self.kept_unread.clear();
+        match self.page.as_str() {
+            "calls" => {
+                self.calls_seen = util::now();
+                self.send(Command::LoadCallLog);
+            }
+            "status" => self.send(Command::LoadStatuses),
+            "communities" => self.send(Command::RefreshCommunities),
+            "starred" => self.send(Command::LoadStarred),
+            _ => {}
+        }
+        self.changes.chats = true;
+        self.changes.side = true;
+    }
+
+    pub(crate) fn change_setting(&mut self, key: &str, value: Value) {
+        if !self.settings.change(key, value) {
+            return;
+        }
+        match key {
+            "filter" => {
+                self.kept_unread.clear();
+                self.changes.chats = true;
+            }
+            "download_folder" => {
+                self.send(Command::SetDownloadFolder(self.settings.download_folder.clone().map(PathBuf::from)));
+            }
+            "keep_archived" => self.send(Command::SetKeepChatsArchived(self.settings.keep_archived)),
+            "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
+            "devices" => self.send(Command::SetPreferredDevices(self.settings.devices.clone())),
+            _ => {}
+        }
+        if self.demo.is_none() {
+            self.settings.save(&self.settings_file);
+        }
+        self.changes.side = true;
+    }
+
+    fn remember_emoji(&mut self, emoji: &str) {
+        let mut recent = self.settings.recent_emoji.clone();
+        recent.retain(|known| known != emoji);
+        recent.insert(0, emoji.to_owned());
+        recent.truncate(36);
+        self.change_setting("recent_emoji", json!(recent));
+    }
+
+    /// Shows a change at once. The engine's answer corrects it if WhatsApp refuses.
+    fn expect(&mut self, chat: &str, change: impl FnOnce(&mut engine::model::Chat)) {
+        if let Some(chat) = self.chat_mut(chat) {
+            change(chat);
+            self.changes.chats = true;
+        }
+    }
+
+    /// Writing to somebody from the address book needs a chat first.
+    fn make_chat(&mut self, chat: &str) {
+        if self.chat(chat).is_none() {
+            let name = self.person(chat, None).trim_start_matches('~').to_owned();
+            self.chats.push(engine::model::Chat::new(chat.to_owned(), name.clone()));
+            self.index_chats();
+            self.send(Command::EnsureChat { chat: chat.to_owned(), name });
+        }
+    }
+
+    pub(crate) fn open_chat(&mut self, chat: String, message: Option<String>) {
+        if chat.is_empty() || self.communities.iter().any(|community| community.id == chat) {
+            return;
+        }
+        if self.open_chat.as_deref() != Some(chat.as_str()) {
+            self.leave_chat();
+            self.make_chat(&chat);
+            let unread = self.chat(&chat).map_or(0, |known| known.unread);
+            self.divider = (unread > 0).then_some(Divider { count: unread, at: None });
+            self.open_chat = Some(chat.clone());
+            self.ensure_loaded(&chat);
+            self.place_divider(&chat);
+            self.send(Command::SetHistoryPrefetch { on: true, focused: Some(chat.clone()) });
+            self.send(Command::LoadPins(chat.clone()));
+            self.want_picture(&chat);
+            let draft = self.drafts.get(&chat).cloned().unwrap_or_default();
+            self.out.event("opened", json!({ "chat": chat, "draft": draft }));
+            if self.info.is_some() {
+                self.answer(Request::Info { chat: chat.clone() });
+            }
+        }
+        if self.focused {
+            self.read_if_seen(&chat);
+        }
+        if let Some(message) = message {
+            self.go_to(message);
+        }
+        self.changes.chats = true;
+        self.changes.side = true;
+        self.timeline_changed = true;
+    }
+
+    fn close_chat(&mut self) {
+        self.leave_chat();
+        self.open_chat = None;
+        self.info = None;
+        self.changes.chats = true;
+        self.changes.side = true;
+        self.timeline_changed = true;
+    }
+
+    fn leave_chat(&mut self) {
+        self.stop_composing();
+        if let Some(chat) = self.open_chat.clone() {
+            let text = self.drafts.get(&chat).cloned().unwrap_or_default();
+            self.send(Command::SaveDraft { chat: chat.clone(), text });
+            // Keep the newest pages only, a long read may have loaded thousands of messages
+            if let Some(conversation) = self.conversations.get_mut(&chat) {
+                conversation.trim();
+            }
+        }
+        self.divider = None;
+        self.wanted = None;
+        self.preview = None;
+        self.chat_search.clear();
+        self.chat_search_hits.clear();
+        self.unfolded.clear();
+    }
+
+    pub(crate) fn read_if_seen(&mut self, chat: &str) {
+        if self.focused
+            && self.open_chat.as_deref() == Some(chat)
+            && self.chat(chat).is_some_and(engine::model::Chat::looks_unread)
+        {
+            self.mark_read(chat);
+        }
+    }
+
+    fn mark_read(&mut self, chat: &str) {
+        let Some(known) = self.chat_mut(chat) else { return };
+        known.unread = 0;
+        known.marked_unread = false;
+        known.unread_mention = None;
+        if self.settings.filter == "unread" {
+            self.kept_unread.insert(chat.to_owned());
+        }
+        self.changes.chats = true;
+        self.out.event("notify_close", json!({ "chat": chat }));
+        self.send(Command::MarkRead { chat: chat.to_owned(), receipts: true });
+    }
+
+    /// Something of ours goes out: the unread divider has done its job.
+    fn sent(&mut self, chat: &str) {
+        self.make_chat(chat);
+        if self.open_chat.as_deref() == Some(chat) {
+            self.divider = None;
+            self.timeline_changed = true;
+            self.out.event("sent", json!({ "chat": chat }));
+        }
+    }
+
+    fn compose(&mut self, chat: String, text: String) {
+        let empty = text.trim().is_empty();
+        if self.settings.typing && !empty && self.open_chat.as_deref() == Some(chat.as_str()) {
+            self.last_key = Some(Instant::now());
+            if !std::mem::replace(&mut self.composing, true) {
+                self.send(Command::Composing { chat: chat.clone(), composing: true });
+            }
+        } else if empty {
+            self.stop_composing();
+        }
+        match engine::safety::first_link(&text) {
+            Some(url) if self.preview.as_ref().is_none_or(|(known, _)| *known != url) => {
+                self.preview = Some((url.clone(), None));
+                self.changes.side = true;
+                self.send(Command::FetchLinkPreview { url });
+            }
+            Some(_) => {}
+            None => {
+                self.changes.side |= self.preview.take().is_some();
+            }
+        }
+        if empty {
+            self.drafts.remove(&chat);
+        } else {
+            self.drafts.insert(chat, text);
+        }
+    }
+
+    fn send_text(&mut self, chat: String, text: &str, reply: Option<Reply>, mentions: &[Mentioned]) {
+        let (text, mentions) = encode_mentions(text.trim(), mentions);
+        if text.is_empty() {
+            return;
+        }
+        let link = engine::safety::first_link(&text);
+        let preview = self.preview.take().filter(|(url, _)| link.as_ref() == Some(url)).and_then(|(_, page)| page);
+        self.stop_composing();
+        self.drafts.remove(&chat);
+        self.sent(&chat);
+        self.changes.side = true;
+        self.send(Command::SaveDraft { chat: chat.clone(), text: String::new() });
+        self.send(Command::SendText { quoting: target(reply, &chat), chat, text, mentions, preview });
+    }
+
+    /// The text goes back into the composer if it could not be sent.
+    pub(crate) fn restore(&mut self, chat: &str, text: &str, reply: Option<&ReplyTarget>) {
+        let mentions = self.chat(chat).map(|chat| references(&chat.participants)).unwrap_or_default();
+        let shown = engine::markup::name_mentions(text, &self.mentions(&mentions));
+        self.drafts.entry(chat.to_owned()).or_insert_with(|| shown.clone());
+        self.out.event("restore", json!({ "chat": chat, "text": shown, "reply": reply.map(|reply| &reply.id) }));
+        self.changes.chats = true;
+    }
+
+    fn copy(&mut self, messages: &[String]) {
+        let mut found: Vec<_> = messages.iter().filter_map(|id| self.find(id)).collect();
+        found.sort_by_key(|message| message.timestamp);
+        let several = found.len() > 1;
+        let words = |message: &engine::model::Message| {
+            let text = match &message.content {
+                Content::Text { text, .. } | Content::Interactive { text, .. } => text.as_str(),
+                content => caption(content).unwrap_or_default(),
+            };
+            let text = engine::markup::name_mentions(text, &self.mentions(&message.mentions));
+            if text.is_empty() { self.plain(message) } else { text }
+        };
+        let text = found
+            .iter()
+            .map(|message| {
+                if several {
+                    let name = if message.from_me {
+                        self.me_name.clone().unwrap_or_else(|| "You".into())
+                    } else {
+                        self.person(&message.sender, message.sender_name.as_deref())
+                    };
+                    format!("[{}] {}: {}", util::copy_stamp(message.timestamp), name, words(message))
+                } else {
+                    words(message)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        self.out.event("clipboard", json!({ "text": text }));
+    }
+
+    pub(crate) fn file_of(&self, message: &str) -> Option<(String, PathBuf)> {
+        let found = self.find(message)?;
+        Some((found.chat.clone(), found.content.media()?.path.clone()?))
+    }
+
+    /// Loads what a message needs to be shown, if the settings allow it.
+    fn want(&mut self, message: &str) {
+        let Some(found) = self.find(message) else { return };
+        if let Content::Poll { state, .. } = &found.content {
+            if state.refresh_needed && !state.refreshing {
+                let chat = found.chat.clone();
+                self.send(Command::RefreshPoll { chat, message: message.to_owned() });
+            }
+            return;
+        }
+        let Some(media) = found.content.media() else { return };
+        let needed = media.path.is_none() && media.state == MediaState::Idle && media.is_within_download_limit();
+        let small = matches!(found.content, Content::Sticker { .. });
+        let shown = matches!(
+            found.content,
+            Content::Image { .. } | Content::Audio { voice_note: true, .. } | Content::Video { gif: true, .. }
+                | Content::Video { note: true, .. }
+        );
+        if needed && (small || (shown && self.settings.auto_download)) {
+            self.download(message, false);
+        }
+    }
+
+    pub(crate) fn download(&mut self, message: &str, manual: bool) {
+        let Some(chat) = self.find(message).map(|found| found.chat.clone()) else { return };
+        if let Some(media) = self
+            .conversations
+            .get_mut(&chat)
+            .and_then(|conversation| conversation.get_mut(message))
+            .and_then(|found| found.content.media_mut())
+        {
+            if media.state == MediaState::Downloading {
+                return;
+            }
+            media.state = MediaState::Downloading;
+        }
+        self.timeline_changed = true;
+        self.send(Command::Download { manual, card: None, chat, message: message.to_owned() });
+    }
+
+    fn open_link(&mut self, link: &str) {
+        if let Some(code) = engine::safety::group_invite_code(link) {
+            return self.preview_invite(code);
+        }
+        if let Some((token, video)) = engine::safety::call_link(link) {
+            return self.out.event("call_link", json!({ "token": token, "video": video }));
+        }
+        let number = link
+            .strip_prefix("https://wa.me/")
+            .or_else(|| link.strip_prefix("tel:"))
+            .and_then(|rest| util::international_phone(rest.split(['?', '/']).next().unwrap_or_default()));
+        if let Some(phone) = number {
+            let request = self.next_request();
+            return self.send(Command::NewContact {
+                request,
+                phone,
+                full_name: None,
+                first_name: None,
+                to_phone: false,
+            });
+        }
+        if let Some(url) = engine::safety::external_url(link) {
+            self.out.event("browse", json!({ "url": url }));
+        }
+    }
+
+    fn preview_invite(&mut self, code: String) {
+        self.invite = Some(Invite { code: code.clone(), found: None, error: String::new(), joining: false });
+        self.changes.side = true;
+        self.send(Command::PreviewInvite(code));
+    }
+
+    fn search_gifs(&mut self, query: String, more: bool) {
+        let query = query.trim().to_owned();
+        let offset = if more { self.gifs.next } else { Some(0) };
+        let Some(offset) = offset else { return };
+        if more && self.gifs.waiting {
+            return;
+        }
+        let request = self.next_request();
+        if !more {
+            self.gifs.found.clear();
+        }
+        self.gifs.request = request;
+        self.gifs.query.clone_from(&query);
+        self.gifs.waiting = true;
+        self.gifs.error.clear();
+        self.changes.side = true;
+        let key = self.settings.giphy_key.clone();
+        if key.is_empty() {
+            self.gifs.waiting = false;
+            self.gifs.error = "key".into();
+            return;
+        }
+        self.send(Command::SearchGifs { query, key, offset, request });
+    }
+}
+
+pub(crate) fn references(ids: &[String]) -> Vec<MentionRef> {
+    ids.iter()
+        .filter_map(|id| {
+            let user = id.split('@').next().filter(|user| !user.is_empty())?;
+            Some(MentionRef { user: user.to_owned(), id: id.clone() })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mentions_become_numbers() {
+        let mention = |id: &str, name: &str| Mentioned { id: id.into(), name: name.into() };
+        let people = [mention("1@lid", "Anna"), mention("2@s.whatsapp.net", "Anna Lena"), mention("3@lid", "Ben")];
+        let (text, ids) = encode_mentions("@Anna Lena and @Anna, not @Bengt", &people);
+        assert_eq!(text, "@2 and @1, not @Bengt");
+        assert_eq!(ids, ["2@s.whatsapp.net", "1@lid"]);
+    }
+
+    #[test]
+    fn requests_are_read() {
+        let request: Request = serde_json::from_str(r#"{"do":"open_chat","chat":"1@lid"}"#).unwrap();
+        assert!(matches!(request, Request::OpenChat { message: None, .. }));
+        let request = r#"{"do":"send_text","chat":"1@lid","text":"Hi","reply":{"id":"A"}}"#;
+        assert!(matches!(serde_json::from_str(request).unwrap(), Request::SendText { reply: Some(_), .. }));
+    }
+}
