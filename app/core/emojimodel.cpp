@@ -2,10 +2,12 @@
 
 #include "homilia_core.h"
 
+#include <QFontDatabase>
 #include <QHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QRawFont>
 #include <algorithm>
 
 using namespace Qt::StringLiterals;
@@ -21,6 +23,20 @@ struct Group {
     QList<Emoji> emoji;
 };
 
+// Whether the emoji font knows the first sign. The newest emoji come to a font later than to Unicode.
+bool drawable(const QString &emoji)
+{
+    static const QRawFont font = [] {
+        for (const QString &family : QFontDatabase::families()) {
+            if (family.contains("emoji"_L1, Qt::CaseInsensitive))
+                return QRawFont::fromFont(QFont(family));
+        }
+        return QRawFont();
+    }();
+    const QList<uint> points = emoji.toUcs4();
+    return !font.isValid() || points.isEmpty() || font.supportsCharacter(points.first());
+}
+
 const QList<Group> &all()
 {
     static const QList<Group> groups = [] {
@@ -34,6 +50,8 @@ const QList<Group> &all()
             Group next{group[u"name"].toString(), {}};
             for (const QJsonValue &item : group[u"items"].toArray()) {
                 QStringList tones;
+                if (!drawable(item[0].toString()))
+                    continue;
                 for (const QJsonValue &tone : item[2].toArray())
                     tones.append(tone.toString());
                 next.emoji.append({item[0].toString(), u' ' + item[1].toString(), tones});

@@ -17,13 +17,14 @@ Window {
             Desktop.setTone(latest.tone || "")
             if (latest.live) {
                 gone.stop()
-                if (!visible && (!latest.incoming || !Core.demo)) show()
                 visible = true
             } else {
                 gone.restart()
             }
         } else {
             Desktop.setTone("")
+            if (call && call.live)
+                call = Object.assign({}, call, { live: false, text: qsTr("Call ended") })
             if (visible && !gone.running)
                 gone.restart()
         }

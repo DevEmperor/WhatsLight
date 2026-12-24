@@ -1,0 +1,185 @@
+#include "hand.h"
+
+#include "messagetext.h"
+
+#include <QFile>
+#include <QGuiApplication>
+#include <QKeySequence>
+#include <QQmlEngine>
+#include <QQuickItem>
+#include <QTest>
+#include <QWheelEvent>
+#include <cstdio>
+
+using namespace Qt::StringLiterals;
+
+namespace {
+// Children in the order they are painted, the one on top last
+void collect(QQuickItem *item, QList<QQuickItem *> &found)
+{
+    if (!item->isVisible() || item->opacity() == 0)
+        return;
+    found.append(item);
+    QList<QQuickItem *> children = item->childItems();
+    std::stable_sort(children.begin(), children.end(), [](QQuickItem *a, QQuickItem *b) { return a->z() < b->z(); });
+    for (QQuickItem *child : std::as_const(children))
+        collect(child, found);
+}
+} // namespace
+
+Hand::Hand(QQuickWindow *window, QObject *parent)
+    : QObject(parent)
+    , m_window(window)
+{
+}
+
+void Hand::run(QQmlEngine *engine, const QString &name)
+{
+    QFile file(name);
+    if (!file.open(QIODevice::ReadOnly))
+        return;
+    const QString code = u"(function(window, Core, Ui, Desktop, hand) {%1\n})"_s.arg(QString::fromUtf8(file.readAll()));
+    QJSValue function = engine->evaluate(code, name);
+    QJSEngine::setObjectOwnership(this, QJSEngine::CppOwnership);
+    QJSEngine::setObjectOwnership(m_window, QJSEngine::CppOwnership);
+    const QJSValue result = function.isError()
+        ? function
+        : function.call({engine->newQObject(m_window), engine->singletonInstance<QJSValue>("Homilia", "Core"),
+                         engine->singletonInstance<QJSValue>("Homilia", "Ui"),
+                         engine->singletonInstance<QJSValue>("Homilia", "Desktop"), engine->newQObject(this)});
+    if (result.isError())
+        qWarning().noquote() << "script:" << result.property(u"lineNumber"_s).toInt() << result.toString();
+}
+
+QQuickWindow *Hand::shown() const
+{
+    // A call has its own window
+    for (QWindow *other : QGuiApplication::topLevelWindows()) {
+        if (auto *quick = qobject_cast<QQuickWindow *>(other); quick && quick != m_window && quick->isVisible())
+            return quick;
+    }
+    return m_window;
+}
+
+QQuickItem *Hand::search(const QString &text) const
+{
+    QList<QQuickItem *> items;
+    collect(shown()->contentItem(), items);
+    // What is on top counts, whole matches before parts
+    for (const bool whole : {true, false}) {
+        for (auto it = items.crbegin(); it != items.crend(); ++it) {
+            for (const char *name : {"text", "iconName", "hint", "placeholderText"}) {
+                const QVariant value = (*it)->property(name);
+                QString known = value.typeId() == QMetaType::QString ? value.toString() : QString();
+                if (const auto *words = qobject_cast<MessageText *>(*it); words && words->message())
+                    known = words->message()->text();
+                if (known.isEmpty() || (whole ? known != text : !known.contains(text)))
+                    continue;
+                const QPointF at = middle(*it);
+                if (QRectF(QPointF(), shown()->size()).contains(at))
+                    return *it;
+            }
+        }
+    }
+    return nullptr;
+}
+
+QPointF Hand::middle(QQuickItem *item) const
+{
+    return item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+}
+
+void Hand::wait(int milliseconds)
+{
+    QTest::qWait(milliseconds);
+}
+
+void Hand::move(qreal x, qreal y)
+{
+    QTest::mouseMove(shown(), QPoint(int(x), int(y)));
+    wait(60);
+}
+
+void Hand::click(qreal x, qreal y, bool right)
+{
+    move(x, y);
+    QTest::mouseClick(shown(), right ? Qt::RightButton : Qt::LeftButton, {}, QPoint(int(x), int(y)));
+    wait(120);
+}
+
+void Hand::drag(qreal x, qreal y, qreal toX, qreal toY)
+{
+    move(x, y);
+    QTest::mousePress(shown(), Qt::LeftButton, {}, QPoint(int(x), int(y)));
+    for (int i = 1; i <= 10; ++i)
+        QTest::mouseMove(shown(), QPoint(int(x + (toX - x) * i / 10), int(y + (toY - y) * i / 10)), 15);
+    QTest::mouseRelease(shown(), Qt::LeftButton, {}, QPoint(int(toX), int(toY)));
+    wait(120);
+}
+
+void Hand::wheel(qreal x, qreal y, int notches)
+{
+    const QPointF at(x, y);
+    for (int i = 0; i < qAbs(notches); ++i) {
+        QWheelEvent event(at, shown()->mapToGlobal(at), {}, QPoint(0, notches > 0 ? 120 : -120), Qt::NoButton, {}, Qt::NoScrollPhase, false);
+        QCoreApplication::sendEvent(shown(), &event);
+        wait(30);
+    }
+    wait(200);
+}
+
+bool Hand::clickOn(const QString &text, bool right)
+{
+    QQuickItem *item = search(text);
+    if (!item) {
+        qWarning().noquote() << "script: nothing to click with" << text;
+        return false;
+    }
+    const QPointF at = middle(item);
+    click(at.x(), at.y(), right);
+    return true;
+}
+
+bool Hand::hoverOn(const QString &text)
+{
+    QQuickItem *item = search(text);
+    if (!item)
+        return false;
+    const QPointF at = middle(item);
+    move(at.x(), at.y());
+    return true;
+}
+
+bool Hand::sees(const QString &text)
+{
+    return search(text) != nullptr;
+}
+
+void Hand::type(const QString &text)
+{
+    for (const QChar character : text)
+        QTest::sendKeyEvent(QTest::Click, shown(), Qt::Key_unknown, QString(character), {});
+    wait(80);
+}
+
+void Hand::press(const QString &keys)
+{
+    const QKeySequence sequence = QKeySequence::fromString(keys);
+    for (int i = 0; i < sequence.count(); ++i)
+        QTest::keyClick(shown(), sequence[i].key(), sequence[i].keyboardModifiers());
+    wait(120);
+}
+
+void Hand::picture(const QString &file)
+{
+    if (!shown()->grabWindow().save(file))
+        qWarning().noquote() << "script: no picture" << file;
+}
+
+void Hand::check(const QString &name, bool passed)
+{
+    std::printf("%s  %s\n", passed ? "ok    " : "FAILED", qPrintable(name));
+    std::fflush(stdout);
+    if (!passed)
+        setProperty("failed", true);
+}

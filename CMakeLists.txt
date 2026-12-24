@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
     set(CMAKE_BUILD_TYPE RelWithDebInfo)
 endif()
 
-option(HOMILIA_BENCHMARK "Build the program that measures the message list" OFF)
+option(HOMILIA_DEVELOPMENT "Build the program that measures the message list, and let scripts use the demo" OFF)
 set(HOMILIA_CARGO_DIR "${CMAKE_BINARY_DIR}/cargo" CACHE PATH "Where cargo puts its files")
 set(HOMILIA_CARGO_PROFILE "release" CACHE STRING "dev builds faster, release runs faster")
 
@@ -94,7 +94,11 @@ qt_add_executable(homilia
 )
 target_link_libraries(homilia PRIVATE homilia_ui homilia_uiplugin KF6::DBusAddons)
 
-if(HOMILIA_BENCHMARK)
+if(HOMILIA_DEVELOPMENT)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    target_sources(homilia PRIVATE app/demo/hand.cpp app/demo/hand.h)
+    target_compile_definitions(homilia PRIVATE HOMILIA_DEVELOPMENT)
+    target_link_libraries(homilia PRIVATE Qt6::Test)
     qt_add_executable(homilia-benchmark
         app/demo/main.cpp
         app/demo/benchmark.cpp app/demo/benchmark.h

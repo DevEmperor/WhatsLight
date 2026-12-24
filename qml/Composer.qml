@@ -15,6 +15,7 @@ Item {
     property var suggestions: []    // people or emoji that fit the word before the cursor
     property int suggestion: 0
     property string panel: ""       // "", "emoji", "gif" or "sticker"
+    property string before: ""      // the text of the message that is edited
     property bool restoring: false
 
     height: column.height + 10
@@ -50,6 +51,8 @@ Item {
         mentions = []
         setText("")
     }
+    // Whether escape has something to do here before it closes the chat
+    readonly property bool cancellable: suggestions.length > 0 || panel !== "" || Ui.editing !== "" || Ui.reply !== null
     function cancel() {
         if (suggestions.length) {
             suggestions = []
@@ -130,6 +133,7 @@ Item {
             case "editing":
                 Ui.reply = null
                 Ui.editing = data.message
+                composer.before = data.text
                 composer.mentions = data.mentions || []
                 composer.setText(data.text)
                 composer.focusField()
@@ -203,7 +207,7 @@ Item {
                     editing: Ui.editing !== ""
                     author: Ui.reply ? Ui.reply.author : ""
                     colour: Ui.reply ? Ui.reply.colour : 0
-                    text: Ui.reply ? Ui.reply.text : ""
+                    text: Ui.editing ? composer.before : Ui.reply ? Ui.reply.text : ""
                     thumbnail: Ui.reply ? Ui.reply.thumbnail || "" : ""
                     onClosed: composer.cancel()
                 }
@@ -308,6 +312,7 @@ Item {
                             Core.send({ do: "compose", chat: composer.chatId, text: text })
                     }
                     Keys.priority: Keys.BeforeItem
+                    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && composer.cancellable
                     Keys.onPressed: event => {
                         const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
                         event.accepted = true

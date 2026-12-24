@@ -193,6 +193,7 @@ Window {
             if (statuses.visible) statuses.close()
             else if (files.visible) files.close()
             else if (Ui.selecting) Ui.stopSelecting()
+            else if (window.chat && pane.composer.cancel()) return
             else if (Ui.drawer) Ui.closeDrawer()
             else if (Ui.top) Ui.pop()
             else if (window.chat) Ui.closeChat()

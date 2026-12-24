@@ -29,6 +29,8 @@ Item {
     readonly property real maximumContentWidth: maximumBubbleWidth - paddingLeft - paddingRight
     readonly property bool hasQuote: message.quoteId.length > 0
     readonly property bool selected: Ui.selecting && !!Ui.selected[message.messageId]
+    // Makes room for the boxes to tick
+    readonly property real shift: Ui.selecting ? 32 : 0
 
     implicitHeight: bubble.height + (message.reactionCount ? 22 : 0) + (message.lastInGroup ? 12 : 2)
 
@@ -120,7 +122,7 @@ Item {
         readonly property real quoteTop: author.visible || forwarded.visible ? forwardedBottom + 3 : 4
         readonly property real contentTop: quote.visible ? quoteTop + quote.height + 6 : forwardedBottom
 
-        x: row.message.outgoing ? row.width - row.side - width : row.side
+        x: row.message.outgoing ? row.width - row.side - width : row.side + row.shift
         width: Math.min(row.maximumBubbleWidth,
                         Math.max(row.contentWidth + row.paddingLeft + row.paddingRight,
                                  author.visible ? author.implicitWidth + 18 : 0,
@@ -323,7 +325,7 @@ Item {
     }
 
     Lazy {
-        x: row.side - 38
+        x: row.side - 38 + row.shift
         wanted: row.message.showAuthor
         sourceComponent: Avatar {
             size: 28

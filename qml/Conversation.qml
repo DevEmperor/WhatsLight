@@ -48,7 +48,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 12
         text: view.dayLabel
-        opacity: dayTimer.running && text ? 1 : 0
+        opacity: dayTimer.running && text && view.firstVisibleRow > 0 ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { NumberAnimation { duration: 200 } }
 

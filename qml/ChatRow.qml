@@ -81,7 +81,7 @@ Item {
                     visible: text && !item.row.activity
                     text: item.row.sender || ""
                     size: 14
-                    color: item.row.draft ? Theme.link : Theme.contentDim
+                    color: item.row.draft ? Theme.link : Theme.contentDimSolid
                 }
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
@@ -97,7 +97,7 @@ Item {
                           : item.row.found ? Ui.marked(item.row.text, item.row.found) : item.row.text || ""
                     textFormat: item.row.found && !item.row.activity ? Text.StyledText : Text.PlainText
                     size: 14
-                    color: item.row.activity ? Theme.link : Theme.contentDim
+                    color: item.row.activity ? Theme.link : Theme.contentDimSolid
                 }
             }
 

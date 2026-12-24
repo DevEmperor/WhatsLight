@@ -15,8 +15,10 @@ Popup {
         entries = list
         header = top
         current = -1
-        const width = implicitWidth
-        const height = implicitHeight
+        // Otherwise the size of the menu before counts
+        column.forceLayout()
+        const width = column.implicitWidth + 2 * padding
+        const height = column.implicitHeight + 2 * padding
         x = Math.max(8, at.x + width > parent.width - 8 ? at.x - width : at.x)
         y = Math.max(8, at.y + height > parent.height - 8 ? Math.min(at.y - 4, parent.height - 8) - height : at.y)
         open()
@@ -47,6 +49,7 @@ Popup {
     background: Card {}
 
     contentItem: Column {
+        id: column
         focus: true
         Keys.onUpPressed: menu.move(-1)
         Keys.onDownPressed: menu.move(1)

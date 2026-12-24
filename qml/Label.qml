@@ -9,7 +9,7 @@ Text {
 
     textFormat: Text.PlainText
     elide: Text.ElideRight
-    color: dim ? Theme.contentDim : Theme.content
+    color: dim ? Theme.contentDimSolid : Theme.content
     font { pointSize: Theme.points(size); weight: strong ? Font.Medium : Font.Normal }
     renderType: Text.NativeRendering
 }

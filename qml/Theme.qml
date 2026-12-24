@@ -22,6 +22,8 @@ QtObject {
     readonly property color hover: dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.045)
     readonly property color content: dark ? "#fafafa" : "#0a0a0a"
     readonly property color contentDim: dark ? Qt.rgba(1, 1, 1, 0.6) : Qt.rgba(0, 0, 0, 0.6)
+    // The same without transparency, so that emojis in a dim text keep their colours
+    readonly property color contentDimSolid: dark ? "#a2a3a3" : "#666666"
     readonly property color contentDisabled: dark ? "#424445" : "#bdbdbd"
     readonly property color contentOnAccent: dark ? "#0a0a0a" : "#ffffff"
     readonly property color contentInverse: dark ? "#0a0a0a" : "#fafafa"
@@ -40,10 +42,12 @@ QtObject {
     readonly property color bubbleIncoming: dark ? "#242626" : "#ffffff"
     readonly property color bubbleOutgoing: dark ? "#144d37" : "#d9fdd3"
     readonly property color bubbleSystem: dark ? "#1d1f1f" : Qt.rgba(1, 1, 1, 0.9)
+    readonly property color bubbleEncryption: dark ? "#1d1f1f" : "#fff0d4"
+    readonly property color contentEncryption: dark ? "#ffd279" : Qt.rgba(0, 0, 0, 0.6)
     readonly property color bubbleOverlay: dark ? Qt.rgba(0, 0, 0, 0.2) : Qt.rgba(194 / 255, 189 / 255, 184 / 255, 0.15)
     readonly property color bubbleShadow: Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.13)
     readonly property color wallpaperDefault: dark ? "#161717" : "#f5f1eb"
-    readonly property color wallpaperPattern: dark ? Qt.rgba(1, 1, 1, 0.1) : "#eae0d3"
+    readonly property color wallpaperPattern: dark ? Qt.rgba(1, 1, 1, 0.075) : "#eae0d3"
     readonly property color composer: dark ? "#242626" : "#ffffff"
 
     // Set from the settings, "default" or a colour

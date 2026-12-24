@@ -127,6 +127,7 @@ impl App {
     pub(crate) fn tick_voice(&mut self) {
         if let Err(error) = self.voice.player.poll() {
             self.voice.current = None;
+            self.changes.side = true;
             self.fail(error);
         }
         if let Some(finished) = self.voice.player.take_finished() {
@@ -139,6 +140,7 @@ impl App {
         let failure = self.voice.recorder.as_ref().and_then(|(_, recorder)| recorder.failure());
         if let Some(failure) = failure {
             self.voice.recorder = None;
+            self.changes.side = true;
             self.fail(failure);
         }
         self.changes.side |= self.voice.pause().is_some();

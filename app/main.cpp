@@ -1,6 +1,9 @@
 #include "core.h"
 #include "demo/demoimages.h"
 #include "desktop.h"
+#ifdef HOMILIA_DEVELOPMENT
+#include "demo/hand.h"
+#endif
 #include "pictureprovider.h"
 
 #include <KDBusService>
@@ -83,9 +86,10 @@ int main(int argc, char *argv[])
     if (!madeUp)
         service = std::make_unique<KDBusService>(KDBusService::Unique);
 
-    // The order of WhatsApp Web, the first font that is installed counts
+    // The order of WhatsApp Web, the first font that is installed counts. The last one has the emoji that are newer
+    // than Qt.
     QFont font;
-    font.setFamilies({u"Segoe UI"_s, u"Helvetica"_s, u"Arial"_s, u"sans-serif"_s});
+    font.setFamilies({u"Segoe UI"_s, u"Helvetica"_s, u"Arial"_s, u"sans-serif"_s, u"Noto Color Emoji"_s});
     QApplication::setFont(font);
 
     Core core(nullptr);
@@ -131,31 +135,27 @@ int main(int argc, char *argv[])
     if (!parser.isSet(hidden))
         window->show();
 
-    if (madeUp && parser.isSet(script)) {
-        QTimer::singleShot(600, window, [&engine, window, name = parser.value(script)] {
-            QFile file(name);
-            if (!file.open(QIODevice::ReadOnly))
+#ifdef HOMILIA_DEVELOPMENT
+    if (madeUp && (parser.isSet(script) || parser.isSet(grab))) {
+        auto *hand = new Hand(window, &app);
+        auto *timer = new QTimer(window);
+        QObject::connect(timer, &QTimer::timeout, window, [&, hand, timer] {
+            // Starts once the core has told everything
+            if (core.state()->value(u"link"_s).isNull() || core.state()->value(u"settings"_s).isNull())
                 return;
-            // The types and names of Main.qml are not visible to it, so the most important ones are handed over
-            QJSValue function = engine.evaluate(u"(function(window, Core, Ui, Desktop) {%1\n})"_s.arg(QString::fromUtf8(file.readAll())), name);
-            const QJSValue result = function.call({engine.newQObject(window), engine.singletonInstance<QJSValue>("Homilia", "Core"),
-                                                   engine.singletonInstance<QJSValue>("Homilia", "Ui"),
-                                                   engine.singletonInstance<QJSValue>("Homilia", "Desktop")});
-            if (function.isError() || result.isError())
-                qWarning().noquote() << (function.isError() ? function : result).toString();
-        });
-    }
-    if (madeUp && parser.isSet(grab)) {
-        QTimer::singleShot(parser.value(wait).toInt(), window, [window, file = parser.value(grab)] {
-            // The newest window that shows something, for example a call
-            QQuickWindow *shown = window;
-            for (QWindow *other : QGuiApplication::topLevelWindows()) {
-                if (auto *quick = qobject_cast<QQuickWindow *>(other); quick && quick != window && quick->isVisible())
-                    shown = quick;
+            timer->stop();
+            hand->wait(200);
+            if (parser.isSet(script))
+                hand->run(&engine, parser.value(script));
+            if (parser.isSet(grab)) {
+                hand->wait(parser.value(wait).toInt());
+                hand->picture(parser.value(grab));
             }
-            QCoreApplication::exit(shown->grabWindow().save(file) ? 0 : 1);
+            QCoreApplication::exit(hand->property("failed").toBool() ? 1 : 0);
         });
+        timer->start(20);
     }
+#endif
     const int result = app.exec();
     window->hide();
     core.stop();

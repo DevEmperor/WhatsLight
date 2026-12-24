@@ -50,6 +50,8 @@ pub(crate) struct Demo {
     pins: Vec<Pinned>,
     waiting: Vec<(Instant, Event)>,
     count: u32,
+    /// Of the next message that is sent
+    mentions: Vec<engine::model::MentionRef>,
     unlinked: bool,
 }
 
@@ -133,10 +135,24 @@ impl Script<'_> {
         }
     }
 
-    fn voice(seconds: u32, seed: u32) -> Content {
+    fn voice(folder: &Path, seconds: u32, seed: u32) -> Content {
         let waveform = (0..64_u32).map(|n| (18 + (n * 37 + seed * 13) % 60 * (n % 7 + 2) / 8) as u8).collect();
+        let path = folder.join(format!("voice-{seconds}.ogg"));
+        if folder.exists() && !path.exists() {
+            // Something that hums, quiet and with pauses like a sentence
+            let samples: Vec<f32> = (0..seconds * engine::voice::RATE)
+                .map(|n| {
+                    let t = n as f32 / engine::voice::RATE as f32;
+                    let pitch = 180.0 + 30.0 * (t * 1.7).sin();
+                    0.12 * (t * pitch * std::f32::consts::TAU).sin() * (t * 5.0).sin().max(0.0) * (t * 0.8).cos().abs()
+                })
+                .collect();
+            if let Ok(bytes) = engine::voice::encode(&samples) {
+                let _ = std::fs::write(&path, bytes);
+            }
+        }
         Content::Audio {
-            media: media(PathBuf::from("voice.ogg"), "audio/ogg; codecs=opus", (0, 0)),
+            media: media(path, "audio/ogg; codecs=opus", (0, 0)),
             seconds: Some(seconds),
             voice_note: true,
             waveform,
@@ -154,6 +170,7 @@ impl Demo {
             pins: Vec::new(),
             waiting: Vec::new(),
             count: 0,
+            mentions: Vec::new(),
             unlinked,
         };
         demo.write_chats();
@@ -213,7 +230,7 @@ impl Demo {
                 s.show(1400, EMMA, content);
                 let picture = s.picture("lake.jpg", (1600, 1067), Some("Found this from last year. *That* spot for lunch again?"));
                 s.show(95, LIAM, picture).reactions = vec![reaction(MIA, "😍"), reaction(EMMA, "😍"), reaction(NOAH, "👍")];
-                s.show(90, LIAM, Script::voice(23, 5));
+                s.show(90, LIAM, Script::voice(s.folder, 23, 5));
                 s.say(62, ME, "Perfect. I booked the return tickets, here is the plan:\n\n- 8:12 train\n- 9:40 start at the station\n- 13:00 lunch at the lake\n- 17:20 train home");
                 s.show(
                     61,
@@ -274,8 +291,8 @@ impl Demo {
                     s.show(181, EMMA, picture);
                 }
                 s.say(180, EMMA, "Some pictures from the weekend");
-                s.show(120, ME, Script::voice(8, 2)).status = Delivery::Played;
-                s.show(44, EMMA, Script::voice(41, 9));
+                s.show(120, ME, Script::voice(s.folder, 8, 2)).status = Delivery::Played;
+                s.show(44, EMMA, Script::voice(s.folder, 41, 9));
                 s.show(40, EMMA, Content::Revoked);
                 let last = quote(&s.messages[s.messages.len() - 3]);
                 s.say(38, ME, "Ha, I know exactly what you mean").quoted = Some(last);
@@ -470,6 +487,7 @@ impl Demo {
         self.count += 1;
         let mut message = text(&format!("sent-{}", self.count), chat, ME, util::now(), "");
         message.content = content;
+        message.mentions = std::mem::take(&mut self.mentions);
         message.status = Delivery::Pending;
         message.quoted = reply
             .and_then(|id| self.messages.get(chat)?.iter().find(|message| message.id == id))
@@ -571,7 +589,11 @@ impl Demo {
                 }
                 self.later(80, Event::PinChanged { chat, message, pinned });
             }
-            Command::SendText { chat, text, quoting, .. } => {
+            Command::SendText { chat, text, quoting, mentions, .. } => {
+                self.mentions = mentions
+                    .into_iter()
+                    .map(|id| engine::model::MentionRef { user: id.split('@').next().unwrap_or_default().into(), id })
+                    .collect();
                 self.send(&chat, Content::text(text), quoting.map(|quoting| quoting.id));
             }
             Command::SendFiles { chat, paths, caption, documents, .. } => {
@@ -588,7 +610,8 @@ impl Demo {
                 }
             }
             Command::SendVoice { chat, samples, .. } => {
-                self.send(&chat, Script::voice((samples.len() / 48_000) as u32, 3), None);
+                let content = Script::voice(&self.folder, (samples.len() / 48_000) as u32, 3);
+                self.send(&chat, content, None);
             }
             Command::CreatePoll { chat, draft } => {
                 let state = PollState {
@@ -801,6 +824,17 @@ impl Demo {
             }
             Command::SetAccountPrivacy { kind, .. } => self.later(200, Event::AccountPrivacySaved { kind }),
             Command::StartCall { chat, video, generation, .. } => self.call(chat, video, generation),
+            Command::CreateGroup { request, subject, members, .. } => {
+                let id = format!("{}@g.us", util::now());
+                self.add(&id, &subject, |_| {}, |chat| {
+                    chat.last_activity = util::now();
+                    chat.participants = members.into_iter().chain([ME.to_owned()]).collect();
+                });
+                let chat = self.chats.last().expect("just added").clone();
+                self.later(300, Event::ChatUpdated(Box::new(chat)));
+                let created = engine::new_group::Created { chat: id, unadded: Vec::new() };
+                self.later(320, Event::GroupCreated { request, result: Ok(created) });
+            }
             Command::HangupCall => self.waiting.retain(|(_, event)| !matches!(event, Event::Call(_))),
             Command::PairWithPhone(phone) => self.later(
                 300,

@@ -38,6 +38,7 @@ Item {
             visible: line.editing
             maximumLength: line.most
             onAccepted: line.save()
+            Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
             Keys.onEscapePressed: line.editing = false
         }
     }

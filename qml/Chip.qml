@@ -7,6 +7,7 @@ Rectangle {
     property alias text: label.text
     property string iconName
     property real maximumWidth: 500
+    property color textColor: Theme.contentDim
 
     width: Math.min(maximumWidth, label.implicitWidth + 24 + (iconName ? 18 : 0))
     height: label.height + 8
@@ -21,7 +22,7 @@ Rectangle {
         radius: parent.radius
         color: Theme.bubbleShadow
     }
-    Icon { x: 10; y: 7; visible: chip.iconName; iconName: chip.iconName; size: 14 }
+    Icon { x: 10; y: 7; visible: chip.iconName; iconName: chip.iconName; size: 14; color: chip.textColor }
     Text {
         id: label
         x: chip.iconName ? 28 : 12
@@ -32,7 +33,7 @@ Rectangle {
         horizontalAlignment: Text.AlignHCenter
         lineHeightMode: Text.FixedHeight
         lineHeight: 19
-        color: Theme.contentDim
+        color: chip.textColor
         font.pointSize: Theme.smallSize
         renderType: Text.NativeRendering
     }

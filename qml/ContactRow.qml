@@ -34,13 +34,15 @@ Bubble {
         width: parent.width
         height: 39
         Repeater {
+            id: actions
             model: row.people.length > 1 ? [qsTr("View all")] : row.first.id ? [qsTr("Message"), qsTr("Save contact")] : [qsTr("Copy number")]
             Item {
                 id: action
                 required property string modelData
                 required property int index
-                width: row.contentWidth / parent.children.length * 1
+                width: row.contentWidth / actions.count
                 height: 39
+                Rectangle { visible: action.index > 0; width: 1; height: parent.height; color: Theme.divider }
                 Label { anchors.centerIn: parent; text: action.modelData; size: 14; strong: true; color: Theme.link }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler {

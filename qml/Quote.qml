@@ -64,7 +64,7 @@ Item {
         maximumLineCount: 3
         lineHeightMode: Text.FixedHeight
         lineHeight: 20
-        color: Theme.contentDim
+        color: Theme.contentDimSolid
         font.pointSize: Theme.quoteSize
         renderType: Text.NativeRendering
     }

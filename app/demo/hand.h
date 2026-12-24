@@ -1,0 +1,41 @@
+#pragma once
+
+#include <QObject>
+#include <QQuickWindow>
+
+class QQmlEngine;
+
+// Uses the window like a person would, for tests with made-up chats. A script gets it as "hand".
+// Every step waits a moment, so that the window can react.
+class Hand : public QObject
+{
+    Q_OBJECT
+
+public:
+    Hand(QQuickWindow *window, QObject *parent);
+
+    // Runs a file with JavaScript that knows window, Core, Ui, Desktop and hand
+    void run(QQmlEngine *engine, const QString &file);
+
+    Q_INVOKABLE void wait(int milliseconds);
+    Q_INVOKABLE void move(qreal x, qreal y);
+    Q_INVOKABLE void click(qreal x, qreal y, bool right = false);
+    Q_INVOKABLE void drag(qreal x, qreal y, qreal toX, qreal toY);
+    Q_INVOKABLE void wheel(qreal x, qreal y, int notches);
+    // The middle of something visible with this text, name of an icon or hint. False if there is nothing.
+    Q_INVOKABLE bool clickOn(const QString &text, bool right = false);
+    Q_INVOKABLE bool hoverOn(const QString &text);
+    Q_INVOKABLE bool sees(const QString &text);
+    Q_INVOKABLE void type(const QString &text);
+    // Like "Ctrl+F" or "Return"
+    Q_INVOKABLE void press(const QString &keys);
+    Q_INVOKABLE void picture(const QString &file);
+    Q_INVOKABLE void check(const QString &name, bool passed);
+
+private:
+    QQuickWindow *shown() const;
+    QQuickItem *search(const QString &text) const;
+    QPointF middle(QQuickItem *item) const;
+
+    QQuickWindow *m_window;
+};

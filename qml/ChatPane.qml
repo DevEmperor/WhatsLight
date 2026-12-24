@@ -57,9 +57,10 @@ Item {
 
     ChatHeader { id: header; width: parent.width }
     PinBar { id: pins; anchors.top: header.bottom; width: parent.width }
+    StrangerBar { id: stranger; anchors.top: pins.bottom; width: parent.width }
 
     Item {
-        anchors { top: pins.bottom; left: parent.left; right: parent.right; bottom: foot.top }
+        anchors { top: stranger.bottom; left: parent.left; right: parent.right; bottom: foot.top }
         clip: true
         Conversation {
             id: conversation

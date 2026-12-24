@@ -10,7 +10,7 @@ Item {
     property int most: 0            // how many can be chosen, 0 for any number
     property var chosen: ({})
     property var without: ({})      // people who are in the group already
-    property alias header: top.data
+    property alias header: above.data
     readonly property var chosenIds: Object.keys(chosen)
     signal picked(var person)
 
@@ -120,25 +120,27 @@ Item {
     SmoothList {
         id: list
         anchors { top: chips.bottom; topMargin: 8; left: parent.left; right: parent.right; bottom: parent.bottom }
-        header: Column { id: slot; width: ListView.view ? ListView.view.width : 0; children: [top] }
+        header: Column { width: list.width; children: [above] }
+        onHeaderItemChanged: positionViewAtBeginning()
+        onOriginYChanged: if (contentY - originY < 200) positionViewAtBeginning()
         delegate: Item {
-            id: item
+            id: entry
             required property var modelData
             readonly property bool heading: modelData.kind === "heading"
             width: ListView.view.width
             height: heading ? 40 : 68
-            Label { visible: item.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: item.modelData.title; size: 14.5; color: Theme.link; strong: true }
+            Label { visible: entry.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: entry.modelData.title; size: 14.5; color: Theme.link; strong: true }
             Loader {
                 anchors.fill: parent
-                active: !item.heading
+                active: !entry.heading
                 sourceComponent: PersonRow {
-                    person: item.modelData.id
-                    title: item.modelData.title
-                    text: item.modelData.text || ""
-                    group: !!item.modelData.group
+                    person: entry.modelData.id || ""
+                    title: entry.modelData.title
+                    text: entry.modelData.text || ""
+                    group: !!entry.modelData.group
                     choosing: people.choosing
-                    checked: !!people.chosen[item.modelData.id]
-                    onClicked: people.choosing ? people.toggle(item.modelData) : people.picked(item.modelData)
+                    checked: !!people.chosen[entry.modelData.id]
+                    onClicked: people.choosing ? people.toggle(entry.modelData) : people.picked(entry.modelData)
                 }
             }
         }
@@ -150,5 +152,5 @@ Item {
             dim: true
         }
     }
-    Column { id: top; width: list.width; visible: !field.text }
+    Column { id: above; width: list.width; visible: !field.text }
 }

@@ -22,6 +22,7 @@ Item {
                     return Core.send({ do: "go_to", message: Core.found.at(i).message })
             }
         }
+        Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
         Keys.onEscapePressed: Ui.closeDrawer()
     }
     SmoothList {

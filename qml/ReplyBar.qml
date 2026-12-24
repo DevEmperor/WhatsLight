@@ -33,7 +33,7 @@ Item {
                 strong: true
                 color: bar.editing ? Theme.link : Theme.person(bar.colour)
             }
-            Label { width: parent.width; visible: !bar.editing; text: bar.text.replace(/\s+/g, " "); size: 13.5; dim: true }
+            Label { width: parent.width; text: bar.text.replace(/\s+/g, " "); size: 13.5; dim: true }
         }
         Image {
             id: picture
