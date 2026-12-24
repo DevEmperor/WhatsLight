@@ -71,6 +71,7 @@ Item {
             source: Core.timeline
         }
         Rectangle {
+            id: loading
             anchors.horizontalCenter: parent.horizontalCenter
             y: 12
             visible: !!pane.chat && pane.chat.loading
@@ -83,7 +84,7 @@ Item {
                 iconName: "refresh"
                 size: 20
                 color: Theme.accent
-                RotationAnimation on rotation { running: parent.parent.visible; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+                RotationAnimation on rotation { running: loading.visible; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
             }
         }
 

@@ -21,8 +21,10 @@ pkgver() {
 }
 
 build() {
+    # Messages about faults name source files, those need no home folder in front
+    export RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$HOME=~ --remap-path-prefix=$(realpath "$startdir/..")=homilia"
     cmake -S "$startdir/.." -B "$srcdir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-        ${HOMILIA_CARGO_DIR:+-DHOMILIA_CARGO_DIR="$HOMILIA_CARGO_DIR"}
+        -DCMAKE_SKIP_INSTALL_RPATH=ON ${HOMILIA_CARGO_DIR:+-DHOMILIA_CARGO_DIR="$HOMILIA_CARGO_DIR"}
     cmake --build "$srcdir/build"
 }
 
