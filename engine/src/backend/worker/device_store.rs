@@ -24,7 +24,7 @@ pub(super) async fn open(locale: crate::i18n::Locale, path: &Path) -> Result<Sql
         ))
 }
 
-async fn open_with_key(path: &Path, key: &[u8; 32]) -> Result<SqliteStore> {
+pub(super) async fn open_with_key(path: &Path, key: &[u8; 32]) -> Result<SqliteStore> {
     let statement = Zeroizing::new(format!(
         "PRAGMA key = \"{}\";",
         *crate::archive::key_literal(key)

@@ -564,6 +564,18 @@ void TimelineView::wheelEvent(QWheelEvent *event)
 
 void TimelineView::onRowsInserted(int first, int count)
 {
+    // Older messages of the same day go in below its date. The messages on screen are to stay where they are, not
+    // the date above them.
+    if (m_anchorRow < first && first < m_heights.count()) {
+        int row = m_anchorRow;
+        while (row < first && (m_source->at(row).kind == MessageKind::Day || m_source->at(row).kind == MessageKind::Encryption))
+            ++row;
+        if (row == first) {
+            m_anchorOffset -= m_heights.top(first) - m_heights.top(m_anchorRow);
+            m_anchorRow = first;
+        }
+    }
+
     QList<float> heights;
     heights.reserve(count);
     for (int row = first; row < first + count; ++row)

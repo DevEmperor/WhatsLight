@@ -63,6 +63,8 @@ mod new_group;
 mod poll_history;
 mod polls;
 mod prefetch;
+#[cfg(test)]
+mod sample;
 mod star_recovery;
 mod statuses;
 mod sticker_pace;
@@ -12783,10 +12785,26 @@ impl Worker {
             });
             return;
         };
-        match self
+        // All of them, however far back it goes: a limit would leave out the
+        // newest ones and with them a gap nobody sees. Some older messages
+        // come along, so the one looked for has something above it.
+        let read = self
             .archive
-            .messages_range(&chat, target.timestamp, (before.0, &before.1), 2000)
-        {
+            .messages_range(
+                &chat,
+                target.timestamp,
+                (before.0, &before.1),
+                i64::MAX as usize,
+            )
+            .and_then(|found| {
+                let boundary = found.first().map_or((before.0, before.1.as_str()), |oldest| {
+                    (oldest.timestamp, oldest.id.as_str())
+                });
+                let mut messages = self.archive.messages(&chat, Some(boundary), 40)?;
+                messages.extend(found);
+                Ok(messages)
+            });
+        match read {
             Ok(mut messages) => {
                 for message in &mut messages {
                     self.polish(message);
@@ -19928,6 +19946,35 @@ mod tests {
             assert_eq!(answer.len(), 1, "{id}: {answer:?}");
             assert!(answer[0].starts_with(unread), "{id}: {answer:?}");
         }
+    }
+
+    /// Everything between a message far back and what is shown arrives with
+    /// it, and a few messages before it.
+    #[test]
+    fn a_message_far_back_comes_without_a_gap_after_it() {
+        let (mut worker, events, _, _) = receipt_tests::worker();
+        const GROUP: &str = "120363000000000001@g.us";
+        worker.archive.ensure_chat(GROUP, "Fixture group").unwrap();
+        worker.archive.begin_batch().unwrap();
+        for number in 0..2600 {
+            let row = Message {
+                chat: GROUP.into(),
+                ..receipt_tests::own_message(&format!("m{number}"), 1000 + number)
+            };
+            worker.archive.insert_message(&row, None).unwrap();
+        }
+        worker.archive.end_batch().unwrap();
+        let _: Vec<_> = events.try_iter().collect();
+        worker.load_until(GROUP.into(), "m100".into(), (3500, "m2500".into()));
+        let page = events
+            .try_iter()
+            .find_map(|event| match event {
+                Event::Messages { messages, .. } => Some(messages),
+                _ => None,
+            })
+            .unwrap();
+        let expected: Vec<String> = (60..2500).map(|number| format!("m{number}")).collect();
+        assert!(page.iter().map(|message| &message.id).eq(&expected));
     }
 
     #[test]

@@ -339,7 +339,13 @@ impl App {
 
     fn hit_row(&self, hit: &Message, query: &str) -> Row {
         let chat = self.chat(&hit.chat);
-        let mut text = self.plain(hit);
+        // A voice message is found by what was said in it
+        let spoken = self
+            .transcripts
+            .get(&hit.id)
+            .filter(|spoken| !query.is_empty() && spoken.to_lowercase().contains(&query.to_lowercase()));
+        let symbol = if spoken.is_some() { "mic" } else { "" };
+        let mut text = spoken.cloned().unwrap_or_else(|| self.plain(hit));
         // Bring the found words into the visible part of a long message
         if let Some((at, _)) = text.to_lowercase().match_indices(&query.to_lowercase()).next()
             && at > 40
@@ -365,6 +371,7 @@ impl App {
             group: chat.is_some_and(Chat::is_group),
             time: util::chat_stamp(LOCALE, hit.timestamp),
             found: occurrences(&text, query),
+            symbol,
             sender,
             text,
             ..Row::default()

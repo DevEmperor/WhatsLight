@@ -8,18 +8,17 @@ Rectangle {
     readonly property var link: Core.state.link
     readonly property bool syncing: !!link && link.syncing && link.state === "connected"
 
-    width: parent ? parent.width - 40 : 0
-    x: 20
-    height: 64
+    implicitHeight: 64
     radius: 12
     color: syncing ? Theme.accentDim : Theme.surfaceEmphasized
 
     Icon {
+        id: sign
         x: 16
         anchors.verticalCenter: parent.verticalCenter
         iconName: notice.syncing ? "refresh" : "cloud-off"
         color: notice.syncing ? Theme.accentEmphasized : Theme.contentDim
-        RotationAnimation on rotation { running: notice.syncing || (notice.link && notice.link.state === "connecting"); from: 0; to: notice.syncing ? 360 : 0; duration: 1400; loops: Animation.Infinite }
+        RotationAnimation on rotation { running: notice.syncing; from: 0; to: 360; duration: 1400; loops: Animation.Infinite; onStopped: sign.rotation = 0 }
     }
     Column {
         x: 54
