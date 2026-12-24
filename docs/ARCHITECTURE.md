@@ -1,8 +1,8 @@
 # Architecture
 
 How Homilia is put together and why. Based on reading the source code of ZapFast 0.22.2, whatsapp-rust 0.9.0,
-oxidezap and whatevr-kde on 2026-12-24. Nothing has been built yet, so every statement about effort or speed
-is a judgement, not a measurement.
+oxidezap and whatevr-kde on 2026-12-24. The message list and the engine exist, `core/`, `bridge/` and the
+transcription helper do not yet. Only numbers marked with a date were measured.
 
 ## Overview
 
@@ -31,8 +31,7 @@ a reply field, text input for all languages and accessibility. It uses far less 
 ### The engine comes from ZapFast
 
 ZapFast is MIT licensed and has solved the hard parts: first sync, archive, media, audio, echo cancellation and
-calls. About 46,600 lines without the interface can be taken out, with more than 1,100 tests. Its archive and data
-model have no tie to its own interface.
+calls. All of this now builds without its interface, together with its tests, see [Engine](#engine).
 
 What ZapFast does not separate is the state: its backend only sends events, and the app builds chat list, read
 marks, drafts, notifications and call state from them. About 7,400 lines of these rules move into `core/`,
@@ -56,7 +55,37 @@ Closing the window unloads the interface, while connection and tray stay.
 Models take a lot of memory. A helper that quits gives all of it back, and a crash there cannot hurt the
 connection.
 
-## Changes to the engine
+## Engine
+
+`engine/` is a copy of ZapFast's files without its interface. The branch `vendor/zapfast` holds the original files
+and, on top, the same files with our name instead of ZapFast's. `main` merges that branch, so a new version of
+ZapFast arrives as a normal git merge:
+
+```bash
+tools/update-engine.sh <checkout of ZapFast>
+git merge vendor/zapfast
+```
+
+- `engine/compat/egui` and `engine/compat/fastframe-shell` are small stand-ins with plain data types under the names
+  ZapFast's files expect. Without them, around 70 places would differ from ZapFast.
+- `a11y`, `app`, `notify`, `ui` and `updates` are our own small modules. `updates` never downloads anything, ZapFast
+  would install its own releases there.
+- Drawing code was cut from `markup`, `animation`, `wallpaper`, `opener`, `settings` and `util`.
+- Folders are `~/.config/homilia`, `~/.local/state/homilia` and `~/.cache/homilia`, keys are in the keyring under
+  `net.devemperor.Homilia`. Data of an installed ZapFast is never read or moved.
+- `tools/engine-files.txt` lists what is taken over.
+
+Tests must not reach the network, the keyring or the home folder of the person running them:
+
+```bash
+cargo test --no-run -p homilia-engine                # prints the path of the test program
+cd engine && ../tools/isolated.sh <test program>
+```
+
+On 24 December 2026, 1,402 tests passed and none failed. 14 are skipped, they need a file or the network. ZapFast's
+own run had 2,968, the others belong to its interface.
+
+Planned changes:
 
 | Change | Reason |
 |---|---|
@@ -68,9 +97,6 @@ connection.
 | Decode video with FFmpeg | The OpenH264 decoder has a known fault that shows as blocks |
 | Strip metadata from JPEG files | ZapFast sends them unchanged, with GPS position |
 | Own notification sounds | Two of ZapFast's sounds are GPL-2.0 |
-| Remove egui types | Around 70 places |
-
-File names and paths inside `engine/` stay as in ZapFast, so that its fixes can be merged later.
 
 ## Data flow
 

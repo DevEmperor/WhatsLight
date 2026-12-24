@@ -1565,7 +1565,7 @@ mod tests {
         let texture = session.texture.as_ref().expect("frame reuploaded");
         assert_eq!(texture.resolution(), image.resolution());
         assert_eq!(session.last_frame.as_deref(), Some(&image));
-        assert!(new_ctx.tex_manager().read().meta(texture.id()).is_some());
+        assert_eq!(*texture.image(), image);
     }
 
     #[test]

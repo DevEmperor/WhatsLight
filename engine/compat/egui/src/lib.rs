@@ -18,6 +18,7 @@ impl Color32 {
     pub const TRANSPARENT: Self = Self([0, 0, 0, 0]);
     pub const BLACK: Self = Self([0, 0, 0, 255]);
     pub const WHITE: Self = Self([255, 255, 255, 255]);
+    pub const RED: Self = Self([255, 0, 0, 255]);
 
     pub const fn from_rgb(r: u8, g: u8, b: u8) -> Self {
         Self([r, g, b, 255])
@@ -96,6 +97,12 @@ impl ColorImage {
 
     pub fn filled(resolution: [usize; 2], color: Color32) -> Self {
         Self::new(resolution, vec![color; resolution[0] * resolution[1]])
+    }
+
+    /// Some picture for tests.
+    pub fn example() -> Self {
+        let pixel = |i: usize| Color32::from_rgb((i % 16 * 16) as u8, (i / 16 * 16) as u8, 128);
+        Self::new([16, 16], (0..256).map(pixel).collect())
     }
 
     pub fn from_rgba_unmultiplied(resolution: [usize; 2], rgba: &[u8]) -> Self {

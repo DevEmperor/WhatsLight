@@ -41,7 +41,6 @@ zeroize = "1"
 # Pictures and stickers
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
 rasterlottie = { version = "0.2.4", default-features = false, features = ["images", "text"] }
-resvg = { version = "0.45", default-features = false }
 webp-animation = "0.10"
 libwebp-sys2 = { version = "0.2", features = ["1_2"] }
 zip = { version = "9", default-features = false, features = ["deflate"] }

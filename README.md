@@ -3,7 +3,8 @@
 A native WhatsApp client for Linux. It should look and work like WhatsApp Web, but start fast, stay light and fit
 into the desktop. The name is Greek (ὁμιλία) and means conversation and company.
 
-**Status: early development.** The message list works with a made-up chat. There is no connection to WhatsApp yet.
+**Status: early development.** The message list works with a made-up chat, and the engine for connection, archive,
+media and calls builds and passes its tests. The two are not connected yet.
 
 ```bash
 cmake -B build -G Ninja && cmake --build build

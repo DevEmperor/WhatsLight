@@ -6,6 +6,9 @@
 //! `a11y`, `app`, `notify`, `ui` and `updates` are ours. They replace ZapFast's interface modules of the same name
 //! and hold only what the engine uses of them.
 
+// Some functions of ZapFast's files only have callers in its interface. They stay, so a merge has less to resolve.
+#![allow(dead_code)]
+
 pub mod a11y;
 pub mod animation;
 pub mod app;

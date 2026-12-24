@@ -24,7 +24,12 @@ pub struct Decoded {
     pub frames: Vec<(ColorImage, Duration)>,
 }
 
-/// Decodes every frame that is kept. It blocks, so call it off the interface thread.
+/// Decodes the picture shown while nothing plays, for a photo as well. It blocks, so call it off the interface thread.
+pub fn first_frame(path: &Path) -> Option<ColorImage> {
+    decode(path, 1)?.frames.into_iter().next().map(|(image, _)| image)
+}
+
+/// Decodes every frame that is kept, or nothing for a WebP that does not move. It blocks as well.
 pub fn frames(path: &Path) -> Option<Decoded> {
     decode(path, MAX_FRAMES)
 }
@@ -582,6 +587,7 @@ fn decode_with_ffmpeg(path: &Path, limit: usize) -> Option<Decoded> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
 
     #[test]
     fn small_posters_keep_their_original_dimensions() {
@@ -845,27 +851,14 @@ mod tests {
                 .unwrap();
             paths.push(path);
         }
-        let ctx = egui::Context::default();
-        settle(&ctx, &paths, false);
-        for shown in draw_all(&ctx, &paths, false) {
-            let Frame::Ready(texture) = shown else {
-                panic!("a photo poster")
-            };
+        for path in &paths {
+            let poster = first_frame(path).expect("a photo poster");
             assert!(
-                texture
+                poster
                     .resolution()
                     .into_iter()
                     .all(|side| side <= MAX_WIDTH as usize)
             );
-        }
-        let cache = cache(&ctx);
-        let cached = cache.0.lock().unwrap();
-        for path in &paths {
-            let Some(Entry::Ready(playing)) = cached.entries.get(path) else {
-                panic!("cached poster")
-            };
-            assert_eq!(playing.frames.len(), 1);
-            assert!(!playing.animating, "a thumbnail never starts playback");
         }
         assert!(decode_still(&dir.path().join("missing.jpg")).is_none());
     }
@@ -1149,6 +1142,7 @@ mod tests {
 #[cfg(test)]
 mod probe {
     use super::*;
+    use std::time::Instant;
 
     /// Decodes the file in `HOMILIA_MP4_PROBE`:
     /// `HOMILIA_MP4_PROBE=some.mp4 cargo test --all-features probe -- --ignored --nocapture`.
