@@ -178,9 +178,10 @@ void Desktop::setUnread(int chats, int messages)
     refreshTray();
     if (m_tray) {
         m_tray->setToolTip(u"net.devemperor.homilia"_s, u"Homilia"_s,
-                           messages ? tr("%n unread message(s)", nullptr, messages) + u' '
-                                   + tr("in %n chat(s)", nullptr, chats)
-                                    : tr("No unread messages"));
+                           messages == 0       ? tr("No unread messages")
+                               : messages == 1 ? tr("1 unread message")
+                               : chats == 1    ? tr("%1 unread messages in 1 chat").arg(messages)
+                                               : tr("%1 unread messages in %2 chats").arg(messages).arg(chats));
     }
 }
 

@@ -81,8 +81,11 @@ cargo test --no-run -p homilia-engine                # prints the path of the te
 cd engine && ../tools/isolated.sh <test program>
 ```
 
-On 25 December 2026, 1,453 tests passed and none failed. 14 are skipped, they need a file or the network. ZapFast's
+On 25 December 2026, 1,419 tests passed and none failed. 15 are skipped, they need a file or the network. ZapFast's
 own run had 2,968, the others belong to its interface.
+
+`tools/sample.sh` runs the real app with a made-up linked account: encrypted archive, password store and home folder
+of its own, no network, invisible screen. It shows what the demo cannot, for example loading from the archive.
 
 Changed compared with ZapFast 0.22.2:
 
@@ -142,7 +145,7 @@ the time between frames says nothing, since Qt waits up to 100 ms for the compos
 
 ```bash
 tools/build.sh homilia-benchmark
-tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia-benchmark --size 1300x850 --benchmark
+tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia-benchmark
 ```
 
 ## Transcription
