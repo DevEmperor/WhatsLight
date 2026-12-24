@@ -17,7 +17,7 @@ use crate::pictures;
 use crate::text::{one_line, styled};
 
 fn qr(text: &str) -> Value {
-    let Ok(code) = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::L) else {
+    let Ok(code) = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::M) else {
         return Value::Null;
     };
     let bits: String =
@@ -171,6 +171,12 @@ impl App {
                 "disconnected"
             }
             LinkStatus::LoggedOut => "unlinked",
+            // Without its key the archive stays closed, so there is nothing to show in the window
+            LinkStatus::Failed(error) if error.contains("keyring") => {
+                view["reason"] = json!(error);
+                view["linked"] = json!(false);
+                if error.starts_with("Unlock your") { "locked" } else { "key_missing" }
+            }
             LinkStatus::Failed(error) => {
                 view["reason"] = json!(error);
                 "failed"

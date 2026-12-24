@@ -15,6 +15,8 @@ Item {
         if (row < 0)
             return
         conversation.view.showRow(row)
+        if (Ui.drawerCovers)
+            Ui.closeDrawer()
         Ui.highlight(message)
     }
 

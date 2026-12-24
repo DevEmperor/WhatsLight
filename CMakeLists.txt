@@ -55,7 +55,7 @@ if(HOMILIA_TRANSCRIPTION)
         USES_TERMINAL
         COMMENT "Building the transcription helper"
     )
-    install(PROGRAMS "${CMAKE_BINARY_DIR}/homilia-ai" DESTINATION ${CMAKE_INSTALL_LIBDIR}/homilia)
+    install(PROGRAMS "${CMAKE_BINARY_DIR}/homilia-ai" DESTINATION lib/homilia)
 endif()
 add_library(homilia_core STATIC IMPORTED)
 set_target_properties(homilia_core PROPERTIES IMPORTED_LOCATION "${CARGO_OUTPUT}")

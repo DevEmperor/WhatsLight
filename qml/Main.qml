@@ -118,7 +118,8 @@ Window {
         Sidebar {
             id: sidebar
             x: nav.width
-            width: window.clamp(window.settings && window.settings.list_width ? window.settings.list_width : window.width * 0.3)
+            property real dragged: 0
+            width: window.clamp(dragged || window.settings && window.settings.list_width || window.width * 0.3)
             height: parent.height
         }
         // Drag the line between the columns
@@ -130,23 +131,29 @@ Window {
             cursorShape: Qt.SplitHCursor
             property real from: 0
             onPressed: mouse => from = mapToItem(main, mouse.x, 0).x - sidebar.width
-            onPositionChanged: mouse => { if (pressed) sidebar.width = window.clamp(mapToItem(main, mouse.x, 0).x - from) }
-            onReleased: Ui.set("list_width", sidebar.width)
+            onPositionChanged: mouse => { if (pressed) sidebar.dragged = mapToItem(main, mouse.x, 0).x - from }
+            onReleased: if (sidebar.dragged) { Ui.set("list_width", sidebar.width); sidebar.dragged = 0 }
             onDoubleClicked: Ui.set("list_width", 0)
         }
         Item {
             id: middle
-            anchors { left: sidebar.right; right: drawer.left; top: parent.top; bottom: parent.bottom }
+            anchors { left: sidebar.right; right: drawer.covers ? parent.right : drawer.left; top: parent.top; bottom: parent.bottom }
             clip: true
+            visible: !Ui.drawerCovers
             Welcome { anchors.fill: parent; visible: !window.chat }
             ChatPane { id: pane; anchors.fill: parent; visible: !!window.chat }
             FilesPanel { id: files; anchors.fill: parent; onFinished: pane.composer.focusField() }
         }
         Drawer {
             id: drawer
+            readonly property real wide: window.clamp(window.width * 0.3)
+            readonly property real room: main.width - nav.width - sidebar.width
+            // Without room for both, it takes the place of the chat
+            readonly property bool covers: room - wide < 340
+            Binding { target: Ui; property: "drawerCovers"; value: drawer.covers && Ui.drawer !== "" }
             anchors.right: parent.right
             height: parent.height
-            width: Ui.drawer ? window.clamp(window.width * 0.3) : 0
+            width: !Ui.drawer ? 0 : covers ? room : wide
             visible: width > 0
         }
         VoiceBar { anchors { horizontalCenter: middle.horizontalCenter; top: parent.top; topMargin: Theme.headerHeight + 8 } }

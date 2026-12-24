@@ -33,7 +33,7 @@ Item {
                 required property int index
                 required property string modelData
                 readonly property bool current: emoji.groupOfRow(list.indexAt(10, list.contentY + 20)) === index
-                width: 44
+                width: Math.min(44, (grid.width - 62) / emoji.groups.length)
                 height: 40
                 Icon { anchors.centerIn: parent; iconName: grid.icons[group.index + (emoji.groups.length < 9 ? 1 : 0)] || "emoji"; size: 21; color: group.current ? Theme.content : Theme.contentDim }
                 Rectangle { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } width: 32; height: 3; radius: 1.5; color: Theme.accent; visible: group.current }

@@ -8,6 +8,9 @@ Rectangle {
 
     readonly property var link: Core.state.link || ({ state: "starting" })
     property bool byPhone: false
+    // The archive cannot be opened, or there is no connection
+    readonly property bool closed: link.state === "locked" || link.state === "key_missing"
+    readonly property bool failed: closed || link.state === "failed" || link.state === "disconnected"
 
     color: Theme.dark ? Theme.surface : "#fcf5eb"
 
@@ -29,20 +32,40 @@ Rectangle {
 
         Column {
             anchors { left: parent.left; leftMargin: 48; top: parent.top; topMargin: 48; right: parent.right; rightMargin: 48 }
-            visible: page.link.state === "failed" || page.link.state === "disconnected"
+            visible: page.failed
             spacing: 18
-            Label { text: qsTr("No connection to WhatsApp"); size: 28 }
-            Label { width: parent.width; wrapMode: Text.Wrap; text: page.link.reason || qsTr("Check your internet connection"); size: 15; dim: true }
-            PushButton { text: qsTr("Try again"); onClicked: Core.send({ do: "reconnect" }) }
+            Label {
+                text: page.link.state === "locked" ? qsTr("The password store is locked")
+                      : page.link.state === "key_missing" ? qsTr("The key to your messages is missing") : qsTr("No connection to WhatsApp")
+                size: 28
+            }
+            Label {
+                width: parent.width
+                wrapMode: Text.Wrap
+                elide: Text.ElideNone
+                text: page.link.state === "locked"
+                      ? qsTr("Homilia stores your messages encrypted and keeps the key in the password store of your desktop, for example KWallet or GNOME Keyring. Unlock it or set it up, then try again.")
+                      : page.link.state === "key_missing"
+                      ? qsTr("Your messages on this computer are encrypted, and their key is no longer in the password store of your desktop. Restore the password store and try again, or start over and link your phone once more.")
+                      : page.link.reason || qsTr("Check your internet connection")
+                size: 15
+                dim: true
+            }
+            Row {
+                spacing: 12
+                PushButton { text: qsTr("Try again"); onClicked: Core.send({ do: "reconnect" }) }
+                PushButton { visible: page.link.state === "key_missing"; outlined: true; text: qsTr("Start over"); onClicked: Core.send({ do: "start_over" }) }
+            }
+            Label { width: parent.width; visible: page.closed; wrapMode: Text.Wrap; elide: Text.ElideNone; text: page.link.reason || ""; size: 12.5; dim: true }
         }
 
         // QR code
         Item {
             anchors { fill: parent; margins: 48 }
-            visible: !page.byPhone && page.link.state !== "failed" && page.link.state !== "disconnected"
+            visible: !page.byPhone && !page.failed
 
             Column {
-                width: parent.width - 310
+                width: parent.width - 330
                 spacing: 22
                 Label { text: qsTr("Scan to log in"); size: 28 }
                 Repeater {
@@ -72,19 +95,20 @@ Rectangle {
             }
             Rectangle {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                width: 276
-                height: 276
+                width: 304
+                height: 304
                 radius: 12
                 color: "white"
                 Image {
                     id: code
                     anchors.centerIn: parent
                     readonly property var qr: page.link.qr || ({ size: 0, bits: "" })
-                    width: 252
-                    height: 252
+                    // Whole pixels for every module, so the camera sees sharp edges
+                    width: qr.size ? Math.floor(280 / qr.size) * qr.size : 260
+                    height: width
                     smooth: false
                     source: Pictures.qr(qr.bits || "", "#122e31")
-                    sourceSize: Qt.size(252 * Screen.devicePixelRatio, 252 * Screen.devicePixelRatio)
+                    sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
                 }
                 Icon {
                     anchors.centerIn: parent
@@ -97,11 +121,11 @@ Rectangle {
                 Rectangle {
                     anchors.centerIn: parent
                     visible: !!code.source.toString()
-                    width: 52
-                    height: 52
-                    radius: 26
+                    width: 46
+                    height: 46
+                    radius: 23
                     color: "white"
-                    Image { anchors.centerIn: parent; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(40, 40) }
+                    Image { anchors.centerIn: parent; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(36, 36) }
                 }
             }
         }
@@ -109,7 +133,7 @@ Rectangle {
         // Phone number
         Column {
             anchors { fill: parent; margins: 48 }
-            visible: page.byPhone && page.link.state !== "failed" && page.link.state !== "disconnected"
+            visible: page.byPhone && !page.failed
             spacing: 24
             Label { anchors.horizontalCenter: parent.horizontalCenter; text: page.link.code ? qsTr("Enter code on phone") : qsTr("Enter phone number"); size: 28 }
             Label {

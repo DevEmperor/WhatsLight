@@ -1,0 +1,33 @@
+# Local Arch package, built straight from the project folder: packaging/build.sh
+pkgname=homilia
+pkgver=0.1.0 # taken from the VERSION file (pkgver())
+pkgrel=1
+pkgdesc="Fast, native WhatsApp client for Linux in the look of WhatsApp Web"
+arch=('x86_64')
+license=('MIT' 'Apache-2.0' 'MPL-2.0' 'Unicode-3.0')
+depends=('qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-svg' 'qt6-wayland' 'kdbusaddons' 'knotifications'
+         'kstatusnotifieritem' 'kwindowsystem' 'sonnet' 'libwebp' 'libpipewire' 'alsa-lib' 'wayland' 'gcc-libs' 'glibc'
+         'hicolor-icon-theme')
+makedepends=('cargo' 'cmake' 'ninja' 'pkgconf' 'clang' 'python')
+optdepends=('hunspell: spelling, together with a dictionary such as hunspell-en_us'
+            'noto-fonts-emoji: emoji in color'
+            'org.freedesktop.secrets: keeps the key of the message archive, for example KWallet or GNOME Keyring'
+            'xdg-desktop-portal: file dialogs and links')
+# The C code in the engine is linked by cargo, which cannot read the format of gcc's link time optimization
+options=('!debug' '!lto')
+
+pkgver() {
+    cat "$startdir/../VERSION"
+}
+
+build() {
+    cmake -S "$startdir/.." -B "$srcdir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+        ${HOMILIA_CARGO_DIR:+-DHOMILIA_CARGO_DIR="$HOMILIA_CARGO_DIR"}
+    cmake --build "$srcdir/build"
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+    install -Dm644 "$startdir/../LICENSE" "$startdir/../THIRD-PARTY.md" -t "$pkgdir/usr/share/licenses/$pkgname"
+    "$startdir/../tools/licenses.py" >"$pkgdir/usr/share/licenses/$pkgname/rust-libraries.txt"
+}

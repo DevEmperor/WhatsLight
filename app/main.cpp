@@ -137,7 +137,7 @@ int main(int argc, char *argv[])
         window->show();
 
 #ifdef HOMILIA_DEVELOPMENT
-    if (madeUp && (parser.isSet(script) || parser.isSet(grab))) {
+    if (parser.isSet(script) || parser.isSet(grab)) {
         auto *hand = new Hand(window, &app);
         auto *timer = new QTimer(window);
         QObject::connect(timer, &QTimer::timeout, window, [&, hand, timer] {

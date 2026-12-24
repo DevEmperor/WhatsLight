@@ -16,6 +16,8 @@ QtObject {
     readonly property var settings: Core.state.settings
     // Contact info, search or message info on the right: "", "info", "search", "receipts"
     property string drawer: ""
+    // The drawer hides the chat, since the window is too narrow for both
+    property bool drawerCovers: false
 
     // What the core said about the message in the message info
     property var receipts: null

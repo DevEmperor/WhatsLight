@@ -1,23 +1,22 @@
 # Architecture
 
 How Homilia is put together and why. Based on reading the source code of ZapFast 0.22.2, whatsapp-rust 0.9.0,
-oxidezap and whatevr-kde on 2026-12-24. The message list and the engine exist, `core/`, `bridge/` and the
-transcription helper do not yet. Only numbers marked with a date were measured.
+oxidezap and whatevr-kde on 2026-12-24. Only numbers marked with a date were measured.
 
 ## Overview
 
 ```
 ┌──────────────────────────────── homilia (one process) ────────────────────────────────┐
 │  qml/      interface, looks like WhatsApp Web                                          │
-│  app/      C++: list models, video frames, tray, notifications, links, single instance │
-│  bridge/   cxx: a few functions between C++ and Rust                                   │
+│  app/      C++: message list, list models, pictures, tray, notifications, links        │
+│              │ small C interface, JSON in both directions                              │
 │  core/     Rust: state and rules (chat list, timeline, drafts, read marks, calls)      │
 │  engine/   Rust, from ZapFast: connection, archive, media, audio, calls                │
 │            └── whatsapp-rust: the WhatsApp protocol                                    │
 └────────────────────────────────────────────────────────────────────────────────────────┘
                                           │ pipe, started on demand
 ┌──────────────────────────────── homilia-ai (own process) ─────────────────────────────┐
-│  speech to text (sherpa-onnx), quits when idle                                         │
+│  ai/       speech to text (sherpa-onnx), quits when idle                               │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -34,21 +33,21 @@ ZapFast is MIT licensed and has solved the hard parts: first sync, archive, medi
 calls. All of this now builds without its interface, together with its tests, see [Engine](#engine).
 
 What ZapFast does not separate is the state: its backend only sends events, and the app builds chat list, read
-marks, drafts, notifications and call state from them. About 7,400 lines of these rules move into `core/`,
-which knows neither Qt nor ZapFast's interface.
+marks, drafts, notifications and call state from them. These rules live in `core/`, which knows neither Qt nor
+ZapFast's interface.
 
 oxidezap has the cleaner split into processes, but no stable version, no encrypted storage and no group calls.
 
 ### One process, narrow bridge
 
-The bridge is generated with `cxx`. C++ is needed anyway for video frames, tray and image loading. cxx-qt would add
-a dependency that changes often and has no binding for video.
+`app/core/homilia_core.h` is the whole bridge: start, stop, send a request, and one callback for changes. Requests and
+changes are JSON, for example `{"do":"open_chat","chat":"…"}` and `{"list":"chats","steps":[…]}`. The engine runs in the
+same process, so this costs little, nothing has to be generated, and every message can be read in a test.
 
 A separate daemon would keep the connection alive when the interface crashes. It would also need a second process
-and an own, versioned protocol for every command and event. Instead, the engine is only reached through its
-`Command` and `Event` types. That keeps the step to a daemon open.
+and an own, versioned protocol for every command and event. The bridge is so narrow that this step stays open.
 
-Closing the window unloads the interface, while connection and tray stay.
+Closing the window hides it, while connection and tray stay.
 
 ### Speech recognition in its own process
 
@@ -82,32 +81,39 @@ cargo test --no-run -p homilia-engine                # prints the path of the te
 cd engine && ../tools/isolated.sh <test program>
 ```
 
-On 24 December 2026, 1,402 tests passed and none failed. 14 are skipped, they need a file or the network. ZapFast's
+On 25 December 2026, 1,453 tests passed and none failed. 14 are skipped, they need a file or the network. ZapFast's
 own run had 2,968, the others belong to its interface.
+
+Changed compared with ZapFast 0.22.2:
+
+| Change | Reason |
+|---|---|
+| whatsapp-rust 0.9 instead of the revision of 9 December | About 30 fixes for calls, new functions |
+| `session.db` is encrypted, its key is in the keyring | It holds the keys of the linked device |
+| Photos lose place, camera and other notes and are sent upright | ZapFast sends JPEG files unchanged, with GPS position |
+| Transcripts of voice messages in the archive | Found by the search, deleted with their message |
 
 Planned changes:
 
 | Change | Reason |
 |---|---|
-| whatsapp-rust from the pinned revision of 9 December to 0.9 or newer | About 30 fixes for calls, new functions |
-| Encrypt `session.db` | It holds the keys of the linked device. The library has a hook for this, and both sides use the same SQLite layer |
 | Full-text index (FTS5) in the encrypted archive | ZapFast searches every message one by one |
-| `panic = "unwind"` | A fault in one account must not end the program |
 | Pass video frames as YUV | ZapFast converts every frame on the processor |
 | Decode video with FFmpeg | The OpenH264 decoder has a known fault that shows as blocks |
-| Strip metadata from JPEG files | ZapFast sends them unchanged, with GPS position |
-| Own notification sounds | Two of ZapFast's sounds are GPL-2.0 |
 
 ## Data flow
 
 1. The engine works on its own threads and reports events.
-2. It wakes the interface thread, at most once at a time.
-3. `core` takes the waiting events for a few milliseconds, updates the state and works out which rows of which
-   list changed.
-4. One generic list model in C++ passes these changes to QML. Cells are only read for visible rows.
-5. Actions in QML become commands to the engine.
+2. `core` has one thread. It takes everything that waits, updates the state and works out which rows of which list
+   changed. After that it pauses for 25 ms, so a first sync does not flood the window.
+3. The changes reach the interface thread as one JSON text. `Core` in C++ puts them into generic list models and the
+   values in `Core.state`, QML is bound to both.
+4. Actions in QML become requests, `core` turns them into commands for the engine.
 
 There are no locks between interface and state, and a list is never rebuilt because of a single change.
+
+`core/src/demo.rs` answers the commands instead of the engine for `homilia --demo`. It has made-up chats, never opens a
+connection and never reads the folders of the user. Development, click tests and pictures of the app use it.
 
 ## Message list
 
@@ -121,7 +127,7 @@ Homilia therefore has its own list element in `app/timeline/`:
 - Items exist only for visible rows and a margin around them, and are reused for other rows of the same kind.
 - `MessageText` draws the text and leaves room for the time behind the last word.
 
-`homilia --benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
+`homilia-benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
 (24 December 2026), computing time per frame in milliseconds, median and worst:
 
 | Case | Main thread | Render thread |
@@ -135,32 +141,47 @@ The process used 83 MB at the start and 141 MB at the end, with all messages in 
 the time between frames says nothing, since Qt waits up to 100 ms for the compositor there.
 
 ```bash
-tools/headless.sh 1400x900 build/homilia --size 1300x850 --benchmark
+tools/build.sh homilia-benchmark
+tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia-benchmark --size 1300x850 --benchmark
 ```
 
 ## Transcription
 
-| Part | Proposal |
+| Part | How |
 |---|---|
 | Speech to text | sherpa-onnx with Cohere Transcribe 2 Nano (517 MB, 4.2 % word errors in German) or Fluid Speech Pro (729 MB, 4.7 %, 25 languages) |
-| Model | Not part of the app. Downloaded only when the user asks for it, checked by its hash, can be deleted again |
-| Long messages | Cut at pauses, at most 30 or 120 seconds depending on the model |
-| Start and end | Starts with a click on Transcribe, quits after a few idle minutes |
+| Model | Not part of the app. Downloaded only when the user asks for it, continues after an interruption, checked by its hash, can be deleted again |
+| Helper | `core/src/speech.rs` starts `homilia-ai` with a click on Transcribe and ends it after three idle minutes. Sound goes in as numbers, text comes back as JSON lines |
+| Long messages | Cut at pauses, at most 28 or 110 seconds depending on the model |
 | Results | In the encrypted archive, part of the search |
 
 The word error rates were measured for the Dictate keyboard with the FLEURS test set.
 
+## Development
+
+```bash
+tools/build.sh                                        # into ~/.cache/homilia-dev/app
+tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia --demo
+```
+
+A build with `HOMILIA_DEVELOPMENT` can run a script inside the demo that moves the mouse, types, checks what is visible and
+saves pictures: `homilia --demo --script test.js`, see `app/demo/hand.h`. `tools/headless.sh` does this on an invisible
+desktop.
+
+Homilia writes `~/.local/state/homilia/homilia.log`, a new one with every start and at most 2 MB. It contains no names,
+numbers or messages. `HOMILIA_VERBOSE=1` adds more technical lines.
+
 ## Package
 
-- CMake leads the build, corrosion adds the Rust part
-- One package for `pacman -U`: program, helper, desktop entry, icon
-- Qt, FFmpeg and PipeWire come from the system
+- CMake leads the build and calls cargo for the Rust part
+- `packaging/build.sh` builds one package for `pacman -U`: program, helper, desktop entry, icon, licenses
+- Qt, KDE Frameworks and PipeWire come from the system
 - The speech model is a separate download inside the app, only if wanted
 
-## Licences
+## Licenses
 
-ZapFast, whatsapp-rust, oxidezap: MIT, notice has to be included. Qt: LGPL, linked dynamically. symphonia: MPL-2.0,
-unchanged. FFmpeg from the system. Nothing of WhatsApp's own icons, pictures or sounds is included.
+Homilia is MIT, like the engine. [THIRD-PARTY.md](../THIRD-PARTY.md) names everything else. Nothing of WhatsApp's own
+icons, pictures or sounds is included.
 
 ## Staying up to date
 

@@ -10,8 +10,35 @@ Sources, all read on 2026-12-24:
 - WhatsApp Web, client revision 1060685110, public files (labels, components, sizes)
 - Issue trackers of both projects
 
-The list comes from reading source code. Nothing has been built or tried against WhatsApp yet, so "exists"
-means "the code is there", not "proven to work".
+The list comes from reading source code, so "exists" means "the code is there", not "proven to work". What of it is
+built stands in [Version 0.1](#version-01).
+
+## Version 0.1
+
+The first version to try. It was developed with made-up chats and has not been used with a real account yet.
+
+Built: stage 1, and from the later stages
+
+- voice messages with transcription, playing on in other chats, speed
+- stickers, GIFs with an own GIPHY key, polls, message info, stars, pinned messages, selecting several messages
+- creating and managing groups, invite links, communities, watching and posting status, followed channels
+- voice and video calls, joining group calls and call links, calls page
+- privacy settings, blocked contacts, profile, storage
+
+Still missing from stage 1:
+
+| Feature | Now |
+|---|---|
+| Fast full-text search | Every message is searched one by one |
+| Failed messages | Marked, but without "Try again" |
+| Several captions | One caption for all files sent together |
+| Low memory in the background | The window is hidden, not unloaded |
+| Passkeys | Accounts that require one cannot be linked |
+| Unlocking locked chats | They stay hidden |
+
+Still missing from stage 2, in the order of the tables: several accounts, own lists, selecting several chats, reporting,
+search by kind and sender, picture editor, camera, quality choice, sending contact cards, quizzes, app lock, privacy
+screen, media keys.
 
 ## How to read the tables
 

@@ -528,7 +528,7 @@ impl App {
                 self.forget_account();
                 self.fail("This device was unlinked from your phone");
             }
-            LinkStatus::Failed(error) => self.fail(error.clone()),
+            LinkStatus::Failed(error) if !error.contains("keyring") => self.fail(error.clone()),
             _ => {}
         }
         self.link = status;
