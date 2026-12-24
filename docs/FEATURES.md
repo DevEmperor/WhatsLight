@@ -30,7 +30,7 @@ means "the code is there", not "proven to work".
 | Stage | Result |
 |---|---|
 | 1 | Link the phone, read and write in every chat, notifications, tray, installable package |
-| 2 | Complete chat window, voice messages with transcription and summary, search, settings |
+| 2 | Complete chat window, voice messages with transcription, search, settings |
 | 3 | Calls: one to one with voice and video, group voice calls, call links |
 | 4 | Managing groups, communities, status, channels |
 | 5 | Group video, screen sharing, remaining details |
@@ -231,7 +231,7 @@ means "the code is there", not "proven to work".
 | Event | Name, time, place, call link, reminder, plus one | L | 4 |
 | Large files | Up to 2 GB, read in pieces instead of filling the memory; progress, cancel, resume | Z+ | 2 |
 
-## 6. Voice messages, transcription, summary
+## 6. Voice messages and transcription
 
 | Feature | Behaviour | Base | Stage |
 |---|---|---|---|
@@ -240,16 +240,14 @@ means "the code is there", not "proven to work".
 | Keep playing | Next voice message follows, playback continues when changing chats, with a bar to pause and jump back | Z | 2 |
 | Played mark | Blue microphone, sent only when really played | Z | 1 |
 | Record | Waveform, pause, listen before sending, discard. ZapFast has no pause and no preview | Z+ | 1, pause 2 |
-| **Transcribe** | Button in the bubble, runs on this computer, nothing leaves it | N | 2 |
-| **Transcribe automatically** | Off, for selected chats, or for all; new and visible messages first | N | 2 |
+| **Transcribe** | Button in the bubble, only on click, runs on this computer, nothing leaves it | N | 2 |
+| **Optional download** | The app comes without a speech model. The first click on Transcribe or the settings offer the download, with size, progress and a way to delete it | N | 2 |
 | **Text in the bubble** | Under the waveform, foldable, can be copied; click a word to jump there | N | 2 |
-| **Summary** | For longer messages, 2 to 5 short points in the language of the message | N | 2 |
 | **Search** | Transcripts are found by the normal search | N | 2 |
 | **Languages** | Recognised automatically or fixed per chat | N | 2 |
 | **Stored safely** | Transcripts live in the encrypted archive, deleted together with the message | N | 2 |
 | **Memory** | Models run in a separate process that starts on demand and quits when idle | N | 2 |
 | Transcribe audio files and videos | Same function for other sound | N | 5 |
-| Summarise unread messages | For long group chats, on this computer | N | 5 |
 
 Transcribing never marks a message as played.
 
@@ -395,7 +393,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Username | Show it. Setting it is left to the phone, the library does not offer it | L | 4 |
 | Own QR code | To add me as a contact | N | 4 |
 | Voice and video | Devices, levels, test, noise suppression | Z+ | 3 |
-| Transcription | Model, languages, automatic use, free the memory, delete results | N | 2 |
+| Transcription | Download or delete the model, language, delete results | N | 2 |
 | Keyboard shortcuts | Those of the WhatsApp desktop app, overview in the app | Z+ | 1 onwards |
 | Languages | English first, every text goes through the translation layer | Q | 1, others – |
 | Two-step code, account report, linked devices | Only on the phone. The library has no function for them, the settings explain where to find them | – | 2 |
@@ -420,15 +418,18 @@ The numbers are targets. They are measured for the first time at the end of stag
 | Business tools: ads, catalogue, customer manager, organisation admin, AI agents for shops | Large part of WhatsApp Web, of no use for a private account |
 | Payments | Only in a few countries, not in the library |
 | Meta AI pages, image generation, assistants | Not in the library beyond plain chat. Writing with Meta AI as a normal chat works |
-| Opening view-once media | WhatsApp does not deliver it to linked devices |
+| Opening view-once media | The phone never shares the content with linked devices, they only get a marker. WhatsApp Web shows the same notice: "you can only open it on your phone" |
+| Summaries of voice messages or chats | Left out on purpose, transcription is enough |
 | Showing deleted messages, invisible reading, bulk or automatic messages | Against the expectation of the other side or a risk for the account |
 | Sending to broadcast lists | Refused by the library, one of the known reasons for bans |
 
 ## Risks
 
 - **The account.** Homilia is an unofficial client. WhatsApp can restrict or ban accounts. No report of a ban
-  was found in the trackers of ZapFast and whatsapp-rust, which proves nothing. Development therefore uses a
-  second number.
+  was found in the trackers of ZapFast and whatsapp-rust, which proves nothing. There is no second number for
+  tests, so the interface is developed with made-up chats and a real account is linked as late as possible.
 - **Changes at WhatsApp.** Formats change without notice. whatsapp-rust has to be updated every few weeks.
 - **Group calls** depend on faults that have to be solved in the library.
-- **Rights.** Name, logo, icons, wallpaper and sounds belong to WhatsApp. Homilia needs its own.
+- **Rights.** Homilia will be published. WhatsApp's name, logo, icons, wallpaper and sounds belong to WhatsApp, so
+  Homilia gets its own app icon, icon set, wallpaper pattern and sounds. They follow the same style, size and
+  weight, but every line is drawn for Homilia or comes from a free set.

@@ -17,7 +17,7 @@ is a judgement, not a measurement.
 └────────────────────────────────────────────────────────────────────────────────────────┘
                                           │ pipe, started on demand
 ┌──────────────────────────────── homilia-ai (own process) ─────────────────────────────┐
-│  speech to text (sherpa-onnx) and summary (llama.cpp), quits when idle                 │
+│  speech to text (sherpa-onnx), quits when idle                                         │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -51,7 +51,7 @@ and an own, versioned protocol for every command and event. Instead, the engine 
 
 Closing the window unloads the interface, while connection and tray stay.
 
-### Speech and summary in their own process
+### Speech recognition in its own process
 
 Models take a lot of memory. A helper that quits gives all of it back, and a crash there cannot hurt the
 connection.
@@ -89,26 +89,24 @@ The biggest risk of the interface. QML's `ListView` only guesses the height of r
 the scroll bar and jumps inexact. It is therefore built first, with 50,000 made-up messages of all kinds. If
 `ListView` is not good enough, an own list element with known heights replaces it.
 
-## Transcription and summary
+## Transcription
 
 | Part | Proposal |
 |---|---|
 | Speech to text | sherpa-onnx with Cohere Transcribe 2 Nano (517 MB, 4.2 % word errors in German) or Fluid Speech Pro (729 MB, 4.7 %, 25 languages) |
+| Model | Not part of the app. Downloaded only when the user asks for it, checked by its hash, can be deleted again |
 | Long messages | Cut at pauses, at most 30 or 120 seconds depending on the model |
-| Summary | llama.cpp with a small language model of about 3 GB, on the graphics card if there is one |
-| Rules for the summary | Offered from 280 characters, 2 to 5 points of at most 20 words, language of the message, only what was said |
-| Start and end | Starts with the first job, quits after a few idle minutes |
+| Start and end | Starts with a click on Transcribe, quits after a few idle minutes |
 | Results | In the encrypted archive, part of the search |
 
-The word error rates were measured for the Dictate keyboard with the FLEURS test set. Which language model writes
-good German summaries still has to be tried with real messages.
+The word error rates were measured for the Dictate keyboard with the FLEURS test set.
 
 ## Package
 
 - CMake leads the build, corrosion adds the Rust part
 - One package for `pacman -U`: program, helper, desktop entry, icon
 - Qt, FFmpeg and PipeWire come from the system
-- Models are not part of the package. They are loaded on first use and checked
+- The speech model is a separate download inside the app, only if wanted
 
 ## Licences
 
