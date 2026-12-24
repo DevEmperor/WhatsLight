@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>net.devemperor.homilia</id>
+  <name>Homilia</name>
+  <summary>WhatsApp client for Linux</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="net.devemperor">
+    <name>DevEmperor</name>
+  </developer>
+  <description>
+    <p>Homilia is a fast, native WhatsApp client that looks and works like WhatsApp Web. It links to your phone like any other linked device.</p>
+    <p>It is an independent project and not connected to WhatsApp or Meta.</p>
+  </description>
+  <launchable type="desktop-id">net.devemperor.homilia.desktop</launchable>
+  <content_rating type="oars-1.1">
+    <content_attribute id="social-chat">intense</content_attribute>
+    <content_attribute id="social-audio">intense</content_attribute>
+    <content_attribute id="social-contacts">intense</content_attribute>
+  </content_rating>
+</component>

@@ -1,0 +1,15 @@
+[Global]
+IconName=net.devemperor.homilia
+Comment=Homilia
+DesktopEntry=net.devemperor.homilia
+
+[Event/message]
+Name=New message
+Comment=Somebody wrote to you
+Action=Popup
+
+[Event/call]
+Name=Incoming call
+Comment=Somebody is calling
+Action=Popup
+Urgency=Critical

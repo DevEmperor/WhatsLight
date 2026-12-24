@@ -1,7 +1,7 @@
 import QtQuick
 import Homilia
 
-// Everything the bubbles have in common: place, tail, author, forwarded label, quote, time and reactions.
+// Everything the bubbles have in common: place, tail, author, forwarded label, quote, time, reactions and the menu.
 // Kinds of messages put their content inside and say how large it is.
 // All sizes are bound directly instead of using Column or Row, since those only settle a frame later.
 Item {
@@ -19,6 +19,7 @@ Item {
     property int metaRight: 7
     property bool background: true
     property bool lightMeta: false // white time on a picture
+    property bool metaChip: false  // time on its own ground, for stickers
 
     default property alias content: contentItem.data
     readonly property alias bubble: bubble
@@ -26,9 +27,89 @@ Item {
     readonly property int side: 63
     readonly property real maximumBubbleWidth: Math.floor((width - 2 * side) * 0.65)
     readonly property real maximumContentWidth: maximumBubbleWidth - paddingLeft - paddingRight
-    readonly property bool hasQuote: message.quoteText.length > 0
+    readonly property bool hasQuote: message.quoteId.length > 0
+    readonly property bool selected: Ui.selecting && !!Ui.selected[message.messageId]
 
     implicitHeight: bubble.height + (message.reactionCount ? 22 : 0) + (message.lastInGroup ? 12 : 2)
+
+    function showMenu(x, y, from) {
+        const id = message.messageId
+        const can = message.can
+        const send = request => () => Core.send(Object.assign({ message: id }, request))
+        const text = Desktop.selection()
+        const entries = []
+        const data = { id: id, mine: message.myReaction }
+        const outgoing = message.outgoing
+        const reply = { messageId: id, outgoing: outgoing, author: message.author, authorColor: message.authorColor,
+                        text: message.text, kind: message.kind, extra: message.extra, thumbnail: message.thumbnail }
+        if (can.includes("info"))
+            entries.push({ icon: "info", text: qsTr("Message info"), run: () => { Core.send({ do: "receipts", message: id }); Ui.drawer = "receipts" } })
+        if (can.includes("reply"))
+            entries.push({ icon: "undo", text: qsTr("Reply"), run: () => Ui.answer(reply) })
+        if (can.includes("private")) {
+            const sender = message.sender
+            entries.push({ icon: "chats", text: qsTr("Message %1").arg(message.author.replace(/^~/, "")), run: () => Ui.openChat(sender) })
+        }
+        if (text)
+            entries.push({ icon: "copy", text: qsTr("Copy selection"), run: () => Desktop.copy(text) })
+        if (can.includes("copy"))
+            entries.push({ icon: "copy", text: qsTr("Copy"), run: () => Core.send({ do: "copy", messages: [id] }) })
+        if (message.kind === MessageKind.Image && message.media) {
+            const path = message.media
+            entries.push({ icon: "image", text: qsTr("Copy image"), run: () => Desktop.copyPicture(path) })
+        }
+        if (can.includes("save"))
+            entries.push({ icon: "save", text: qsTr("Save as…"), run: send({ do: "save_as" }) })
+        if (message.media)
+            entries.push({ icon: "folder", text: qsTr("Show in folder"), run: send({ do: "show_in_folder" }) })
+        if (message.kind === MessageKind.Sticker && message.media)
+            entries.push({ icon: "star", text: qsTr("Add to favorites"), run: send({ do: "favorite_sticker_of" }) })
+        if (can.includes("edit"))
+            entries.push({ icon: "edit", text: qsTr("Edit"), run: send({ do: "edit_source" }) })
+        if (can.includes("forward"))
+            entries.push({ icon: "forwarded", text: qsTr("Forward"), run: () => Ui.dialog("forward", { messages: [id] }) })
+        if (can.includes("pin"))
+            entries.push(message.pinned ? { icon: "pin", text: qsTr("Unpin"), run: send({ do: "pin_message", on: false }) }
+                                        : { icon: "pin", text: qsTr("Pin"), run: send({ do: "pin_message", on: true }) })
+        if (can.includes("star"))
+            entries.push(message.starred ? { icon: "star-off", text: qsTr("Unstar"), run: () => Core.send({ do: "star", messages: [id], on: false }) }
+                                         : { icon: "star", text: qsTr("Star"), run: () => Core.send({ do: "star", messages: [id], on: true }) })
+        entries.push({ separator: true })
+        entries.push({ icon: "select", text: qsTr("Select"), run: () => Ui.select(id) })
+        entries.push({ icon: "delete", text: qsTr("Delete"), danger: true, run: () => Ui.dialog("deleteMessages", { messages: [id], everyone: can.includes("revoke") }) })
+        Ui.menu(entries, from, x, y, can.includes("react") ? data : null)
+    }
+
+    Rectangle {
+        anchors { fill: parent; bottomMargin: row.message.lastInGroup ? 10 : 0 }
+        visible: opacity > 0
+        opacity: row.selected || Ui.highlighted !== "" && Ui.highlighted === row.message.messageId ? 1 : 0
+        color: Theme.dark ? Qt.rgba(33 / 255, 192 / 255, 99 / 255, 0.16) : Qt.rgba(29 / 255, 170 / 255, 97 / 255, 0.16)
+        Behavior on opacity { NumberAnimation { duration: 220 } }
+    }
+
+    HoverHandler { id: hover }
+    TapHandler {
+        enabled: !Ui.selecting
+        acceptedButtons: Qt.RightButton
+        onTapped: point => row.showMenu(point.position.x, point.position.y, row)
+    }
+    TapHandler {
+        enabled: !Ui.selecting && row.message.can.includes("reply")
+        gesturePolicy: TapHandler.DragThreshold
+        onDoubleTapped: point => {
+            // Beside the bubble, inside it a double click selects a word
+            if (point.position.x < bubble.x || point.position.x > bubble.x + bubble.width)
+                Ui.answer(row.message)
+        }
+    }
+
+    Lazy {
+        x: 20
+        y: (bubble.height - 20) / 2
+        wanted: Ui.selecting
+        sourceComponent: CheckMark { checked: row.selected }
+    }
 
     Item {
         id: bubble
@@ -87,9 +168,11 @@ Item {
             textFormat: Text.PlainText
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
-            color: Theme.people[row.message.authorColor]
+            color: Theme.person(row.message.authorColor)
             font { pointSize: Theme.authorSize; weight: Font.Medium }
             renderType: Text.NativeRendering
+            TapHandler { onTapped: Ui.personRequested(row.message.sender, row.message.author) }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
 
         Lazy {
@@ -127,6 +210,13 @@ Item {
             height: row.contentHeight
         }
 
+        Rectangle {
+            visible: row.metaChip
+            anchors { fill: meta; topMargin: -2; bottomMargin: -3; rightMargin: -7; leftMargin: -3 }
+            radius: Theme.bubbleRadius
+            color: row.message.outgoing ? Theme.bubbleOutgoing : Theme.bubbleIncoming
+        }
+
         Item {
             id: meta
 
@@ -134,13 +224,22 @@ Item {
 
             x: parent.width - width - row.metaRight
             y: parent.height - row.metaBottom - 15
-            width: 4 + (star.visible ? 15 : 0) + (edited.visible ? edited.implicitWidth + 4 : 0) + time.implicitWidth
-                   + (ticks.visible ? 19 : 0)
+            width: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0) + (edited.visible ? edited.implicitWidth + 4 : 0)
+                   + time.implicitWidth + (ticks.visible ? 19 : 0)
             height: 15
 
             Icon {
-                id: star
+                id: pin
                 x: 4
+                y: 2
+                iconName: "pin-filled"
+                size: 12
+                color: meta.tint
+                visible: row.message.pinned
+            }
+            Icon {
+                id: star
+                x: 4 + (pin.visible ? 15 : 0)
                 y: 2
                 iconName: "star-filled"
                 size: 11
@@ -149,7 +248,7 @@ Item {
             }
             Text {
                 id: edited
-                x: 4 + (star.visible ? 15 : 0)
+                x: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0)
                 visible: row.message.edited
                 text: qsTr("Edited")
                 color: meta.tint
@@ -168,25 +267,68 @@ Item {
             Icon {
                 id: ticks
                 x: parent.width - 16
-                y: 2
-                sourceSize: Qt.size(16, 11)
+                y: row.message.status === MessageStatus.Failed ? -1 : 2
+                sourceSize: row.message.status === MessageStatus.Failed ? Qt.size(16, 16) : Qt.size(16, 11)
                 iconName: row.message.status === MessageStatus.Pending ? "tick-pending"
-                          : row.message.status === MessageStatus.Sent ? "tick-single" : "tick-double"
-                color: row.message.status === MessageStatus.Read ? Theme.read : meta.tint
-                visible: row.message.outgoing
+                          : row.message.status === MessageStatus.Sent ? "tick-single"
+                          : row.message.status === MessageStatus.Failed ? "error" : "tick-double"
+                color: row.message.status === MessageStatus.Read ? Theme.read
+                       : row.message.status === MessageStatus.Failed ? Theme.negative : meta.tint
+                visible: row.message.outgoing && row.message.status !== MessageStatus.None
             }
+        }
+
+        // Opens the menu, appears with the pointer
+        Lazy {
+            anchors { right: parent.right; top: parent.top }
+            z: 2
+            wanted: hover.hovered && !Ui.selecting && row.message.can.length > 0
+            sourceComponent: Item {
+                width: 34
+                height: 28
+                Rectangle {
+                    anchors { right: parent.right; top: parent.top; rightMargin: 3; topMargin: 3 }
+                    width: 24
+                    height: 24
+                    radius: 12
+                    color: !row.background || row.lightMeta ? Qt.rgba(0, 0, 0, 0.35) : surface.color
+                    Icon {
+                        anchors.centerIn: parent
+                        iconName: "chevron-down"
+                        size: 20
+                        color: !row.background || row.lightMeta ? "white" : Theme.contentDim
+                    }
+                }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: point => row.showMenu(point.position.x, 30, parent) }
+            }
+        }
+    }
+
+    // Quick reaction beside the bubble
+    Lazy {
+        x: row.message.outgoing ? bubble.x - 38 : bubble.x + bubble.width + 8
+        y: Math.max(0, (bubble.height - 30) / 2)
+        wanted: hover.hovered && !Ui.selecting && row.message.can.includes("react")
+        sourceComponent: IconButton {
+            width: 30
+            height: 30
+            iconName: "emoji"
+            iconSize: 20
+            tint: Theme.dark ? Theme.contentDim : "white"
+            fill: Theme.dark ? Theme.bubbleIncoming : Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.35)
+            hint: qsTr("React")
+            onClicked: Ui.menu([], this, row.message.outgoing ? -330 : 0, -58, { id: row.message.messageId, mine: row.message.myReaction })
         }
     }
 
     Lazy {
         x: row.side - 38
         wanted: row.message.showAuthor
-        sourceComponent: Image {
-            width: 28
-            height: 28
-            sourceSize: Qt.size(28 * Screen.devicePixelRatio, 28 * Screen.devicePixelRatio)
-            source: row.message.avatar ? "image://demo/" + row.message.avatar : ""
-            asynchronous: true
+        sourceComponent: Avatar {
+            size: 28
+            person: row.message.sender
+            TapHandler { onTapped: Ui.personRequested(row.message.sender, row.message.author) }
         }
     }
 
@@ -220,6 +362,19 @@ Item {
                 font.pointSize: Theme.points(12)
                 renderType: Text.NativeRendering
             }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: Core.send({ do: "reactions", message: row.message.messageId }) }
+        }
+    }
+
+    // While messages are chosen, a click anywhere in the row counts
+    Lazy {
+        anchors.fill: parent
+        z: 10
+        wanted: Ui.selecting && row.message.can.length > 0
+        sourceComponent: MouseArea {
+            cursorShape: Qt.PointingHandCursor
+            onClicked: Ui.select(row.message.messageId)
         }
     }
 }

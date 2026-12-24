@@ -8,6 +8,7 @@ mod app;
 mod calls;
 mod chats;
 mod demo;
+mod emoji;
 mod events;
 mod info;
 mod names;
@@ -151,8 +152,19 @@ pub unsafe extern "C" fn homilia_thumbnail(key: *const c_char, length: *mut usiz
     Box::into_raw(bytes.to_vec().into_boxed_slice()).cast()
 }
 
+/// All emoji for the picker as JSON, to be freed with [`homilia_free`].
+///
 /// # Safety
-/// `bytes` and `length` come from the same call of [`homilia_thumbnail`].
+/// `length` points to writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn homilia_emoji(length: *mut usize) -> *mut u8 {
+    let json = emoji::list().to_string().into_bytes().into_boxed_slice();
+    unsafe { *length = json.len() };
+    Box::into_raw(json).cast()
+}
+
+/// # Safety
+/// `bytes` and `length` come from the same call of [`homilia_thumbnail`] or [`homilia_emoji`].
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn homilia_free(bytes: *mut u8, length: usize) {
     if !bytes.is_null() {

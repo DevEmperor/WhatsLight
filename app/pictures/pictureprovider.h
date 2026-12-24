@@ -1,0 +1,42 @@
+#pragma once
+
+#include <QColor>
+#include <QObject>
+#include <QQuickAsyncImageProvider>
+#include <QThreadPool>
+#include <qqmlregistration.h>
+
+// Pictures from files and small previews from the core, decoded in the background and only as large as they are shown.
+// Corners are cut while decoding, which costs far less than a shader for every picture in a list.
+class PictureProvider : public QQuickAsyncImageProvider
+{
+public:
+    PictureProvider();
+    void stop();
+    QQuickImageResponse *requestImageResponse(const QString &id, const QSize &requestedSize) override;
+
+private:
+    QThreadPool m_threads;
+};
+
+// Addresses for PictureProvider
+class Pictures : public QObject
+{
+    Q_OBJECT
+    QML_ELEMENT
+    QML_SINGLETON
+
+public:
+    using QObject::QObject;
+
+    // Fills the size it is shown in and cuts off the rest. The radius counts pixels of the screen, -1 makes a circle.
+    Q_INVOKABLE static QString file(const QString &path, int radius = 0, int version = 0);
+    // Keeps the whole picture
+    Q_INVOKABLE static QString whole(const QString &path);
+    // The small preview of a message, by its key
+    Q_INVOKABLE static QString preview(const QString &key, int radius = 0);
+    // The pattern behind the messages in one colour
+    Q_INVOKABLE static QString tile(const QColor &color);
+    // A QR code from its dark and light points, one letter each
+    Q_INVOKABLE static QString qr(const QString &bits, const QString &color);
+};

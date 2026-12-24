@@ -9,7 +9,8 @@ class DemoChat : public TimelineSource
     QML_ANONYMOUS
 
 public:
-    explicit DemoChat(int messages, QObject *parent = nullptr);
+    // The folder has the photos of writeDemoPhotos()
+    explicit DemoChat(int messages, const QString &folder, QObject *parent = nullptr);
 
     int count() const override { return int(m_rows.size()); }
     const Message &at(int row) const override { return m_rows[row]; }
@@ -23,6 +24,7 @@ public:
 private:
     QList<Message> generate(int messages, quint32 seed, qint64 lastSecond, bool withUnread) const;
 
+    QString m_folder;
     QList<Message> m_rows;
     qint64 m_firstSecond = 0;
 };

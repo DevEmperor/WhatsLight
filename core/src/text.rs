@@ -37,6 +37,10 @@ pub(crate) fn styled(text: &str, mentions: &[Mention], whole: bool) -> Styled {
     let mut result = Styled { folded: cut.is_some(), ..Styled::default() };
     let mut position = 0;
     for span in markup::parse(shown, mentions) {
+        // The window draws a real bar beside quoted lines
+        if span.quote && span.text == "▎ " {
+            continue;
+        }
         let length = span.text.encode_utf16().count();
         let mut styles = 0;
         for (set, style) in [

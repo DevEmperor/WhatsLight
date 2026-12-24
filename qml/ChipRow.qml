@@ -1,7 +1,7 @@
 import QtQuick
 import Homilia
 
-// Day, unread divider and notices, in the middle of the chat
+// Day, unread divider, notices and the note about encryption, in the middle of the chat
 Item {
     id: row
 
@@ -18,7 +18,8 @@ Item {
     Chip {
         id: chip
         anchors.horizontalCenter: parent.horizontalCenter
-        maximumWidth: row.width * 0.82
+        maximumWidth: Math.min(row.width * 0.82, 560)
         text: row.message.text
+        iconName: row.message.kind === MessageKind.Encryption ? "lock-filled" : ""
     }
 }

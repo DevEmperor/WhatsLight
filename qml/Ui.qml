@@ -1,0 +1,209 @@
+pragma Singleton
+import QtQuick
+import Homilia
+
+// What the parts of the window tell each other: the page on the left, the message somebody answers to, selected
+// messages, menus, dialogs and short notices
+QtObject {
+    id: ui
+
+    // Page of the navigation bar, and what is opened on top of it: [{page, …}]
+    property string page: "chats"
+    property var stack: []
+    readonly property var top: stack.length ? stack[stack.length - 1] : null
+
+    readonly property var chat: Core.state.chat
+    readonly property var settings: Core.state.settings
+    // Contact info, search or message info on the right: "", "info", "search", "receipts"
+    property string drawer: ""
+
+    // What the core said about the message in the message info
+    property var receipts: null
+
+    // {id, author, colour, text, symbol, thumbnail}
+    property var reply: null
+    property string editing: ""
+
+    property bool selecting: false
+    property var selected: ({})
+    readonly property int selectedCount: Object.keys(selected).length
+
+    // A message that lights up for a moment after a jump
+    property string highlighted: ""
+
+    signal menuRequested(var entries, point at, var header)
+    signal dialogRequested(string name, var data)
+    signal toastRequested(string text, bool error)
+    signal composerFocusRequested()
+    signal insertRequested(string text)
+    signal filesRequested(var paths, bool documents)
+    signal viewerRequested(string message)
+    signal personRequested(string id, string title)
+    signal statusRequested(var person)
+
+    readonly property Timer highlightTimer: Timer {
+        interval: 1600
+        onTriggered: ui.highlighted = ""
+    }
+
+    function send(request) { Core.send(request) }
+    function set(key, value) { Core.send({ do: "set", key: key, value: value }) }
+
+    function go(name) {
+        stack = []
+        page = name
+        Core.send({ do: "page", name: name })
+    }
+    function push(name, data) {
+        stack = stack.concat([Object.assign({ page: name }, data || {})])
+        if (name === "starred" || name === "archived")
+            Core.send({ do: "page", name: name })
+    }
+    function pop() {
+        const left = stack[stack.length - 1]
+        stack = stack.slice(0, -1)
+        if (left && (left.page === "starred" || left.page === "archived"))
+            Core.send({ do: "page", name: page })
+    }
+
+    function openChat(id, message) {
+        const request = { do: "open_chat", chat: id }
+        if (message)
+            request.message = message
+        Core.send(request)
+    }
+    function closeChat() {
+        drawer = ""
+        Core.send({ do: "close_info" })
+        Core.send({ do: "close_chat" })
+    }
+    function showInfo(id) {
+        Core.send({ do: "info", chat: id })
+        drawer = "info"
+    }
+    function closeDrawer() {
+        if (drawer === "info")
+            Core.send({ do: "close_info" })
+        if (drawer === "search")
+            Core.send({ do: "search_chat", text: "" })
+        if (drawer === "receipts")
+            Core.send({ do: "receipts", message: "" })
+        drawer = ""
+    }
+
+    function menu(entries, item, x, y, header) {
+        menuRequested(entries, item.mapToItem(null, x, y), header || null)
+    }
+    function dialog(name, data) { dialogRequested(name, data || {}) }
+    function toast(text, error) { toastRequested(text, error || false) }
+
+    function highlight(message) {
+        highlighted = message
+        highlightTimer.restart()
+    }
+
+    function answer(message) {
+        editing = ""
+        reply = {
+            id: message.messageId,
+            author: message.outgoing ? qsTr("You") : (message.author || (chat ? chat.title : "")),
+            colour: message.authorColor,
+            text: describe(message),
+            thumbnail: message.thumbnail
+        }
+        composerFocusRequested()
+    }
+    function describe(message) {
+        if (message.text)
+            return message.text
+        switch (message.kind) {
+        case MessageKind.Image: return qsTr("Photo")
+        case MessageKind.Album: return qsTr("Photos")
+        case MessageKind.Video: return qsTr("Video")
+        case MessageKind.VideoNote: return qsTr("Video message")
+        case MessageKind.Gif: return qsTr("GIF")
+        case MessageKind.Voice: return qsTr("Voice message")
+        case MessageKind.Audio: return qsTr("Audio")
+        case MessageKind.Document: return message.extra.name || qsTr("Document")
+        case MessageKind.Sticker: return qsTr("Sticker")
+        case MessageKind.Location: return qsTr("Location")
+        case MessageKind.Contact: return qsTr("Contact")
+        case MessageKind.Poll: return message.extra.question || qsTr("Poll")
+        default: return qsTr("Message")
+        }
+    }
+
+    function select(id) {
+        const next = Object.assign({}, selected)
+        if (next[id])
+            delete next[id]
+        else
+            next[id] = true
+        selected = next
+        selecting = true
+    }
+    function stopSelecting() {
+        selecting = false
+        selected = ({})
+    }
+
+    function clock(seconds) {
+        const hours = Math.floor(seconds / 3600)
+        const minutes = Math.floor(seconds / 60) % 60
+        const rest = String(Math.floor(seconds) % 60).padStart(2, "0")
+        return hours ? hours + ":" + String(minutes).padStart(2, "0") + ":" + rest : minutes + ":" + rest
+    }
+
+    // Styled text with the words of a search in green, found: [[start, length]]
+    function marked(text, found) {
+        const safe = part => part.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+        let result = ""
+        let at = 0
+        for (const [start, length] of found) {
+            result += safe(text.slice(at, start)) + "<b><font color='" + Theme.link + "'>"
+                    + safe(text.slice(start, start + length)) + "</font></b>"
+            at = start + length
+        }
+        return result + safe(text.slice(at))
+    }
+
+    // The menu of a chat, in the list and in its header
+    function chatEntries(row, open) {
+        const id = row.id
+        const send = request => () => Core.send(Object.assign({ chat: id }, request))
+        const entries = []
+        if (open) {
+            entries.push({ icon: "info", text: row.group ? qsTr("Group info") : qsTr("Contact info"), run: () => showInfo(id) })
+            entries.push({ icon: "search", text: qsTr("Search"), run: () => { drawer = "search" } })
+            entries.push({ icon: "select", text: qsTr("Select messages"), run: () => { selecting = true } })
+        } else {
+            entries.push(row.archived ? { icon: "unarchive", text: qsTr("Unarchive chat"), run: send({ do: "archive", on: false }) }
+                                      : { icon: "archive", text: qsTr("Archive chat"), run: send({ do: "archive", on: true }) })
+        }
+        entries.push(row.muted ? { icon: "notifications", text: qsTr("Unmute notifications"), run: send({ do: "mute" }) }
+                               : { icon: "mute", text: qsTr("Mute notifications"), run: () => dialog("mute", { chat: id, title: row.title }) })
+        if (!open) {
+            entries.push(row.pinned ? { icon: "pin", text: qsTr("Unpin chat"), run: send({ do: "pin", on: false }) }
+                                    : { icon: "pin", text: qsTr("Pin chat"), run: send({ do: "pin", on: true }) })
+            entries.push(row.unread > 0 || row.marked ? { icon: "mail-read", text: qsTr("Mark as read"), run: send({ do: "mark_read" }) }
+                                                      : { icon: "mail-unread", text: qsTr("Mark as unread"), run: send({ do: "mark_unread" }) })
+        } else if (!row.channel) {
+            entries.push({ icon: "timer", text: qsTr("Disappearing messages"), run: () => dialog("disappearing", { chat: id, seconds: row.disappearing || 0 }) })
+        }
+        if (!row.channel)
+            entries.push(row.favorite ? { icon: "heart-filled", text: qsTr("Remove from favorites"), run: send({ do: "favorite", on: false }) }
+                                      : { icon: "heart", text: qsTr("Add to favorites"), run: send({ do: "favorite", on: true }) })
+        if (open)
+            entries.push({ icon: "close", text: qsTr("Close chat"), run: closeChat })
+        entries.push({ separator: true })
+        if (!row.group && !row.channel && !row.me)
+            entries.push(row.blocked ? { icon: "block", text: qsTr("Unblock"), run: send({ do: "block", on: false }) }
+                                     : { icon: "block", text: qsTr("Block"), run: () => dialog("block", { chat: id, title: row.title }) })
+        entries.push({ icon: "clear-chat", text: qsTr("Clear chat"), run: () => dialog("clear", { chat: id, title: row.title, group: row.group }) })
+        if (row.leavable)
+            entries.push({ icon: "logout", text: row.channel ? qsTr("Unfollow") : qsTr("Exit group"), danger: true, run: () => dialog("leave", { chat: id, title: row.title, channel: row.channel }) })
+        else
+            entries.push({ icon: "delete", text: row.group ? qsTr("Delete group") : qsTr("Delete chat"), danger: true, run: () => dialog("deleteChat", { chat: id, title: row.title, group: row.group }) })
+        return entries
+    }
+}

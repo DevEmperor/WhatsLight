@@ -7,6 +7,7 @@ Item {
 
     property alias source: view.source
     readonly property alias view: view
+    property int unread: 0
 
     TimelineView {
         id: view
@@ -18,9 +19,27 @@ Item {
         TimelineDelegate { kind: MessageKind.Day; ChipRow {} }
         TimelineDelegate { kind: MessageKind.Unread; ChipRow {} }
         TimelineDelegate { kind: MessageKind.Notice; ChipRow {} }
+        TimelineDelegate { kind: MessageKind.Encryption; ChipRow {} }
+        TimelineDelegate { kind: MessageKind.Typing; TypingRow {} }
         TimelineDelegate { kind: MessageKind.Text; TextRow {} }
         TimelineDelegate { kind: MessageKind.Image; ImageRow {} }
+        TimelineDelegate { kind: MessageKind.Video; ImageRow {} }
+        TimelineDelegate { kind: MessageKind.Gif; ImageRow {} }
+        TimelineDelegate { kind: MessageKind.VideoNote; VideoNoteRow {} }
+        TimelineDelegate { kind: MessageKind.Album; AlbumRow {} }
         TimelineDelegate { kind: MessageKind.Voice; VoiceRow {} }
+        TimelineDelegate { kind: MessageKind.Audio; VoiceRow {} }
+        TimelineDelegate { kind: MessageKind.Document; DocumentRow {} }
+        TimelineDelegate { kind: MessageKind.Sticker; StickerRow {} }
+        TimelineDelegate { kind: MessageKind.StickerPack; PackRow {} }
+        TimelineDelegate { kind: MessageKind.Location; PlaceRow {} }
+        TimelineDelegate { kind: MessageKind.Contact; ContactRow {} }
+        TimelineDelegate { kind: MessageKind.Poll; PollRow {} }
+        TimelineDelegate { kind: MessageKind.Business; BusinessRow {} }
+        TimelineDelegate { kind: MessageKind.Deleted; NoteRow {} }
+        TimelineDelegate { kind: MessageKind.Unknown; NoteRow {} }
+        TimelineDelegate { kind: MessageKind.Phone; NoteRow {} }
+        TimelineDelegate { kind: MessageKind.Call; CallRow {} }
 
         onScrolled: if (!atEnd) dayTimer.restart()
     }
@@ -90,6 +109,15 @@ Item {
             color: Theme.bubbleShadow
         }
         Icon { anchors.centerIn: parent; iconName: "chevron-down" }
+        Rectangle {
+            anchors { horizontalCenter: parent.right; verticalCenter: parent.top; horizontalCenterOffset: -8; verticalCenterOffset: 6 }
+            visible: root.unread > 0
+            width: Math.max(20, number.implicitWidth + 12)
+            height: 20
+            radius: 10
+            color: Theme.accent
+            Label { id: number; anchors.centerIn: parent; text: root.unread; size: 12; strong: true; color: Theme.contentOnAccent }
+        }
         TapHandler { onTapped: view.showEnd() }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
     }

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Homilia
+GenericName=Messenger
+Comment=WhatsApp client for Linux
+Exec=homilia %u
+Icon=net.devemperor.homilia
+Terminal=false
+Categories=Network;InstantMessaging;Qt;
+Keywords=chat;message;whatsapp;call;
+MimeType=x-scheme-handler/whatsapp;
+StartupNotify=true
+StartupWMClass=net.devemperor.homilia
+SingleMainWindow=true
+DBusActivatable=false

@@ -4,18 +4,44 @@ import Homilia
 Bubble {
     id: row
 
-    contentWidth: body.implicitWidth
-    contentHeight: body.implicitHeight
+    readonly property var link: message.extra.link || null
+    readonly property bool wide: link !== null && message.thumbnail.length > 0
+    readonly property real cardHeight: card.visible && card.item ? card.item.implicitHeight + 6 : 0
+    readonly property int moreHeight: message.folded ? 22 : 0
 
-    MessageText {
+    contentWidth: link ? Math.max(body.implicitWidth, Math.min(maximumContentWidth, wide ? 330 : 300)) : body.implicitWidth
+    contentHeight: cardHeight + body.implicitHeight + moreHeight
+
+    Lazy {
+        id: card
+        x: -5
+        y: -2
+        width: parent.width + 8
+        wanted: row.link !== null
+        sourceComponent: LinkCard {
+            link: row.link || ({})
+            thumbnail: row.message.thumbnail
+        }
+    }
+    BodyText {
         id: body
-        anchors.fill: parent
+        y: row.cardHeight
+        width: parent.width
+        height: implicitHeight
         message: row.message
-        font.pointSize: Theme.textSize
-        lineHeight: Theme.textLineHeight
         maximumWidth: row.maximumContentWidth
-        metaWidth: row.metaWidth
-        color: Theme.content
-        linkColor: Theme.link
+        metaWidth: row.message.folded ? 0 : row.metaWidth
+    }
+    Lazy {
+        y: body.y + body.height
+        wanted: row.message.folded
+        sourceComponent: Label {
+            height: 20
+            text: qsTr("Read more")
+            size: 14.2
+            color: Theme.link
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: Core.send({ do: "unfold", message: row.message.messageId }) }
+        }
     }
 }

@@ -203,7 +203,9 @@ fn encode_mentions(text: &str, mentions: &[Mentioned]) -> (String, Vec<String>) 
     let mut mentions = mentions.to_vec();
     mentions.sort_by_key(|mention| std::cmp::Reverse(mention.name.len()));
     for mention in &mentions {
-        let Some(user) = mention.id.split('@').next().filter(|user| !user.is_empty()) else { continue };
+        let everyone = (mention.id == engine::mentions::ALL_ID).then_some(engine::mentions::ALL_USER);
+        let user = everyone.or_else(|| mention.id.split('@').next());
+        let Some(user) = user.filter(|user| !user.is_empty()) else { continue };
         let shown = format!("@{}", mention.name);
         let at = text.match_indices(&shown).map(|(at, _)| at).find(|at| {
             text[at + shown.len()..].chars().next().is_none_or(|next| !next.is_alphanumeric())

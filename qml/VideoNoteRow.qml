@@ -1,0 +1,49 @@
+import QtQuick
+import Homilia
+
+// Round video message. Plays in place, with sound.
+Bubble {
+    id: row
+
+    readonly property int diameter: 220
+
+    background: false
+    metaChip: true
+    paddingTop: 0
+    paddingRight: 0
+    paddingBottom: 0
+    paddingLeft: 0
+    contentWidth: diameter
+    contentHeight: diameter
+
+    function want() {
+        if (message.messageId && !message.media && message.mediaState === "")
+            Core.send({ do: "want", message: message.messageId })
+    }
+    Component.onCompleted: want()
+    Connections { target: row.message; function onChanged() { video.active = false; row.want() } }
+
+    Image {
+        anchors.fill: parent
+        source: Pictures.preview(row.message.thumbnail, -1)
+        sourceSize: Qt.size(row.diameter * Screen.devicePixelRatio, row.diameter * Screen.devicePixelRatio)
+        asynchronous: true
+    }
+    Loader {
+        id: video
+        anchors.fill: parent
+        active: false
+        sourceComponent: InlineVideo { path: row.message.media; sound: true; round: true }
+    }
+    TransferButton {
+        anchors.centerIn: parent
+        visible: (!here || play) && !video.active
+        here: row.message.media.length > 0
+        play: true
+        state_: row.message.mediaState
+        percent: row.message.percent
+        onDownload: Core.send({ do: "download", message: row.message.messageId })
+        onActivated: video.active = true
+    }
+    TapHandler { enabled: video.active; onTapped: video.active = false }
+}

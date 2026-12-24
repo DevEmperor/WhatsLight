@@ -3,18 +3,24 @@
 #include <QFontDatabase>
 #include <QFontMetricsF>
 #include <QQuickWindow>
+#include <QSGRectangleNode>
 #include <QSGTextNode>
 #include <cmath>
 
 namespace {
 // Messages of up to three emoji are shown larger
 constexpr double emojiSizes[] = {0, 42, 36, 30};
+constexpr double quoteIndent = 12;
+
+QPointer<MessageText> selected; // the only text with a selection
 } // namespace
 
 MessageText::MessageText(QQuickItem *parent)
     : QQuickItem(parent)
 {
     setFlag(ItemHasContents);
+    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptHoverEvents(true);
     m_layout.setCacheEnabled(true);
 }
 
@@ -93,21 +99,114 @@ void MessageText::setLinkColor(const QColor &color)
     Q_EMIT colorsChanged();
 }
 
+void MessageText::setSelectionColor(const QColor &color)
+{
+    if (m_selectionColor == color)
+        return;
+    m_selectionColor = color;
+    m_dirty = true;
+    update();
+    Q_EMIT colorsChanged();
+}
+
 QString MessageText::linkAt(qreal x, qreal y) const
 {
-    const int index = int(y / lineHeightNow());
-    if (y < 0 || index >= m_layout.lineCount())
+    const int index = int(std::floor(y / lineHeightNow()));
+    if (index < 0 || index >= m_layout.lineCount())
         return {};
     const QTextLine line = m_layout.lineAt(index);
-    if (x < 0 || x > line.naturalTextWidth())
+    if (x < line.x() || x > line.x() + line.naturalTextWidth())
         return {};
     const int position = line.xToCursor(x, QTextLine::CursorOnCharacter);
     for (const TextSpan &span : m_spans) {
-        if ((span.styles & (TextSpan::Link | TextSpan::Mention)) && position >= span.start
-            && position < span.start + span.length)
-            return m_layout.text().mid(span.start, span.length);
+        if (!span.link.isEmpty() && position >= span.start && position < span.start + span.length)
+            return span.link;
     }
     return {};
+}
+
+int MessageText::positionAt(QPointF point) const
+{
+    if (!m_layout.lineCount())
+        return 0;
+    const int index = qBound(0, int(std::floor(point.y() / lineHeightNow())), m_layout.lineCount() - 1);
+    return m_layout.lineAt(index).xToCursor(point.x());
+}
+
+QString MessageText::selectedText()
+{
+    if (!selected || selected->m_selectionStart == selected->m_selectionEnd)
+        return {};
+    const int from = qMin(selected->m_selectionStart, selected->m_selectionEnd);
+    const int to = qMax(selected->m_selectionStart, selected->m_selectionEnd);
+    return selected->m_text.mid(from, to - from);
+}
+
+void MessageText::clearSelection()
+{
+    if (selected)
+        selected->select(0, 0);
+}
+
+void MessageText::select(int from, int to)
+{
+    if (from != to && selected != this) {
+        clearSelection();
+        selected = this;
+    } else if (from == to && selected == this) {
+        selected = nullptr;
+    }
+    if (m_selectionStart == from && m_selectionEnd == to)
+        return;
+    m_selectionStart = from;
+    m_selectionEnd = to;
+    m_dirty = true;
+    update();
+}
+
+void MessageText::mousePressEvent(QMouseEvent *event)
+{
+    clearSelection();
+    m_pressPoint = event->position();
+    m_pressed = positionAt(m_pressPoint);
+}
+
+void MessageText::mouseMoveEvent(QMouseEvent *event)
+{
+    if (m_pressed < 0)
+        return;
+    if ((event->position() - m_pressPoint).manhattanLength() > 4 || selected == this) {
+        setKeepMouseGrab(true);
+        select(m_pressed, positionAt(event->position()));
+    }
+}
+
+void MessageText::mouseReleaseEvent(QMouseEvent *event)
+{
+    m_pressed = -1;
+    setKeepMouseGrab(false);
+    if (selected == this)
+        return;
+    if (const QString link = linkAt(event->position().x(), event->position().y()); !link.isEmpty())
+        Q_EMIT linkActivated(link);
+}
+
+void MessageText::mouseDoubleClickEvent(QMouseEvent *event)
+{
+    const int position = positionAt(event->position());
+    int from = position;
+    int to = position;
+    while (from > 0 && m_text[from - 1].isLetterOrNumber())
+        --from;
+    while (to < m_text.size() && m_text[to].isLetterOrNumber())
+        ++to;
+    select(from, to);
+}
+
+void MessageText::hoverMoveEvent(QHoverEvent *event)
+{
+    const bool link = !linkAt(event->position().x(), event->position().y()).isEmpty();
+    setCursor(link ? Qt::PointingHandCursor : Qt::IBeamCursor);
 }
 
 void MessageText::componentComplete()
@@ -129,6 +228,7 @@ void MessageText::shape()
     // The other properties of a message change far more often than its text
     if (m_lines && !m_text.isEmpty() && m_text == message.text && m_spans == message.spans)
         return;
+    select(0, 0);
     m_text = message.text;
     m_spans = message.spans;
     m_emojiOnly = qMin<int>(message.emojiOnly, 3);
@@ -177,10 +277,14 @@ void MessageText::breakLines()
     m_lines = 0;
     m_layout.beginLayout();
     for (QTextLine line = m_layout.createLine(); line.isValid(); line = m_layout.createLine()) {
-        line.setLineWidth(qMax(1.0, m_maximumWidth));
+        const bool quoted = std::ranges::any_of(m_spans, [start = line.textStart()](const TextSpan &span) {
+            return (span.styles & TextSpan::Quote) && start >= span.start && start < span.start + span.length;
+        });
+        const double indent = quoted ? quoteIndent : 0;
+        line.setLineWidth(qMax(1.0, m_maximumWidth - indent));
         // Emoji and other fallback fonts are taller, the lines still keep the same distance
-        line.setPosition({0, m_lines * height + baseline - line.ascent()});
-        m_lastLine = line.naturalTextWidth();
+        line.setPosition({indent, m_lines * height + baseline - line.ascent()});
+        m_lastLine = indent + line.naturalTextWidth();
         m_widest = qMax(m_widest, m_lastLine);
         ++m_lines;
     }
@@ -209,18 +313,50 @@ void MessageText::resize()
 
 QSGNode *MessageText::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
-    auto *node = static_cast<QSGTextNode *>(old);
-    if (!node) {
-        node = window()->createTextNode();
-        node->setRenderType(QSGTextNode::NativeRendering);
+    // The boxes come first, so they are behind the text
+    QSGNode *root = old;
+    if (!root) {
+        root = new QSGNode;
+        auto *text = window()->createTextNode();
+        text->setRenderType(QSGTextNode::NativeRendering);
+        root->appendChildNode(text);
         m_dirty = true;
     }
-    if (m_dirty) {
-        m_dirty = false;
-        node->clear();
-        node->setColor(m_color);
-        node->setLinkColor(m_linkColor);
-        node->addTextLayout({0, 0}, &m_layout);
+    if (!m_dirty)
+        return root;
+    m_dirty = false;
+    auto *text = static_cast<QSGTextNode *>(root->lastChild());
+    while (root->firstChild() != text) {
+        QSGNode *box = root->firstChild();
+        root->removeChildNode(box);
+        delete box;
     }
-    return node;
+    const auto box = [&](const QRectF &rect, const QColor &color) {
+        QSGRectangleNode *node = window()->createRectangleNode();
+        node->setRect(rect);
+        node->setColor(color);
+        root->insertChildNodeBefore(node, text);
+    };
+    const double height = lineHeightNow();
+    const int from = qMin(m_selectionStart, m_selectionEnd);
+    const int to = qMax(m_selectionStart, m_selectionEnd);
+    for (int i = 0; i < m_layout.lineCount(); ++i) {
+        const QTextLine line = m_layout.lineAt(i);
+        if (line.x() > 0) {
+            QColor bar = m_color;
+            bar.setAlphaF(0.35f);
+            box({0, i * height, 3, height}, bar);
+        }
+        const int start = qMax(from, line.textStart());
+        const int end = qMin(to, line.textStart() + line.textLength());
+        if (start < end) {
+            const double left = line.cursorToX(start);
+            box({left, i * height, qMax(4.0, line.cursorToX(end) - left), height}, m_selectionColor);
+        }
+    }
+    text->clear();
+    text->setColor(m_color);
+    text->setLinkColor(m_linkColor);
+    text->addTextLayout({0, 0}, &m_layout);
+    return root;
 }

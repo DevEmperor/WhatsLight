@@ -1,0 +1,423 @@
+import QtQuick
+import QtQuick.Controls.Basic
+import Homilia
+
+// The field to write in, with reply, link preview, mentions, emoji, attachments and recording
+Item {
+    id: composer
+
+    readonly property var chat: Ui.chat
+    readonly property string chatId: chat ? chat.id : ""
+    readonly property var recording: Core.state.voice ? Core.state.voice.recording || null : null
+    readonly property bool recordingHere: recording !== null && recording.chat === chatId
+    readonly property var linkPreview: Core.state.preview || null
+    property var mentions: []       // [{id, name}] chosen so far
+    property var suggestions: []    // people or emoji that fit the word before the cursor
+    property int suggestion: 0
+    property string panel: ""       // "", "emoji", "gif" or "sticker"
+    property bool restoring: false
+
+    height: column.height + 10
+
+    function focusField() { field.forceActiveFocus() }
+    function insert(text) {
+        field.remove(field.selectionStart, field.selectionEnd)
+        field.insert(field.cursorPosition, text)
+    }
+    function setText(text) {
+        restoring = true
+        field.text = text
+        field.cursorPosition = text.length
+        restoring = false
+        findSuggestions()
+    }
+    function replyRequest() {
+        return Ui.reply ? { id: Ui.reply.id } : undefined
+    }
+    function used(text) { return mentions.filter(person => text.includes("@" + person.name)) }
+
+    function submit() {
+        const text = field.text
+        if (!text.trim())
+            return
+        if (Ui.editing) {
+            Core.send({ do: "edit", chat: chatId, message: Ui.editing, text: text, mentions: used(text) })
+            Ui.editing = ""
+        } else {
+            Core.send({ do: "send_text", chat: chatId, text: text, reply: replyRequest(), mentions: used(text) })
+        }
+        Ui.reply = null
+        mentions = []
+        setText("")
+    }
+    function cancel() {
+        if (suggestions.length) {
+            suggestions = []
+        } else if (panel) {
+            panel = ""
+        } else if (Ui.editing) {
+            Ui.editing = ""
+            setText("")
+        } else if (Ui.reply) {
+            Ui.reply = null
+        } else {
+            return false
+        }
+        return true
+    }
+
+    // "@An" or ":smi" before the cursor
+    function findSuggestions() {
+        suggestion = 0
+        const before = field.text.slice(0, field.cursorPosition)
+        const person = before.match(/(?:^|\s)@([^\s@]{0,30})$/)
+        if (person && chat && chat.group) {
+            const word = person[1].toLowerCase()
+            const found = (chat.members || []).filter(member => member.name.toLowerCase().split(/\s+/).some(part => part.startsWith(word)))
+            if (chat.everyone && "all".startsWith(word))
+                found.unshift({ id: "mention-all", name: "all" })
+            suggestions = found.slice(0, 40).map(member => ({ id: member.id, name: member.name, length: person[1].length + 1 }))
+            return
+        }
+        const emoji = before.match(/(?:^|\s):([a-z_]{2,20})$/)
+        suggestions = emoji ? emojiNames.matching(emoji[1].replace(/_/g, " "), 8).map(text => ({ emoji: text, length: emoji[1].length + 1 })) : []
+    }
+    function take(entry) {
+        const end = field.cursorPosition
+        field.remove(end - entry.length, end)
+        if (entry.emoji) {
+            field.insert(field.cursorPosition, entry.emoji)
+            Core.send({ do: "used_emoji", emoji: entry.emoji })
+        } else {
+            mentions = mentions.concat([{ id: entry.id, name: entry.name }])
+            field.insert(field.cursorPosition, "@" + entry.name + " ")
+        }
+        suggestions = []
+    }
+    // Puts marks like * around the selection, or takes them away
+    function mark(sign) {
+        const from = field.selectionStart
+        const to = field.selectionEnd
+        const text = field.text.slice(from, to)
+        if (!text)
+            return
+        const bare = text.length > 2 * sign.length && text.startsWith(sign) && text.endsWith(sign)
+                   ? text.slice(sign.length, -sign.length) : sign + text + sign
+        field.remove(from, to)
+        field.insert(from, bare)
+        field.select(from, from + bare.length)
+    }
+    function attach(kind) { attachments.choose(kind) }
+
+    onChatIdChanged: {
+        panel = ""
+        mentions = []
+        suggestions = []
+    }
+    EmojiModel { id: emojiNames }
+
+    Connections {
+        target: Core
+        function onHappened(name, data) {
+            switch (name) {
+            case "opened":
+                Ui.reply = null
+                Ui.editing = ""
+                Ui.stopSelecting()
+                composer.setText(data.draft)
+                composer.focusField()
+                break
+            case "editing":
+                Ui.reply = null
+                Ui.editing = data.message
+                composer.mentions = data.mentions || []
+                composer.setText(data.text)
+                composer.focusField()
+                break
+            case "restore":
+                if (data.chat === composer.chatId && !field.text)
+                    composer.setText(data.text)
+                break
+            }
+        }
+    }
+    Connections {
+        target: Ui
+        function onComposerFocusRequested() { composer.focusField() }
+        function onInsertRequested(text) { composer.insert(text) }
+    }
+
+    Column {
+        id: column
+        anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: parent.top }
+        spacing: 0
+
+        // People or emoji to choose from
+        Rectangle {
+            width: parent.width
+            height: visible ? Math.min(list.contentHeight, 224) + 12 : 0
+            visible: composer.suggestions.length > 0
+            radius: 16
+            color: Theme.composer
+            ListView {
+                id: list
+                anchors { fill: parent; margins: 6 }
+                clip: true
+                model: composer.suggestions
+                currentIndex: composer.suggestion
+                ScrollBar.vertical: ThinScrollBar {}
+                delegate: Rectangle {
+                    id: suggested
+                    required property var modelData
+                    required property int index
+                    width: ListView.view.width
+                    height: 44
+                    radius: 10
+                    color: index === composer.suggestion || suggestedHover.hovered ? Theme.surfaceHighlight : "transparent"
+                    Avatar { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 30; visible: !suggested.modelData.emoji; person: suggested.modelData.id || ""; group: suggested.modelData.name === "all" }
+                    Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: suggested.modelData.emoji || ""; font.pointSize: Theme.points(22); renderType: Text.NativeRendering }
+                    Label { x: 54; anchors.verticalCenter: parent.verticalCenter; text: suggested.modelData.name || ""; size: 14.5 }
+                    HoverHandler { id: suggestedHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: composer.take(suggested.modelData) }
+                }
+            }
+        }
+        Item { width: 1; height: composer.suggestions.length ? 6 : 0 }
+
+        Rectangle {
+            id: box
+            width: parent.width
+            height: extras.height + 52 + Math.max(0, field.visible ? scroll.height - 40 : 0)
+            radius: 24
+            color: Theme.composer
+
+            Column {
+                id: extras
+                x: 8
+                width: parent.width - 16
+                topPadding: visible && height ? 8 : 0
+
+                ReplyBar {
+                    width: parent.width
+                    visible: Ui.reply !== null || Ui.editing !== ""
+                    editing: Ui.editing !== ""
+                    author: Ui.reply ? Ui.reply.author : ""
+                    colour: Ui.reply ? Ui.reply.colour : 0
+                    text: Ui.reply ? Ui.reply.text : ""
+                    thumbnail: Ui.reply ? Ui.reply.thumbnail || "" : ""
+                    onClosed: composer.cancel()
+                }
+                Item { width: 1; height: linkBox.visible ? 6 : 0; visible: linkBox.visible }
+                Rectangle {
+                    id: linkBox
+                    width: parent.width
+                    height: 60
+                    radius: 10
+                    visible: composer.linkPreview !== null && !!composer.linkPreview.title && !Ui.editing
+                    color: Theme.bubbleOverlay
+                    Image {
+                        id: linkPicture
+                        width: source.toString() ? 60 : 0
+                        height: 60
+                        source: composer.linkPreview && composer.linkPreview.thumbnail ? Pictures.preview(composer.linkPreview.thumbnail, 10) : ""
+                        sourceSize: Qt.size(60 * Screen.devicePixelRatio, 60 * Screen.devicePixelRatio)
+                    }
+                    Column {
+                        anchors { left: linkPicture.right; leftMargin: 12; right: linkClose.left; verticalCenter: parent.verticalCenter }
+                        Label { width: parent.width; text: composer.linkPreview ? composer.linkPreview.title || "" : ""; size: 14; strong: true }
+                        Label { width: parent.width; text: composer.linkPreview ? composer.linkPreview.host || "" : ""; size: 12.5; dim: true }
+                    }
+                    IconButton {
+                        id: linkClose
+                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        width: 32
+                        height: 32
+                        iconName: "close"
+                        iconSize: 18
+                        tint: Theme.contentDim
+                        hint: qsTr("Remove preview")
+                        onClicked: Core.send({ do: "drop_preview" })
+                    }
+                }
+            }
+
+            IconButton {
+                id: plus
+                x: 6
+                anchors { bottom: parent.bottom; bottomMargin: 6 }
+                visible: !composer.recordingHere
+                enabled: !Ui.editing
+                iconName: "add"
+                hint: qsTr("Attach")
+                rotation: attachments.visible ? 45 : 0
+                Behavior on rotation { NumberAnimation { duration: 120 } }
+                onClicked: attachments.visible ? attachments.close() : attachments.open()
+
+                AttachMenu { id: attachments; y: -height - 14; x: -6 }
+            }
+            IconButton {
+                id: emojiButton
+                x: 48
+                anchors { bottom: parent.bottom; bottomMargin: 6 }
+                visible: !composer.recordingHere
+                iconName: composer.panel ? "keyboard" : "emoji"
+                hint: qsTr("Emoji, GIFs and stickers")
+                onClicked: {
+                    composer.panel = composer.panel ? "" : "emoji"
+                    if (!composer.panel)
+                        composer.focusField()
+                }
+            }
+
+            Flickable {
+                id: scroll
+                x: 94
+                anchors { bottom: parent.bottom; bottomMargin: 6 }
+                width: parent.width - x - 58
+                height: Math.min(field.implicitHeight, 160)
+                visible: !composer.recordingHere
+                contentHeight: field.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ThinScrollBar {}
+
+                TextArea.flickable: TextArea {
+                    id: field
+                    objectName: "composer"
+                    topPadding: 10
+                    bottomPadding: 10
+                    leftPadding: 0
+                    rightPadding: 8
+                    wrapMode: TextArea.Wrap
+                    textFormat: TextEdit.PlainText
+                    placeholderText: qsTr("Type a message")
+                    placeholderTextColor: Theme.contentDim
+                    color: Theme.content
+                    selectionColor: Theme.selection
+                    selectedTextColor: Theme.content
+                    font.pointSize: Theme.points(15)
+                    renderType: Text.NativeRendering
+                    background: null
+                    persistentSelection: true
+
+                    onTextChanged: {
+                        if (composer.restoring)
+                            return
+                        composer.findSuggestions()
+                        if (!Ui.editing)
+                            Core.send({ do: "compose", chat: composer.chatId, text: text })
+                    }
+                    Keys.priority: Keys.BeforeItem
+                    Keys.onPressed: event => {
+                        const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                        event.accepted = true
+                        if (composer.suggestions.length && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                            const count = composer.suggestions.length
+                            composer.suggestion = (composer.suggestion + (event.key === Qt.Key_Up ? count - 1 : 1)) % count
+                        } else if (composer.suggestions.length && (enter || event.key === Qt.Key_Tab)) {
+                            composer.take(composer.suggestions[composer.suggestion])
+                        } else if (enter && !(event.modifiers & Qt.ShiftModifier)
+                                   && (!Ui.settings || Ui.settings.enter_sends || event.modifiers & Qt.ControlModifier)) {
+                            composer.submit()
+                        } else if (event.key === Qt.Key_Escape && composer.cancel()) {
+                            // Done
+                        } else if (event.key === Qt.Key_Up && !text && Core.timeline.lastEditable()) {
+                            Core.send({ do: "edit_source", message: Core.timeline.lastEditable() })
+                        } else if (event.matches(StandardKey.Paste)) {
+                            const files = Desktop.clipboardFiles()
+                            if (files.length)
+                                Ui.filesRequested(files, false)
+                            else
+                                event.accepted = false
+                        } else if (event.matches(StandardKey.Copy) && !selectedText && Desktop.copySelection()) {
+                            // Text of a message was selected
+                        } else if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_B) {
+                            composer.mark("*")
+                        } else if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_I) {
+                            composer.mark("_")
+                        } else if (event.modifiers & Qt.ControlModifier && event.modifiers & Qt.ShiftModifier && event.key === Qt.Key_X) {
+                            composer.mark("~")
+                        } else {
+                            event.accepted = false
+                        }
+                    }
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: point => composer.fieldMenu(point.position)
+                    }
+                }
+            }
+            ComposerFormat {
+                id: format
+                textDocument: field.textDocument
+                mentions: composer.mentions.map(person => person.name)
+                linkColor: Theme.link
+                markColor: Theme.contentDim
+            }
+
+            RecordingBar {
+                anchors { left: parent.left; right: action.left; bottom: parent.bottom; leftMargin: 6; rightMargin: 6; bottomMargin: 6 }
+                visible: composer.recordingHere
+                recording: composer.recordingHere ? composer.recording : null
+            }
+
+            IconButton {
+                id: action
+                readonly property bool sends: field.text.trim() !== "" || composer.recordingHere || Ui.editing !== ""
+                anchors { right: parent.right; bottom: parent.bottom; rightMargin: 6; bottomMargin: 6 }
+                fill: sends ? Theme.accent : "transparent"
+                tint: sends ? Theme.contentOnAccent : Theme.content
+                iconName: Ui.editing ? "check" : sends ? "send" : "mic"
+                iconSize: sends ? 22 : 24
+                hint: Ui.editing ? qsTr("Save") : sends ? qsTr("Send") : qsTr("Voice message")
+                onClicked: {
+                    if (composer.recordingHere) {
+                        Core.send({ do: "send_recording", reply: composer.replyRequest() })
+                        Ui.reply = null
+                    } else if (sends) {
+                        composer.submit()
+                    } else {
+                        Core.send({ do: "record" })
+                    }
+                }
+            }
+        }
+
+        Loader {
+            width: parent.width
+            height: active ? 330 : 0
+            active: composer.panel !== ""
+            sourceComponent: MediaPanel {
+                page: composer.panel
+                onPageChosen: name => composer.panel = name
+                onEmojiChosen: emoji => composer.insert(emoji)
+                onClosed: { composer.panel = ""; composer.focusField() }
+                reply: composer.replyRequest()
+            }
+        }
+    }
+
+    function fieldMenu(at) {
+        const entries = []
+        const found = format.correctionsAt(field.positionAt(at.x, at.y))
+        if (found.word) {
+            for (const word of found.suggestions)
+                entries.push({ icon: "check", text: word, run: () => { field.remove(found.from, found.to); field.insert(found.from, word) } })
+            entries.push({ icon: "add", text: qsTr("Add to dictionary"), run: () => format.addWord(found.word) })
+            entries.push({ separator: true })
+        }
+        if (field.selectedText) {
+            entries.push({ icon: "bold", text: qsTr("Bold"), run: () => mark("*") })
+            entries.push({ icon: "italic", text: qsTr("Italic"), run: () => mark("_") })
+            entries.push({ icon: "strike", text: qsTr("Strikethrough"), run: () => mark("~") })
+            entries.push({ icon: "code", text: qsTr("Code"), run: () => mark("`") })
+            entries.push({ separator: true })
+            entries.push({ icon: "copy", text: qsTr("Copy"), run: () => field.copy() })
+        }
+        entries.push({ icon: "document", text: qsTr("Paste"), run: () => {
+            const files = Desktop.clipboardFiles()
+            files.length ? Ui.filesRequested(files, false) : field.paste()
+        } })
+        Ui.menu(entries, field, at.x, at.y)
+    }
+}

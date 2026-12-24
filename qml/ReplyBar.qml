@@ -1,0 +1,55 @@
+import QtQuick
+import Homilia
+
+// Above the text field: the message that is answered or edited
+Item {
+    id: bar
+
+    property bool editing: false
+    property string author
+    property int colour: 0
+    property string text
+    property string thumbnail
+    signal closed()
+
+    height: 58
+
+    Rectangle {
+        id: ground
+        anchors { fill: parent; rightMargin: 46 }
+        radius: 10
+        color: Theme.bubbleOverlay
+        clip: true
+        Rectangle { width: 4; height: parent.height; topLeftRadius: 10; bottomLeftRadius: 10; color: bar.editing ? Theme.accent : Theme.person(bar.colour) }
+        Column {
+            x: 16
+            width: parent.width - x - (picture.visible ? 66 : 12)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+            Label {
+                width: parent.width
+                text: bar.editing ? qsTr("Edit message") : bar.author
+                size: 13
+                strong: true
+                color: bar.editing ? Theme.link : Theme.person(bar.colour)
+            }
+            Label { width: parent.width; visible: !bar.editing; text: bar.text.replace(/\s+/g, " "); size: 13.5; dim: true }
+        }
+        Image {
+            id: picture
+            anchors.right: parent.right
+            width: 58
+            height: 58
+            visible: bar.thumbnail
+            source: Pictures.preview(bar.thumbnail)
+            sourceSize: Qt.size(58 * Screen.devicePixelRatio, 58 * Screen.devicePixelRatio)
+        }
+    }
+    IconButton {
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+        iconName: "close"
+        tint: Theme.contentDim
+        hint: qsTr("Cancel")
+        onClicked: bar.closed()
+    }
+}

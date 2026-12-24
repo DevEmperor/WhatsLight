@@ -4,23 +4,200 @@ import Homilia
 Window {
     id: window
 
-    required property TimelineSource chat
     property string themeName
+    readonly property var settings: Core.state.settings || null
+    readonly property var link: Core.state.link || null
+    readonly property bool linked: link !== null && link.linked
+    readonly property bool starting: link === null || link.state === "starting" && !link.linked
+    readonly property var chat: Core.state.chat || null
+    readonly property var counts: Core.state.counts || null
 
-    Component.onCompleted: {
-        if (themeName)
-            Theme.mode = themeName === "dark" ? Theme.Dark : Theme.Light
+    function applyTheme() {
+        const name = themeName || (settings ? settings.theme : "system")
+        Theme.mode = name === "dark" ? Theme.Dark : name === "light" ? Theme.Light : Theme.System
+    }
+    function clamp(width) {
+        return Math.round(Math.max(320, Math.min(width, 566, window.width * 0.5)))
     }
 
     width: 1280
     height: 800
     minimumWidth: 748
     minimumHeight: 512
-    title: "Homilia"
-    color: Theme.wallpaper
+    title: counts && counts.messages ? "(" + counts.messages + ") Homilia" : "Homilia"
+    color: Theme.surface
 
-    Conversation {
-        anchors.fill: parent
-        source: window.chat
+    onSettingsChanged: {
+        applyTheme()
+        if (!settings)
+            return
+        Theme.wallpaperLight = settings.wallpaper_light
+        Theme.wallpaperDark = settings.wallpaper_dark
+        Desktop.showTray(settings.tray)
     }
+    onCountsChanged: if (counts) Desktop.setUnread(counts.chats, counts.messages)
+    onActiveChanged: Core.send({ do: "focus", on: active })
+    Component.onCompleted: applyTheme()
+    onClosing: close => {
+        if (settings && settings.tray && Desktop.hasTray) {
+            close.accepted = false
+            window.hide()
+        } else {
+            Qt.quit()
+        }
+    }
+
+    Connections {
+        target: Desktop
+        function onOpenChat(chat, message) { window.show(); window.raise(); window.requestActivate(); Ui.openChat(chat, message) }
+        function onReply(chat, text) { Core.send({ do: "send_text", chat: chat, text: text }); Core.send({ do: "mark_read", chat: chat }) }
+        function onMarkRead(chat) { Core.send({ do: "mark_read", chat: chat }) }
+        function onAnswerCall() { Core.send({ do: "answer_call" }) }
+        function onDeclineCall() { Core.send({ do: "decline_call" }) }
+        function onQuitRequested() { Qt.quit() }
+        function onToggleRequested() { window.visible && window.active ? window.hide() : Desktop.raise() }
+    }
+    Connections {
+        target: Core
+        function onHappened(name, data) {
+            switch (name) {
+            case "toast": toasts.show(data.text, data.error); break
+            case "clipboard": Desktop.copy(data.text); break
+            case "browse": Desktop.openUrl(data.url); break
+            case "show": pane.show(data.message); break
+            case "gallery": viewer.showGallery(data); break
+            case "file": viewer.arrived(data.message, data.path); break
+            case "files": files.add(data.paths, !!data.documents); break
+            case "picture_full": if (window.wantedPicture === data.id) { viewer.showPicture(data.path, window.wantedName); window.wantedPicture = "" } break
+            case "reactions": dialogs.show("reactions", data); break
+            case "votes": dialogs.show("votes", data); break
+            case "receipts": Ui.receipts = data; break
+            case "call_link": dialogs.show("callLink", data); break
+            case "notify": Desktop.notify(data); break
+            case "notify_close": Desktop.closeNotification(data.chat); break
+            case "call": Desktop.announceCall(data); break
+            case "call_answered": Desktop.closeCall(); break
+            case "sent":
+                if (window.settings && window.settings.outgoing_sound)
+                    Desktop.play("sent")
+                pane.view.showEnd()
+                break
+            }
+        }
+    }
+    property string wantedPicture
+    property string wantedName
+    Connections {
+        target: Ui
+        function onMenuRequested(entries, at, header) { menu.show(entries, at, header) }
+        function onDialogRequested(name, data) { dialogs.show(name, data) }
+        function onToastRequested(text, error) { toasts.show(text, error) }
+        function onViewerRequested(message) { viewer.openMessage(message) }
+        function onStatusRequested(person) { statuses.show(person) }
+        function onPersonRequested(id, title) {
+            if (Ui.drawer === "info" && Core.state.info && Core.state.info.id === id) {
+                window.wantedPicture = id
+                window.wantedName = title
+                Core.send({ do: "avatar_full", id: id })
+            } else {
+                Ui.showInfo(id)
+            }
+        }
+        function onFilesRequested(paths, documents) { if (paths.length && window.chat) files.add(paths, documents) }
+    }
+    // An invite link was opened
+    readonly property var invite: Core.state.invite || null
+    onInviteChanged: if (invite && !dialogs.inviting) { dialogs.inviting = true; dialogs.show("invite", {}) } else if (!invite) dialogs.inviting = false
+
+    Item {
+        id: main
+        anchors.fill: parent
+        visible: window.linked
+
+        NavBar { id: nav; height: parent.height }
+        Sidebar {
+            id: sidebar
+            x: nav.width
+            width: window.clamp(window.settings && window.settings.list_width ? window.settings.list_width : window.width * 0.3)
+            height: parent.height
+        }
+        // Drag the line between the columns
+        MouseArea {
+            x: sidebar.x + sidebar.width - 3
+            z: 2
+            width: 6
+            height: parent.height
+            cursorShape: Qt.SplitHCursor
+            property real from: 0
+            onPressed: mouse => from = mapToItem(main, mouse.x, 0).x - sidebar.width
+            onPositionChanged: mouse => { if (pressed) sidebar.width = window.clamp(mapToItem(main, mouse.x, 0).x - from) }
+            onReleased: Ui.set("list_width", sidebar.width)
+            onDoubleClicked: Ui.set("list_width", 0)
+        }
+        Item {
+            id: middle
+            anchors { left: sidebar.right; right: drawer.left; top: parent.top; bottom: parent.bottom }
+            clip: true
+            Welcome { anchors.fill: parent; visible: !window.chat }
+            ChatPane { id: pane; anchors.fill: parent; visible: !!window.chat }
+            FilesPanel { id: files; anchors.fill: parent; onFinished: pane.composer.focusField() }
+        }
+        Drawer {
+            id: drawer
+            anchors.right: parent.right
+            height: parent.height
+            width: Ui.drawer ? window.clamp(window.width * 0.3) : 0
+            visible: width > 0
+        }
+        VoiceBar { anchors { horizontalCenter: middle.horizontalCenter; top: parent.top; topMargin: Theme.headerHeight + 8 } }
+        MediaViewer { id: viewer; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
+        StatusViewer { id: statuses; anchors.fill: parent }
+    }
+
+    Loader { anchors.fill: parent; active: !window.linked && !window.starting; sourceComponent: LinkPage {} }
+    Column {
+        anchors.centerIn: parent
+        visible: window.starting
+        spacing: 24
+        Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(92, 92) }
+        Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Loading your chats"); size: 15; dim: true }
+    }
+
+    Toasts { id: toasts; anchors { left: parent.left; bottom: parent.bottom; leftMargin: Theme.navWidth + 20; bottomMargin: 20 } }
+    PopupMenu { id: menu }
+    Dialogs { id: dialogs; anchors.fill: parent; property bool inviting: false }
+    CallWindow { transientParent: null }
+
+    // Shortcuts of WhatsApp Web, without its Alt key that a browser needs
+    component Keys_: Shortcut { enabled: window.linked && !viewer.visible }
+    Keys_ { sequences: ["Ctrl+N", "Ctrl+Alt+N"]; onActivated: Ui.push("newChat") }
+    Keys_ { sequences: ["Ctrl+Shift+N"]; onActivated: Ui.push("newGroup") }
+    Keys_ { sequences: ["Ctrl+K", "Ctrl+Alt+/"]; onActivated: sidebar.focusSearch() }
+    Keys_ { sequences: ["Ctrl+F"]; onActivated: window.chat ? Ui.drawer = "search" : sidebar.focusSearch() }
+    Keys_ { sequences: ["Ctrl+Tab", "Ctrl+Alt+Tab", "Alt+Down"]; onActivated: sidebar.step(1) }
+    Keys_ { sequences: ["Ctrl+Shift+Tab", "Alt+Up"]; onActivated: sidebar.step(-1) }
+    Keys_ { sequences: ["Ctrl+,"]; onActivated: Ui.go("settings") }
+    Keys_ { sequences: ["Ctrl+E"]; enabled: !!window.chat; onActivated: pane.composer.panel = pane.composer.panel ? "" : "emoji" }
+    Keys_ { sequences: ["Ctrl+I"]; enabled: !!window.chat && !pane.composer.activeFocus; onActivated: Ui.showInfo(window.chat.id) }
+    Keys_ { sequences: ["Ctrl+Shift+E"]; enabled: !!window.chat; onActivated: Core.send({ do: "archive", chat: window.chat.id, on: !window.chat.archived }) }
+    Keys_ { sequences: ["Ctrl+Shift+U"]; enabled: !!window.chat; onActivated: Core.send({ do: "mark_unread", chat: window.chat.id }) }
+    Keys_ { sequences: ["Ctrl+Shift+P"]; enabled: !!window.chat; onActivated: Core.send({ do: "pin", chat: window.chat.id, on: !window.chat.pinned }) }
+    Keys_ {
+        sequences: ["Ctrl+Shift+M"]
+        enabled: !!window.chat
+        onActivated: window.chat.muted ? Core.send({ do: "mute", chat: window.chat.id }) : dialogs.show("mute", { chat: window.chat.id, title: window.chat.title })
+    }
+    Keys_ {
+        sequences: ["Escape"]
+        onActivated: {
+            if (statuses.visible) statuses.close()
+            else if (files.visible) files.close()
+            else if (Ui.selecting) Ui.stopSelecting()
+            else if (Ui.drawer) Ui.closeDrawer()
+            else if (Ui.top) Ui.pop()
+            else if (window.chat) Ui.closeChat()
+        }
+    }
+    Shortcut { sequences: [StandardKey.Quit]; onActivated: Qt.quit() }
+    Keys_ { sequences: [StandardKey.Copy]; onActivated: Desktop.copySelection() }
 }

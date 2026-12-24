@@ -429,6 +429,10 @@ float TimelineView::estimate(int row) const
         return 39;
     case MessageKind::Notice:
         return 39;
+    case MessageKind::Encryption:
+        return 58;
+    case MessageKind::Typing:
+        return 46;
     default:
         break;
     }
@@ -446,14 +450,42 @@ float TimelineView::estimate(int row) const
         return message.emojiOnly ? 42.0 : 20 * qMax(1.0, lines);
     };
     switch (message.kind) {
-    case MessageKind::Image: {
-        const double imageWidth = qMin(330.0, width() * 0.6);
+    case MessageKind::Image:
+    case MessageKind::Video:
+    case MessageKind::Gif: {
+        const double imageWidth = message.mediaHeight > message.mediaWidth ? 240 : qMin(330.0, width() * 0.6);
         height += 6 + (message.mediaWidth ? qMin(338.0, imageWidth * message.mediaHeight / message.mediaWidth) : 240);
         if (!message.text.isEmpty())
             height += textHeight(imageWidth) + 10;
         break;
     }
     case MessageKind::Voice:
+    case MessageKind::Audio:
+        height += 67;
+        break;
+    case MessageKind::Album:
+        height += message.extra.value(QStringLiteral("items")).toList().size() > 2 ? 336 : 170;
+        break;
+    case MessageKind::VideoNote:
+        height += 220;
+        break;
+    case MessageKind::Sticker:
+        height += 180;
+        break;
+    case MessageKind::Document:
+        height += 87;
+        break;
+    case MessageKind::Location:
+        height += 180;
+        break;
+    case MessageKind::Contact:
+        height += 116;
+        break;
+    case MessageKind::Poll:
+        height += 100 + 44 * message.extra.value(QStringLiteral("options")).toList().size();
+        break;
+    case MessageKind::Call:
+    case MessageKind::StickerPack:
         height += 66;
         break;
     default:

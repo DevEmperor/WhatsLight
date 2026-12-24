@@ -1,0 +1,193 @@
+import QtQuick
+import Homilia
+
+// One chat in the list, also a contact, a found message or a heading between them
+Item {
+    id: item
+
+    required property var row
+    property bool current: Ui.chat !== null && Ui.chat.id === row.id && row.kind === "chat"
+    property bool plain: false // without menu
+    signal clicked()
+
+    readonly property bool heading: row.kind === "heading"
+
+    height: heading ? 48 : 74
+
+    Label {
+        visible: item.heading
+        x: 24
+        anchors.verticalCenter: parent.verticalCenter
+        text: item.row.title || ""
+        size: 15
+        color: Theme.link
+        strong: true
+    }
+
+    Rectangle {
+        visible: !item.heading
+        anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 }
+        radius: 12
+        color: item.current ? Theme.surfaceSelected : hover.hovered ? Theme.surfaceHighlight : "transparent"
+
+        Avatar {
+            id: avatar
+            x: 10
+            anchors.verticalCenter: parent.verticalCenter
+            person: item.heading ? "" : item.row.id || ""
+            group: !!item.row.group
+            symbol: item.row.channel ? "channels" : group ? "group-filled" : "person-filled"
+        }
+
+        Item {
+            id: words
+            anchors { left: avatar.right; leftMargin: 14; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
+
+            Label {
+                id: title
+                y: 13
+                width: parent.width - time.width - 8
+                text: item.row.title || ""
+                size: 16
+                strong: item.row.unread > 0
+            }
+            Label {
+                id: time
+                anchors { right: parent.right; baseline: title.baseline }
+                text: item.row.time || ""
+                size: 12
+                strong: item.row.unread > 0 || !!item.row.marked
+                color: item.row.unread > 0 || item.row.marked ? Theme.link : Theme.contentDim
+            }
+
+            Row {
+                id: line
+                y: 37
+                width: parent.width - badges.width - (badges.width ? 8 : 0)
+                height: 20
+                spacing: 3
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!item.row.status && !item.row.activity && !item.row.draft
+                    sourceSize: item.row.status === "failed" ? Qt.size(16, 16) : Qt.size(16, 11)
+                    iconName: item.row.status === "pending" ? "tick-pending" : item.row.status === "sent" ? "tick-single"
+                              : item.row.status === "failed" ? "error" : "tick-double"
+                    color: item.row.status === "read" ? Theme.read : item.row.status === "failed" ? Theme.negative : Theme.contentDim
+                }
+                Label {
+                    id: sender
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: text && !item.row.activity
+                    text: item.row.sender || ""
+                    size: 14
+                    color: item.row.draft ? Theme.link : Theme.contentDim
+                }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!item.row.symbol && !item.row.activity
+                    iconName: item.symbolIcon(item.row.symbol)
+                    size: 17
+                    color: item.row.symbol && item.row.symbol.endsWith("missed") ? Theme.negative : Theme.contentDim
+                }
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: line.width - x
+                    text: item.row.activity ? item.row.activity
+                          : item.row.found ? Ui.marked(item.row.text, item.row.found) : item.row.text || ""
+                    textFormat: item.row.found && !item.row.activity ? Text.StyledText : Text.PlainText
+                    size: 14
+                    color: item.row.activity ? Theme.link : Theme.contentDim
+                }
+            }
+
+            Row {
+                id: badges
+                anchors.right: parent.right
+                y: 37
+                height: 20
+                spacing: 5
+
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!item.row.muted
+                    iconName: "mute"
+                    size: 18
+                }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!item.row.pinned
+                    iconName: "pin-filled"
+                    size: 17
+                    rotation: 45
+                }
+                Rectangle {
+                    visible: !!item.row.mentioned && item.row.unread > 0
+                    width: 20
+                    height: 20
+                    radius: 10
+                    color: Theme.accent
+                    Label { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: "@"; size: 13; strong: true; color: Theme.contentOnAccent }
+                }
+                Rectangle {
+                    visible: item.row.unread > 0
+                    width: Math.max(20, count.implicitWidth + 12)
+                    height: 20
+                    radius: 10
+                    color: item.row.muted ? Theme.contentDisabled : Theme.accent
+                    Label { id: count; anchors.centerIn: parent; text: item.row.unread > 999 ? "999+" : item.row.unread || ""; size: 12; strong: true; color: Theme.contentOnAccent }
+                }
+                Rectangle {
+                    visible: !!item.row.marked
+                    width: 12
+                    height: 12
+                    radius: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Theme.accent
+                }
+                Icon {
+                    visible: hover.hovered && !item.plain && item.row.kind === "chat"
+                    iconName: "chevron-down"
+                    size: 20
+                    TapHandler { onTapped: (point) => item.showMenu(point.position.x, point.position.y, parent) }
+                }
+            }
+        }
+
+        HoverHandler { id: hover }
+        TapHandler { enabled: !item.heading; onTapped: item.clicked() }
+        TapHandler {
+            enabled: !item.plain && item.row.kind === "chat"
+            acceptedButtons: Qt.RightButton
+            onTapped: point => item.showMenu(point.position.x, point.position.y, parent)
+        }
+    }
+
+    function showMenu(x, y, from) { Ui.menu(Ui.chatEntries(row, false), from, x, y) }
+
+    function symbolIcon(name) {
+        switch (name) {
+        case undefined:
+        case "": return ""
+        case "photo": return "camera-filled"
+        case "video": return "video-filled"
+        case "videocall": return "video-filled"
+        case "videocall-missed": return "video-filled"
+        case "call": return "call-filled"
+        case "call-missed": return "call-filled"
+        case "gif": return "gif"
+        case "mic": return "mic-filled"
+        case "headphones": return "headphones"
+        case "document": return "document-filled"
+        case "sticker": return "sticker"
+        case "location": return "location-filled"
+        case "person": return "person-filled"
+        case "poll": return "poll-filled"
+        case "deleted": return "deleted"
+        case "view-once": return "view-once"
+        case "phone": return "phone"
+        case "timer": return "timer"
+        }
+        return ""
+    }
+}

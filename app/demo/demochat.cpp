@@ -104,7 +104,7 @@ void fill(Message &message, QRandomGenerator &random, int number)
         message.kind = MessageKind::Image;
         static constexpr std::pair<int, int> sizes[] = {{1600, 1200}, {1200, 1600}, {1920, 1080}, {1080, 1920}, {1200, 1200}};
         std::tie(message.mediaWidth, message.mediaHeight) = sizes[random.bounded(5)];
-        message.media = u"photo/%1"_s.arg(number % 400);
+        message.media = u"photo-%1.jpg"_s.arg(number % 24);
         if (random.bounded(3) == 0)
             message.text = pick(sentences());
         return;
@@ -150,8 +150,9 @@ void fill(Message &message, QRandomGenerator &random, int number)
 }
 } // namespace
 
-DemoChat::DemoChat(int messages, QObject *parent)
+DemoChat::DemoChat(int messages, const QString &folder, QObject *parent)
     : TimelineSource(parent)
+    , m_folder(folder)
 {
     const qint64 last = QDateTime::currentSecsSinceEpoch() - 90;
     m_rows = generate(messages, 1, last, true);
@@ -195,6 +196,8 @@ QList<Message> DemoChat::generate(int messages, quint32 seed, qint64 lastSecond,
             author = number % 2 ? 2 : 4;
         Message message;
         fill(message, random, number);
+        if (!message.media.isEmpty())
+            message.media.prepend(m_folder + u'/');
         message.time = clock(second);
         message.outgoing = author < 0;
         const bool afterChip = rows.isEmpty() || rows.last().kind < MessageKind::Text;
@@ -206,7 +209,6 @@ QList<Message> DemoChat::generate(int messages, quint32 seed, qint64 lastSecond,
         } else {
             message.author = QString::fromUtf8(people[author].name);
             message.authorColor = quint8(people[author].color);
-            message.avatar = u"person/%1"_s.arg(author);
             message.showAuthor = message.firstInGroup;
         }
         if (random.bounded(100) < 7 && number > 10) {
@@ -246,7 +248,6 @@ void DemoChat::receive(const QString &text)
     message.text = text;
     message.author = QString::fromUtf8(people[2].name);
     message.authorColor = quint8(people[2].color);
-    message.avatar = u"person/2"_s;
     message.time = clock(QDateTime::currentSecsSinceEpoch());
     message.lastInGroup = true;
     message.firstInGroup = message.showAuthor = m_rows.isEmpty() || m_rows.last().author != message.author;

@@ -8,7 +8,8 @@
 #include <QTextLayout>
 
 // Text of a message with bold, italic, links and so on. It has a fixed line height and leaves room for the time
-// behind the last word, or adds a line if the time does not fit.
+// behind the last word, or adds a line if the time does not fit. Text can be selected with the mouse, in one message
+// at a time.
 class MessageText : public QQuickItem
 {
     Q_OBJECT
@@ -20,6 +21,7 @@ class MessageText : public QQuickItem
     Q_PROPERTY(qreal metaWidth READ metaWidth WRITE setMetaWidth NOTIFY metaWidthChanged)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorsChanged)
     Q_PROPERTY(QColor linkColor READ linkColor WRITE setLinkColor NOTIFY colorsChanged)
+    Q_PROPERTY(QColor selectionColor READ selectionColor WRITE setSelectionColor NOTIFY colorsChanged)
 
 public:
     explicit MessageText(QQuickItem *parent = nullptr);
@@ -38,9 +40,15 @@ public:
     void setColor(const QColor &color);
     QColor linkColor() const { return m_linkColor; }
     void setLinkColor(const QColor &color);
+    QColor selectionColor() const { return m_selectionColor; }
+    void setSelectionColor(const QColor &color);
 
-    // The linked text at this point, empty if there is none
+    // The address of the link at this point, empty if there is none
     Q_INVOKABLE QString linkAt(qreal x, qreal y) const;
+
+    // The text selected in any message
+    static QString selectedText();
+    static void clearSelection();
 
 Q_SIGNALS:
     void messageChanged();
@@ -48,15 +56,23 @@ Q_SIGNALS:
     void maximumWidthChanged();
     void metaWidthChanged();
     void colorsChanged();
+    void linkActivated(const QString &link);
 
 protected:
     void componentComplete() override;
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseMoveEvent(QMouseEvent *event) override;
+    void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
+    void hoverMoveEvent(QHoverEvent *event) override;
 
 private:
     void shape();      // new text, font or colours
     void breakLines(); // new width
     void resize();     // new width of the time
+    void select(int from, int to);
+    int positionAt(QPointF point) const;
     double lineHeightNow() const;
 
     QPointer<MessageData> m_message;
@@ -71,7 +87,12 @@ private:
     double m_widest = 0;
     double m_lastLine = 0;
     int m_lines = 0;
+    int m_selectionStart = 0;
+    int m_selectionEnd = 0;
+    int m_pressed = -1;
+    QPointF m_pressPoint;
     QColor m_color = Qt::black;
     QColor m_linkColor = Qt::darkGreen;
+    QColor m_selectionColor = QColor(0, 120, 215, 90);
     bool m_dirty = true;
 };

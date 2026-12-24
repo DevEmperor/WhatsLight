@@ -1,0 +1,56 @@
+import QtQuick
+import Homilia
+
+Rectangle {
+    id: header
+
+    readonly property var chat: Ui.chat || ({})
+    readonly property bool callable: !chat.group && !chat.channel && !chat.me && !chat.closed
+
+    height: Theme.headerHeight
+    color: Theme.surface
+
+    Item {
+        anchors { left: parent.left; right: buttons.left; top: parent.top; bottom: parent.bottom }
+        Avatar {
+            id: avatar
+            x: 16
+            anchors.verticalCenter: parent.verticalCenter
+            size: 40
+            person: header.chat.id || ""
+            group: !!header.chat.group
+            symbol: header.chat.channel ? "channels" : group ? "group-filled" : "person-filled"
+        }
+        Column {
+            anchors { left: avatar.right; leftMargin: 15; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+            Label { width: parent.width; text: header.chat.title || ""; size: 16; strong: true }
+            Label {
+                width: parent.width
+                visible: text
+                text: header.chat.subtitle || ""
+                size: 13
+                dim: true
+            }
+        }
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: Ui.showInfo(header.chat.id) }
+    }
+    Row {
+        id: buttons
+        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+        spacing: 6
+        IconButton { visible: header.callable; iconName: "video"; hint: qsTr("Video call"); onClicked: Core.send({ do: "call", chat: header.chat.id, video: true }) }
+        IconButton { visible: header.callable; iconName: "call"; iconSize: 22; hint: qsTr("Voice call"); onClicked: Core.send({ do: "call", chat: header.chat.id, video: false }) }
+        IconButton {
+            iconName: "search"
+            hint: qsTr("Search")
+            onClicked: Ui.drawer === "search" ? Ui.closeDrawer() : Ui.drawer = "search"
+        }
+        IconButton {
+            iconName: "more"
+            hint: qsTr("Menu")
+            onClicked: Ui.menu(Ui.chatEntries(header.chat, true), this, width, height + 4)
+        }
+    }
+    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider; visible: Theme.dark }
+}
