@@ -1,0 +1,53 @@
+pragma Singleton
+import QtQuick
+
+// Colours and sizes of WhatsApp Web, see docs/DESIGN.md
+QtObject {
+    id: theme
+
+    enum Mode { System, Light, Dark }
+    property int mode: Theme.System
+    readonly property bool dark: mode === Theme.Dark
+                                 || (mode === Theme.System && Application.styleHints.colorScheme === Qt.Dark)
+
+    readonly property color surface: dark ? "#161717" : "#ffffff"
+    readonly property color surfaceEmphasized: dark ? "#1d1f1f" : "#f7f5f3"
+    readonly property color surfaceElevated: dark ? "#1d1f1f" : "#ffffff"
+    readonly property color surfaceHighlight: dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(194 / 255, 189 / 255, 184 / 255, 0.15)
+    readonly property color navBar: dark ? "#1d1f1f" : "#f7f5f3"
+    readonly property color content: dark ? "#fafafa" : "#0a0a0a"
+    readonly property color contentDim: dark ? Qt.rgba(1, 1, 1, 0.6) : Qt.rgba(0, 0, 0, 0.6)
+    readonly property color contentDisabled: dark ? "#424445" : "#bdbdbd"
+    readonly property color contentOnAccent: dark ? "#0a0a0a" : "#ffffff"
+    readonly property color link: dark ? "#21c063" : "#1b8755"
+    readonly property color read: dark ? "#53bdeb" : "#007bfc"
+    readonly property color accent: dark ? "#21c063" : "#1daa61"
+    readonly property color accentDim: dark ? "#103529" : "#d9fdd3"
+    readonly property color accentEmphasized: dark ? "#d9fdd3" : "#15603e"
+    readonly property color divider: dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
+
+    readonly property color bubbleIncoming: dark ? "#242626" : "#ffffff"
+    readonly property color bubbleOutgoing: dark ? "#144d37" : "#d9fdd3"
+    readonly property color bubbleSystem: dark ? "#1d1f1f" : Qt.rgba(1, 1, 1, 0.9)
+    readonly property color bubbleOverlay: dark ? Qt.rgba(0, 0, 0, 0.2) : Qt.rgba(194 / 255, 189 / 255, 184 / 255, 0.15)
+    readonly property color bubbleShadow: Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.13)
+    readonly property color wallpaper: dark ? "#161717" : "#f5f1eb"
+    readonly property color wallpaperPattern: dark ? Qt.rgba(1, 1, 1, 0.1) : "#eae0d3"
+    readonly property color composer: dark ? "#242626" : "#ffffff"
+
+    // Names in groups, strong enough on both bubble colours
+    readonly property list<color> people: dark
+        ? ["#e39a6f", "#4fc3a1", "#a99cf0", "#e0b04a", "#e88bb4", "#62b5e5"]
+        : ["#b4572a", "#0f7d63", "#6a4fc4", "#8f6500", "#b83d78", "#1a6fa8"]
+
+    // Font sizes are fractions of a pixel, which QML only accepts in points (96 points per inch of a pixel grid)
+    readonly property real textSize: points(14.2)
+    readonly property real smallSize: points(13)
+    readonly property real authorSize: points(12.8)
+    readonly property real quoteSize: points(13.2)
+    readonly property real metaSize: points(11)
+    readonly property int textLineHeight: 20
+    readonly property real bubbleRadius: 7.5
+
+    function points(pixels) { return pixels * 72 / 96 }
+}

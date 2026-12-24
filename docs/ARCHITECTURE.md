@@ -85,9 +85,32 @@ There are no locks between interface and state, and a list is never rebuilt beca
 
 ## Message list
 
-The biggest risk of the interface. QML's `ListView` only guesses the height of rows it has not shown, which makes
-the scroll bar and jumps inexact. It is therefore built first, with 50,000 made-up messages of all kinds. If
-`ListView` is not good enough, an own list element with known heights replaces it.
+QML's `ListView` only guesses the height of rows it has not shown, which makes the scroll bar and jumps inexact.
+Homilia therefore has its own list element in `app/timeline/`:
+
+- `RowHeights` keeps one height per row, an estimate until the row was shown once. Sums come from a Fenwick tree,
+  so finding a position takes a few steps in a chat of any length.
+- `TimelineView` remembers which row is at the top, or that the end is shown, instead of a position in pixels. What
+  the user reads stays in place when pictures arrive, older messages are loaded or the window gets narrower.
+- Items exist only for visible rows and a margin around them, and are reused for other rows of the same kind.
+- `MessageText` draws the text and leaves room for the time behind the last word.
+
+`homilia --benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
+(24 December 2026), computing time per frame in milliseconds, median and worst:
+
+| Case | Main thread | Render thread |
+|---|---|---|
+| Slow scrolling | 0.2, 5.8 | 1.0, 6.8 |
+| Fast scrolling, 120 px per frame | 0.6, 6.0 | 1.2, 6.1 |
+| Jump to any message | 3.1, 5.2 | 2.2, 4.2 |
+| Changing the window width | 3.6, 5.3 | 2.5, 8.0 |
+
+The process used 83 MB at the start and 141 MB at the end, with all messages in memory. On an invisible screen
+the time between frames says nothing, since Qt waits up to 100 ms for the compositor there.
+
+```bash
+tools/headless.sh 1400x900 build/homilia --size 1300x850 --benchmark
+```
 
 ## Transcription
 

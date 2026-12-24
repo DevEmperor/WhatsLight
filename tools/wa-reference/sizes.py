@@ -26,9 +26,23 @@ def load_rules():
     return rules
 
 
+def load_variables():
+    """Values of the generated names, for example --xkyfeqk is 12px."""
+    css = (BASE / "all.css").read_text(encoding="utf-8", errors="replace")
+    variables = {}
+    for name, value in re.findall(r"(--x[a-z0-9]+):([^;}]+)", css):
+        variables.setdefault(name, value)
+    return variables
+
+
 def main():
     wanted = re.compile(sys.argv[1])
-    rules = load_rules()
+    variables = load_variables()
+    rules = {
+        name: {(rest, re.sub(r"var\((--x[a-z0-9]+)\)", lambda m: variables.get(m.group(1), m.group(0)), body))
+               for rest, body in found}
+        for name, found in load_rules().items()
+    }
     seen = set()
     for path in sorted(glob.glob(str(BASE / "js" / "*.js"))):
         text = pathlib.Path(path).read_text(encoding="utf-8", errors="replace")
