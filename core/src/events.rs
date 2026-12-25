@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use engine::backend::{Event, LinkStatus, Refusal, Unsent};
 use engine::model::{Chat, Content, Media, MediaState, Message};
+use engine::more::Ask;
 use engine::privacy::PrivacyKind;
 use engine::{group_admin, new_group, util};
 use serde_json::json;
@@ -202,7 +203,7 @@ impl App {
                 self.timeline_changed = true;
             }
             Event::PinChanged { chat, pinned, .. } => {
-                self.toast(if pinned { "Message pinned for 7 days" } else { "Message unpinned" });
+                self.toast(if pinned { "Message pinned" } else { "Message unpinned" });
                 self.send(engine::backend::Command::LoadPins(chat));
             }
             Event::SearchHits { query, messages } => {
@@ -478,6 +479,9 @@ impl App {
                 }
                 self.out.event("contact", json!({ "chat": id }));
                 self.open_chat(id, None);
+                if let Some(words) = self.more.words.take() {
+                    self.out.event("insert", json!({ "text": words }));
+                }
             }
 
             // Privacy
@@ -495,6 +499,25 @@ impl App {
                 self.fail("The setting could not be saved");
             }
 
+            Event::More(tell) => self.told(tell),
+            Event::ChatExportProgress { request, counts } => {
+                if let Some((known, view)) = self.exporting.as_mut().filter(|(known, _)| *known == request) {
+                    *view = json!({ "id": known, "messages": counts.messages, "files": counts.files });
+                    self.changes.side = true;
+                }
+            }
+            Event::ChatExportFinished { request, result } => {
+                self.exported(request, result.map(|done| done.map(|(path, _)| path)));
+            }
+            Event::Labels(lists) => {
+                self.more.lists = lists;
+                self.changes.side = true;
+                self.changes.chats = true;
+            }
+            Event::PinLimit(limit) => {
+                self.more.pin_limit = limit;
+                self.changes.side = true;
+            }
             Event::ArchiveFailed { failure, .. } => log::warn!("archiving a chat failed: {failure:?}"),
             Event::Info(text) => self.toast(text),
             Event::Error(text) => self.fail(text),
@@ -520,6 +543,9 @@ impl App {
                 }
                 if let Some(chat) = self.open_chat.clone() {
                     self.ensure_loaded(&chat);
+                }
+                for ask in [Ask::LoadAccount, Ask::LoadUsername, Ask::LoadLimits] {
+                    self.ask(ask);
                 }
             }
             LinkStatus::Unlinked { .. } => self.linked = false,
@@ -559,6 +585,7 @@ impl App {
         self.privacy = Default::default();
         self.poll_voting.clear();
         self.interactive_sending.clear();
+        self.more = Default::default();
         self.open_chat = None;
         self.info = None;
         self.invite = None;
@@ -573,7 +600,7 @@ impl App {
         self.chats = chats;
         self.index_chats();
         if let Some(open) = self.open_chat.clone() {
-            if self.chat(&open).is_none_or(|chat| chat.locked) {
+            if self.chat(&open).is_none_or(|chat| !self.may_show(chat.locked)) {
                 self.open_chat = None;
             } else {
                 self.ensure_loaded(&open);
@@ -590,7 +617,7 @@ impl App {
             // Read on the phone
             self.out.event("notify_close", json!({ "chat": id }));
         }
-        let locked = chat.locked;
+        let locked = !self.may_show(chat.locked);
         match self.chat_mut(&id) {
             Some(known) => *known = chat,
             None => {
@@ -726,10 +753,11 @@ impl App {
         let quiet = chat.archived || chat.locked || chat.unread == 0 || now - message.timestamp > FRESH;
         let for_us = chat.is_group() && self.addresses_us(message);
         let reading = self.focused && self.open_chat.as_deref() == Some(id);
-        if quiet || reading || (chat.muted(now) && !for_us) || !self.settings.notifications {
+        let group = chat.is_group();
+        let wanted = self.settings.notifications && !self.quiet_now() && (!group || for_us || self.settings.notify_groups);
+        if quiet || reading || (chat.muted(now) && !for_us) || !wanted {
             return;
         }
-        let group = chat.is_group();
         let title = self.title(chat);
         let mut body = self.plain(message);
         if group {
@@ -740,7 +768,9 @@ impl App {
             file.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(file)
         });
         let sound = if group { self.settings.group_sound } else { self.settings.message_sound };
-        let private = !self.settings.previews;
+        let usual = if group { &self.settings.group_tone } else { &self.settings.message_tone };
+        let tone = self.settings.tones.get(id).unwrap_or(usual);
+        let private = !self.settings.previews || self.locks.app;
         self.out.event(
             "notify",
             json!({
@@ -750,6 +780,7 @@ impl App {
                 "body": if private { "New message".into() } else { body },
                 "picture": picture.filter(|_| !private),
                 "sound": sound,
+                "tone": tone,
                 "reply": !private && self.chat(id).is_some_and(Chat::can_send),
             }),
         );

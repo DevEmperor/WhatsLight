@@ -56,7 +56,7 @@ Q_SIGNALS:
     void maximumWidthChanged();
     void metaWidthChanged();
     void colorsChanged();
-    void linkActivated(const QString &link);
+    void linkActivated(const QString &link, QPointF at);
 
 protected:
     void componentComplete() override;

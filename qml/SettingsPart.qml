@@ -198,8 +198,12 @@ Item {
         id: storage
         Column {
             width: page.width
-            Section { text: qsTr("Downloads") }
-            SettingRow { title: qsTr("Load photos and voice messages automatically"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_download; onClicked: Ui.set("auto_download", !on) }
+            Section { text: qsTr("Download automatically") }
+            SettingRow { title: qsTr("Photos"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_photos; onClicked: Ui.set("auto_photos", !on) }
+            SettingRow { title: qsTr("Audio"); text: qsTr("Voice messages are always included"); toggles: true; on: page.settings.auto_audio; onClicked: Ui.set("auto_audio", !on) }
+            SettingRow { title: qsTr("Videos"); toggles: true; on: page.settings.auto_videos; onClicked: Ui.set("auto_videos", !on) }
+            SettingRow { title: qsTr("Documents"); toggles: true; on: page.settings.auto_documents; onClicked: Ui.set("auto_documents", !on) }
+            Section { text: qsTr("Saved files") }
             SettingRow { title: qsTr("Folder for saved files"); text: page.settings.download_folder || qsTr("Downloads"); arrow: true; onClicked: folder.open() }
             Section { text: qsTr("Space on this computer") }
             Repeater {

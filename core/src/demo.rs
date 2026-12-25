@@ -1,6 +1,8 @@
 //! Made-up chats for development, tests and pictures of the app. Nothing here connects to WhatsApp: the demo answers
 //! the commands the engine would get, a little later, the way a phone and a friend would.
 
+mod more;
+
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -54,6 +56,7 @@ pub(crate) struct Demo {
     mentions: Vec<engine::model::MentionRef>,
     running: Option<CallUpdate>,
     unlinked: bool,
+    extra: more::Extra,
 }
 
 pub(crate) fn text(id: &str, chat: &str, sender: &str, at: i64, text: &str) -> Message {
@@ -174,8 +177,10 @@ impl Demo {
             mentions: Vec::new(),
             running: None,
             unlinked,
+            extra: more::Extra::default(),
         };
         demo.write_chats();
+        demo.write_more();
         demo
     }
 
@@ -443,7 +448,55 @@ impl Demo {
         for (chat, message) in &self.stars {
             events.push(Event::Stars { chat: chat.clone(), ids: vec![message.clone()] });
         }
+        events.extend(self.begin_more());
         events
+    }
+
+    fn first_statuses(&self) -> Vec<StatusUpdate> {
+        let now = util::now();
+        let status = |id: &str, sender: &str, minutes: i64, content, background| StatusUpdate {
+            id: id.into(),
+            sender: sender.into(),
+            sender_name: None,
+            timestamp: now - minutes * 60,
+            from_me: sender == ME,
+            content,
+            background,
+            viewed: false,
+            download_failed: false,
+        };
+        let picture = |name: &str, caption: &str| Content::Image {
+            caption: Some(caption.into()),
+            media: media(self.folder.join(name), "image/jpeg", (1200, 900)),
+            motion: None,
+        };
+        vec![
+            status("s1", EMMA, 30, picture("cake.jpg", "Lemon cake, second try"), None),
+            status("s2", EMMA, 28, Content::text("Now I only need somebody to eat it"), Some(0xff_7a_5c_a8)),
+            status("s3", OLIVIA, 300, picture("street.jpg", "Back in town"), None),
+        ]
+    }
+
+    fn first_communities() -> Vec<CommunityInfo> {
+        let group = |id: &str, name: &str, count, default| CommunitySubgroup {
+            id: id.into(),
+            name: name.into(),
+            participant_count: Some(count),
+            is_default_sub_group: default,
+            is_general_chat: false,
+            is_hidden_group: false,
+        };
+        vec![CommunityInfo {
+            id: VILLAGE.into(),
+            name: "Riverside neighbours".into(),
+            description: Some("Everything between the bridge and the mill".into()),
+            participant_count: Some(148),
+            subgroups: vec![
+                group("120363000000000011@g.us", "Announcements", 148, true),
+                group(CHOIR, "City choir", 32, false),
+                group("120363000000000012@g.us", "Bikes and repairs", 41, false),
+            ],
+        }]
     }
 
     fn later(&mut self, milliseconds: u64, event: Event) {
@@ -586,6 +639,7 @@ impl Demo {
             Command::LoadChat { chat, before } => {
                 let messages = self.messages.get(&chat).cloned().unwrap_or_default();
                 let messages = if before.is_some() { Vec::new() } else { messages };
+                self.tell_chat(&chat);
                 self.later(0, Event::Messages { chat, messages, older: before.is_some(), complete: true });
             }
             Command::FetchOlder { chat, .. } => {
@@ -771,53 +825,19 @@ impl Demo {
                 calls.sort_by_key(|call| std::cmp::Reverse(call.timestamp));
                 self.later(0, Event::CallLog(calls));
             }
-            Command::LoadStatuses => {
-                let now = util::now();
-                let status = |id: &str, sender: &str, minutes: i64, content, background| StatusUpdate {
-                    id: id.into(),
-                    sender: sender.into(),
-                    sender_name: None,
-                    timestamp: now - minutes * 60,
-                    from_me: sender == ME,
-                    content,
-                    background,
-                    viewed: false,
-                    download_failed: false,
-                };
-                let picture = |name: &str, caption: &str| Content::Image {
-                    caption: Some(caption.into()),
-                    media: media(self.folder.join(name), "image/jpeg", (1200, 900)),
-                    motion: None,
-                };
-                let statuses = vec![
-                    status("s1", EMMA, 30, picture("cake.jpg", "Lemon cake, second try"), None),
-                    status("s2", EMMA, 28, Content::text("Now I only need somebody to eat it"), Some(0xff_7a_5c_a8)),
-                    status("s3", OLIVIA, 300, picture("street.jpg", "Back in town"), None),
-                ];
-                self.later(0, Event::Statuses(statuses));
-            }
+            Command::LoadStatuses => self.statuses_changed(),
             Command::RefreshCommunities => {
-                let group = |id: &str, name: &str, count, default| CommunitySubgroup {
-                    id: id.into(),
-                    name: name.into(),
-                    participant_count: Some(count),
-                    is_default_sub_group: default,
-                    is_general_chat: false,
-                    is_hidden_group: false,
-                };
-                let community = CommunityInfo {
-                    id: VILLAGE.into(),
-                    name: "Riverside neighbours".into(),
-                    description: Some("Everything between the bridge and the mill".into()),
-                    participant_count: Some(148),
-                    subgroups: vec![
-                        group("120363000000000011@g.us", "Announcements", 148, true),
-                        group(CHOIR, "City choir", 32, false),
-                        group("120363000000000012@g.us", "Bikes and repairs", 41, false),
-                    ],
-                };
-                self.later(0, Event::Communities(vec![community]));
+                let communities = self.extra.communities.clone();
+                self.later(0, Event::Communities(communities));
             }
+            Command::SendStatusText { attempt, text, background } => {
+                self.post_status(attempt, Content::text(text), Some(background));
+            }
+            Command::SendStatusImage { attempt, path, caption } => {
+                let content = Content::Image { caption, media: media(path, "image/jpeg", (1200, 900)), motion: None };
+                self.post_status(attempt, content, None);
+            }
+            Command::More(ask) => self.answer_more(ask),
             Command::RecentStickers => {
                 let stickers: Vec<PathBuf> = ["cat.jpg", "cake.jpg"].iter().map(|name| self.folder.join(name)).collect();
                 self.later(0, Event::Stickers {

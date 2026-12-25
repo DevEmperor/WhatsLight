@@ -16,14 +16,20 @@ Popup {
             files.kind = kind
             files.open()
             break
+        case "camera": Ui.dialog("camera"); break
+        case "contact": Ui.dialog("sendContacts"); break
         case "poll": Ui.dialog("poll"); break
+        case "quiz": Ui.dialog("poll", { quiz: true }); break
+        case "event": Ui.dialog("newEvent"); break
         case "location": Ui.dialog("location"); break
+        case "sticker": Ui.dialog("newSticker"); break
         }
     }
 
     padding: 8
     focus: true
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+    onVisibleChanged: Ui.covers += visible ? 1 : -1
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
     background: Card {}
@@ -32,9 +38,14 @@ Popup {
             model: [
                 { kind: "document", icon: "document-filled", colour: "#7f66ff", text: qsTr("Document") },
                 { kind: "photos", icon: "images-filled", colour: "#007bfc", text: qsTr("Photos & videos") },
+                { kind: "camera", icon: "camera-filled", colour: "#ff2e74", text: qsTr("Camera") },
                 { kind: "audio", icon: "headphones", colour: "#fa6533", text: qsTr("Audio") },
+                { kind: "contact", icon: "person-filled", colour: "#009de2", text: qsTr("Contact") },
                 { kind: "poll", icon: "poll-filled", colour: "#ffb938", text: qsTr("Poll") },
-                { kind: "location", icon: "location-filled", colour: "#1fa855", text: qsTr("Location") }
+                { kind: "quiz", icon: "quiz", colour: "#a15de0", text: qsTr("Quiz") },
+                { kind: "event", icon: "calendar-filled", colour: "#ff2e74", text: qsTr("Event") },
+                { kind: "location", icon: "location-filled", colour: "#1fa855", text: qsTr("Location") },
+                { kind: "sticker", icon: "sticker", colour: "#02a698", text: qsTr("New sticker") }
             ]
             Item {
                 id: entry

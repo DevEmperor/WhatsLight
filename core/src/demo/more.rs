@@ -1,0 +1,631 @@
+//! Made-up answers to the commands of `engine/src/more.rs`.
+
+use engine::backend::Event;
+use engine::model::{ChatKind, Label};
+use engine::more::{Answer, Ask, Notice, Plan, Scheduled, StatusView, Tell};
+use serde_json::{Value, json};
+
+use super::*;
+
+pub(super) const BOOKS: &str = "120363000000000004@g.us";
+const NEWS_LINK: &str = "https://whatsapp.com/channel/0029VaDemoNews";
+const HOUR: i64 = 3600;
+
+#[derive(Default)]
+pub(super) struct Extra {
+    details: HashMap<String, Value>,
+    kept: HashMap<String, Vec<String>>,
+    notices: HashMap<String, Vec<Notice>>,
+    scheduled: Vec<Scheduled>,
+    lists: Vec<Label>,
+    asking: Vec<(String, i64)>,
+    pub(super) statuses: Vec<StatusUpdate>,
+    muted_status: Vec<String>,
+    audience: Value,
+    timer: u32,
+    no_previews: bool,
+    pub(super) communities: Vec<CommunityInfo>,
+}
+
+fn unsupported(what: &str) -> Content {
+    Content::Unsupported { what: what.into() }
+}
+
+impl Demo {
+    fn tell(&mut self, after: u64, tell: Tell) {
+        self.later(after, Event::More(tell));
+    }
+
+    fn done(&mut self, text: &str) {
+        self.tell(200, Tell::Done(text.into()));
+    }
+
+    pub(super) fn write_more(&mut self) {
+        let now = util::now();
+        self.extra.lists = ["Neighbours", "Work"]
+            .iter()
+            .enumerate()
+            .map(|(at, name)| Label { id: (at + 20).to_string(), name: (*name).into(), color_hex: "#1daa61".into(), created_at: at as i64 })
+            .collect();
+        self.extra.audience = json!({ "mode": "contacts", "people": [] });
+        self.extra.asking = vec![(STRANGER.into(), now - 4000), ("447700900198@s.whatsapp.net".into(), now - 90_000)];
+        self.extra.notices.insert(
+            HIKE.into(),
+            vec![Notice {
+                id: "n1".into(), at: now - 1488 * 60, kind: "add".into(), who: EMMA.into(), whom: vec![LIAM.into(), OLIVIA.into()],
+                ..Notice::default()
+            }],
+        );
+        self.add(
+            BOOKS,
+            "Book club 📚",
+            |s| {
+                s.say(4 * 1440 + 90, GRACE, "This was passed around in my street, please read it").forwarded = true;
+                s.show(4 * 1440 + 80, OLIVIA, unsupported("event"));
+                s.show(4 * 1440 + 60, NOAH, Content::Poll {
+                    question: "Who wrote “Middlemarch”?".into(),
+                    options: vec!["Jane Austen".into(), "George Eliot".into(), "Emily Brontë".into()],
+                    state: PollState { selectable: 1, counts: vec![1, 2, 0], voters: 3, can_vote: true, history_complete: true, ..PollState::default() },
+                });
+                s.show(4 * 1440 + 50, OLIVIA, unsupported("group invite"));
+                s.show(4 * 1440 + 45, HARBOUR, unsupported("product"));
+                s.show(4 * 1440 + 40, NOAH, unsupported("call"));
+                s.say(4 * 1440 + 30, OLIVIA, "Call the shop at +44 7700 900110 or write to books@example.org, they open on 12 January at 10:00");
+                s.say(4 * 1440 + 20, ME, "I can bring the old edition").status = Delivery::Failed;
+            },
+            |chat| {
+                chat.participants = [OLIVIA, NOAH, GRACE, HARBOUR, ME].map(str::to_owned).to_vec();
+                chat.group_description = Some("One book a month".into());
+                chat.admin = true;
+                chat.info_locked = Some(true);
+                chat.ephemeral_expiration = Some(7_776_000);
+                chat.labels = vec!["20".into()];
+                chat.group_settings = Some(GroupSettings {
+                    announce: false, members_add: false, approval: true, members_share_link: false,
+                    admins: vec![OLIVIA.into(), ME.into()], super_admins: vec![OLIVIA.into()],
+                });
+            },
+        );
+        let id = |n: u32| format!("120363000000000004-{n}");
+        let start = now / 86_400 * 86_400 + 5 * 86_400 + 18 * HOUR;
+        let details = [
+            (id(0), json!({ "often": true })),
+            (id(1), json!({ "event": {
+                "name": "Reading evening", "text": "We talk about the first five chapters. Tea is there, bring a cushion",
+                "start": start, "end": start + 2 * HOUR, "place": "Harbour Café", "link": null, "call": false, "canceled": false,
+                "guests": true, "mine": null, "my_guests": 0,
+                "answers": [
+                    { "id": NOAH, "answer": "going", "guests": 1, "at": now - 4 * 86_400 },
+                    { "id": GRACE, "answer": "maybe", "guests": 0, "at": now - 4 * 86_400 },
+                ],
+            } })),
+            (id(2), json!({ "rules": { "quiz": true, "correct": 1, "end": now + 30 * HOUR, "hidden": false } })),
+            (id(3), json!({ "invite": {
+                "jid": "120363000000000098@g.us", "code": "AbCdEf", "expires": now + 2 * 86_400, "name": "Poetry nights",
+                "text": "Follow this link to join my WhatsApp group",
+            } })),
+            (id(4), json!({ "product": {
+                "name": "Reading lamp", "text": "Warm light, clip for thick books", "price": "24.90 GBP",
+                "link": "https://example.org/lamp", "seller": HARBOUR,
+            } })),
+            (id(5), json!({ "planned_call": { "at": start + 24 * HOUR, "video": true, "title": "Call with the author" } })),
+            ("120363000000000020-0".to_owned(), json!({ "views": 18_420, "reactions": [["👍", 312], ["☀️", 95], ["❤️", 41]], "mine": "" })),
+        ];
+        self.extra.details = details.into_iter().collect();
+        self.extra.kept.insert(BOOKS.into(), vec![id(6)]);
+        let notice = |id: &str, minutes: i64, kind: &str, who: &str, whom: &[&str], text: &str| Notice {
+            id: id.into(),
+            at: now - (4 * 1440 + minutes) * 60,
+            kind: kind.into(),
+            who: who.into(),
+            whom: whom.iter().map(|id| (*id).to_owned()).collect(),
+            text: text.into(),
+        };
+        self.extra.notices.insert(
+            BOOKS.into(),
+            vec![
+                notice("b1", 100, "create", OLIVIA, &[], "Book club"),
+                notice("b2", 99, "add", OLIVIA, &[ME, GRACE], ""),
+                notice("b3", 98, "join", NOAH, &[NOAH], ""),
+                notice("b4", 55, "subject", ME, &[], "Book club 📚"),
+                notice("b5", 48, "promote", OLIVIA, &[ME], ""),
+                notice("b6", 47, "locked", OLIVIA, &[], ""),
+            ],
+        );
+    }
+
+    /// What the engine tells about a chat together with its messages.
+    pub(super) fn tell_chat(&mut self, chat: &str) {
+        let ids: Vec<String> = self.messages.get(chat).into_iter().flatten().map(|message| message.id.clone()).collect();
+        let details = ids.iter().filter_map(|id| Some((id.clone(), self.extra.details.get(id)?.clone()))).collect();
+        self.tell(0, Tell::Details(details));
+        let kept = self.extra.kept.get(chat).cloned().unwrap_or_default();
+        self.tell(0, Tell::Kept { chat: chat.into(), ids: kept });
+        let items = self.extra.notices.get(chat).cloned().unwrap_or_default();
+        self.tell(0, Tell::Notices { chat: chat.into(), items, all: true });
+    }
+
+    fn put_details(&mut self, id: String, value: Value) {
+        self.extra.details.insert(id.clone(), value.clone());
+        self.tell(0, Tell::Details(vec![(id, value)]));
+    }
+
+    fn lists_changed(&mut self) {
+        let lists = self.extra.lists.clone();
+        self.later(30, Event::Labels(lists));
+    }
+
+    pub(super) fn statuses_changed(&mut self) {
+        let statuses = self.extra.statuses.clone();
+        self.later(30, Event::Statuses(statuses));
+        let mine: serde_json::Map<String, Value> = self
+            .extra
+            .statuses
+            .iter()
+            .filter(|status| status.from_me)
+            .map(|status| (status.id.clone(), json!({ "views": 3, "reactions": 1 })))
+            .chain([("s2".to_owned(), json!({ "font": 7 }))])
+            .collect();
+        self.tell(30, Tell::Event("status_details", Value::Object(mine)));
+    }
+
+    pub(super) fn post_status(&mut self, attempt: u64, content: Content, background: Option<u32>) {
+        self.count += 1;
+        self.extra.statuses.push(StatusUpdate {
+            id: format!("mine-{}", self.count),
+            sender: ME.into(),
+            sender_name: None,
+            timestamp: util::now(),
+            from_me: true,
+            content,
+            background,
+            viewed: true,
+            download_failed: false,
+        });
+        self.statuses_changed();
+        self.later(400, Event::StatusPosted { attempt });
+    }
+
+    fn plan(&mut self, chat: &str, plan: Plan) {
+        self.send(chat, unsupported("event"), None);
+        let link = (!plan.call.is_empty()).then(|| format!("https://call.whatsapp.com/{}/DemoCall", plan.call));
+        let id = format!("sent-{}", self.count);
+        self.put_details(id, json!({ "event": {
+            "name": plan.name, "text": plan.text, "start": plan.start, "end": plan.end, "place": Some(plan.place).filter(|place| !place.is_empty()),
+            "link": link, "call": link.is_some(), "canceled": false, "guests": plan.guests, "mine": "going", "my_guests": 0,
+            "answers": [{ "id": ME, "answer": "going", "guests": 0, "at": util::now() }],
+        } }));
+    }
+
+    fn answer_event(&mut self, id: String, answer: Answer, guests: i32) {
+        let Some(mut details) = self.extra.details.get(&id).cloned() else { return };
+        let event = &mut details["event"];
+        event["mine"] = json!(answer.name());
+        event["my_guests"] = json!(guests);
+        if let Some(answers) = event["answers"].as_array_mut() {
+            answers.retain(|given| given["id"] != ME);
+            answers.push(json!({ "id": ME, "answer": answer.name(), "guests": guests, "at": util::now() }));
+        }
+        self.put_details(id, details);
+    }
+
+    fn join(&mut self, id: &str, name: &str) {
+        self.add(id, name, |_| {}, |chat| {
+            chat.last_activity = util::now();
+            chat.participants = [OLIVIA, LIAM, ME].map(str::to_owned).to_vec();
+        });
+        let chat = self.chats.last().expect("just added").clone();
+        self.later(100, Event::ChatUpdated(Box::new(chat)));
+        self.tell(140, Tell::Open(id.into()));
+    }
+
+    fn channel(&self, id: &str) -> Value {
+        let own = id != NEWS && self.chats.iter().any(|chat| chat.id == id && !chat.read_only);
+        let name = self.chats.iter().find(|chat| chat.id == id).map_or("Mountain weather", |chat| chat.name.as_str());
+        json!({
+            "id": id, "name": name, "text": "Forecasts for walkers, every morning and evening", "followers": if own { 1 } else { 48_210 },
+            "verified": !own, "role": if own { "owner" } else { "follower" }, "link": NEWS_LINK, "created": 1_700_000_000,
+        })
+    }
+
+    #[allow(clippy::too_many_lines)]
+    pub(super) fn answer_more(&mut self, ask: Ask) {
+        match ask {
+            Ask::Retry { chat, id } => {
+                for (after, status) in [(300, Delivery::Sent), (900, Delivery::Delivered)] {
+                    self.change_message(&chat, &id, after, |message| message.status = status);
+                }
+            }
+            Ask::PinFor { chat, id, .. } => self.answer(Command::SetMessagePinned { chat, message: id, pinned: true }),
+            Ask::Keep { chat, id, on } => {
+                let kept = self.extra.kept.entry(chat.clone()).or_default();
+                kept.retain(|known| *known != id);
+                if on {
+                    kept.push(id);
+                }
+                let ids = kept.clone();
+                self.tell(100, Tell::Kept { chat, ids });
+            }
+            Ask::RevokeAsAdmin { chat, id } => {
+                self.change_message(&chat, &id, 80, |message| message.content = Content::Revoked);
+            }
+            Ask::EditCaption { chat, id, text } => self.change_message(&chat, &id, 50, |message| {
+                if let Some(caption) = crate::timeline::caption_mut(&mut message.content) {
+                    *caption = Some(text);
+                }
+                message.edited = true;
+            }),
+            Ask::Report { .. } => self.done("Reported to WhatsApp"),
+            Ask::ReportToAdmins { .. } => self.done("Reported to the group admins"),
+            Ask::Hunt(hunt) => {
+                let key = hunt.text.to_lowercase();
+                let mut messages: Vec<Message> = self
+                    .messages
+                    .values()
+                    .flatten()
+                    .filter(|message| hunt.chat.is_empty() || message.chat == hunt.chat)
+                    .filter(|message| match hunt.sender.as_str() {
+                        "" => true,
+                        "me" => message.from_me,
+                        sender => message.sender == sender,
+                    })
+                    .filter(|message| {
+                        hunt.from.is_none_or(|from| message.timestamp >= from)
+                            && hunt.until.is_none_or(|until| message.timestamp < until)
+                    })
+                    .filter(|message| match hunt.kind.as_str() {
+                        "image" => matches!(message.content, Content::Image { .. }),
+                        "video" => matches!(message.content, Content::Video { gif: false, .. }),
+                        "gif" => matches!(message.content, Content::Video { gif: true, .. }),
+                        "link" => matches!(&message.content, Content::Text { text, .. } if text.contains("://")),
+                        "audio" => matches!(message.content, Content::Audio { voice_note: false, .. }),
+                        "voice" => matches!(message.content, Content::Audio { voice_note: true, .. }),
+                        "document" => matches!(message.content, Content::Document { .. }),
+                        "poll" => matches!(message.content, Content::Poll { .. }),
+                        "location" => matches!(message.content, Content::Location { .. }),
+                        "contact" => matches!(message.content, Content::Contact { .. }),
+                        _ => true,
+                    })
+                    .filter(|message| key.is_empty() || message.text_matching(&key).is_some())
+                    .cloned()
+                    .collect();
+                messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp));
+                self.tell(20, Tell::Found { hunt, messages });
+            }
+
+            Ask::SendCards { chat, people } => {
+                let vcard: String = people
+                    .iter()
+                    .map(|person| {
+                        let digits: String = person.phone.chars().filter(char::is_ascii_digit).collect();
+                        format!("BEGIN:VCARD\nVERSION:3.0\nFN:{}\nTEL;waid={digits}:{}\nEND:VCARD\n", person.name, person.phone)
+                    })
+                    .collect();
+                let display_name = match people.as_slice() {
+                    [one] => one.name.clone(),
+                    several => format!("{} contacts", several.len()),
+                };
+                self.send(&chat, Content::Contact { display_name, vcard }, None);
+            }
+            Ask::SendPollWith { chat, poll } => {
+                let state = PollState {
+                    selectable: if poll.several { 0 } else { 1 },
+                    counts: vec![0; poll.options.len()],
+                    can_vote: true,
+                    history_complete: true,
+                    ..PollState::default()
+                };
+                self.send(&chat, Content::Poll { question: poll.question, options: poll.options, state }, None);
+                let id = format!("sent-{}", self.count);
+                let rules = json!({ "quiz": poll.correct.is_some(), "correct": poll.correct, "end": poll.until, "hidden": poll.hide_voters });
+                self.put_details(id, json!({ "rules": rules }));
+            }
+            Ask::SendEvent { chat, plan } => self.plan(&chat, plan),
+            Ask::AnswerEvent { id, answer, guests, .. } => self.answer_event(id, answer, guests),
+            Ask::SendPlace { chat, latitude, longitude, name, address } => {
+                let some = |text: String| Some(text).filter(|text| !text.is_empty());
+                self.send(&chat, Content::Location { latitude, longitude, name: some(name), address: some(address) }, None);
+            }
+            Ask::Schedule { chat, text, at } => {
+                self.count += 1;
+                self.extra.scheduled.push(Scheduled { chat, id: format!("plan-{}", self.count), at, text, reveal: None });
+                self.extra.scheduled.sort_by_key(|one| one.at);
+                let list = self.extra.scheduled.clone();
+                self.tell(100, Tell::Scheduled(list));
+            }
+            Ask::Unschedule { id, .. } => {
+                self.extra.scheduled.retain(|one| one.id != id);
+                let list = self.extra.scheduled.clone();
+                self.tell(100, Tell::Scheduled(list));
+            }
+
+            Ask::LoadJoinRequests { chat } => {
+                let people = if chat == BOOKS { self.extra.asking.clone() } else { Vec::new() };
+                self.tell(100, Tell::JoinRequests { chat, people });
+            }
+            Ask::AnswerJoinRequest { chat, people, accept } => {
+                self.extra.asking.retain(|(id, _)| !people.contains(id));
+                if accept {
+                    self.change_chat(&chat, |chat| chat.participants.extend(people));
+                }
+                self.answer_more(Ask::LoadJoinRequests { chat });
+            }
+            Ask::MemberTag { .. } => self.done("Your tag was changed"),
+            Ask::MemberRight { chat, right, members } => self.change_chat(&chat, |chat| {
+                if let Some(settings) = chat.group_settings.as_mut().filter(|_| right == "link") {
+                    settings.members_share_link = members;
+                }
+            }),
+            Ask::ChatPrivacy { on, .. } => {
+                self.done(if on { "Advanced chat privacy is on" } else { "Advanced chat privacy is off" });
+            }
+            Ask::AcceptInvite { chat, .. } => self.join(&chat, "Poetry nights"),
+            Ask::ShareHistory { .. } => self.done("The last messages were sent"),
+            Ask::CreateCommunity { name, text, groups } => {
+                self.count += 1;
+                let id = format!("12036300000000090{}@g.us", self.count);
+                let main = CommunitySubgroup {
+                    id: format!("12036300000000091{}@g.us", self.count),
+                    name: "Announcements".into(),
+                    participant_count: Some(1),
+                    is_default_sub_group: true,
+                    is_general_chat: false,
+                    is_hidden_group: false,
+                };
+                self.extra.communities.push(CommunityInfo {
+                    id: id.clone(), name, description: Some(text), participant_count: Some(1), subgroups: vec![main],
+                });
+                self.answer_more(Ask::LinkGroups { community: id, groups });
+                self.done("Community created");
+            }
+            Ask::LinkGroups { community, groups } => {
+                let names: Vec<(String, String)> =
+                    groups.iter().filter_map(|id| Some((id.clone(), self.chat_mut(id)?.name.clone()))).collect();
+                if let Some(known) = self.extra.communities.iter_mut().find(|known| known.id == community) {
+                    known.subgroups.extend(names.into_iter().map(|(id, name)| CommunitySubgroup {
+                        id, name, participant_count: Some(5), is_default_sub_group: false, is_general_chat: false, is_hidden_group: false,
+                    }));
+                }
+                self.answer(Command::RefreshCommunities);
+            }
+            Ask::UnlinkGroup { community, group } => {
+                if let Some(known) = self.extra.communities.iter_mut().find(|known| known.id == community) {
+                    known.subgroups.retain(|one| one.id != group);
+                }
+                self.answer(Command::RefreshCommunities);
+            }
+            Ask::CreateSubgroup { community, name, .. } => {
+                self.count += 1;
+                let id = format!("12036300000000092{}@g.us", self.count);
+                self.join(&id, &name);
+                self.answer_more(Ask::LinkGroups { community, groups: vec![id] });
+            }
+            Ask::DeactivateCommunity { community } => {
+                self.extra.communities.retain(|known| known.id != community);
+                self.answer(Command::RefreshCommunities);
+            }
+
+            Ask::SaveList { id, name, chats } => {
+                let id = if id.is_empty() { (self.extra.lists.len() + 30).to_string() } else { id };
+                match self.extra.lists.iter_mut().find(|list| list.id == id) {
+                    Some(list) => list.name = name,
+                    None => self.extra.lists.push(Label { id: id.clone(), name, color_hex: "#1daa61".into(), created_at: util::now() }),
+                }
+                let all: Vec<String> = self.chats.iter().map(|chat| chat.id.clone()).collect();
+                for chat in all {
+                    let on = chats.contains(&chat);
+                    let known = self.chats.iter().any(|known| known.id == chat && known.labels.contains(&id));
+                    if on != known {
+                        self.answer_more(Ask::PutInList { id: id.clone(), chat, on });
+                    }
+                }
+                self.lists_changed();
+            }
+            Ask::DeleteList { id } => {
+                self.extra.lists.retain(|list| list.id != id);
+                self.lists_changed();
+            }
+            Ask::OrderLists { ids } => {
+                self.extra.lists.sort_by_key(|list| ids.iter().position(|id| *id == list.id));
+                self.lists_changed();
+            }
+            Ask::PutInList { id, chat, on } => self.change_chat(&chat, |chat| {
+                chat.labels.retain(|known| *known != id);
+                if on {
+                    chat.labels.push(id);
+                }
+            }),
+            Ask::ClearChatKeeping { chat } => {
+                let stars = self.stars.clone();
+                if let Some(messages) = self.messages.get_mut(&chat) {
+                    let gone: Vec<String> = messages
+                        .iter()
+                        .filter(|message| !stars.contains(&(chat.clone(), message.id.clone())))
+                        .map(|message| message.id.clone())
+                        .collect();
+                    messages.retain(|message| !gone.contains(&message.id));
+                    for id in gone {
+                        self.later(40, Event::MessageDeleted { chat: chat.clone(), id });
+                    }
+                }
+            }
+
+            Ask::LoadAccount => {
+                let facts = json!({ "timer": self.extra.timer, "no_previews": self.extra.no_previews });
+                self.tell(50, Tell::Event("account", facts));
+            }
+            Ask::DefaultTimer { seconds } => {
+                self.extra.timer = seconds;
+                self.answer_more(Ask::LoadAccount);
+            }
+            Ask::LinkPreviews { on } => {
+                self.extra.no_previews = !on;
+                self.answer_more(Ask::LoadAccount);
+            }
+            Ask::LoadPerson { id } => {
+                let abouts = [(EMMA, "Baking 🍋"), (NOAH, "Hey there! I am using WhatsApp."), (HARBOUR, "Open from 9 to 18")];
+                let about = abouts.iter().find(|(known, _)| *known == id).map(|(_, about)| *about);
+                let business = (id == HARBOUR).then(|| json!({
+                    "text": "Coffee, cake and a view of the boats", "email": "hello@example.org", "websites": ["https://example.org"],
+                    "address": "12 Quay Street", "categories": ["Café"], "zone": "Europe/London",
+                    "hours": [
+                        { "day": "mon", "mode": "specific_hours", "open": 540, "close": 1080 },
+                        { "day": "sat", "mode": "specific_hours", "open": 600, "close": 960 },
+                    ],
+                }));
+                let person = json!({ "about": about, "username": (id == EMMA).then_some("emma.bakes"), "business": business.is_some() });
+                self.tell(80, Tell::Event("person", json!({ "id": id, "person": person, "business": business })));
+            }
+            Ask::FindUsername { name, key } => {
+                let found = match (name.as_str(), key.as_str()) {
+                    ("emma.bakes", _) => json!({ "username": name, "state": "found", "id": EMMA }),
+                    ("secret", "") => json!({ "username": name, "state": "key" }),
+                    ("secret", _) => json!({ "username": name, "state": "found", "id": STRANGER }),
+                    _ => json!({ "username": name, "state": "none" }),
+                };
+                self.tell(200, Tell::Event("username_found", found));
+            }
+            Ask::ForgetContact { id } => {
+                let push = PEOPLE.iter().find(|(known, _, _)| *known == id).map(|(_, _, push)| (*push).to_owned());
+                let contact = Contact { id, full_name: None, first_name: None, push_name: push, saved: false };
+                self.later(60, Event::Contacts(vec![contact]));
+            }
+            Ask::LoadSecurityCode { id } => {
+                let code = "052416583117594060223471986033158042671905338264117750294816";
+                self.tell(150, Tell::Event("security_code", json!({ "id": id, "code": code })));
+            }
+            Ask::About { text, .. } => {
+                self.later(100, Event::Me { id: ME.into(), lid: None, name: Some("Robin Hale".into()), about: Some(text) });
+            }
+            Ask::LoadUsername => {
+                self.tell(50, Tell::Event("own_username", json!({ "name": "robin.hale", "state": "active", "key": null })));
+            }
+
+            Ask::StatusVideo { attempt, path, caption } => {
+                let content = Content::Video {
+                    caption: Some(caption).filter(|caption| !caption.is_empty()), media: media(path, "video/mp4", (1280, 720)),
+                    seconds: Some(12), gif: false, note: false,
+                };
+                self.post_status(attempt, content, None);
+            }
+            Ask::StatusVoice { attempt, background, .. } => {
+                let content = Script::voice(&self.folder, 8, 2);
+                self.post_status(attempt, content, Some(background));
+            }
+            Ask::StatusText { attempt, text, background, .. } => {
+                self.post_status(attempt, Content::text(text), Some(background));
+            }
+            Ask::ReplyStatus { id, text } => {
+                if let Some(sender) = self.extra.statuses.iter().find(|status| status.id == id).map(|status| status.sender.clone()) {
+                    self.send(&sender, Content::text(text), None);
+                    self.done("Reply sent");
+                }
+            }
+            Ask::ReactStatus { id, emoji } => self.tell(80, Tell::Event("status_reacted", json!({ "id": id, "emoji": emoji }))),
+            Ask::DeleteStatus { id } => {
+                self.extra.statuses.retain(|status| status.id != id);
+                self.statuses_changed();
+            }
+            Ask::MuteStatus { person, on } => {
+                self.extra.muted_status.retain(|known| *known != person);
+                if on {
+                    self.extra.muted_status.push(person);
+                }
+                let muted = self.extra.muted_status.clone();
+                self.tell(50, Tell::MutedStatus(muted));
+            }
+            Ask::LoadStatusViewers { id } => {
+                let at = util::now() - 300;
+                let view = |person: &str, reaction: &str| StatusView { person: person.into(), at, reaction: reaction.into() };
+                self.tell(80, Tell::StatusViewers { id, people: vec![view(EMMA, "😍"), view(NOAH, ""), view(GRACE, "")] });
+            }
+            Ask::StatusAudience { mode, people } => {
+                self.extra.audience = json!({ "mode": mode, "people": people });
+                self.answer_more(Ask::LoadStatusAudience);
+            }
+            Ask::LoadStatusAudience => {
+                let audience = self.extra.audience.clone();
+                self.tell(30, Tell::Event("status_audience", audience));
+            }
+
+            Ask::FindChannel { .. } => {
+                let mut channel = self.channel(NEWS);
+                (channel["id"], channel["name"], channel["role"]) = (json!("120363000000000021@newsletter"), json!("City museum"), json!(""));
+                self.tell(200, Tell::Event("channel_found", channel));
+            }
+            Ask::FollowChannel { id } => {
+                let now = util::now();
+                self.add(&id, "City museum", |s| {
+                    s.say(600, &id, "The new exhibition opens on Friday. Entry is free for the first week");
+                }, |chat| {
+                    chat.kind = ChatKind::Broadcast;
+                    chat.last_activity = now;
+                    chat.read_only = true;
+                });
+                let chat = self.chats.last().expect("just added").clone();
+                self.later(50, Event::ChatUpdated(Box::new(chat)));
+                self.tell(90, Tell::Open(id));
+            }
+            Ask::ChannelReact { id, emoji, .. } => {
+                let mut details = self.extra.details.get(&id).cloned().unwrap_or_else(|| json!({ "views": 10, "reactions": [], "mine": "" }));
+                details["mine"] = json!(emoji);
+                self.put_details(id, details);
+            }
+            Ask::LoadChannelPosts { chat, older } => {
+                self.later(200, Event::Messages { chat, messages: Vec::new(), older, complete: older });
+            }
+            Ask::LoadChannel { chat } => {
+                let channel = self.channel(&chat);
+                self.tell(60, Tell::Event("channel", channel));
+            }
+            Ask::CreateChannel { name, .. } => {
+                self.count += 1;
+                let id = format!("12036300000000093{}@newsletter", self.count);
+                self.add(&id, &name, |_| {}, |chat| chat.last_activity = util::now());
+                let chat = self.chats.last().expect("just added").clone();
+                self.later(50, Event::ChatUpdated(Box::new(chat)));
+                self.tell(90, Tell::Open(id));
+            }
+            Ask::EditChannel { chat, name, .. } => {
+                self.change_chat(&chat, |known| known.name = name);
+                self.answer_more(Ask::LoadChannel { chat });
+            }
+            Ask::DeleteChannel { chat } => self.later(60, Event::ChatRemoved { chat }),
+            Ask::PostToChannel { chat, text } => self.send(&chat, Content::text(text), None),
+
+            Ask::CreateCallLink { video } => {
+                let link = if video { "https://call.whatsapp.com/video/DemoVideoLink" } else { "https://call.whatsapp.com/voice/DemoVoiceLink" };
+                self.tell(200, Tell::Event("call_link", json!({ "link": link, "video": video })));
+            }
+            Ask::RaiseHand { on } => self.tell(30, Tell::Event("call_hand", json!({ "person": "me", "on": on }))),
+            Ask::CallReaction { emoji } => {
+                self.tell(30, Tell::Event("call_reaction", json!({ "person": "me", "emoji": emoji })));
+                self.tell(900, Tell::Event("call_reaction", json!({ "person": NOAH, "emoji": "👏" })));
+            }
+            Ask::AddToCall { people } => self.change_call(|call| {
+                let group = call.group.get_or_insert_default();
+                group.participants.extend(people.into_iter().map(|id| Participant { id, joined: false, video: false }));
+            }),
+            Ask::AdmitToCall { person, on } => {
+                self.tell(50, Tell::Event("call_waiting", json!({ "on": true, "admin": true, "people": [] })));
+                if on {
+                    self.change_call(|call| {
+                        let group = call.group.get_or_insert_default();
+                        group.participants.push(Participant { id: person, joined: true, video: false });
+                    });
+                }
+            }
+            Ask::CallApproval { on } => {
+                let people = if on { vec![STRANGER] } else { Vec::new() };
+                self.tell(50, Tell::Event("call_waiting", json!({ "on": on, "admin": true, "people": people })));
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn begin_more(&mut self) -> Vec<Event> {
+        self.extra.statuses = self.first_statuses();
+        self.extra.communities = Self::first_communities();
+        vec![Event::Labels(self.extra.lists.clone()), Event::PinLimit(3)]
+    }
+}

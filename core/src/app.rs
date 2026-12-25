@@ -13,11 +13,14 @@ use engine::model::{
     Chat, ChatActivity, ChatMedia, CommunityInfo, ComposedPreview, Contact, Gif, InviteInfo, Message, MessageReceipts,
     StatusUpdate, StickerPack, StorageStats, Upload,
 };
+use engine::more::Ask;
 use engine::paths::{AccountDirs, AppDirs};
 use engine::privacy::Snapshot;
 use serde_json::json;
 
 use crate::demo::Demo;
+use crate::extra::{Deleting, Locks};
+use crate::more::More;
 use crate::names::LOCALE;
 use crate::output::Output;
 use crate::settings::Settings;
@@ -132,6 +135,8 @@ pub(crate) struct App {
     pub page: String,
     pub focused: bool,
     pub search: String,
+    /// Only photos, links and so on, everything if empty
+    pub search_kind: String,
     pub search_hits: Vec<Message>,
     pub search_hits_for: String,
     /// Chats read while the filter "Unread" is on stay in the list until it changes
@@ -175,6 +180,11 @@ pub(crate) struct App {
     pub privacy: Snapshot,
     pub storage: Option<StorageStats>,
     pub requests: u64,
+    pub more: More,
+    pub locks: Locks,
+    pub deleting: Option<Deleting>,
+    /// The export that runs, with its numbers so far
+    pub exporting: Option<(u64, serde_json::Value)>,
 }
 
 pub(crate) fn run(options: Options, window: Window, wake: Sender<Input>, received: Receiver<Input>) {
@@ -253,6 +263,8 @@ impl App {
         } else {
             (Backend::spawn(dirs.clone(), LOCALE, waker.clone()), None)
         };
+        let mut locks = Locks::default();
+        locks.app = !settings.app_lock.is_empty();
         Self {
             linked: dirs.session_db().exists() && dirs.archive_db().exists(),
             voice: Voice::new(waker, settings.voice_speed),
@@ -291,6 +303,7 @@ impl App {
             page: "chats".into(),
             focused: false,
             search: String::new(),
+            search_kind: String::new(),
             search_hits: Vec::new(),
             search_hits_for: String::new(),
             kept_unread: HashSet::new(),
@@ -326,6 +339,10 @@ impl App {
             privacy: Snapshot::default(),
             storage: None,
             requests: 0,
+            more: More::default(),
+            locks,
+            deleting: None,
+            exporting: None,
         }
     }
 
@@ -343,12 +360,15 @@ impl App {
         self.send(Command::LoadTranscripts);
         self.send(Command::LoadCallLog);
         self.send(Command::LoadStatuses);
+        self.ask(Ask::LoadScheduled);
+        self.ask(Ask::LoadStatusAudience);
         for event in self.demo.as_mut().map(Demo::beginning).unwrap_or_default() {
             self.event(event);
         }
     }
 
     fn end(&mut self) {
+        self.finish_deleting();
         self.stop_composing();
         self.voice.stop();
         self.end_speech();
@@ -390,7 +410,7 @@ impl App {
         if let Some(due) = self.demo.as_ref().and_then(Demo::next) {
             pause = pause.min(due);
         }
-        for own in [self.voice.pause(), self.speech.pause()].into_iter().flatten() {
+        for own in [self.voice.pause(), self.speech.pause(), self.more.pause(), self.pause_extra()].into_iter().flatten() {
             pause = pause.min(own);
         }
         Some(pause.max(Duration::from_millis(5)))
@@ -415,6 +435,8 @@ impl App {
         self.tick_call();
         self.tick_voice();
         self.tick_speech();
+        self.tick_more();
+        self.tick_extra();
     }
 
     pub(crate) fn stop_composing(&mut self) {

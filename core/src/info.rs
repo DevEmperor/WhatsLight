@@ -15,6 +15,7 @@ use crate::names::{LOCALE, colour};
 use crate::output::Line;
 use crate::pictures;
 use crate::text::{one_line, styled};
+use crate::timeline::short_number;
 
 fn qr(text: &str) -> Value {
     let Ok(code) = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::M) else {
@@ -34,7 +35,11 @@ impl App {
             "phone": self.me.as_deref().and_then(phone_of).map(util::phone),
         });
         self.out.set("me", &me);
-        let settings = serde_json::to_value(&self.settings).unwrap_or_default();
+        let mut settings = serde_json::to_value(&self.settings).unwrap_or_default();
+        // The window only needs to know that there is a code
+        for key in ["app_lock", "chat_lock"] {
+            settings[key] = json!(settings[key].as_str().is_some_and(|code| !code.is_empty()));
+        }
         self.out.set("settings", &settings);
         let header = self.header();
         self.out.set("chat", &header);
@@ -149,6 +154,8 @@ impl App {
             ])
         });
         self.out.set("storage", &storage);
+        let more = self.more_view();
+        self.out.set("more", &more);
     }
 
     fn link_view(&self) -> Value {
@@ -321,7 +328,71 @@ impl App {
                     .collect()
             })
             .unwrap_or_default();
-        json!({
+        let now = util::now();
+        let details = self.more.people.get(&info.chat);
+        let person = details.map(|details| details["person"].clone()).unwrap_or_default();
+        let notices = self.more.notices.get(&info.chat);
+        let mut past: Vec<Value> = Vec::new();
+        for notice in notices.into_iter().flatten().rev().filter(|notice| now - notice.at < 60 * 86_400) {
+            let word = match notice.kind.as_str() {
+                "leave" => "Left",
+                "remove" => "Removed",
+                _ => continue,
+            };
+            for id in &notice.whom {
+                if !chat.participants.contains(id) && !past.iter().any(|known| known["id"] == json!(id)) {
+                    past.push(json!({
+                        "id": id, "name": self.person(id, None),
+                        "text": format!("{word} {}", util::moment_stamp(LOCALE, notice.at)),
+                    }));
+                }
+            }
+        }
+        let created = notices.into_iter().flatten().find(|notice| notice.kind == "create").map(|notice| {
+            let day = util::day_key(notice.at).map(|day| util::short_date(LOCALE, day)).unwrap_or_default();
+            match notice.who.as_str() {
+                "" => format!("Created on {day}"),
+                who if self.is_me(who) => format!("Created by you on {day}"),
+                who => format!("Created by {} on {day}", self.person(who, None).trim_start_matches('~')),
+            }
+        });
+        let requests: Vec<Value> = self
+            .more
+            .join_requests
+            .get(&info.chat)
+            .into_iter()
+            .flatten()
+            .map(|(id, at)| {
+                json!({
+                    "id": id, "name": self.person(id, None),
+                    "text": format!("Asked {}", util::moment_stamp(LOCALE, *at)),
+                })
+            })
+            .collect();
+        let channel = self.more.channels.get(&info.chat).map(|channel| {
+            let mut channel = channel.clone();
+            channel["count"] = json!(short_number(channel["followers"].as_u64().unwrap_or_default()));
+            channel["created"] = json!(channel["created"].as_i64().and_then(util::day_key).map(|day| util::short_date(LOCALE, day)));
+            channel
+        });
+        let more = json!({
+            "about": person["about"],
+            "username": person["username"],
+            "business": details.map(|details| self.business_view(&details["business"])),
+            "past": past,
+            "created": created,
+            "requests": requests,
+            "channelInfo": channel,
+            "lists": chat.labels,
+            "locked": chat.locked,
+            "stranger": !chat.is_group() && !chat.is_channel() && !self.is_me(&info.chat)
+                && self.contacts.get(&info.chat).is_none_or(|contact| contact.full_name.is_none()),
+            "firstName": self.contacts.get(&info.chat).and_then(|contact| contact.first_name.clone()),
+            "tone": self.settings.tones.get(&info.chat),
+            "folder": self.settings.folders.get(&info.chat),
+            "speechLanguage": self.settings.speech_languages.get(&info.chat),
+        });
+        let mut view = json!({
             "id": info.chat,
             "title": self.title(chat),
             "group": chat.is_group(),
@@ -349,14 +420,59 @@ impl App {
             "left": chat.left,
             "permissions": settings.map(|settings| json!({
                 "info": chat.info_locked == Some(false), "send": !settings.announce,
-                "add": settings.members_add, "approve": settings.approval,
+                "add": settings.members_add, "approve": settings.approval, "link": settings.members_share_link,
             })),
             "inviteLink": info.invite_link,
+            "inviteCode": Some(info.invite_link.as_str()).filter(|link| !link.is_empty()).map(qr),
             "loaded": shared.is_some(),
             "media": media,
             "docs": docs,
             "links": links,
-        })
+        });
+        if let (Some(view), Value::Object(more)) = (view.as_object_mut(), more) {
+            view.extend(more);
+        }
+        view
+    }
+
+    /// Opening hours in words, and whether it is open now is left to the reader: the shop's clock may be another one.
+    fn business_view(&self, business: &Value) -> Value {
+        if !business.is_object() {
+            return Value::Null;
+        }
+        let clock = |minutes: &Value| {
+            let minutes = minutes.as_i64().unwrap_or_default();
+            format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60)
+        };
+        const DAYS: [(&str, &str); 7] = [
+            ("mon", "Monday"),
+            ("tue", "Tuesday"),
+            ("wed", "Wednesday"),
+            ("thu", "Thursday"),
+            ("fri", "Friday"),
+            ("sat", "Saturday"),
+            ("sun", "Sunday"),
+        ];
+        let given = business["hours"].as_array().cloned().unwrap_or_default();
+        let hours: Vec<Value> = DAYS
+            .iter()
+            .filter(|_| !given.is_empty())
+            .map(|(short, day)| {
+                let times: Vec<String> = given
+                    .iter()
+                    .filter(|one| one["day"] == *short)
+                    .map(|one| match one["mode"].as_str() {
+                        Some("open_24h") => "Open 24 hours".into(),
+                        Some("appointment_only") => "By appointment".into(),
+                        _ => format!("{} – {}", clock(&one["open"]), clock(&one["close"])),
+                    })
+                    .collect();
+                json!({ "day": day, "text": if times.is_empty() { "Closed".into() } else { times.join(", ") } })
+            })
+            .collect();
+        let mut view = business.clone();
+        view["hours"] = json!(hours);
+        view
     }
 
     fn tile(&self, message: &Message) -> Value {
@@ -413,7 +529,11 @@ impl App {
 
     pub(crate) fn unseen_statuses(&self) -> usize {
         let now = util::now();
-        self.statuses.iter().filter(|status| !status.viewed && !status.from_me && status.is_live(now)).count()
+        self.statuses
+            .iter()
+            .filter(|status| !status.viewed && !status.from_me && status.is_live(now))
+            .filter(|status| !self.more.muted_status.contains(&status.sender))
+            .count()
     }
 
     /// Everybody's updates of the last day: our own first, then the unseen ones.
@@ -443,6 +563,7 @@ impl App {
                         self.person(id, updates.last().and_then(|status| status.sender_name.as_deref()))
                     },
                     "time": updates.last().map(|status| util::moment_stamp(LOCALE, status.timestamp)),
+                    "muted": self.more.muted_status.contains(id),
                     "seen": updates.iter().filter(|status| status.viewed || mine).count(),
                     "items": items,
                 })
@@ -467,6 +588,7 @@ impl App {
             "id": status.id, "kind": kind, "text": styled(text, &[], true), "seconds": seconds,
             "path": status.content.media().and_then(|media| media.path.as_ref()),
             "failed": status.download_failed, "viewed": status.viewed,
+            "details": self.more.status_details.get(&status.id),
             "background": status.background.map(|colour| format!("#{:06x}", colour & 0xff_ffff)),
             "time": util::moment_stamp(LOCALE, status.timestamp),
         })

@@ -28,6 +28,7 @@ QtObject {
     readonly property color contentOnAccent: dark ? "#0a0a0a" : "#ffffff"
     readonly property color contentInverse: dark ? "#0a0a0a" : "#fafafa"
     readonly property color link: dark ? "#21c063" : "#1b8755"
+    readonly property color linkInverse: dark ? "#1b8755" : "#21c063"
     readonly property color read: dark ? "#53bdeb" : "#007bfc"
     readonly property color accent: dark ? "#21c063" : "#1daa61"
     readonly property color accentDim: dark ? "#103529" : "#d9fdd3"

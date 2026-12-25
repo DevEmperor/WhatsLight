@@ -68,6 +68,23 @@ pub(crate) fn styled(text: &str, mentions: &[Mention], whole: bool) -> Styled {
     result
 }
 
+impl Styled {
+    /// Dates become links of the form "date:" and the moment. Links and code that are there already stay as they are.
+    pub fn with_dates(mut self, written: i64) -> Self {
+        for (from, to, moment) in crate::dates::find(&self.text, written) {
+            let units = |text: &str| text.encode_utf16().count();
+            let (start, length) = (units(&self.text[..from]), units(&self.text[from..to]));
+            let taken = self.spans.iter().any(|(at, long, styles, _)| {
+                styles & (LINK | CODE | MENTION) != 0 && *at < start + length && start < at + long
+            });
+            if !taken {
+                self.spans.push((start, length, LINK, format!("date:{moment}")));
+            }
+        }
+        self
+    }
+}
+
 /// The number of emoji if the text has nothing else and at most three, otherwise 0.
 pub(crate) fn emoji_only(text: &str) -> u8 {
     let mut count = 0;

@@ -40,6 +40,9 @@ Item {
         TimelineDelegate { kind: MessageKind.Unknown; NoteRow {} }
         TimelineDelegate { kind: MessageKind.Phone; NoteRow {} }
         TimelineDelegate { kind: MessageKind.Call; CallRow {} }
+        TimelineDelegate { kind: MessageKind.Event; EventRow {} }
+        TimelineDelegate { kind: MessageKind.Invite; InviteRow {} }
+        TimelineDelegate { kind: MessageKind.Offer; OfferRow {} }
 
         onScrolled: if (!atEnd) dayTimer.restart()
     }

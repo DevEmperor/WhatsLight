@@ -59,6 +59,10 @@ pub(crate) struct Row {
     pub leavable: bool,
     #[serde(skip_serializing_if = "no")]
     pub channel: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub locked: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lists: Vec<String>,
     /// The found message, to open the chat there
     #[serde(skip_serializing_if = "String::is_empty")]
     pub message: String,
@@ -104,6 +108,20 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
         ("Disappearing messages", "timer"),
         ("Unsupported message", "deleted"),
     ];
+    // What the engine cannot show by itself has cards of our own
+    const CARDS: [(&str, &str, &str); 6] = [
+        ("event", "calendar", "Event"),
+        ("group invite", "group", "Group invite"),
+        ("product", "storefront", "Product"),
+        ("payment", "deleted", "Payment"),
+        ("call", "call", "Scheduled call"),
+        ("message", "phone", "Message"),
+    ];
+    for (what, symbol, words) in CARDS {
+        if summary.strip_prefix("Unsupported message (").and_then(|rest| rest.strip_suffix(')')) == Some(what) {
+            return (symbol, words.to_owned());
+        }
+    }
     for (label, symbol) in LABELS {
         let Some(rest) = summary.strip_prefix(label) else { continue };
         if rest.is_empty() || symbol == "view-once" {
@@ -149,12 +167,19 @@ fn occurrences(text: &str, query: &str) -> Vec<(usize, usize)> {
 impl App {
     pub(crate) fn chat_rows(&mut self) -> (String, Vec<Line>) {
         let query = self.search.trim().to_owned();
+        if !self.search_kind.is_empty() {
+            let rows = self.search_hits.iter().filter(|hit| self.chat(&hit.chat).is_some_and(|chat| !chat.locked));
+            let rows = rows.take(300).map(|hit| self.hit_row(hit, &query)).map(|row| Line::new(row.key.clone(), &row));
+            return (format!("search {} {query}", self.search_kind), rows.collect());
+        }
         if !query.is_empty() {
             return (format!("search {query}"), self.search_rows(&query));
         }
         let now = util::now();
         let of = if self.show_archived {
             "archived".into()
+        } else if self.page == "locked" {
+            "locked".into()
         } else if self.page == "channels" {
             "channels".into()
         } else {
@@ -178,6 +203,9 @@ impl App {
 
     /// Whether a chat belongs in the list that is shown now.
     fn listed(&self, chat: &Chat) -> bool {
+        if self.page == "locked" {
+            return chat.locked && self.may_show(true);
+        }
         if chat.locked || chat.is_parent_group || chat.id.ends_with("@broadcast") || chat.archived != self.show_archived {
             return false;
         }
@@ -202,7 +230,10 @@ impl App {
             "unread" => !chat.is_channel() && (chat.looks_unread() || self.kept_unread.contains(&chat.id)),
             "favorites" => chat.favorite && !chat.is_channel(),
             "groups" => chat.is_group(),
-            _ => !chat.is_channel(),
+            filter => match filter.strip_prefix("list ") {
+                Some(list) => chat.labels.iter().any(|label| label == list),
+                None => !chat.is_channel(),
+            },
         }
     }
 
@@ -223,6 +254,8 @@ impl App {
             blocked: self.blocklist.contains(&chat.id),
             leavable: chat.is_group() && chat.can_leave(&self.our_ids()),
             channel: chat.is_channel(),
+            locked: chat.locked,
+            lists: chat.labels.clone(),
             activity: self.activity(chat, true),
             ..Row::default()
         };
@@ -424,6 +457,7 @@ impl App {
             title: String,
             text: String,
             letter: String,
+            phone: String,
             #[serde(skip_serializing_if = "no")]
             me: bool,
         }
@@ -442,6 +476,7 @@ impl App {
                 title: self.title_of(me),
                 text: "Message yourself".into(),
                 letter: String::new(),
+                phone: phone_of(me).map(util::phone).unwrap_or_default(),
                 me: true,
             };
             lines.push(Line::new(me, &person));
@@ -456,6 +491,7 @@ impl App {
                     |name| format!("~{name}"),
                 ),
                 letter: letter.map_or("#".into(), |letter| letter.to_uppercase().to_string()),
+                phone: phone_of(id).map(util::phone).unwrap_or_default(),
                 me: false,
             };
             lines.push(Line::new(id, &person));
@@ -483,6 +519,13 @@ impl App {
         serde_json::json!({
             "chats": chats, "messages": messages, "favorites": favorites, "groups": groups, "archived": archived,
             "archivedChats": self.chats.iter().filter(|chat| chat.archived && !chat.locked).count(),
+            "lockedChats": self.chats.iter().filter(|chat| chat.locked).count(),
+            "lists": self.more.lists.iter().map(|list| {
+                let unread = self.chats.iter().filter(|chat| {
+                    chat.looks_unread() && !chat.locked && !chat.archived && chat.labels.contains(&list.id)
+                });
+                (list.id.clone(), unread.count())
+            }).collect::<std::collections::HashMap<_, _>>(),
             "missedCalls": self.missed_calls(),
             "status": self.unseen_statuses(),
         })

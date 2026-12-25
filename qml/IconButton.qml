@@ -14,7 +14,8 @@ AbstractButton {
 
     implicitWidth: 40
     implicitHeight: 40
-    opacity: enabled ? 1 : 0.4
+    // Not dim while a menu above disables everything
+    opacity: enabled || parent && !parent.enabled ? 1 : 0.4
     Accessible.name: hint
 
     background: Rectangle {

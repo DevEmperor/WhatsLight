@@ -188,7 +188,7 @@ void MessageText::mouseReleaseEvent(QMouseEvent *event)
     if (selected == this)
         return;
     if (const QString link = linkAt(event->position().x(), event->position().y()); !link.isEmpty())
-        Q_EMIT linkActivated(link);
+        Q_EMIT linkActivated(link, event->position());
 }
 
 void MessageText::mouseDoubleClickEvent(QMouseEvent *event)

@@ -34,6 +34,7 @@ public:
 
     // Off for made-up chats, so nothing appears outside their window
     void setOutside(bool outside) { m_outside = outside; }
+    static bool outside();
     void setWindow(QWindow *window);
 
     QString version() const;
@@ -61,6 +62,7 @@ public:
     Q_INVOKABLE QString selection() const;
     Q_INVOKABLE void clearSelection();
     Q_INVOKABLE void copyPicture(const QString &path);
+    Q_INVOKABLE void copyImage(const QVariant &image);
     // Files on the clipboard, or its picture as a new file. Empty if there is only text.
     Q_INVOKABLE QStringList clipboardFiles();
     Q_INVOKABLE static QStringList localFiles(const QList<QUrl> &urls);

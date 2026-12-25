@@ -11,12 +11,13 @@ AbstractButton {
     property bool danger: false
     property string iconName
     readonly property color main: danger ? Theme.negative : Theme.accent
-    readonly property color ink: flat || outlined ? (danger ? Theme.negative : Theme.link)
-                                                  : (danger ? "white" : Theme.contentOnAccent)
+    property color ink: flat || outlined ? (danger ? Theme.negative : Theme.link)
+                                         : (danger ? "white" : Theme.contentOnAccent)
 
     implicitHeight: 40
     implicitWidth: row.implicitWidth + (flat ? 28 : 48)
-    opacity: enabled ? 1 : 0.4
+    // Not dim while a menu above disables everything
+    opacity: enabled || parent && !parent.enabled ? 1 : 0.4
 
     background: Rectangle {
         radius: height / 2

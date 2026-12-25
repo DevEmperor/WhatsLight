@@ -61,7 +61,8 @@ Window {
         target: Core
         function onHappened(name, data) {
             switch (name) {
-            case "toast": toasts.show(data.text, data.error); break
+            case "toast": toasts.show(data.text, data.error, data.undo); break
+            case "insert": Ui.insertRequested(data.text); break
             case "clipboard": Desktop.copy(data.text); break
             case "browse": Desktop.openUrl(data.url); break
             case "show": pane.show(data.message); break
@@ -105,6 +106,16 @@ Window {
         }
         function onFilesRequested(paths, documents) { if (paths.length && window.chat) files.add(paths, documents) }
     }
+    // The keys go back to where they went before the menus and dialogs, unless something asked for them meanwhile
+    property Item typing: null
+    function within(item) { for (; item; item = item.parent) if (item === main) return true; return false }
+    function resume() {
+        if (Ui.covers === 0 && typing && typing.visible && !within(activeFocusItem))
+            typing.forceActiveFocus()
+    }
+    onActiveFocusItemChanged: if (Ui.covers === 0 && activeFocusItem !== main && within(activeFocusItem)) typing = activeFocusItem
+    Connections { target: Ui; function onCoversChanged() { Qt.callLater(window.resume) } }
+
     // An invite link was opened
     readonly property var invite: Core.state.invite || null
     onInviteChanged: if (invite && !dialogs.inviting) { dialogs.inviting = true; dialogs.show("invite", {}) } else if (!invite) dialogs.inviting = false
@@ -113,6 +124,8 @@ Window {
         id: main
         anchors.fill: parent
         visible: window.linked
+        // Handlers get every click at their place, also when a menu or dialog lies above them
+        enabled: Ui.covers === 0
 
         NavBar { id: nav; height: parent.height }
         Sidebar {
@@ -185,7 +198,7 @@ Window {
     Keys_ { sequences: ["Ctrl+Shift+Tab", "Alt+Up"]; onActivated: sidebar.step(-1) }
     Keys_ { sequences: ["Ctrl+,"]; onActivated: Ui.go("settings") }
     Keys_ { sequences: ["Ctrl+E"]; enabled: !!window.chat; onActivated: pane.composer.panel = pane.composer.panel ? "" : "emoji" }
-    Keys_ { sequences: ["Ctrl+I"]; enabled: !!window.chat && !pane.composer.activeFocus; onActivated: Ui.showInfo(window.chat.id) }
+    Keys_ { sequences: ["Ctrl+I"]; enabled: !!window.chat && !(window.activeFocusItem && window.activeFocusItem.objectName === "composer"); onActivated: Ui.showInfo(window.chat.id) }
     Keys_ { sequences: ["Ctrl+Shift+E"]; enabled: !!window.chat; onActivated: Core.send({ do: "archive", chat: window.chat.id, on: !window.chat.archived }) }
     Keys_ { sequences: ["Ctrl+Shift+U"]; enabled: !!window.chat; onActivated: Core.send({ do: "mark_unread", chat: window.chat.id }) }
     Keys_ { sequences: ["Ctrl+Shift+P"]; enabled: !!window.chat; onActivated: Core.send({ do: "pin", chat: window.chat.id, on: !window.chat.pinned }) }

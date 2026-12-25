@@ -6,6 +6,8 @@ Bubble {
 
     readonly property var poll: message.extra
     readonly property var options: poll.options || []
+    readonly property bool answered: !!poll.quiz && (options.some(option => option.mine) || !!poll.over)
+    readonly property bool open: !!poll.open && !poll.over && !(poll.quiz && answered)
 
     paddingTop: 7
     paddingBottom: 0
@@ -15,7 +17,7 @@ Bubble {
     contentHeight: column.implicitHeight + 62
 
     function vote(index) {
-        if (!poll.open || poll.sending)
+        if (!open || poll.sending)
             return
         const chosen = []
         for (let i = 0; i < options.length; ++i) {
@@ -37,9 +39,10 @@ Bubble {
         Row {
             spacing: 4
             bottomPadding: 4
-            Icon { iconName: "check-circle"; size: 15; anchors.verticalCenter: parent.verticalCenter }
-            Label { text: row.poll.several ? qsTr("Select one or more") : qsTr("Select one"); size: 12.5; dim: true }
+            Icon { iconName: row.poll.quiz ? "quiz" : "check-circle"; size: 15; anchors.verticalCenter: parent.verticalCenter }
+            Label { text: row.poll.quiz ? qsTr("Quiz · Select one") : row.poll.several ? qsTr("Select one or more") : qsTr("Select one"); size: 12.5; dim: true }
         }
+        Label { visible: text; bottomPadding: 4; text: row.poll.endText || ""; size: 12.5; dim: true }
         Repeater {
             model: row.options.length
             Item {
@@ -49,7 +52,12 @@ Bubble {
                 width: column.width
                 height: Math.max(20, name.implicitHeight) + 22
 
-                CheckMark { y: 1; width: 21; height: 21; round: false; radius: row.poll.several ? 4 : 11; checked: !!option.data_.mine; opacity: row.poll.sending ? 0.5 : 1 }
+                // The right answer shows after voting, a wrong one of mine gets a cross
+                readonly property bool correct: row.answered && row.poll.correct === index
+                readonly property bool wrong: row.answered && !correct && !!data_.mine
+
+                CheckMark { y: 1; width: 21; height: 21; round: false; radius: row.poll.several ? 4 : 11; visible: !option.correct && !option.wrong; checked: !!option.data_.mine; opacity: row.poll.sending ? 0.5 : 1 }
+                Icon { y: 0; visible: option.correct || option.wrong; iconName: option.correct ? "check-circle" : "error"; size: 23; color: option.correct ? Theme.accent : Theme.negative }
                 Label {
                     id: name
                     x: 32
@@ -80,11 +88,11 @@ Bubble {
                         width: parent.width * (option.data_.votes ? option.data_.share : 0)
                         height: 7
                         radius: 3.5
-                        color: Theme.accent
+                        color: option.wrong ? Theme.negative : Theme.accent
                         Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                     }
                 }
-                HoverHandler { cursorShape: row.poll.open ? Qt.PointingHandCursor : Qt.ArrowCursor }
+                HoverHandler { cursorShape: row.open ? Qt.PointingHandCursor : Qt.ArrowCursor }
                 TapHandler { onTapped: row.vote(option.index) }
             }
         }

@@ -1,0 +1,258 @@
+//! Requests that only the core needs to know about: locks, settings of single chats, deleting with a way back, export.
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use engine::app_lock;
+use engine::backend::Command;
+use engine::model::Content;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::app::App;
+use crate::settings::KeptGif;
+
+/// Time to change one's mind before a message is gone.
+const WAY_BACK: Duration = Duration::from_secs(5);
+const MOST_KEPT_GIFS: usize = 120;
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub(crate) enum Extra {
+    /// Files that did not reach WhatsApp go out again, or are given up
+    FailedFiles { id: u64, again: bool },
+    /// An entry of a setting that differs from chat to chat. Nothing follows the others again
+    SetFor { key: String, chat: String, #[serde(default)] value: Value },
+
+    // Locks. An empty new code turns them off
+    SetAppLock { #[serde(default)] old: String, #[serde(default)] code: String },
+    Lock,
+    Unlock { code: String },
+    SetChatLock { #[serde(default)] old: String, #[serde(default)] code: String },
+    ShowLocked { code: String },
+    HideLocked,
+    LockChat { chat: String, on: bool },
+
+    // Messages
+    UndoDelete,
+    SaveMany { messages: Vec<String> },
+    /// Asks the phone for what is missing before a message
+    ReloadHistory { message: String },
+    KeepGif { id: String, on: bool },
+
+    Export { chat: String, #[serde(default)] media: bool },
+    CancelExport,
+}
+
+#[derive(Default)]
+pub(crate) struct Locks {
+    pub app: bool,
+    /// The locked chats are shown until the window closes or somebody leaves them
+    pub chats_open: bool,
+    failures: u32,
+    next_try: Option<Instant>,
+}
+
+/// Messages on their way out of this device.
+pub(crate) struct Deleting {
+    pub ids: Vec<String>,
+    chat: String,
+    until: Instant,
+}
+
+impl App {
+    pub(crate) fn extra(&mut self, request: Extra) {
+        match request {
+            Extra::FailedFiles { id, again } => self.failed_files(id, again),
+            Extra::SetFor { key, chat, value } => {
+                let Ok(all) = serde_json::to_value(&self.settings) else { return };
+                let Some(mut entries) = all[&key].as_object().cloned() else { return };
+                if value.is_null() {
+                    entries.remove(&chat);
+                } else {
+                    entries.insert(chat, value);
+                }
+                self.change_setting(&key, Value::Object(entries));
+            }
+
+            Extra::SetAppLock { old, code } => self.set_code("app_lock", &old, &code),
+            Extra::SetChatLock { old, code } => self.set_code("chat_lock", &old, &code),
+            Extra::Lock => {
+                if !self.settings.app_lock.is_empty() {
+                    self.locks.app = true;
+                    self.hide_locked();
+                    self.changes.side = true;
+                }
+            }
+            Extra::Unlock { code } => {
+                if self.right_code(&self.settings.app_lock.clone(), &code) {
+                    self.locks.app = false;
+                    self.changes.side = true;
+                }
+            }
+            Extra::ShowLocked { code } => {
+                if self.right_code(&self.settings.chat_lock.clone(), &code) {
+                    self.locks.chats_open = true;
+                    self.out.event("locked_open", Value::Null);
+                    self.changes.chats = true;
+                }
+            }
+            Extra::HideLocked => self.hide_locked(),
+            Extra::LockChat { chat, on } => {
+                if on && self.open_chat.as_deref() == Some(chat.as_str()) && !self.locks.chats_open {
+                    self.close_chat();
+                }
+                self.expect(&chat, |chat| chat.locked = on);
+                self.send(Command::SetLocked(chat, on));
+                self.toast(if on { "Chat locked" } else { "Chat unlocked" });
+            }
+
+            Extra::UndoDelete => {
+                self.deleting = None;
+                self.timeline_changed = true;
+            }
+            Extra::SaveMany { messages } => {
+                let files: Vec<(PathBuf, String)> = messages
+                    .iter()
+                    .filter_map(|id| {
+                        let (_, path) = self.file_of(id)?;
+                        path.exists().then(|| {
+                            let name = self.file_name(id, &path);
+                            (path, name)
+                        })
+                    })
+                    .collect();
+                if files.is_empty() {
+                    return self.toast("Download these files first");
+                }
+                self.send(Command::SaveAttachments { files });
+            }
+            Extra::ReloadHistory { message } => {
+                let Some(chat) = self.open_chat.clone() else { return };
+                self.toast("Asking your phone for older messages");
+                self.send(Command::ReloadHistory { chat, message });
+            }
+            Extra::KeepGif { id, on } => {
+                let mut gifs = self.settings.gifs.clone();
+                gifs.retain(|gif| gif.id != id);
+                if on && let Some(found) = self.gifs.found.iter().find(|gif| gif.id == id) {
+                    gifs.insert(0, KeptGif::of(found));
+                }
+                gifs.truncate(MOST_KEPT_GIFS);
+                self.change_setting("gifs", serde_json::to_value(gifs).unwrap_or_default());
+            }
+
+            Extra::Export { chat, media } => {
+                let request = self.next_request();
+                self.exporting = Some((request, json!({ "files": 0, "messages": 0 })));
+                self.changes.side = true;
+                self.send(Command::ExportChat { request, chat, include_media: media });
+            }
+            Extra::CancelExport => {
+                self.exporting = None;
+                self.changes.side = true;
+                self.send(Command::CancelChatExport);
+            }
+        }
+    }
+
+    fn set_code(&mut self, key: &str, old: &str, code: &str) {
+        let stored = if key == "app_lock" { self.settings.app_lock.clone() } else { self.settings.chat_lock.clone() };
+        if !stored.is_empty() && !self.right_code(&stored, old) {
+            return;
+        }
+        if !code.is_empty() && code.chars().count() < app_lock::MIN_PASSWORD_CHARS {
+            return self.wrong_code(&format!("Use at least {} characters", app_lock::MIN_PASSWORD_CHARS));
+        }
+        let verifier = if code.is_empty() { String::new() } else { app_lock::verifier(code) };
+        self.change_setting(key, json!(verifier));
+        self.out.event("code_set", json!({ "key": key, "on": !code.is_empty() }));
+    }
+
+    fn wrong_code(&mut self, text: &str) {
+        self.out.event("code_wrong", json!({ "text": text }));
+    }
+
+    /// Slow on purpose, and slower after every wrong one.
+    fn right_code(&mut self, stored: &str, code: &str) -> bool {
+        if let Some(wait) = self.locks.next_try.and_then(|at| at.checked_duration_since(Instant::now())) {
+            self.wrong_code(&format!("Try again in {} seconds", wait.as_secs() + 1));
+            return false;
+        }
+        if !stored.is_empty() && app_lock::verifies(stored, code) {
+            self.locks.failures = 0;
+            return true;
+        }
+        self.locks.failures += 1;
+        self.locks.next_try = Some(Instant::now() + app_lock::wait_after(self.locks.failures));
+        self.wrong_code("That is not the right code");
+        false
+    }
+
+    fn hide_locked(&mut self) {
+        self.locks.chats_open = false;
+        if self.open_chat.clone().and_then(|id| self.chat(&id).map(|chat| chat.locked)).unwrap_or_default() {
+            self.close_chat();
+        }
+        self.changes.chats = true;
+    }
+
+    /// Whether a chat may be shown. A locked one only after its code was typed.
+    pub(crate) fn may_show(&self, locked: bool) -> bool {
+        !locked || self.locks.chats_open
+    }
+
+    /// Hides messages at once and deletes them a little later.
+    pub(crate) fn delete_here(&mut self, ids: Vec<String>) {
+        self.finish_deleting();
+        let Some(chat) = ids.first().and_then(|id| self.find(id)).map(|found| found.chat.clone()) else { return };
+        let text = if ids.len() == 1 { "Message deleted for me".into() } else { format!("{} messages deleted for me", ids.len()) };
+        self.deleting = Some(Deleting { ids, chat, until: Instant::now() + WAY_BACK });
+        self.timeline_changed = true;
+        self.toast_back(&text, json!({ "do": "undo_delete" }));
+    }
+
+    pub(crate) fn finish_deleting(&mut self) {
+        if let Some(deleting) = self.deleting.take() {
+            for id in deleting.ids {
+                self.send(Command::DeleteLocal { chat: deleting.chat.clone(), id });
+            }
+        }
+    }
+
+    pub(crate) fn tick_extra(&mut self) {
+        if self.deleting.as_ref().is_some_and(|deleting| Instant::now() >= deleting.until) {
+            self.finish_deleting();
+        }
+    }
+
+    pub(crate) fn pause_extra(&self) -> Option<Duration> {
+        self.deleting.as_ref().map(|deleting| deleting.until.saturating_duration_since(Instant::now()))
+    }
+
+    /// A short note with a way back.
+    pub(crate) fn toast_back(&mut self, text: &str, undo: Value) {
+        self.out.event("toast", json!({ "text": text, "error": false, "undo": undo }));
+    }
+
+    pub(crate) fn exported(&mut self, request: u64, result: Result<Option<PathBuf>, String>) {
+        if self.exporting.as_ref().is_none_or(|(known, _)| *known != request) {
+            return;
+        }
+        self.exporting = None;
+        self.changes.side = true;
+        match result {
+            Ok(Some(path)) => self.out.event("exported", json!({ "path": path })),
+            Ok(None) => {}
+            Err(error) => self.fail(error),
+        }
+    }
+
+    /// The name a file is saved under: documents bring their own.
+    pub(crate) fn file_name(&self, message: &str, path: &Path) -> String {
+        match self.find(message).map(|found| &found.content) {
+            Some(Content::Document { file_name, .. }) => engine::safety::plain_file_name(file_name),
+            _ => path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
+        }
+    }
+}

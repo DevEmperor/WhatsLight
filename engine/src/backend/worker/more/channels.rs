@@ -97,7 +97,7 @@ impl Worker {
         let before = if older {
             match self.archive.oldest_channel_post(&chat).ok().flatten() {
                 Some(before) => Some(before),
-                None => return,
+                None => return self.channel_posts(chat, Vec::new(), true),
             }
         } else {
             None
@@ -109,6 +109,10 @@ impl Worker {
                 Ok(posts) => posts.iter().filter_map(post_of).collect(),
                 Err(error) => {
                     log::warn!("posts of a channel not read: {error}");
+                    if older {
+                        // The window waits for an answer
+                        voice.ask(Ask::ChannelPosts { chat, posts: Vec::new(), older });
+                    }
                     return;
                 }
             };

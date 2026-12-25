@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Clicks through the development build with made-up chats, on an invisible screen. Several tests run at once.
+# Usage: tools/click.sh [test …]      all tests of tests/click without a name
+#        SHOTS=folder tools/click.sh  saves the pictures the tests take
+#        THEME=dark SIZE=800x560
+set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd)
+app=${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight
+size=${SIZE:-1400x900}
+work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-click.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+[[ -n ${SHOTS:-} ]] && mkdir -p "$SHOTS"
+if [[ $# -eq 0 ]]; then
+    mapfile -t tests < <(cd "$root/tests/click" && printf '%s\n' *.js | grep -v '^prelude' | sed 's/\.js$//')
+else
+    tests=("$@")
+fi
+for name in "${tests[@]}"; do
+    { echo "const shots = \"${SHOTS:+$(realpath "$SHOTS")/}\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
+done
+# Several windows at once can fill the memory of a dedicated NVIDIA card, the integrated one shares that of the system
+mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+[[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
+export root app size work
+printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-5}" -I{} bash -c '
+    status=0
+    timeout 55 "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
+        --script "$work/{}.js" >"$work/{}.log" 2>&1 || status=$?
+    [[ $status -eq 124 ]] && echo "FAILED: takes too long" >>"$work/{}.log"
+    out=$(grep -v "dbus-daemon\|portal\|^$\|Gtk-WARNING\|kf.windowsystem" "$work/{}.log")
+    if [[ $status -ne 0 ]] || grep -q "FAILED\|Error\|qml:.*\(Unable\|undefined\)" <<<"$out" || ! grep -q "^ok" <<<"$out"; then echo "✗ {}"; echo "$out"; touch "$work/failed"
+    else echo "✓ {} ($(grep -c "^ok" <<<"$out") checks)"; fi
+'
+[[ ! -e $work/failed ]]

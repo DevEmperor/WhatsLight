@@ -8,10 +8,11 @@ Item {
 
     property var current: null
 
+    // Either one of the short ones below, or "newEvent" from NewEventDialog.qml
     function show(name, data) {
-        const component = components[name]
-        if (!component)
-            return console.warn("no dialog called", name)
+        const component = components[name] || Qt.createComponent("WhatsLight", name[0].toUpperCase() + name.slice(1) + "Dialog")
+        if (component.status !== Component.Ready)
+            return console.warn("no dialog called", name, component.errorString())
         if (current)
             current.close()
         current = component.createObject(dialogs, { given: data })
@@ -21,24 +22,10 @@ Item {
     readonly property var components: ({
         mute: mute, disappearing: disappearing, block: block, clear: clear, leave: leave, deleteChat: deleteChat,
         markAllRead: markAllRead, unlink: unlink, reaction: reaction, forward: forward, deleteMessages: deleteMessages,
-        contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, poll: poll,
-        location: location, choose: choose, input: input, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
+        contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
         about: about, textStatus: textStatus, photoStatus: photoStatus, addMembers: addMembers, inviteLink: inviteLink,
         speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink
     })
-
-    component Choice: Item {
-        id: choice
-        property string text
-        property bool checked: false
-        signal clicked()
-        width: parent ? parent.width : 0
-        height: 42
-        CheckMark { anchors.verticalCenter: parent.verticalCenter; round: true; checked: choice.checked }
-        Label { x: 36; width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; text: choice.text; size: 15 }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: choice.clicked() }
-    }
 
     Component {
         id: mute
@@ -209,7 +196,7 @@ Item {
             id: dialog
             property var given: ({})
             wide: 420
-            padding: 12
+            margin: 12
             cancel: ""
             EmojiGrid { width: parent.width; height: 360; onChosen: emoji => { Core.send({ do: "react", message: dialog.given.message, emoji: emoji }); dialog.close() } }
         }
@@ -224,9 +211,16 @@ Item {
             confirm: qsTr("Send")
             ready: people.chosenIds.length > 0
             onOpened: Core.send({ do: "forward_limit", messages: given.messages })
-            onConfirmed: { Core.send({ do: "forward", messages: given.messages, chats: people.chosenIds }); Ui.stopSelecting() }
+            onConfirmed: {
+                Core.send({ do: "forward", messages: given.messages, chats: people.chosenIds })
+                if (words.text.trim())
+                    for (const chat of people.chosenIds)
+                        Core.send({ do: "send_text", chat: chat, text: words.text.trim() })
+                Ui.stopSelecting()
+            }
             Connections { target: Core; function onHappened(name, data) { if (name === "forward_limit") dialog.most = data.limit } }
-            PeopleList { id: people; width: parent.width; height: 420; choosing: true; chats: true; most: dialog.most }
+            PeopleList { id: people; width: parent.width; height: 380; choosing: true; chats: true; most: dialog.most }
+            LineField { id: words; width: parent.width; visible: dialog.ready; placeholderText: qsTr("Add a message (optional)") }
         }
     }
     Component {
@@ -244,7 +238,16 @@ Item {
                     Ui.stopSelecting()
                     dialog.close()
                 }
-                PushButton { anchors.right: parent.right; visible: !!dialog.given.everyone; outlined: true; danger: true; text: qsTr("Delete for everyone"); onClicked: parent.remove(true) }
+                Label {
+                    width: dialog.width - 48
+                    visible: !!dialog.given.admin && !dialog.given.everyone
+                    text: qsTr("As a group admin you can delete this message for everyone. They will see that you did.")
+                    size: 14.5
+                    dim: true
+                    wrapMode: Text.Wrap
+                    elide: Text.ElideNone
+                }
+                PushButton { anchors.right: parent.right; visible: !!dialog.given.everyone || !!dialog.given.admin; outlined: true; danger: true; text: qsTr("Delete for everyone"); onClicked: parent.remove(true) }
                 PushButton { anchors.right: parent.right; outlined: true; danger: true; text: qsTr("Delete for me"); onClicked: parent.remove(false) }
                 PushButton { anchors.right: parent.right; outlined: true; text: qsTr("Cancel"); onClicked: dialog.close() }
             }
@@ -302,50 +305,6 @@ Item {
             title: qsTr("Join \"%1\"?").arg(given.title)
             confirm: qsTr("Join group")
             onConfirmed: Core.send({ do: "join_subgroup", community: given.community, group: given.group })
-        }
-    }
-    Component {
-        id: poll
-        Dialog {
-            id: dialog
-            property var given: ({})
-            property var options: ["", ""]
-            readonly property var filled: options.map(option => option.trim()).filter(option => option)
-            title: qsTr("Create poll")
-            confirm: qsTr("Send")
-            ready: question.text.trim() !== "" && filled.length > 1 && new Set(filled).size === filled.length
-            onOpened: question.forceActiveFocus()
-            onConfirmed: Core.send({ do: "send_poll", chat: Ui.chat.id, question: question.text.trim(), options: filled, several: several.on })
-            Label { text: qsTr("Question"); size: 13; dim: true }
-            LineField { id: question; width: parent.width; maximumLength: 255; placeholderText: qsTr("Ask question") }
-            Item { width: 1; height: 8 }
-            Label { text: qsTr("Options"); size: 13; dim: true }
-            Repeater {
-                model: Math.min(12, dialog.filled.length === dialog.options.length ? dialog.options.length + 1 : dialog.options.length)
-                LineField {
-                    required property int index
-                    width: parent.width
-                    maximumLength: 100
-                    placeholderText: qsTr("Add option")
-                    onTextEdited: { const next = dialog.options.slice(); next[index] = text; dialog.options = next }
-                }
-            }
-            SettingRow { id: several; margin: -16; title: qsTr("Allow multiple answers"); toggles: true; on: true; onClicked: on = !on }
-        }
-    }
-    Component {
-        id: location
-        Dialog {
-            property var given: ({})
-            // "48.137, 11.575" or a link with these numbers
-            readonly property var found: place.text.match(/(-?\d{1,2}\.\d+)\s*[,/ ]\s*(-?\d{1,3}\.\d+)/)
-            title: qsTr("Send location")
-            text: qsTr("Enter latitude and longitude, or paste a link from a map")
-            confirm: qsTr("Send")
-            ready: found !== null
-            onOpened: place.forceActiveFocus()
-            onConfirmed: Core.send({ do: "send_location", chat: Ui.chat.id, latitude: Number(found[1]), longitude: Number(found[2]) })
-            LineField { id: place; width: parent.width; placeholderText: "48.13743, 11.57549" }
         }
     }
     Component {

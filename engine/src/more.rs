@@ -168,9 +168,17 @@ pub enum Ask {
     LoadLimits,
 
     // Status
-    StatusVideo { attempt: u64, path: PathBuf, #[serde(default)] caption: String },
-    StatusVoice { attempt: u64, path: PathBuf, #[serde(default)] background: u32 },
-    StatusText { attempt: u64, text: String, #[serde(default)] background: u32, #[serde(default)] font: i32 },
+    StatusVideo { #[serde(default)] attempt: u64, path: PathBuf, #[serde(default)] caption: String },
+    StatusVoice { #[serde(default)] attempt: u64, path: PathBuf, #[serde(default)] background: u32 },
+    StatusText {
+        #[serde(default)]
+        attempt: u64,
+        text: String,
+        #[serde(default)]
+        background: u32,
+        #[serde(default)]
+        font: i32,
+    },
     ReplyStatus { id: String, text: String },
     ReactStatus { id: String, emoji: String },
     DeleteStatus { id: String },

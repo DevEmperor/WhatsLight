@@ -35,7 +35,10 @@ enum Value : quint8 {
     Deleted,
     Unknown,
     Phone,
-    Call
+    Call,
+    Event,
+    Invite,
+    Offer // a product, an order or a planned call
 };
 Q_ENUM_NS(Value)
 } // namespace MessageKind

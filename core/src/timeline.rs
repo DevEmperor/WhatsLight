@@ -7,6 +7,7 @@ use engine::model::{
     CallStatus, Content, InteractiveAction, InteractiveCard, Media, MediaState, Message, OnceMedia,
     Quoted, phone_of,
 };
+use engine::more::{Ask, Notice};
 use engine::util;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -314,7 +315,15 @@ impl App {
         let chat_id = self.open_chat.clone()?;
         let chat = self.chat(&chat_id)?.clone();
         let conversation = self.conversations.get(&chat_id)?;
-        let messages = &conversation.messages;
+        // Messages on their way out are gone from view already
+        let left: Vec<Message>;
+        let messages = match &self.deleting {
+            Some(deleting) if conversation.messages.iter().any(|message| deleting.ids.contains(&message.id)) => {
+                left = conversation.messages.iter().filter(|message| !deleting.ids.contains(&message.id)).cloned().collect();
+                &left
+            }
+            _ => &conversation.messages,
+        };
         let group = chat.is_group();
         let mut lines: Vec<Line> = Vec::with_capacity(messages.len() + 16);
         let push = |lines: &mut Vec<Line>, row: &Row| lines.push(Line::new(&row.id, row));
@@ -323,23 +332,60 @@ impl App {
         if conversation.requested && (at_start || messages.is_empty()) && !chat.is_channel() {
             push(&mut lines, &Row { kind: "encryption", id: "encryption".into(), ..Row::default() });
         }
+        // What happened in the chat, between the messages it happened between. Older notices wait for their messages
+        let oldest = if conversation.complete { i64::MIN } else { messages.first().map_or(i64::MAX, |first| first.timestamp) };
+        let mut notices: std::collections::VecDeque<(&Notice, String)> = self
+            .more
+            .notices
+            .get(&chat_id)
+            .into_iter()
+            .flatten()
+            .filter(|notice| notice.at >= oldest)
+            .filter_map(|notice| Some((notice, self.notice_text(notice)?)))
+            .collect();
+        let mut shown_day = None;
+        let day_chip = |lines: &mut Vec<Line>, shown: &mut Option<_>, at: i64| {
+            let day = util::day_key(at);
+            if *shown == Some(day) {
+                return false;
+            }
+            *shown = Some(day);
+            let label = util::day_label(LOCALE, at);
+            let row = Row {
+                kind: "day",
+                id: format!("day {day:?}"),
+                styled: Styled { text: label.clone(), ..Styled::default() },
+                day: label,
+                ..Row::default()
+            };
+            push(lines, &row);
+            true
+        };
+        let notice_row = |lines: &mut Vec<Line>, (notice, text): (&Notice, String)| {
+            let row = Row {
+                kind: "notice",
+                id: format!("notice {}", notice.id),
+                styled: Styled { text, ..Styled::default() },
+                day: util::day_label(LOCALE, notice.at),
+                extra: json!({ "what": notice.kind, "who": notice.who }),
+                ..Row::default()
+            };
+            push(lines, &row);
+        };
         let mut previous: Option<&Message> = None;
         let mut index = 0;
         while index < messages.len() {
             let message = &messages[index];
             let day = util::day_key(message.timestamp);
-            let new_day = previous.is_none_or(|previous| util::day_key(previous.timestamp) != day);
-            if new_day {
-                let label = util::day_label(LOCALE, message.timestamp);
-                let row = Row {
-                    kind: "day",
-                    id: format!("day {day:?}"),
-                    styled: Styled { text: label.clone(), ..Styled::default() },
-                    day: label,
-                    ..Row::default()
-                };
-                push(&mut lines, &row);
+            let mut interrupted = false;
+            while notices.front().is_some_and(|(notice, _)| notice.at <= message.timestamp)
+                && let Some(notice) = notices.pop_front()
+            {
+                day_chip(&mut lines, &mut shown_day, notice.0.at);
+                notice_row(&mut lines, notice);
+                interrupted = true;
             }
+            let new_day = day_chip(&mut lines, &mut shown_day, message.timestamp);
             let unread = self.divider.as_ref().filter(|divider| divider.at.as_deref() == Some(&message.id));
             if let Some(divider) = unread {
                 let text = match divider.count {
@@ -355,8 +401,13 @@ impl App {
             let same = |a: &Message, b: &Message| {
                 a.from_me == b.from_me && a.sender == b.sender && !is_notice(&a.content) && !is_notice(&b.content)
             };
-            let first = new_day || unread.is_some() || previous.is_none_or(|previous| !same(previous, message));
-            let ends = next.is_none_or(|next| !same(last, next) || util::day_key(next.timestamp) != day);
+            let first =
+                new_day || interrupted || unread.is_some() || previous.is_none_or(|previous| !same(previous, message));
+            let ends = next.is_none_or(|next| {
+                !same(last, next)
+                    || util::day_key(next.timestamp) != day
+                    || notices.front().is_some_and(|(notice, _)| notice.at <= next.timestamp)
+            });
             let mut row = self.message_row(&chat, message, group);
             row.first = first;
             row.last = ends;
@@ -370,6 +421,10 @@ impl App {
             push(&mut lines, &row);
             previous = Some(last);
             index += length;
+        }
+        for notice in notices {
+            day_chip(&mut lines, &mut shown_day, notice.0.at);
+            notice_row(&mut lines, notice);
         }
         if let Some(typing) = self.typing.get(&chat_id).filter(|typing| !typing.is_empty()) {
             // Dots in a bubble while somebody writes
@@ -474,7 +529,7 @@ impl App {
             Content::Text { text, preview } => {
                 row.kind = "text";
                 row.emoji = if message.quoted.is_none() { emoji_only(text) } else { 0 };
-                row.styled = styled(text, &mentions, whole);
+                row.styled = styled(text, &mentions, whole).with_dates(message.timestamp);
                 if let Some(preview) = preview {
                     let host = preview.url.split("://").nth(1).unwrap_or(&preview.url).split('/').next().unwrap_or_default();
                     row.extra = json!({ "link": {
@@ -620,10 +675,97 @@ impl App {
             }
         }
         if let Some(caption) = caption(&message.content) {
-            row.styled = styled(caption, &mentions, whole);
+            row.styled = styled(caption, &mentions, whole).with_dates(message.timestamp);
+        }
+        if let Some(details) = self.more.details.get(&message.id) {
+            self.add_details(&mut row, message, details);
+        }
+        if self.more.kept.get(&message.chat).is_some_and(|kept| kept.contains(&message.id)) {
+            put(&mut row.extra, "kept", json!(true));
         }
         row.can = self.actions(chat, message);
         row
+    }
+
+    /// Cards for what the engine only knows as unsupported, the rules of a poll, and how a channel's post went.
+    fn add_details(&self, row: &mut Row, message: &Message, details: &Value) {
+        if details["often"] == true {
+            put(&mut row.extra, "often", json!(true));
+        }
+        if let Some(reactions) = details["reactions"].as_array() {
+            let count = |one: &Value| one[1].as_u64().unwrap_or_default() as usize;
+            let mut reactions: Vec<&Value> = reactions.iter().collect();
+            reactions.sort_by_key(|one| std::cmp::Reverse(count(one)));
+            row.reaction_count = reactions.iter().map(|one| count(one)).sum();
+            row.reactions = reactions.iter().take(3).filter_map(|one| one[0].as_str()).collect();
+            row.my_reaction = details["mine"].as_str().unwrap_or_default().to_owned();
+        }
+        if let Some(views) = details["views"].as_u64() {
+            put(&mut row.extra, "views", json!(short_number(views)));
+        }
+        let now = util::now();
+        if let Some(rules) = details["rules"].as_object() {
+            for (name, value) in rules {
+                put(&mut row.extra, name, value.clone());
+            }
+            if let Some(end) = rules.get("end").and_then(Value::as_i64) {
+                put(&mut row.extra, "over", json!(end <= now));
+                let word = if end <= now { "Ended" } else { "Ends" };
+                put(&mut row.extra, "endText", json!(format!("{word} {}", util::moment_stamp(LOCALE, end))));
+            }
+        }
+        if !matches!(message.content, Content::Unsupported { .. }) {
+            return;
+        }
+        let card = |name: &str| Some(details[name].clone()).filter(Value::is_object);
+        if let Some(mut event) = card("event") {
+            row.kind = "event";
+            let start = event["start"].as_i64().unwrap_or_default();
+            let end = event["end"].as_i64();
+            event["when"] = json!(when(start, end));
+            event["past"] = json!(end.unwrap_or(start + 3 * 3600) < now);
+            event["canceled"] = json!(event["canceled"] == true);
+            let answers: Vec<Value> = event["answers"].as_array().cloned().unwrap_or_default();
+            let answers: Vec<Value> = answers
+                .into_iter()
+                .map(|mut answer| {
+                    let id = answer["id"].as_str().unwrap_or_default().to_owned();
+                    answer["name"] = json!(self.person(&id, None));
+                    answer
+                })
+                .collect();
+            let going: i64 = answers
+                .iter()
+                .filter(|answer| answer["answer"] == "going")
+                .map(|answer| 1 + answer["guests"].as_i64().unwrap_or_default())
+                .sum();
+            event["going"] = json!(going);
+            event["answers"] = json!(answers);
+            event["creator"] = json!(if message.from_me { "You".into() } else {
+                self.person(&message.sender, message.sender_name.as_deref())
+            });
+            row.extra = event;
+        } else if let Some(mut invite) = card("invite") {
+            row.kind = "invite";
+            invite["admin"] = json!(message.sender);
+            invite["expired"] = json!(invite["expires"].as_i64().is_some_and(|expires| expires > 0 && expires < now));
+            let group = invite["jid"].as_str().unwrap_or_default();
+            let member = self.chat(group).is_some_and(|chat| !chat.left);
+            invite["member"] = json!(member);
+            row.extra = invite;
+        } else if let Some((what, mut offer)) =
+            ["product", "order", "planned_call"].into_iter().find_map(|name| Some((name, card(name)?)))
+        {
+            row.kind = "offer";
+            offer["what"] = json!(what);
+            if let Some(at) = offer["at"].as_i64() {
+                offer["when"] = json!(when(at, None));
+            }
+            row.extra = offer;
+        } else {
+            return;
+        }
+        row.styled = Styled::default();
     }
 
     fn card(&self, card: &InteractiveCard, message: &Message) -> Value {
@@ -737,7 +879,8 @@ impl App {
             }
             if message.from_me {
                 can.push("info");
-                if age < 15 * 60 && matches!(message.content, Content::Text { .. }) && chat.can_send() {
+                let words = matches!(message.content, Content::Text { .. }) || caption(&message.content).is_some();
+                if age < 15 * 60 && words && chat.can_send() {
                     can.push("edit");
                 }
                 if age < 48 * 3600 + 720 && !chat.is_channel() {
@@ -754,6 +897,7 @@ impl App {
             can.push("save");
         }
         can.push("delete");
+        self.more_actions(chat, message, &mut can);
         can
     }
 
@@ -788,6 +932,14 @@ impl App {
     pub(crate) fn ask_phone(&mut self, chat: &str, explicit: bool) {
         let connected = matches!(self.link, LinkStatus::Connected);
         let Some(conversation) = self.conversations.get_mut(chat) else { return };
+        if chat.ends_with("@newsletter") {
+            // A channel's posts come from WhatsApp itself
+            if connected && !conversation.phone_exhausted && !conversation.loading_older {
+                conversation.loading_older = true;
+                self.ask(Ask::LoadChannelPosts { chat: chat.to_owned(), older: true });
+            }
+            return;
+        }
         let pause = Duration::from_secs(5 * 2_u64.pow(conversation.phone_misses)).min(Duration::from_secs(600));
         if !connected
             || conversation.phone_exhausted
@@ -805,6 +957,9 @@ impl App {
         let was_empty = conversation.messages.is_empty();
         if older && !messages.is_empty() {
             conversation.phone_delivered = true;
+        }
+        if older && messages.is_empty() && chat.ends_with("@newsletter") {
+            conversation.phone_exhausted = true;
         }
         conversation.merge(messages);
         if older {
@@ -893,6 +1048,47 @@ pub(crate) fn caption(content: &Content) -> Option<&str> {
     }
 }
 
+fn put(extra: &mut Value, name: &str, value: Value) {
+    if extra.is_null() {
+        *extra = json!({});
+    }
+    extra[name] = value;
+}
+
+/// "Saturday, 27 December · 19:00 – 21:00"
+pub(crate) fn when(start: i64, end: Option<i64>) -> String {
+    let day = |at: i64| util::day_key(at).map(|day| util::long_date(LOCALE, day)).unwrap_or_default();
+    let from = format!("{} · {}", day(start), util::clock(start));
+    match end.filter(|end| *end > start) {
+        Some(end) if util::day_key(end) == util::day_key(start) => format!("{from} – {}", util::clock(end)),
+        Some(end) => format!("{from} – {} · {}", day(end), util::clock(end)),
+        None => from,
+    }
+}
+
+/// "998", "1.2K", "34K", "1.5M", as WhatsApp counts views and followers.
+pub(crate) fn short_number(number: u64) -> String {
+    let (unit, sign) = match number {
+        0..1_000 => return number.to_string(),
+        1_000..1_000_000 => (1_000, "K"),
+        _ => (1_000_000, "M"),
+    };
+    let tenths = number * 10 / unit;
+    if tenths < 100 && tenths % 10 > 0 {
+        format!("{}.{}{sign}", tenths / 10, tenths % 10)
+    } else {
+        format!("{}{sign}", tenths / 10)
+    }
+}
+
+/// The caption of a picture, video or document, to change it.
+pub(crate) fn caption_mut(content: &mut Content) -> Option<&mut Option<String>> {
+    match content {
+        Content::Image { caption, .. } | Content::Video { caption, .. } | Content::Document { caption, .. } => Some(caption),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -924,6 +1120,13 @@ mod tests {
         assert_eq!(album_length(&loose[1..]), 1);
         let slow: Vec<_> = (0..4).map(|n| picture(&n.to_string(), 1000 + n * 600, None)).collect();
         assert_eq!(album_length(&slow), 1);
+    }
+
+    #[test]
+    fn numbers_are_short() {
+        for (number, text) in [(998, "998"), (1_000, "1K"), (1_249, "1.2K"), (34_900, "34K"), (1_500_000, "1.5M")] {
+            assert_eq!(short_number(number), text);
+        }
     }
 
     #[test]

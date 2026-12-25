@@ -5,14 +5,17 @@ use std::time::Instant;
 
 use engine::backend::Command;
 use engine::group_admin::{MemberChange, Permission};
-use engine::model::{Content, MediaState, MentionRef, PollDraft, ReplyTarget};
+use engine::model::{Content, Gif, MediaState, MentionRef, PollDraft, ReplyTarget};
+use engine::more::{Ask, Hunt};
 use engine::{opener, util};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::{App, Info, Invite};
+use crate::extra::Extra;
 use crate::names::LOCALE;
-use crate::timeline::{Divider, caption};
+use crate::settings::KeptGif;
+use crate::timeline::{Divider, caption, caption_mut};
 
 /// A person mentioned in the composer: "@Anna" in the text stands for this id.
 #[derive(Clone, Debug, Deserialize)]
@@ -39,8 +42,9 @@ pub(crate) enum Request {
     Set { key: String, value: Value },
 
     // Lists
-    Search { text: String },
-    SearchChat { text: String, #[serde(default)] day: i64 },
+    /// `kind` as in [`Hunt`], only words if it is empty
+    Search { text: String, #[serde(default)] kind: String },
+    SearchChat { text: String, #[serde(default)] day: i64, #[serde(default)] kind: String, #[serde(default)] sender: String },
     Avatar { id: String },
     AvatarFull { id: String },
 
@@ -195,10 +199,29 @@ pub(crate) enum Request {
     ClearCache,
     /// The demo gets a call
     Ring,
+
+    /// See `extra.rs`
+    #[serde(untagged)]
+    Extra(Extra),
+    /// Everything the core only hands on, see `engine/src/more.rs`
+    #[serde(untagged)]
+    More(Ask),
 }
 
 fn target(reply: Option<Reply>, chat: &str) -> Option<ReplyTarget> {
     reply.map(|reply| ReplyTarget { chat: reply.chat.filter(|source| source != chat), id: reply.id })
+}
+
+fn percent_decoded(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let code = text.get(at + 1..at + 3).filter(|_| bytes[at] == b'%').and_then(|hex| u8::from_str_radix(hex, 16).ok());
+        decoded.push(code.unwrap_or(bytes[at]));
+        at += if code.is_some() { 3 } else { 1 };
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
 }
 
 /// Replaces "@Anna" with "@4915…", which is how mentions travel, and names the people meant.
@@ -264,10 +287,14 @@ impl App {
             Request::Page { name } => self.show_page(name),
             Request::Set { key, value } => self.change_setting(&key, value),
 
-            Request::Search { text } => {
+            Request::Search { text, kind } => {
                 self.search = text;
                 let query = self.search.trim().to_owned();
-                if query.is_empty() {
+                self.search_kind = kind;
+                self.more.hunt = Hunt::default();
+                if !self.search_kind.is_empty() {
+                    self.hunt(Hunt { text: query, kind: self.search_kind.clone(), ..Hunt::default() });
+                } else if query.is_empty() {
                     self.search_hits.clear();
                     self.search_hits_for.clear();
                 } else {
@@ -275,17 +302,19 @@ impl App {
                 }
                 self.changes.chats = true;
             }
-            Request::SearchChat { text, day } => {
+            Request::SearchChat { text, day, kind, sender } => {
                 self.chat_search = text;
                 let query = self.chat_search.trim().to_owned();
-                if let Some(chat) = self.open().filter(|_| !query.is_empty() || day > 0) {
+                let wanted = !query.is_empty() || day > 0 || !kind.is_empty() || !sender.is_empty();
+                self.more.chat_hunt = Hunt::default();
+                if let Some(chat) = self.open().filter(|_| wanted) {
                     let bounds = util::day_key(day).filter(|_| day > 0).and_then(util::day_bounds);
-                    self.send(Command::SearchChatMessages {
-                        chat,
-                        query,
-                        from: bounds.map(|(from, _)| from),
-                        until: bounds.map(|(_, until)| until),
-                    });
+                    let (from, until) = (bounds.map(|(from, _)| from), bounds.map(|(_, until)| until));
+                    if kind.is_empty() && sender.is_empty() {
+                        self.send(Command::SearchChatMessages { chat, query, from, until });
+                    } else {
+                        self.hunt(Hunt { chat, text: query, kind, sender, from, until });
+                    }
                 } else {
                     self.chat_search_hits.clear();
                     self.changes.side = true;
@@ -322,17 +351,34 @@ impl App {
                 if text.is_empty() {
                     return;
                 }
+                let mut words = true;
                 if let Some(message) = self.conversations.get_mut(&chat).and_then(|known| known.get_mut(&message)) {
-                    message.content = Content::text(text.clone());
+                    match caption_mut(&mut message.content) {
+                        Some(caption) => {
+                            *caption = Some(text.clone());
+                            words = false;
+                        }
+                        None => message.content = Content::text(text.clone()),
+                    }
                     message.edited = true;
                     message.mentions = references(&ids);
                 }
                 self.timeline_changed = true;
-                self.send(Command::EditText { chat, id: message, text, mentions: ids });
+                self.send(if words {
+                    Command::EditText { chat, id: message, text, mentions: ids }
+                } else {
+                    Command::More(Ask::EditCaption { chat, id: message, text })
+                });
             }
             Request::EditSource { message } => {
                 let Some(message) = self.find(&message) else { return };
-                let Content::Text { text, .. } = &message.content else { return };
+                let text = match &message.content {
+                    Content::Text { text, .. } => text,
+                    content => match caption(content) {
+                        Some(caption) => caption,
+                        None => return,
+                    },
+                };
                 let mentions: Vec<Value> = message
                     .mentions
                     .iter()
@@ -414,9 +460,18 @@ impl App {
                 self.send(Command::SetMessagePinned { chat, message, pinned: on });
             }
             Request::Delete { messages, everyone } => {
+                if !everyone {
+                    return self.delete_here(messages);
+                }
                 for id in messages {
-                    let Some(chat) = self.find(&id).map(|found| found.chat.clone()) else { continue };
-                    self.send(if everyone { Command::Revoke { chat, id } } else { Command::DeleteLocal { chat, id } });
+                    let Some((chat, ours)) = self.find(&id).map(|found| (found.chat.clone(), found.from_me)) else {
+                        continue;
+                    };
+                    self.send(if ours {
+                        Command::Revoke { chat, id }
+                    } else {
+                        Command::More(Ask::RevokeAsAdmin { chat, id })
+                    });
                 }
             }
             Request::Forward { messages, chats } => {
@@ -515,10 +570,7 @@ impl App {
                     self.download(&message, true);
                     return self.toast("The file is being downloaded. Try again in a moment");
                 };
-                let name = match self.find(&message).map(|found| &found.content) {
-                    Some(Content::Document { file_name, .. }) => engine::safety::plain_file_name(file_name),
-                    _ => source.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default(),
-                };
+                let name = self.file_name(&message, &source);
                 self.send(Command::SaveAttachmentAs { source, name });
             }
             Request::OpenLink { link } => self.open_link(&link),
@@ -584,7 +636,8 @@ impl App {
                 if on && self.open_chat.as_deref() == Some(chat.as_str()) {
                     self.close_chat();
                 }
-                self.toast(if on { "Chat archived" } else { "Chat unarchived" });
+                let text = if on { "Chat archived" } else { "Chat unarchived" };
+                self.toast_back(text, json!({ "do": "archive", "chat": chat, "on": !on }));
             }
             Request::Favorite { chat, on } => {
                 self.expect(&chat, |chat| chat.favorite = on);
@@ -609,7 +662,17 @@ impl App {
             Request::Info { chat } => {
                 let request = self.next_request();
                 self.info = Some(Info { chat: chat.clone(), request, ..Info::default() });
-                self.send(Command::ListChatShared { chat, request });
+                self.send(Command::ListChatShared { chat: chat.clone(), request });
+                let known = self.chat(&chat);
+                if known.is_some_and(engine::model::Chat::is_channel) {
+                    self.ask(Ask::LoadChannel { chat });
+                } else if known.is_some_and(engine::model::Chat::is_group) {
+                    if known.is_some_and(engine::model::Chat::can_manage_group) {
+                        self.ask(Ask::LoadJoinRequests { chat });
+                    }
+                } else if !self.is_me(&chat) {
+                    self.ask(Ask::LoadPerson { id: chat });
+                }
                 self.changes.side = true;
             }
             Request::CloseInfo => {
@@ -702,13 +765,16 @@ impl App {
             Request::ForgetSticker { path } => self.send(Command::RemoveRecentSticker { path }),
             Request::SearchGifs { query, more } => self.search_gifs(query, more),
             Request::GifPreview { id } => {
-                let source = self.gifs.found.iter().find(|gif| gif.id == id && gif.animated.is_none());
+                let kept: Vec<Gif> = self.settings.gifs.iter().map(KeptGif::gif).collect();
+                let source = self.gifs.found.iter().chain(&kept).find(|gif| gif.id == id && gif.animated.is_none());
                 if let Some((url, extension)) = source.and_then(|gif| gif.animated_source.clone()) {
                     self.send(Command::FetchGifAnimation { id, url, extension });
                 }
             }
             Request::SendGif { chat, id, reply } => {
-                let Some(gif) = self.gifs.found.iter().find(|gif| gif.id == id).cloned() else { return };
+                let found = self.gifs.found.iter().find(|gif| gif.id == id).cloned();
+                let kept = || self.settings.gifs.iter().find(|gif| gif.id == id).map(KeptGif::gif);
+                let Some(gif) = found.or_else(kept) else { return };
                 self.sent(&chat);
                 self.send(Command::SendGif { quoting: target(reply, &chat), chat, gif });
             }
@@ -787,6 +853,8 @@ impl App {
                     demo.ring();
                 }
             }
+            Request::Extra(request) => self.extra(request),
+            Request::More(ask) => self.ask(ask),
         }
     }
 
@@ -844,7 +912,7 @@ impl App {
     }
 
     /// Shows a change at once. The engine's answer corrects it if WhatsApp refuses.
-    fn expect(&mut self, chat: &str, change: impl FnOnce(&mut engine::model::Chat)) {
+    pub(crate) fn expect(&mut self, chat: &str, change: impl FnOnce(&mut engine::model::Chat)) {
         if let Some(chat) = self.chat_mut(chat) {
             change(chat);
             self.changes.chats = true;
@@ -865,6 +933,9 @@ impl App {
         if chat.is_empty() || self.communities.iter().any(|community| community.id == chat) {
             return;
         }
+        if self.chat(&chat).is_some_and(|known| !self.may_show(known.locked)) {
+            return self.out.event("chat_locked", json!({ "chat": chat }));
+        }
         if self.open_chat.as_deref() != Some(chat.as_str()) {
             self.leave_chat();
             self.make_chat(&chat);
@@ -875,6 +946,9 @@ impl App {
             self.place_divider(&chat);
             self.send(Command::SetHistoryPrefetch { on: true, focused: Some(chat.clone()) });
             self.send(Command::LoadPins(chat.clone()));
+            if chat.ends_with("@newsletter") {
+                self.ask(Ask::LoadChannelPosts { chat: chat.clone(), older: false });
+            }
             self.want_picture(&chat);
             let draft = self.drafts.get(&chat).cloned().unwrap_or_default();
             self.out.event("opened", json!({ "chat": chat, "draft": draft }));
@@ -893,7 +967,7 @@ impl App {
         self.timeline_changed = true;
     }
 
-    fn close_chat(&mut self) {
+    pub(crate) fn close_chat(&mut self) {
         self.leave_chat();
         self.open_chat = None;
         self.info = None;
@@ -943,7 +1017,7 @@ impl App {
     }
 
     /// Something of ours goes out: the unread divider has done its job.
-    fn sent(&mut self, chat: &str) {
+    pub(crate) fn sent(&mut self, chat: &str) {
         self.make_chat(chat);
         if self.open_chat.as_deref() == Some(chat) {
             self.divider = None;
@@ -1053,12 +1127,15 @@ impl App {
         let Some(media) = found.content.media() else { return };
         let needed = media.path.is_none() && media.state == MediaState::Idle && media.is_within_download_limit();
         let small = matches!(found.content, Content::Sticker { .. });
-        let shown = matches!(
-            found.content,
-            Content::Image { .. } | Content::Audio { voice_note: true, .. } | Content::Video { gif: true, .. }
-                | Content::Video { note: true, .. }
-        );
-        if needed && (small || (shown && self.settings.auto_download)) {
+        let wanted = match found.content {
+            Content::Image { .. } | Content::Video { gif: true, .. } => self.settings.auto_photos,
+            Content::Audio { .. } => self.settings.auto_audio,
+            Content::Video { note: true, .. } => self.settings.auto_photos || self.settings.auto_videos,
+            Content::Video { .. } => self.settings.auto_videos,
+            Content::Document { .. } => self.settings.auto_documents,
+            _ => false,
+        };
+        if needed && (small || wanted) {
             self.download(message, false);
         }
     }
@@ -1091,7 +1168,15 @@ impl App {
             .strip_prefix("https://wa.me/")
             .or_else(|| link.strip_prefix("tel:"))
             .and_then(|rest| util::international_phone(rest.split(['?', '/']).next().unwrap_or_default()));
+        if engine::safety::external_url(link).is_some_and(|url| url.starts_with("https://whatsapp.com/channel/") || url.starts_with("https://www.whatsapp.com/channel/")) {
+            return self.ask(Ask::FindChannel { link: link.to_owned() });
+        }
         if let Some(phone) = number {
+            // "https://wa.me/49…?text=Hello" brings a text along
+            self.more.words = link.split_once(['?', '&']).and_then(|(_, rest)| {
+                let words = rest.split('&').find_map(|part| part.strip_prefix("text="))?;
+                Some(percent_decoded(&words.replace('+', " ")))
+            });
             let request = self.next_request();
             return self.send(Command::NewContact {
                 request,

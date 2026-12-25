@@ -40,6 +40,7 @@ Popup {
     parent: Overlay.overlay
     padding: 8
     focus: true
+    onVisibleChanged: Ui.covers += visible ? 1 : -1
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 }

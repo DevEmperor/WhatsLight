@@ -7,11 +7,14 @@
 mod app;
 mod calls;
 mod chats;
+mod dates;
 mod demo;
 mod emoji;
 mod events;
+mod extra;
 mod info;
 mod journal;
+mod more;
 mod names;
 mod output;
 mod pictures;

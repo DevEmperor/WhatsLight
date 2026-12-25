@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import WhatsLight
 
-// Ground of every dialog: title, content, and buttons at the bottom right
+// Ground of every dialog: title, content that scrolls if the window is too low, and buttons at the bottom right
 Popup {
     id: dialog
 
@@ -13,6 +13,8 @@ Popup {
     property bool danger: false
     property bool ready: true
     property int wide: 480
+    property int margin: 24
+    property int level: 0
     default property alias body: slot.data
     signal confirmed()
 
@@ -28,7 +30,7 @@ Popup {
     width: Math.min(wide, parent ? parent.width - 40 : wide)
     modal: true
     focus: true
-    padding: 24
+    padding: 0
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     Overlay.modal: Rectangle { color: Theme.shade; Behavior on opacity { NumberAnimation { duration: 120 } } }
     enter: Transition {
@@ -37,22 +39,48 @@ Popup {
     }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 90 } }
     background: Card { radius: 24 }
+    onVisibleChanged: { Ui.covers += visible ? 1 : -1; level = Ui.covers }
     onClosed: destroy(200)
 
-    contentItem: Column {
-        spacing: 16
+    contentItem: Item {
+        implicitHeight: column.implicitHeight + 2 * dialog.margin
+        // A menu above the dialog keeps the clicks, see Main.qml
+        enabled: Ui.covers <= dialog.level
         Keys.onReturnPressed: dialog.accept()
 
-        Label { width: parent.width; visible: text; text: dialog.title; size: 19; wrapMode: Text.Wrap; elide: Text.ElideNone }
-        Label { width: parent.width; visible: text; text: dialog.text; size: 14.5; dim: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
-        Column { id: slot; width: parent.width; spacing: 6; visible: children.length > 0 }
-        Row {
-            anchors.right: parent.right
-            topPadding: 4
-            spacing: 10
-            visible: dialog.confirm || dialog.cancel
-            PushButton { visible: dialog.cancel; outlined: true; text: dialog.cancel; onClicked: dialog.close() }
-            PushButton { visible: dialog.confirm; danger: dialog.danger; enabled: dialog.ready; text: dialog.confirm; onClicked: dialog.accept() }
+        Column {
+            id: column
+            x: dialog.margin
+            y: dialog.margin
+            width: parent.width - 2 * dialog.margin
+            spacing: 16
+
+            Label { id: heading; width: parent.width; visible: text; text: dialog.title; size: 19; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Label { id: words; width: parent.width; visible: text; text: dialog.text; size: 14.5; dim: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Flickable {
+                id: scroll
+                readonly property real room: (dialog.parent ? dialog.parent.height : 800) - 40 - 2 * dialog.margin
+                                             - (heading.visible ? heading.height + 16 : 0) - (words.visible ? words.height + 16 : 0) - (buttons.visible ? buttons.height + 16 : 0)
+                x: -dialog.margin
+                width: parent.width + 2 * dialog.margin
+                height: Math.min(slot.implicitHeight, room)
+                visible: slot.children.length > 0
+                contentHeight: slot.implicitHeight
+                interactive: contentHeight > height
+                clip: interactive
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ThinScrollBar {}
+                Column { id: slot; x: dialog.margin; width: parent.width - 2 * dialog.margin; spacing: 6 }
+            }
+            Row {
+                id: buttons
+                anchors.right: parent.right
+                topPadding: 4
+                spacing: 10
+                visible: dialog.confirm || dialog.cancel
+                PushButton { visible: dialog.cancel; outlined: true; text: dialog.cancel; onClicked: dialog.close() }
+                PushButton { visible: dialog.confirm; danger: dialog.danger; enabled: dialog.ready; text: dialog.confirm; onClicked: dialog.accept() }
+            }
         }
     }
 }

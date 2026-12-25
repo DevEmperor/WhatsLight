@@ -111,6 +111,11 @@ Desktop *Desktop::create(QQmlEngine *, QJSEngine *)
     return theDesktop;
 }
 
+bool Desktop::outside()
+{
+    return theDesktop && theDesktop->m_outside;
+}
+
 void Desktop::setWindow(QWindow *window)
 {
     m_window = window;
@@ -336,6 +341,12 @@ void Desktop::copyPicture(const QString &path)
     reader.setDecideFormatFromContent(true);
     if (const QImage image = reader.read(); !image.isNull())
         QGuiApplication::clipboard()->setImage(image);
+}
+
+void Desktop::copyImage(const QVariant &image)
+{
+    if (const QImage picture = image.value<QImage>(); !picture.isNull())
+        QGuiApplication::clipboard()->setImage(picture);
 }
 
 QStringList Desktop::clipboardFiles()

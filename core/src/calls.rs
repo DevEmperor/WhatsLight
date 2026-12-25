@@ -33,6 +33,9 @@ impl App {
             }
         }
         let known = self.call.as_ref().is_some_and(|current| current.generation == update.generation);
+        if !known {
+            self.more.call = Default::default();
+        }
         if update.phase != CallPhase::Incoming && self.call.as_ref().is_some_and(|call| call.phase == CallPhase::Incoming)
         {
             self.out.event("call_answered", json!({ "chat": update.chat }));
@@ -92,10 +95,7 @@ impl App {
     }
 
     fn announce_call(&mut self, call: &CallUpdate) {
-        let quiet = self.chat(&call.chat).is_some_and(|chat| {
-            chat.muted(util::now()) || chat.archived || chat.locked
-        });
-        if quiet {
+        if self.call_is_quiet(&call.chat) {
             return;
         }
         let picture = self.dirs.avatar_file(&call.chat, false);
@@ -105,9 +105,22 @@ impl App {
             "title": if self.settings.previews { self.title_of(&call.chat) } else { "WhatsLight".into() },
             "body": self.incoming_text(call),
             "picture": picture.filter(|_| self.settings.previews),
-            "notify": self.settings.notifications,
+            "notify": self.settings.notifications && self.settings.notify_calls,
         });
         self.out.event("call", view);
+    }
+
+    /// Whether a call from here neither rings nor shows a notification.
+    fn call_is_quiet(&self, chat: &str) -> bool {
+        let stranger = ChatKind::from_id(chat) == ChatKind::Direct
+            && self.contacts.get(chat).is_none_or(|contact| contact.full_name.is_none());
+        let hidden = self.chat(chat).is_some_and(|chat| chat.muted(util::now()) || chat.archived || chat.locked);
+        hidden || self.quiet_now() || (stranger && self.settings.silence_unknown)
+    }
+
+    /// Do not disturb.
+    pub(crate) fn quiet_now(&self) -> bool {
+        self.settings.quiet_until < 0 || self.settings.quiet_until > util::now()
     }
 
     fn incoming_text(&self, call: &CallUpdate) -> String {
@@ -226,7 +239,7 @@ impl App {
                 _ => "Call ended".into(),
             },
         };
-        let quiet = self.chat(&call.chat).is_some_and(|chat| chat.muted(util::now()) || chat.archived);
+        let quiet = self.call_is_quiet(&call.chat);
         let tone = match call.phase {
             CallPhase::Ringing if outgoing => "ringback",
             CallPhase::Incoming if self.settings.ringtone && !quiet => "ringtone",
@@ -237,12 +250,31 @@ impl App {
             .iter()
             .flat_map(|group| &group.participants)
             .map(|person| {
+                let extras = &self.more.call;
                 json!({
                     "id": person.id, "name": self.person(&person.id, None).trim_start_matches('~'),
-                    "joined": person.joined, "video": person.video,
+                    "joined": person.joined, "video": person.video, "hand": extras.hands.contains(&person.id),
+                    "muted": extras.muted.contains(&person.id), "screen": extras.screens.contains(&person.id),
                 })
             })
             .collect();
+        let reactions: Vec<Value> = self
+            .more
+            .call
+            .reactions
+            .iter()
+            .map(|(id, emoji, _)| {
+                let name = if id == "me" { "You".into() } else { self.person(id, None) };
+                json!({ "id": id, "emoji": emoji, "name": name.trim_start_matches('~') })
+            })
+            .collect();
+        let mut waiting = self.more.call.waiting.clone();
+        if let Some(people) = waiting["people"].as_array_mut() {
+            for person in people {
+                let id = person.as_str().unwrap_or_default().to_owned();
+                *person = json!({ "id": id, "name": self.person(&id, None) });
+            }
+        }
         let title = if call.group.as_ref().is_some_and(|group| group.link) {
             "Call link".into()
         } else {
@@ -255,7 +287,9 @@ impl App {
             "incoming": call.phase == CallPhase::Incoming, "video": call.video,
             "muted": call.muted, "camera": call.camera_on, "speakerMuted": call.speaker_muted,
             "remoteVideo": call.remote_video, "videoRequested": call.video_requested,
-            "group": call.group.is_some(), "people": people,
+            "group": call.group.is_some(), "people": people, "hand": self.more.call.hands.contains("me"),
+            "reactions": reactions, "waiting": waiting, "outgoing": outgoing,
+            "peerMuted": self.more.call.muted.contains(&call.chat), "peerScreen": self.more.call.screens.contains(&call.chat),
             "lost": call.lost_devices.iter().map(|device| device.name.as_str()).collect::<Vec<_>>(),
             "microphone": call.microphone, "speaker": call.speaker, "cameraDevice": call.camera,
             "disappearing": util::disappearing_value(LOCALE, 0),

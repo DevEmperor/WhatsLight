@@ -32,6 +32,9 @@ MessageKind::Value kindOf(const QString &name)
         {u"deleted"_s, MessageKind::Deleted},
         {u"phone"_s, MessageKind::Phone},
         {u"call"_s, MessageKind::Call},
+        {u"event"_s, MessageKind::Event},
+        {u"invite"_s, MessageKind::Invite},
+        {u"offer"_s, MessageKind::Offer},
     };
     return kinds.value(name, MessageKind::Unknown);
 }

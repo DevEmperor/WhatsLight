@@ -45,6 +45,9 @@ Item {
         const outgoing = message.outgoing
         const reply = { messageId: id, outgoing: outgoing, author: message.author, authorColor: message.authorColor,
                         text: message.text, kind: message.kind, extra: message.extra, thumbnail: message.thumbnail }
+        const chat = Ui.chat.id
+        if (can.includes("retry"))
+            entries.push({ icon: "refresh", text: qsTr("Try again"), run: () => Core.send({ do: "retry", chat: chat, id: id }) })
         if (can.includes("info"))
             entries.push({ icon: "info", text: qsTr("Message info"), run: () => { Core.send({ do: "receipts", message: id }); Ui.drawer = "receipts" } })
         if (can.includes("reply"))
@@ -79,13 +82,21 @@ Item {
             entries.push({ icon: "forwarded", text: qsTr("Forward"), run: () => Ui.dialog("forward", { messages: [id] }) })
         if (can.includes("pin"))
             entries.push(message.pinned ? { icon: "pin", text: qsTr("Unpin"), run: send({ do: "pin_message", on: false }) }
-                                        : { icon: "pin", text: qsTr("Pin"), run: send({ do: "pin_message", on: true }) })
+                                        : { icon: "pin", text: qsTr("Pin"), run: () => Ui.dialog("pinMessage", { message: id }) })
+        if (can.includes("keep"))
+            entries.push({ icon: "keep", text: qsTr("Keep"), run: () => Core.send({ do: "keep", chat: chat, id: id, on: true }) })
+        if (can.includes("unkeep"))
+            entries.push({ icon: "keep-filled", text: qsTr("Unkeep"), run: () => Core.send({ do: "keep", chat: chat, id: id, on: false }) })
         if (can.includes("star"))
             entries.push(message.starred ? { icon: "star-off", text: qsTr("Unstar"), run: () => Core.send({ do: "star", messages: [id], on: false }) }
                                          : { icon: "star", text: qsTr("Star"), run: () => Core.send({ do: "star", messages: [id], on: true }) })
         entries.push({ separator: true })
         entries.push({ icon: "select", text: qsTr("Select"), run: () => Ui.select(id) })
-        entries.push({ icon: "delete", text: qsTr("Delete"), danger: true, run: () => Ui.dialog("deleteMessages", { messages: [id], everyone: can.includes("revoke") }) })
+        if (row.background)
+            entries.push({ icon: "wallpaper", text: qsTr("Copy as image"), run: () => bubble.grabToImage(result => { Desktop.copyImage(result.image); Ui.toast(qsTr("Message copied as an image")) }) })
+        if (can.includes("report"))
+            entries.push({ icon: "report", text: qsTr("Report"), run: () => Ui.dialog("report", { chat: chat, messages: [id] }) })
+        entries.push({ icon: "delete", text: qsTr("Delete"), danger: true, run: () => Ui.dialog("deleteMessages", { messages: [id], everyone: can.includes("revoke"), admin: can.includes("remove") }) })
         Ui.menu(entries, from, x, y, can.includes("react") ? data : null)
     }
 
@@ -133,7 +144,7 @@ Item {
         width: Math.min(row.maximumBubbleWidth,
                         Math.max(row.contentWidth + row.paddingLeft + row.paddingRight,
                                  author.visible ? author.implicitWidth + 18 : 0,
-                                 forwarded.visible ? 118 : 0,
+                                 forwarded.visible ? (row.message.extra.often ? 190 : 118) : 0,
                                  quote.visible && quote.item ? quote.item.naturalWidth + 8 : 0))
         height: contentTop + row.contentHeight + row.paddingBottom
 
@@ -194,7 +205,7 @@ Item {
                 Icon { id: arrow; iconName: "forwarded"; size: 16; y: 1 }
                 Text {
                     x: 20
-                    text: qsTr("Forwarded")
+                    text: row.message.extra.often ? qsTr("Forwarded many times") : qsTr("Forwarded")
                     color: Theme.contentDim
                     font { pointSize: Theme.smallSize; italic: true }
                     renderType: Text.NativeRendering
@@ -233,9 +244,32 @@ Item {
 
             x: parent.width - width - row.metaRight
             y: parent.height - row.metaBottom - 15
-            width: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0) + (edited.visible ? edited.implicitWidth + 4 : 0)
+            readonly property int keptAt: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0)
+            readonly property int viewsAt: keptAt + (kept.visible ? 15 : 0)
+            width: viewsAt + (views.visible ? views.implicitWidth + 22 : 0) + (edited.visible ? edited.implicitWidth + 4 : 0)
                    + time.implicitWidth + (ticks.visible ? 19 : 0)
             height: 15
+
+            Icon {
+                id: kept
+                x: meta.keptAt
+                y: 2
+                iconName: "keep-filled"
+                size: 12
+                color: meta.tint
+                visible: !!row.message.extra.kept
+            }
+            Icon { x: meta.viewsAt; y: 1; iconName: "eye"; size: 14; color: meta.tint; visible: views.visible }
+            Text {
+                id: views
+                x: meta.viewsAt + 17
+                visible: text !== ""
+                text: row.message.extra.views || ""
+                textFormat: Text.PlainText
+                color: meta.tint
+                font: time.font
+                renderType: Text.NativeRendering
+            }
 
             Icon {
                 id: pin
@@ -257,7 +291,7 @@ Item {
             }
             Text {
                 id: edited
-                x: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0)
+                x: meta.viewsAt + (views.visible ? views.implicitWidth + 22 : 0)
                 visible: row.message.edited
                 text: qsTr("Edited")
                 color: meta.tint
@@ -284,6 +318,18 @@ Item {
                 color: row.message.status === MessageStatus.Read ? Theme.read
                        : row.message.status === MessageStatus.Failed ? Theme.negative : meta.tint
                 visible: row.message.outgoing && row.message.status !== MessageStatus.None
+            }
+        }
+        Lazy {
+            x: -36
+            y: (parent.height - 30) / 2
+            wanted: row.message.outgoing && row.message.status === MessageStatus.Failed && row.message.can.includes("retry")
+            sourceComponent: SideButton {
+                iconName: "refresh"
+                tint: Theme.negative
+                fill: Theme.bubbleIncoming
+                hint: qsTr("Try again")
+                onClicked: Core.send({ do: "retry", chat: Ui.chat.id, id: row.message.messageId })
             }
         }
 

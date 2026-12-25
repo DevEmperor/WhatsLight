@@ -14,6 +14,10 @@ QtObject {
 
     readonly property var chat: Core.state.chat
     readonly property var settings: Core.state.settings
+    // Lists, scheduled messages, limits and other things that belong to the account
+    readonly property var more: Core.state.more || ({ lists: [], scheduled: [], failed: [], mutedStatus: [], limits: {}, audience: {} })
+    // Names of days and months in the language of the app, clock with 24 hours
+    readonly property var locale: Qt.locale("en_GB")
     // Contact info, search or message info on the right: "", "info", "search", "receipts"
     property string drawer: ""
     // The drawer hides the chat, since the window is too narrow for both
@@ -21,6 +25,9 @@ QtObject {
 
     // What the core said about the message in the message info
     property var receipts: null
+
+    // Number of open menus and dialogs
+    property int covers: 0
 
     // {id, author, colour, text, symbol, thumbnail}
     property var reply: null
@@ -138,8 +145,37 @@ QtObject {
         case MessageKind.Location: return qsTr("Location")
         case MessageKind.Contact: return qsTr("Contact")
         case MessageKind.Poll: return message.extra.question || qsTr("Poll")
+        case MessageKind.Event: return message.extra.name || qsTr("Event")
+        case MessageKind.Invite: return qsTr("Group invite")
+        case MessageKind.Offer: return message.extra.name || message.extra.title || qsTr("Product")
         default: return qsTr("Message")
         }
+    }
+
+    // A click on a link in a text. Numbers, mail addresses and dates offer a choice.
+    function openLink(link, item, x, y) {
+        if (link.startsWith("tel:")) {
+            const number = link.slice(4)
+            return menu([
+                { icon: "chats", text: qsTr("Message %1").arg(number), run: () => Core.send({ do: "open_link", link: link }) },
+                { icon: "person-add", text: qsTr("Add to contacts"), run: () => push("newContact", { phone: number }) },
+                { icon: "copy", text: qsTr("Copy phone number"), run: () => { Desktop.copy(number); toast(qsTr("Phone number copied")) } }
+            ], item, x, y)
+        }
+        if (link.startsWith("mailto:"))
+            return menu([
+                { icon: "send", text: qsTr("Write mail"), run: () => Core.send({ do: "open_link", link: link }) },
+                { icon: "copy", text: qsTr("Copy address"), run: () => { Desktop.copy(link.slice(7)); toast(qsTr("Address copied")) } }
+            ], item, x, y)
+        if (link.startsWith("date:")) {
+            const moment = Number(link.slice(5))
+            const words = new Date(moment * 1000).toLocaleString(locale, "ddd, d MMMM yyyy, HH:mm")
+            return menu([
+                { icon: "calendar", text: qsTr("Create event"), run: () => dialog("newEvent", { start: moment }) },
+                { icon: "copy", text: qsTr("Copy date"), run: () => { Desktop.copy(words); toast(qsTr("Date copied")) } }
+            ], item, x, y)
+        }
+        Core.send({ do: "open_link", link: link })
     }
 
     // The first time it needs a model, which is only downloaded after asking

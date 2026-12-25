@@ -7,17 +7,43 @@ Column {
 
     property string text
     property bool error: false
+    property var undo: null // the request that takes back what the notice is about
     readonly property var uploads: Core.state.uploads || []
 
-    function show(message, bad) {
+    function show(message, bad, back) {
         text = message
         error = bad
-        timer.interval = Math.max(3000, message.length * 60)
+        undo = back || null
+        timer.interval = Math.max(undo ? 5000 : 3000, message.length * 60)
         timer.restart()
     }
 
     spacing: 10
     Timer { id: timer }
+
+    // Files that did not reach WhatsApp stay until somebody decides
+    Repeater {
+        model: Ui.more.failed || []
+        Rectangle {
+            id: lost
+            required property var modelData
+            width: 360
+            height: 64
+            radius: 12
+            color: Theme.surfaceInverse
+            Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; iconName: "error"; size: 20; color: Theme.negative }
+            Column {
+                x: 48
+                width: parent.width - x - 154
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 1
+                Label { width: parent.width; text: lost.modelData.name; size: 13.5; color: Theme.contentInverse; elide: Text.ElideMiddle }
+                Label { width: parent.width; text: lost.modelData.error; size: 12.5; color: Theme.contentInverse; opacity: 0.7 }
+            }
+            PushButton { anchors { right: parent.right; rightMargin: 44; verticalCenter: parent.verticalCenter } flat: true; ink: Theme.linkInverse; text: qsTr("Try again"); onClicked: Core.send({ do: "failed_files", id: lost.modelData.id, again: true }) }
+            IconButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } iconName: "close"; iconSize: 20; tint: Theme.contentInverse; hint: qsTr("Discard"); onClicked: Core.send({ do: "failed_files", id: lost.modelData.id, again: false }) }
+        }
+    }
 
     Repeater {
         model: toasts.uploads
@@ -42,7 +68,7 @@ Column {
         }
     }
     Rectangle {
-        width: Math.min(420, words.implicitWidth + (toasts.error ? 66 : 40))
+        width: Math.min(420, words.implicitWidth + (toasts.error ? 66 : 40)) + (back.visible ? back.width : 0)
         height: words.height + 28
         radius: 12
         color: Theme.surfaceInverse
@@ -62,5 +88,14 @@ Column {
             color: Theme.contentInverse
         }
         TapHandler { onTapped: timer.stop() }
+        PushButton {
+            id: back
+            anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            visible: toasts.undo !== null
+            flat: true
+            ink: Theme.linkInverse
+            text: qsTr("Undo")
+            onClicked: { Core.send(toasts.undo); timer.stop() }
+        }
     }
 }
