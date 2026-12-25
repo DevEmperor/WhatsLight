@@ -4,10 +4,16 @@ use super::*;
 use crate::more::{Ask, Tell};
 use whatsapp_rust::prelude::MessageField;
 
+mod calls;
+mod channels;
 mod details;
+mod groups;
+mod lists;
 mod messages;
 mod notices;
 mod outbox;
+mod people;
+mod status;
 #[cfg(test)]
 mod tests;
 
@@ -133,7 +139,84 @@ impl Worker {
             Ask::UnscheduledHere { chat, id } => self.unscheduled_here(&chat, &id),
             Ask::LoadScheduled => self.emit_scheduled(),
             Ask::Due => self.scheduled_due(),
-            other => log::warn!("not built yet: {other:?}"),
+
+            Ask::LoadJoinRequests { chat } => self.load_join_requests(chat),
+            Ask::AnswerJoinRequest { chat, people, accept } => self.answer_join_request(chat, &people, accept),
+            Ask::MemberTag { chat, text } => self.member_tag(&chat, text),
+            Ask::MemberRight { chat, right, members } => self.member_right(chat, &right, members),
+            Ask::RefreshGroup { chat } => self.request_group_info(&chat, true),
+            Ask::ChatPrivacy { chat, on } => self.chat_privacy(&chat, on),
+            Ask::AcceptInvite { chat, code, expires, admin } => self.accept_invite(&chat, code, expires, &admin),
+            Ask::Joined { chat } => self.joined(chat),
+            Ask::ShareHistory { chat, people } => self.share_history(&chat, &people),
+            Ask::CreateCommunity { name, text, groups } => self.create_community(name, text, &groups),
+            Ask::LinkGroups { community, groups } => self.link_groups(&community, &groups, true),
+            Ask::UnlinkGroup { community, group } => self.link_groups(&community, &[group], false),
+            Ask::CreateSubgroup { community, name, members } => self.create_subgroup(&community, name, &members),
+            Ask::DeactivateCommunity { community } => self.deactivate_community(&community),
+
+            Ask::SaveList { id, name, chats } => self.save_list(id, &name, &chats),
+            Ask::DeleteList { id } => self.delete_list(id),
+            Ask::OrderLists { ids } => self.order_lists(&ids),
+            Ask::PutInList { id, chat, on } => self.put_in_list(id, chat, on),
+            Ask::ClearChatKeeping { chat } => self.clear_chat_keeping(chat),
+            Ask::ClearedKeeping { chat, through } => self.cleared_keeping(&chat, through),
+
+            Ask::LoadAccount => self.emit_account_facts(),
+            Ask::LoadPerson { id } => self.load_person(id),
+            Ask::FindUsername { name, key } => self.find_username(name, key),
+            Ask::ForgetContact { id } => self.forget_contact(id),
+            Ask::Forgotten { id } => self.forgotten(&id),
+            Ask::LoadSecurityCode { id } => self.load_security_code(id),
+            Ask::DefaultTimer { seconds } => self.default_timer(seconds),
+            Ask::DefaultTimerSet { seconds } => self.default_timer_set(seconds),
+            Ask::About { text, emoji, seconds } => self.about(text, emoji, seconds),
+            Ask::LoadUsername => self.load_username(),
+            Ask::LinkPreviews { on } => self.link_previews(on),
+            Ask::LoadLimits => self.load_limits(),
+
+            Ask::StatusVideo { attempt, path, caption } => self.status_video(attempt, path, &caption),
+            Ask::StatusVoice { attempt, path, background } => self.status_voice(attempt, path, background),
+            Ask::StatusText { attempt, text, background, font } => self.status_text(attempt, text, background, font),
+            Ask::StatusReady { attempt, message, content, background } => {
+                self.status_ready(attempt, *message, *content, background);
+            }
+            Ask::StatusSent { attempt, id, content, background, raw } => {
+                self.status_sent(attempt, id, *content, background, &raw);
+            }
+            Ask::ReplyStatus { id, text } => self.reply_status(&id, text),
+            Ask::ReactStatus { id, emoji } => self.react_status(id, emoji),
+            Ask::DeleteStatus { id } => self.delete_status(id),
+            Ask::StatusGone { id } => self.status_gone(&id),
+            Ask::MuteStatus { person, on } => self.mute_status(&person, on),
+            Ask::LoadStatusViewers { id } => self.emit_status_viewers(id),
+            Ask::StatusAudience { mode, people } => self.status_audience(&mode, &people),
+            Ask::LoadStatusAudience => {
+                self.emit_status_audience();
+                self.emit_muted_status();
+            }
+
+            Ask::FindChannel { link } => self.find_channel(&link),
+            Ask::FollowChannel { id } => self.follow_channel(&id),
+            Ask::ChannelFollowed { chat, name } => self.channel_followed(chat, &name),
+            Ask::ChannelReact { chat, id, emoji } => self.channel_react(chat, id, emoji),
+            Ask::ChannelReacted { chat, id, emoji } => self.channel_reacted(&chat, &id, &emoji),
+            Ask::LoadChannelPosts { chat, older } => self.load_channel_posts(chat, older),
+            Ask::ChannelPosts { chat, posts, older } => self.channel_posts(chat, posts, older),
+            Ask::CreateChannel { name, text } => self.create_channel(name, text),
+            Ask::EditChannel { chat, name, text } => self.edit_channel(&chat, name, text),
+            Ask::ChannelRenamed { chat, name } => self.channel_renamed(&chat, &name),
+            Ask::DeleteChannel { chat } => self.delete_channel(chat),
+            Ask::ChannelDeleted { chat } => self.channel_deleted(&chat),
+            Ask::PostToChannel { chat, text } => self.post_to_channel(chat, text),
+            Ask::LoadChannel { chat } => self.load_channel(&chat),
+
+            Ask::CreateCallLink { video } => self.create_call_link(video),
+            Ask::RaiseHand { on } => self.raise_hand(on),
+            Ask::CallReaction { emoji } => self.call_reaction(&emoji),
+            Ask::AddToCall { people } => self.add_to_call(&people),
+            Ask::AdmitToCall { person, on } => self.admit_to_call(&person, on),
+            Ask::CallApproval { on } => self.call_approval(on),
         }
     }
 
@@ -144,6 +227,9 @@ impl Worker {
             self.wait_for_scheduled();
         }
         self.notice_event(event);
+        self.list_event(event);
+        self.status_event(event);
+        self.channel_event(event);
     }
 
     /// Messages that change other messages and would otherwise be dropped. True if there is nothing left to do.

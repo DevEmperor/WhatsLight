@@ -9,8 +9,10 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use whatsapp_rust::waproto::whatsapp as wa;
+
 use crate::backend::Command;
-use crate::model::{ChatId, Message};
+use crate::model::{ChatId, Content, Message};
 
 /// How long a message stays pinned for everyone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -150,9 +152,10 @@ pub enum Ask {
     PutInList { id: String, chat: ChatId, on: bool },
     /// Empties a chat but keeps what is starred
     ClearChatKeeping { chat: ChatId },
-    ChatTheme { chat: ChatId, #[serde(default)] colour: String },
 
     // People and the account
+    /// The timer of new chats and whether links are looked at
+    LoadAccount,
     LoadPerson { id: ChatId },
     FindUsername { name: String, #[serde(default)] key: String },
     ForgetContact { id: ChatId },
@@ -212,12 +215,52 @@ pub enum Ask {
     Due,
     #[serde(skip)]
     AnsweredHere { chat: ChatId, id: String, answer: Answer, guests: i32 },
+    /// Reads a group's settings again
+    #[serde(skip)]
+    RefreshGroup { chat: ChatId },
+    /// We are a member of this group now
+    #[serde(skip)]
+    Joined { chat: ChatId },
+    #[serde(skip)]
+    ClearedKeeping { chat: ChatId, through: i64 },
+    #[serde(skip)]
+    Forgotten { id: ChatId },
+    #[serde(skip)]
+    DefaultTimerSet { seconds: u32 },
+    /// The file of a status update is uploaded
+    #[serde(skip)]
+    StatusReady { attempt: u64, message: Box<wa::Message>, content: Box<Content>, background: Option<u32> },
+    #[serde(skip)]
+    StatusSent { attempt: u64, id: String, content: Box<Content>, background: Option<u32>, raw: Vec<u8> },
     #[serde(skip)]
     StatusGone { id: String },
     #[serde(skip)]
     ChannelPosts { chat: ChatId, posts: Vec<Post>, older: bool },
     #[serde(skip)]
     ChannelFollowed { chat: ChatId, name: String },
+    #[serde(skip)]
+    ChannelReacted { chat: ChatId, id: String, emoji: String },
+    #[serde(skip)]
+    ChannelRenamed { chat: ChatId, name: String },
+    #[serde(skip)]
+    ChannelDeleted { chat: ChatId },
+}
+
+/// How sending old messages to new members went.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HistoryAnswer {
+    Sent,
+    /// Sent, but WhatsApp said nothing about it
+    Unknown,
+    Failed(String),
+}
+
+/// Somebody who saw one of our status updates.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct StatusView {
+    pub person: ChatId,
+    pub at: i64,
+    pub reaction: String,
 }
 
 /// A post of a channel, read from the server.
@@ -274,7 +317,7 @@ pub enum Tell {
     Scheduled(Vec<Scheduled>),
     /// People whose status updates stay out of sight
     MutedStatus(Vec<ChatId>),
-    StatusViewers { id: String, people: Vec<(ChatId, i64)> },
+    StatusViewers { id: String, people: Vec<StatusView> },
     /// Opens a chat, for example a group just joined
     Open(ChatId),
     /// A short word about something that worked

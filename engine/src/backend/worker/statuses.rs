@@ -25,6 +25,7 @@ enum NoAudience {
 enum StatusMedia {
     Image(wa::message::ImageMessage),
     Video(wa::message::VideoMessage),
+    Voice(wa::message::AudioMessage),
 }
 
 impl StatusMedia {
@@ -33,6 +34,8 @@ impl StatusMedia {
     fn of(base: &wa::Message) -> Option<Self> {
         if let Some(image) = base.image_message.as_option() {
             Some(Self::Image(image.clone()))
+        } else if let Some(voice) = base.audio_message.as_option() {
+            Some(Self::Voice(voice.clone()))
         } else {
             base.video_message
                 .as_option()
@@ -45,6 +48,7 @@ impl StatusMedia {
         match self {
             Self::Image(image) => image,
             Self::Video(video) => video,
+            Self::Voice(voice) => voice,
         }
     }
 
@@ -52,6 +56,7 @@ impl StatusMedia {
         match self {
             Self::Image(image) => image.mimetype.clone(),
             Self::Video(video) => video.mimetype.clone(),
+            Self::Voice(voice) => voice.mimetype.clone(),
         }
         .unwrap_or_default()
     }
@@ -60,7 +65,7 @@ impl StatusMedia {
     /// only once the person opens the post, like a clip clicked in a chat.
     fn limit(&self) -> u64 {
         match self {
-            Self::Image(_) => ATTACHMENT_DOWNLOAD_LIMIT,
+            Self::Image(_) | Self::Voice(_) => ATTACHMENT_DOWNLOAD_LIMIT,
             Self::Video(_) => u64::MAX,
         }
     }
@@ -116,6 +121,7 @@ impl Worker {
             log::warn!("could not prune old statuses: {error}");
         }
         let statuses = self.archive.statuses().unwrap_or_default();
+        self.emit_status_details(&statuses);
         self.emit(Event::Statuses(statuses));
     }
 
@@ -139,6 +145,9 @@ impl Worker {
             return;
         }
         if base.reaction_message.is_set() || base.enc_reaction_message.is_set() {
+            if !from_me {
+                self.status_reaction(base, info);
+            }
             return;
         }
         let background = base
@@ -278,7 +287,7 @@ impl Worker {
     /// setting, and the privacy setting that names that audience. A
     /// restricted audience that resolves to nobody is an error, never a
     /// reason to send to everyone.
-    fn status_recipients(
+    pub(super) fn status_recipients(
         &self,
         client: &Client,
     ) -> Result<(Vec<Jid>, whatsapp_rust::StatusPrivacySetting), String> {
@@ -347,7 +356,7 @@ impl Worker {
 
     /// The client and audience for a post, or the post's failure told to
     /// the window.
-    fn status_send_target(
+    pub(super) fn status_send_target(
         &mut self,
         attempt: u64,
     ) -> Option<(Arc<Client>, Vec<Jid>, whatsapp_rust::StatusPrivacySetting)> {

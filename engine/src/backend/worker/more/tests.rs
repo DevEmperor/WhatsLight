@@ -133,6 +133,120 @@ fn notices_come_with_the_chat() {
 }
 
 #[test]
+fn a_list_from_the_phone_is_shown_here() {
+    use whatsapp_rust::types::events::{Event as Wa, LabelAssociationUpdate, LabelEditUpdate};
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    let now = whatsapp_rust::wacore::time::from_secs(5).unwrap();
+    let edit = |id: &str, name: &str, kind, deleted| {
+        let mut action = wa::sync_action_value::LabelEditAction::default();
+        action.name = Some(name.into());
+        action.r#type = Some(kind);
+        action.deleted = Some(deleted);
+        let update = LabelEditUpdate::builder().label_id(id.into()).timestamp(now).action(Box::new(action));
+        Wa::LabelEditUpdate(update.from_full_sync(false).build())
+    };
+    use wa::sync_action_value::label_edit_action::ListType;
+    worker.more_event(&edit("21", "Family", ListType::CUSTOM, false));
+    worker.more_event(&edit("2", "Unread", ListType::UNREAD, false));
+    let mut action = wa::sync_action_value::LabelAssociationAction::default();
+    action.labeled = Some(true);
+    let member = LabelAssociationUpdate::builder().label_id("21".into()).chat_jid(PEER.parse().unwrap());
+    let member = member.timestamp(now).action(Box::new(action)).from_full_sync(false).build();
+    worker.more_event(&Wa::LabelAssociationUpdate(member));
+    let names: Vec<_> = worker.archive.labels().unwrap().into_iter().map(|label| label.name).collect();
+    assert_eq!(names, ["Family"]);
+    assert_eq!(worker.archive.list_members("21").unwrap(), [PEER]);
+    worker.more_event(&edit("21", "Family", ListType::CUSTOM, true));
+    assert!(worker.archive.labels().unwrap().is_empty());
+}
+
+#[test]
+fn a_list_keeps_its_members_when_it_is_renamed() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    worker.archive.ensure_chat(GROUP, "Fixture").unwrap();
+    worker.handle_more(Ask::SaveList { id: String::new(), name: " Choir ".into(), chats: vec![PEER.into()] });
+    let id = worker.archive.labels().unwrap()[0].id.clone();
+    assert_eq!(id, "21");
+    let chats = vec![PEER.into(), GROUP.into()];
+    worker.handle_more(Ask::SaveList { id: id.clone(), name: "Singers".into(), chats });
+    worker.handle_more(Ask::PutInList { id: id.clone(), chat: PEER.into(), on: false });
+    assert_eq!(worker.archive.labels().unwrap()[0].name, "Singers");
+    assert_eq!(worker.archive.list_members(&id).unwrap(), [GROUP]);
+}
+
+#[test]
+fn starred_messages_survive_a_cleared_chat() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    for id in ["a", "b"] {
+        worker.archive.insert_message(&message(PEER, id, false, Delivery::None, Content::text(id)), None).unwrap();
+    }
+    worker.archive.set_star(PEER, "b", true, 100, false).unwrap();
+    worker.handle_more(Ask::ClearedKeeping { chat: PEER.into(), through: 100 });
+    let left: Vec<_> = worker.archive.messages(PEER, None, 10).unwrap().into_iter().map(|row| row.id).collect();
+    assert_eq!(left, ["b"]);
+    assert!(events.try_iter().any(|event| matches!(event, Event::Messages { messages, .. } if messages.len() == 1)));
+}
+
+#[test]
+fn posts_of_a_channel_are_kept_with_their_numbers() {
+    const CHANNEL: &str = "120363000000000009@newsletter";
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(CHANNEL, "News").unwrap();
+    let post = |id: &str, server| crate::more::Post {
+        id: id.into(),
+        server,
+        at: server as i64,
+        mine: false,
+        raw: wa::Message::text(id).encode_to_vec(),
+        reactions: vec![("👍".into(), 3)],
+        views: Some(9),
+    };
+    worker.channel_posts(CHANNEL.into(), vec![post("new", 20)], false);
+    worker.channel_posts(CHANNEL.into(), vec![post("old", 10)], true);
+    let page = events.try_iter().filter_map(|event| match event {
+        Event::Messages { messages, older: true, .. } => Some(messages),
+        _ => None,
+    });
+    assert_eq!(page.last().unwrap().iter().map(|row| row.id.as_str()).collect::<Vec<_>>(), ["old"]);
+    assert_eq!(worker.archive.oldest_channel_post(CHANNEL).unwrap(), Some(10));
+
+    worker.channel_reacted(CHANNEL, "new", "❤️");
+    worker.channel_reacted(CHANNEL, "new", "👍");
+    let known = worker.archive.channel_post(CHANNEL, "new").unwrap().unwrap();
+    assert_eq!((known.reactions, known.mine.as_str()), (vec![("👍".into(), 4)], "👍"));
+}
+
+#[test]
+fn viewers_and_reactions_of_our_own_status_are_kept() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.status_posted(1, "s".into(), Content::text("hello"), None);
+    let mut info = MessageInfo::default();
+    info.source.sender = PEER.parse().unwrap();
+    let mut key = wa::MessageKey::default();
+    key.id = Some("s".into());
+    let mut reaction = wa::message::ReactionMessage::default();
+    reaction.key = MessageField::some(key);
+    reaction.text = Some("❤️".into());
+    let mut base = wa::Message::default();
+    base.reaction_message = MessageField::some(reaction);
+    worker.status_reaction(&base, &info);
+    worker.handle_more(Ask::LoadStatusViewers { id: "s".into() });
+    let seen = told(&events).into_iter().find_map(|tell| match tell {
+        Tell::StatusViewers { people, .. } => Some(people),
+        _ => None,
+    });
+    let seen = seen.unwrap();
+    assert_eq!((seen.len(), seen[0].person.as_str(), seen[0].reaction.as_str()), (1, PEER, "❤️"));
+}
+
+#[test]
 fn commands_are_read_as_the_window_writes_them() {
     let ask = |text: &str| serde_json::from_str::<Ask>(text).unwrap();
     assert!(matches!(

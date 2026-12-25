@@ -9,7 +9,7 @@ const HUNT_LIMIT: usize = 200;
 
 impl Worker {
     /// Files a message of our own and sends it, now or with the next connection. Returns its id.
-    fn send_own(&mut self, chat: &str, mut message: wa::Message, content: Content) -> Option<String> {
+    pub(super) fn send_own(&mut self, chat: &str, mut message: wa::Message, content: Content) -> Option<String> {
         if !self.destination_writable(chat) {
             self.sorry("Message not sent", "You can't send messages to this chat");
             return None;

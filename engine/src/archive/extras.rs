@@ -5,7 +5,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{Archive, Result};
 use crate::model::{Label, Message};
-use crate::more::{Answer, Hunt, Notice, Scheduled};
+use crate::more::{Answer, Hunt, Notice, Scheduled, StatusView};
 
 pub(super) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS notices (
@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS status_views (
     id TEXT NOT NULL,
     person TEXT NOT NULL,
     at INTEGER NOT NULL,
+    reaction TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (id, person)
 );
 CREATE TABLE IF NOT EXISTS channel_posts (
@@ -143,6 +144,31 @@ impl Archive {
         Ok(())
     }
 
+    /// Empties a chat except for its starred messages. Returns the files nobody needs any more.
+    pub fn clear_unstarred(&self, chat: &str, through: i64) -> Result<Vec<std::path::PathBuf>> {
+        const GONE: &str = "timestamp <= ?2 AND NOT EXISTS (SELECT 1 FROM stars
+            WHERE stars.chat = messages.chat AND stars.id = messages.id AND stars.starred = 1)";
+        let transaction = super::Batch::begin(&self.connection)?;
+        self.connection.execute(
+            "INSERT INTO chat_removals (chat, through) VALUES (?1, ?2)
+             ON CONFLICT(chat) DO UPDATE SET through = MAX(through, excluded.through)",
+            params![chat, through],
+        )?;
+        let media = self.cached_media(
+            "m.chat = ?1 AND m.timestamp <= ?2 AND NOT EXISTS (SELECT 1 FROM stars
+                WHERE stars.chat = m.chat AND stars.id = m.id AND stars.starred = 1)",
+            params![chat, through],
+        )?;
+        self.connection.execute(&format!("DELETE FROM messages WHERE chat = ?1 AND {GONE}"), params![chat, through])?;
+        self.connection.execute(
+            "UPDATE chats SET unread = 0, marked_unread = 0, pending_read = NULL, pending_unread = NULL WHERE id = ?1",
+            params![chat],
+        )?;
+        self.clear_notices(chat, through)?;
+        transaction.commit()?;
+        Ok(media)
+    }
+
     /// Under which address an event was made. Answers are encrypted for it.
     pub fn put_event_creator(&self, chat: &str, id: &str, creator: &str) -> Result<()> {
         self.connection.execute(
@@ -230,13 +256,28 @@ impl Archive {
         Ok(added > 0)
     }
 
-    pub fn status_views(&self, id: &str) -> Result<Vec<(String, i64)>> {
+    pub fn react_status_view(&self, id: &str, person: &str, emoji: &str) -> Result<()> {
+        self.connection.execute(
+            "UPDATE status_views SET reaction = ?3 WHERE id = ?1 AND person = ?2",
+            params![id, person, emoji],
+        )?;
+        Ok(())
+    }
+
+    pub fn status_views(&self, id: &str) -> Result<Vec<StatusView>> {
         // Updates live for a day, so do their viewers
         self.connection.execute("DELETE FROM status_views WHERE id NOT IN (SELECT id FROM statuses)", [])?;
         let mut statement =
-            self.connection.prepare("SELECT person, at FROM status_views WHERE id = ?1 ORDER BY at DESC")?;
-        let rows = statement.query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+            self.connection.prepare("SELECT person, at, reaction FROM status_views WHERE id = ?1 ORDER BY at DESC")?;
+        let rows = statement
+            .query_map([id], |row| Ok(StatusView { person: row.get(0)?, at: row.get(1)?, reaction: row.get(2)? }))?;
         rows.collect()
+    }
+
+    /// Forgets the name somebody had in the address book.
+    pub fn forget_contact_name(&self, id: &str) -> Result<()> {
+        self.connection.execute("UPDATE contacts SET full_name = NULL, saved = 0 WHERE id = ?1", [id])?;
+        Ok(())
     }
 
     /// Keeps what a channel says about a post, but not our own reaction, which it does not name.

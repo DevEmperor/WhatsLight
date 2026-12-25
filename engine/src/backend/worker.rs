@@ -2792,6 +2792,7 @@ impl Worker {
         self.cancel_chat_export_for(chat);
         match self.archive.remove_chat_through(chat, through, false) {
             Ok(removed) => {
+                let _ = self.archive.clear_notices(chat, through);
                 self.pending_older.remove(chat);
                 self.late_older.retain(|late| late.chat != chat);
                 self.prefetch.forget_chat(chat);

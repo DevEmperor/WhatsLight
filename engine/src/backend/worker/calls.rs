@@ -678,6 +678,9 @@ impl Worker {
 
     /// One event from the current call's media plane.
     pub(super) fn call_runtime(&mut self, event: CallRuntimeEvent) {
+        if let CallRuntimeEvent::Media(media) = &event {
+            self.more_call_event(media);
+        }
         let mut refused = None;
         let mut group_refused = None;
         let update = match self.call.as_mut() {
