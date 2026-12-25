@@ -1,0 +1,509 @@
+//! What WhatsLight keeps beside ZapFast's tables: what happened in a chat, answers to events, messages that wait for
+//! their time, who saw a status update, and the numbers channels give their posts.
+
+use rusqlite::{OptionalExtension, params};
+
+use super::{Archive, Result};
+use crate::model::{Label, Message};
+use crate::more::{Answer, Hunt, Notice, Scheduled};
+
+pub(super) const SCHEMA: &str = "
+CREATE TABLE IF NOT EXISTS notices (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    who TEXT NOT NULL,
+    whom TEXT NOT NULL,
+    text TEXT NOT NULL,
+    PRIMARY KEY (chat, id)
+);
+CREATE TABLE IF NOT EXISTS event_creators (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    creator TEXT NOT NULL,
+    PRIMARY KEY (chat, id)
+);
+CREATE TABLE IF NOT EXISTS event_answers (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    person TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    guests INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (chat, id, person)
+);
+CREATE TABLE IF NOT EXISTS scheduled (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    reveal TEXT,
+    PRIMARY KEY (chat, id)
+);
+CREATE TABLE IF NOT EXISTS muted_status (person TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS status_views (
+    id TEXT NOT NULL,
+    person TEXT NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (id, person)
+);
+CREATE TABLE IF NOT EXISTS channel_posts (
+    chat TEXT NOT NULL,
+    id TEXT NOT NULL,
+    server INTEGER NOT NULL,
+    views INTEGER,
+    reactions TEXT NOT NULL DEFAULT '[]',
+    mine TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (chat, id)
+);
+CREATE TRIGGER IF NOT EXISTS delete_extras AFTER DELETE ON messages BEGIN
+    DELETE FROM event_creators WHERE chat = OLD.chat AND id = OLD.id;
+    DELETE FROM event_answers WHERE chat = OLD.chat AND id = OLD.id;
+    DELETE FROM kept_messages WHERE chat = OLD.chat AND id = OLD.id;
+    DELETE FROM channel_posts WHERE chat = OLD.chat AND id = OLD.id;
+END;
+CREATE TRIGGER IF NOT EXISTS delete_chat_extras AFTER DELETE ON chats BEGIN
+    DELETE FROM notices WHERE chat = OLD.id;
+    DELETE FROM scheduled WHERE chat = OLD.id;
+END;
+";
+
+/// Tables without a chat of their own, emptied with the account.
+pub(super) const CLEAR: &str = "
+DELETE FROM outbox; DELETE FROM kept_messages; DELETE FROM notices; DELETE FROM event_creators;
+DELETE FROM event_answers; DELETE FROM scheduled; DELETE FROM muted_status; DELETE FROM status_views;
+DELETE FROM channel_posts;
+";
+
+/// More than anybody scrolls through.
+const NOTICE_LIMIT: i64 = 1000;
+
+/// An answer to an event.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventAnswer {
+    pub person: String,
+    pub answer: Answer,
+    pub guests: i32,
+    pub at: i64,
+}
+
+/// What a channel counts for one post.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ChannelPost {
+    pub server: u64,
+    pub views: Option<u64>,
+    pub reactions: Vec<(String, u64)>,
+    /// Our own reaction
+    pub mine: String,
+}
+
+fn answer(name: &str) -> Answer {
+    match name {
+        "going" => Answer::Going,
+        "maybe" => Answer::Maybe,
+        _ => Answer::NotGoing,
+    }
+}
+
+impl Archive {
+    /// Keeps a notice. False if it is known already.
+    pub fn put_notice(&self, chat: &str, notice: &Notice) -> Result<bool> {
+        let added = self.connection.execute(
+            "INSERT OR IGNORE INTO notices (chat, id, at, kind, who, whom, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![chat, notice.id, notice.at, notice.kind, notice.who, notice.whom.join(" "), notice.text],
+        )?;
+        Ok(added > 0)
+    }
+
+    /// The newest notices of a chat, oldest first.
+    pub fn notices(&self, chat: &str) -> Result<Vec<Notice>> {
+        let mut statement = self.connection.prepare(
+            "SELECT id, at, kind, who, whom, text FROM notices WHERE chat = ?1 ORDER BY at DESC, rowid DESC LIMIT ?2",
+        )?;
+        let rows = statement.query_map(params![chat, NOTICE_LIMIT], |row| {
+            let whom: String = row.get(4)?;
+            Ok(Notice {
+                id: row.get(0)?,
+                at: row.get(1)?,
+                kind: row.get(2)?,
+                who: row.get(3)?,
+                whom: whom.split_whitespace().map(str::to_owned).collect(),
+                text: row.get(5)?,
+            })
+        })?;
+        let mut notices = rows.collect::<Result<Vec<_>>>()?;
+        notices.reverse();
+        Ok(notices)
+    }
+
+    /// Notices go with the messages they stood between.
+    pub fn clear_notices(&self, chat: &str, through: i64) -> Result<()> {
+        self.connection.execute("DELETE FROM notices WHERE chat = ?1 AND at <= ?2", params![chat, through])?;
+        Ok(())
+    }
+
+    /// Under which address an event was made. Answers are encrypted for it.
+    pub fn put_event_creator(&self, chat: &str, id: &str, creator: &str) -> Result<()> {
+        self.connection.execute(
+            "INSERT OR REPLACE INTO event_creators (chat, id, creator) VALUES (?1, ?2, ?3)",
+            params![chat, id, creator],
+        )?;
+        Ok(())
+    }
+
+    pub fn event_creator(&self, chat: &str, id: &str) -> Result<Option<String>> {
+        self.connection
+            .query_row("SELECT creator FROM event_creators WHERE chat = ?1 AND id = ?2", params![chat, id], |row| {
+                row.get(0)
+            })
+            .optional()
+    }
+
+    /// Keeps the newest answer of a person.
+    pub fn put_event_answer(&self, chat: &str, id: &str, given: &EventAnswer) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO event_answers (chat, id, person, answer, guests, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT (chat, id, person) DO UPDATE SET answer = excluded.answer, guests = excluded.guests,
+                at = excluded.at WHERE excluded.at >= at",
+            params![chat, id, given.person, given.answer.name(), given.guests, given.at],
+        )?;
+        Ok(())
+    }
+
+    pub fn event_answers(&self, chat: &str, id: &str) -> Result<Vec<EventAnswer>> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT person, answer, guests, at FROM event_answers WHERE chat = ?1 AND id = ?2 ORDER BY at")?;
+        let rows = statement.query_map(params![chat, id], |row| {
+            let name: String = row.get(1)?;
+            Ok(EventAnswer { person: row.get(0)?, answer: answer(&name), guests: row.get(2)?, at: row.get(3)? })
+        })?;
+        rows.collect()
+    }
+
+    pub fn put_scheduled(&self, message: &Scheduled) -> Result<()> {
+        self.connection.execute(
+            "INSERT OR REPLACE INTO scheduled (chat, id, at, text, reveal) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![message.chat, message.id, message.at, message.text, message.reveal],
+        )?;
+        Ok(())
+    }
+
+    pub fn take_scheduled(&self, chat: &str, id: &str) -> Result<bool> {
+        Ok(self.connection.execute("DELETE FROM scheduled WHERE chat = ?1 AND id = ?2", params![chat, id])? > 0)
+    }
+
+    /// Messages that wait for their time, the next one first.
+    pub fn scheduled(&self) -> Result<Vec<Scheduled>> {
+        let mut statement =
+            self.connection.prepare("SELECT chat, id, at, text, reveal FROM scheduled ORDER BY at, rowid")?;
+        let rows = statement.query_map([], |row| {
+            Ok(Scheduled { chat: row.get(0)?, id: row.get(1)?, at: row.get(2)?, text: row.get(3)?, reveal: row.get(4)? })
+        })?;
+        rows.collect()
+    }
+
+    pub fn mute_status(&self, person: &str, on: bool) -> Result<()> {
+        let sql = if on {
+            "INSERT OR IGNORE INTO muted_status (person) VALUES (?1)"
+        } else {
+            "DELETE FROM muted_status WHERE person = ?1"
+        };
+        self.connection.execute(sql, params![person])?;
+        Ok(())
+    }
+
+    pub fn muted_status(&self) -> Result<Vec<String>> {
+        let mut statement = self.connection.prepare("SELECT person FROM muted_status")?;
+        let rows = statement.query_map([], |row| row.get(0))?;
+        rows.collect()
+    }
+
+    /// Notes who saw one of our own status updates. False if it is not ours or known already.
+    pub fn put_status_view(&self, id: &str, person: &str, at: i64) -> Result<bool> {
+        let added = self.connection.execute(
+            "INSERT OR IGNORE INTO status_views (id, person, at)
+             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM statuses WHERE id = ?1 AND from_me = 1)",
+            params![id, person, at],
+        )?;
+        Ok(added > 0)
+    }
+
+    pub fn status_views(&self, id: &str) -> Result<Vec<(String, i64)>> {
+        // Updates live for a day, so do their viewers
+        self.connection.execute("DELETE FROM status_views WHERE id NOT IN (SELECT id FROM statuses)", [])?;
+        let mut statement =
+            self.connection.prepare("SELECT person, at FROM status_views WHERE id = ?1 ORDER BY at DESC")?;
+        let rows = statement.query_map([id], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect()
+    }
+
+    /// Keeps what a channel says about a post, but not our own reaction, which it does not name.
+    pub fn put_channel_post(&self, chat: &str, id: &str, post: &ChannelPost) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO channel_posts (chat, id, server, views, reactions) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (chat, id) DO UPDATE SET server = excluded.server,
+                views = coalesce(excluded.views, views), reactions = excluded.reactions",
+            params![
+                chat,
+                id,
+                post.server as i64,
+                post.views.map(|views| views as i64),
+                serde_json::to_string(&post.reactions).unwrap_or_default()
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn react_channel_post(&self, chat: &str, id: &str, emoji: &str) -> Result<()> {
+        self.connection
+            .execute("UPDATE channel_posts SET mine = ?3 WHERE chat = ?1 AND id = ?2", params![chat, id, emoji])?;
+        Ok(())
+    }
+
+    pub fn channel_post(&self, chat: &str, id: &str) -> Result<Option<ChannelPost>> {
+        self.connection
+            .query_row(
+                "SELECT server, views, reactions, mine FROM channel_posts WHERE chat = ?1 AND id = ?2",
+                params![chat, id],
+                |row| {
+                    let reactions: String = row.get(2)?;
+                    Ok(ChannelPost {
+                        server: row.get::<_, i64>(0)? as u64,
+                        views: row.get::<_, Option<i64>>(1)?.map(|views| views as u64),
+                        reactions: serde_json::from_str(&reactions).unwrap_or_default(),
+                        mine: row.get(3)?,
+                    })
+                },
+            )
+            .optional()
+    }
+
+    /// The message behind the number a channel gave a post.
+    pub fn channel_post_id(&self, chat: &str, server: u64) -> Result<Option<String>> {
+        self.connection
+            .query_row(
+                "SELECT id FROM channel_posts WHERE chat = ?1 AND server = ?2",
+                params![chat, server as i64],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    /// The smallest number of a post we have, to ask for older ones.
+    pub fn oldest_channel_post(&self, chat: &str) -> Result<Option<u64>> {
+        self.connection
+            .query_row("SELECT min(server) FROM channel_posts WHERE chat = ?1", params![chat], |row| {
+                Ok(row.get::<_, Option<i64>>(0)?.map(|server| server as u64))
+            })
+    }
+
+    /// Adds or changes a list of chats under the id WhatsApp knows it by.
+    pub fn put_list(&self, id: &str, name: &str, order: Option<i64>) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO local_labels (id, name, color, created_at)
+             VALUES (?1, ?2, ?3, coalesce(?4, (SELECT coalesce(max(created_at), 0) + 1 FROM local_labels)))
+             ON CONFLICT (id) DO UPDATE SET name = excluded.name, created_at = coalesce(?4, created_at)",
+            params![id, name, super::labels::DEFAULT_COLOR, order],
+        )?;
+        Ok(())
+    }
+
+    pub fn put_in_list(&self, id: &str, chat: &str, on: bool) -> Result<bool> {
+        let sql = if on {
+            "INSERT OR IGNORE INTO local_chat_labels (chat, label) VALUES (?1, ?2)"
+        } else {
+            "DELETE FROM local_chat_labels WHERE chat = ?1 AND label = ?2"
+        };
+        Ok(self.connection.execute(sql, params![chat, id])? > 0)
+    }
+
+    pub fn list_members(&self, id: &str) -> Result<Vec<String>> {
+        let mut statement = self.connection.prepare("SELECT chat FROM local_chat_labels WHERE label = ?1")?;
+        let rows = statement.query_map([id], |row| row.get(0))?;
+        rows.collect()
+    }
+
+    /// The next free number for a list. WhatsApp numbers them all, and the first twenty are its own.
+    pub fn next_list(&self) -> Result<String> {
+        let highest = self.labels()?.iter().filter_map(|Label { id, .. }| id.parse::<u32>().ok()).max();
+        Ok(highest.map_or(21, |highest| highest.max(20) + 1).to_string())
+    }
+
+    /// Finds messages by their words, kind, sender and time, the newest first.
+    pub fn hunt(&self, hunt: &Hunt, me: &[String], limit: usize) -> Result<Vec<Message>> {
+        let kind = match hunt.kind.as_str() {
+            "image" => "json_extract(content, '$.kind') = 'image'",
+            "video" => "json_extract(content, '$.kind') = 'video' AND NOT json_extract(content, '$.gif')",
+            "gif" => "json_extract(content, '$.kind') = 'video' AND json_extract(content, '$.gif')",
+            "audio" => "json_extract(content, '$.kind') = 'audio' AND NOT json_extract(content, '$.voice_note')",
+            "voice" => "json_extract(content, '$.kind') = 'audio' AND json_extract(content, '$.voice_note')",
+            "document" => "json_extract(content, '$.kind') = 'document'",
+            "poll" => "json_extract(content, '$.kind') = 'poll'",
+            "sticker" => "json_extract(content, '$.kind') = 'sticker'",
+            "contact" => "json_extract(content, '$.kind') = 'contact'",
+            "location" => "json_extract(content, '$.kind') IN ('location', 'livelocation')",
+            "event" => "json_extract(content, '$.kind') = 'unsupported' AND json_extract(content, '$.what') = 'event'",
+            "link" => {
+                "json_extract(content, '$.kind') = 'text' AND (json_extract(content, '$.preview') IS NOT NULL
+                    OR json_extract(content, '$.text') LIKE '%http://%'
+                    OR json_extract(content, '$.text') LIKE '%https://%' OR json_extract(content, '$.text') LIKE '%www.%')"
+            }
+            _ => "json_extract(content, '$.kind') NOT IN ('disappearing_timer', 'call')",
+        };
+        let mine = hunt.sender == "me" || me.contains(&hunt.sender);
+        let needle = super::search_pattern(&hunt.text);
+        let sql = format!(
+            "SELECT {} FROM messages
+             WHERE (?1 = '' OR chat = ?1) AND timestamp >= ?2 AND timestamp < ?3 AND json_valid(content)
+               AND (?4 = '' OR (?5 AND from_me = 1) OR (NOT ?5 AND from_me = 0 AND sender = ?4))
+               AND {kind}
+               AND (?6 IS NULL OR {} LIKE ?6 ESCAPE '\\')
+               AND (?1 != '' OR NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = messages.chat AND c.locked = 1))
+             ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC LIMIT ?7",
+            super::SEARCH_COLUMNS,
+            super::SEARCHED_TEXT
+        );
+        let mut statement = self.connection.prepare(&sql)?;
+        let rows = statement.query_map(
+            params![
+                hunt.chat,
+                hunt.from.unwrap_or(i64::MIN),
+                hunt.until.unwrap_or(i64::MAX),
+                hunt.sender,
+                mine,
+                needle,
+                limit as i64
+            ],
+            super::searched_message,
+        )?;
+        rows.collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{Content, Delivery};
+
+    const CHAT: &str = "1@g.us";
+
+    fn message(id: &str, at: i64, sender: &str, content: Content) -> Message {
+        Message {
+            id: id.into(),
+            chat: CHAT.into(),
+            sender: sender.into(),
+            sender_name: None,
+            from_me: sender == "me@lid",
+            timestamp: at,
+            history_order: None,
+            content,
+            status: Delivery::None,
+            delivered_at: None,
+            read_at: None,
+            quoted: None,
+            reactions: Vec::new(),
+            edited: false,
+            mentions: Vec::new(),
+            forwarded: false,
+            thumbnail: None,
+        }
+    }
+
+    fn archive() -> Archive {
+        let archive = Archive::in_memory().unwrap();
+        archive.ensure_chat(CHAT, "Fixture").unwrap();
+        archive
+    }
+
+    #[test]
+    fn a_hunt_looks_at_kind_sender_and_time() {
+        let archive = archive();
+        let poll = Content::Poll { question: "Lunch?".into(), options: vec!["Yes".into()], state: Default::default() };
+        for one in [
+            message("1", 10, "a@lid", Content::text("lunch at https://example.org")),
+            message("2", 20, "me@lid", Content::text("Lunch sounds good")),
+            message("3", 30, "b@lid", poll),
+        ] {
+            archive.insert_message(&one, None).unwrap();
+        }
+        let me = ["me@lid".to_owned()];
+        let ids = |hunt: Hunt| -> Vec<String> {
+            archive.hunt(&hunt, &me, 10).unwrap().into_iter().map(|found| found.id).collect()
+        };
+        let chat = || CHAT.to_owned();
+        assert_eq!(ids(Hunt { chat: chat(), text: "lunch".into(), ..Hunt::default() }), ["3", "2", "1"]);
+        assert_eq!(ids(Hunt { kind: "link".into(), ..Hunt::default() }), ["1"]);
+        assert_eq!(ids(Hunt { kind: "poll".into(), text: "lunch".into(), ..Hunt::default() }), ["3"]);
+        assert_eq!(ids(Hunt { sender: "me".into(), ..Hunt::default() }), ["2"]);
+        assert_eq!(ids(Hunt { sender: "a@lid".into(), ..Hunt::default() }), ["1"]);
+        assert_eq!(ids(Hunt { from: Some(15), until: Some(30), ..Hunt::default() }), ["2"]);
+        archive.set_locked_at(CHAT, true, 1).unwrap();
+        assert!(ids(Hunt { text: "lunch".into(), ..Hunt::default() }).is_empty());
+        assert_eq!(ids(Hunt { chat: chat(), text: "lunch".into(), ..Hunt::default() }).len(), 3);
+    }
+
+    #[test]
+    fn the_newest_answer_to_an_event_counts() {
+        let archive = archive();
+        let give = |answer, at| {
+            archive.put_event_answer(CHAT, "e", &EventAnswer { person: "a@lid".into(), answer, guests: 1, at }).unwrap()
+        };
+        give(Answer::Maybe, 20);
+        give(Answer::Going, 30);
+        give(Answer::NotGoing, 10);
+        assert_eq!(archive.event_answers(CHAT, "e").unwrap()[0].answer, Answer::Going);
+        archive.insert_message(&message("e", 1, "a@lid", Content::text("…")), None).unwrap();
+        archive.delete_message(CHAT, "e").unwrap();
+        assert!(archive.event_answers(CHAT, "e").unwrap().is_empty());
+    }
+
+    #[test]
+    fn notices_are_kept_once_and_in_order() {
+        let archive = archive();
+        let notice = |id: &str, at| Notice {
+            id: id.into(),
+            at,
+            kind: "add".into(),
+            who: "a@lid".into(),
+            whom: vec!["b@lid".into(), "c@lid".into()],
+            ..Notice::default()
+        };
+        assert!(archive.put_notice(CHAT, &notice("x", 20)).unwrap());
+        assert!(archive.put_notice(CHAT, &notice("y", 10)).unwrap());
+        assert!(!archive.put_notice(CHAT, &notice("x", 20)).unwrap());
+        let notices = archive.notices(CHAT).unwrap();
+        assert_eq!(notices.iter().map(|one| one.id.as_str()).collect::<Vec<_>>(), ["y", "x"]);
+        assert_eq!(notices[0].whom.len(), 2);
+        archive.clear_notices(CHAT, 10).unwrap();
+        assert_eq!(archive.notices(CHAT).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn lists_get_numbers_of_their_own() {
+        let archive = archive();
+        assert_eq!(archive.next_list().unwrap(), "21");
+        archive.put_list("21", "Work", None).unwrap();
+        archive.put_list("22", "Family", None).unwrap();
+        assert_eq!(archive.next_list().unwrap(), "23");
+        assert!(archive.put_in_list("22", CHAT, true).unwrap());
+        assert_eq!(archive.list_members("22").unwrap(), [CHAT]);
+        archive.put_list("21", "Office", Some(9)).unwrap();
+        let names: Vec<_> = archive.labels().unwrap().into_iter().map(|list| list.name).collect();
+        assert_eq!(names, ["Family", "Office"]);
+    }
+
+    #[test]
+    fn a_channel_post_keeps_our_reaction() {
+        let archive = archive();
+        let post = ChannelPost { server: 7, views: Some(10), reactions: vec![("👍".into(), 3)], mine: String::new() };
+        archive.put_channel_post(CHAT, "p", &post).unwrap();
+        archive.react_channel_post(CHAT, "p", "👍").unwrap();
+        archive.put_channel_post(CHAT, "p", &ChannelPost { views: None, ..post }).unwrap();
+        let known = archive.channel_post(CHAT, "p").unwrap().unwrap();
+        assert_eq!((known.views, known.mine.as_str()), (Some(10), "👍"));
+        assert_eq!(archive.channel_post_id(CHAT, 7).unwrap().as_deref(), Some("p"));
+        assert_eq!(archive.oldest_channel_post(CHAT).unwrap(), Some(7));
+    }
+}

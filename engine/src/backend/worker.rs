@@ -59,6 +59,7 @@ mod interactive;
 mod link_preview;
 mod link_preview_setting;
 mod link_watch;
+mod more;
 mod new_group;
 mod poll_history;
 mod polls;
@@ -1479,6 +1480,7 @@ pub async fn run(
         poll_sending: HashSet::new(),
         prefetch: prefetch::State::default(),
         chat_export: chat_export::State::default(),
+        more: more::State::default(),
         older_serial: 0,
         late_older: VecDeque::new(),
         older_ids_match: false,
@@ -1989,6 +1991,8 @@ struct Worker {
     /// Serial background phone-history prefetch.
     prefetch: prefetch::State,
     chat_export: chat_export::State,
+    /// What WhatsLight adds.
+    more: more::State,
     /// Numbers phone-history requests, so a send result or a late answer is
     /// matched to the request it belongs to rather than to whichever request
     /// the chat has now.
@@ -2330,6 +2334,7 @@ struct ParsedChat {
     reactions: Vec<HistoryReaction>,
     clips: Vec<HistoryClip>,
     pins: Vec<HistoryPin>,
+    notices: Vec<crate::more::Notice>,
 }
 
 /// A motion photo's clip from history, filed for its photo.
@@ -2519,9 +2524,21 @@ impl Worker {
                     | Event::ChatSharedChanged(_)
                     | Event::ChatMedia { .. }
                     | Event::Statuses(_)
+                    | Event::More(_)
             )
         {
             return;
+        }
+        // The window builds a message with everything there is to know about it, so this goes first.
+        let details = match &event {
+            Event::Messages { messages, .. } => self.details_of(messages),
+            Event::MessageUpdated(message) | Event::Incoming { message, .. } => {
+                self.details_of(std::slice::from_ref(message))
+            }
+            _ => Vec::new(),
+        };
+        if !details.is_empty() {
+            let _ = self.events.send(Event::More(crate::more::Tell::Details(details)));
         }
         let _ = self.events.send(event);
         self.waker.wake();
@@ -4181,6 +4198,7 @@ impl Worker {
         self.emit_starred();
         // The Updates page was withheld with the other private content.
         self.emit_statuses();
+        self.flush_outbox();
         // Answer the reads made while content was withheld, now that the
         // chat list they belong to has been sent.
         for page in std::mem::take(&mut self.withheld_pages) {
@@ -4861,6 +4879,7 @@ impl Worker {
 
     async fn handle_wa_event(&mut self, event: Arc<wa_events::Event>) {
         use wa_events::Event as E;
+        self.more_event(&event);
         match &*event {
             // Call signaling. An `<offer>` that should ring, and the `accept`/`reject`/`terminate`
             // that decide the call this worker already owns: the peer's answer is the only thing
@@ -4978,6 +4997,7 @@ impl Worker {
                 self.recover_link_previews();
                 let _ = self.archive.retry_poll_votes();
                 self.pump_poll_votes();
+                self.flush_outbox();
                 if let Some(client) = self.client.clone() {
                     let me = self.me_pn.clone().and_then(|pn| Self::jid_of(&pn));
                     let commands = self.commands.clone();
@@ -6243,6 +6263,9 @@ impl Worker {
         }
         if let Some(pin) = base.pin_in_chat_message.as_option() {
             self.ingest_pin(&chat, pin, base, info.timestamp.as_secs(), &sender, from_me);
+            return;
+        }
+        if self.more_message(&chat, &sender, from_me, base, info) {
             return;
         }
         if self.update_live_location(&chat, &sender, base, info) {
@@ -7764,6 +7787,7 @@ impl Worker {
             if had_pins {
                 self.emit_pins(&id);
             }
+            self.history_notices(&id, chat.notices);
             for update in chat.poll_updates {
                 let sender = if update.from_me {
                     self.me()
@@ -8351,6 +8375,7 @@ impl Worker {
             return;
         }
         match command {
+            Command::More(ask) => self.handle_more(ask),
             Command::FetchBlocklist => self.fetch_blocklist(),
             Command::SetBlocked { chat, blocked } => self.set_blocked(chat, blocked),
             Command::BlocklistFetched { generation, result } => {
@@ -10373,6 +10398,9 @@ impl Worker {
                     }
                     return;
                 }
+                if self.outbox_settled(&chat, &id, error.is_some()) {
+                    return;
+                }
                 let status = match &error {
                     Some(_) => Delivery::Failed,
                     None => Delivery::Sent,
@@ -11119,7 +11147,7 @@ impl Worker {
                 return;
             }
         };
-        let (Some(client), Some(jid)) = (self.connected_client(), Self::jid_of(&chat)) else {
+        let (Some(client), Some(jid)) = (self.client.clone(), Self::jid_of(&chat)) else {
             self.refuse(chat, quoting, Unsent::Text(text), Refusal::Offline);
             return;
         };
@@ -11151,17 +11179,7 @@ impl Worker {
             forwarded: false,
             thumbnail,
         };
-        self.store_message(row, Some(message.encode_to_vec()), None);
-        tokio::spawn(send_outgoing(
-            client,
-            self.commands.clone(),
-            chat,
-            jid,
-            id,
-            message,
-            expiration,
-            None,
-        ));
+        self.dispatch(client, jid, row, message.encode_to_vec(), message, expiration, None);
     }
 
     /// Builds the outgoing body, its stored content and thumbnail. A preview
@@ -11238,7 +11256,7 @@ impl Worker {
                 return;
             }
         };
-        let (Some(client), Some(jid)) = (self.connected_client(), Self::jid_of(&chat)) else {
+        let (Some(client), Some(jid)) = (self.client.clone(), Self::jid_of(&chat)) else {
             self.refuse(chat, quoting, unsent(), Refusal::Offline);
             return;
         };
@@ -11269,17 +11287,7 @@ impl Worker {
             forwarded: false,
             thumbnail: None,
         };
-        self.store_message(row, Some(message.encode_to_vec()), None);
-        tokio::spawn(send_outgoing(
-            client,
-            self.commands.clone(),
-            chat,
-            jid,
-            id,
-            message,
-            expiration,
-            None,
-        ));
+        self.dispatch(client, jid, row, message.encode_to_vec(), message, expiration, None);
     }
 
     /// How many chats these archived messages may go to at once. The
@@ -11751,6 +11759,8 @@ impl Worker {
         }
         if before.is_none() {
             self.emit_pins(&chat);
+            self.emit_notices(&chat);
+            self.emit_kept(&chat);
         }
         if before.is_none() && ChatKind::from_id(&chat) == ChatKind::Group {
             // Force group metadata when opening a group.
@@ -13397,7 +13407,16 @@ impl Worker {
                 chat.clone(),
                 name,
             );
-            let locale = self.locale;
+            let again = Command::SendFiles {
+                chat: chat.clone(),
+                paths: vec![path.clone()],
+                documents,
+                view_once,
+                caption: caption.clone(),
+                mentions: mentions.clone(),
+                quoting: quoting.clone().filter(|_| index == 0),
+            };
+            let failed = self.upload_failed(again, &path);
 
             tokio::spawn(async move {
                 let outcome = async {
@@ -13460,16 +13479,7 @@ impl Worker {
                     }
                     // Cancelled on purpose: nothing to tell.
                     Err(_) if uploading.cancelled() => {}
-                    Err(error) => {
-                        let _ = commands.send(Command::Sent {
-                            chat,
-                            id: String::new(),
-                            error: Some(
-                                crate::i18n::gettext(locale, "Could not send the file: {error}")
-                                    .replace("{error}", &failure_text(locale, &error.to_string())),
-                            ),
-                        });
-                    }
+                    Err(error) => failed(error),
                 }
             });
         }
@@ -13841,18 +13851,7 @@ impl Worker {
         };
         let expiration = self.apply_ephemeral(&chat, &mut message);
         let raw = attachment_archive_raw(&message);
-        let id = row.id.clone();
-        self.store_message(row, Some(raw), None);
-        tokio::spawn(send_outgoing(
-            client,
-            self.commands.clone(),
-            chat,
-            jid,
-            id,
-            message,
-            expiration,
-            done,
-        ));
+        self.dispatch(client, jid, row, raw, message, expiration, done);
     }
 
     fn react(&mut self, chat: ChatId, id: String, emoji: String) {
@@ -13897,6 +13896,13 @@ impl Worker {
     }
 
     fn set_pin(&mut self, chat: ChatId, id: String, pinned: bool) {
+        self.set_pin_for(chat, id, pinned.then(crate::more::PinTime::default));
+    }
+
+    /// Pins a message for the time given, or unpins it without one.
+    fn set_pin_for(&mut self, chat: ChatId, id: String, time: Option<crate::more::PinTime>) {
+        let pinned = time.is_some();
+        let time = time.unwrap_or_default();
         let generation = self.next_pin_generation(&chat, &id);
         let session = self.star_session;
         let commands = self.commands.clone();
@@ -13915,7 +13921,7 @@ impl Worker {
                 at: now,
                 generation,
                 session,
-                expires_at: now + PIN_SECS,
+                expires_at: now + time.seconds(),
                 result: Err(
                     crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned(),
                 ),
@@ -13930,7 +13936,7 @@ impl Worker {
                 at: now,
                 generation,
                 session,
-                expires_at: now + PIN_SECS,
+                expires_at: now + time.seconds(),
                 result: Err(crate::i18n::gettext(
                     self.locale,
                     "This message is not stored on this computer",
@@ -13943,14 +13949,19 @@ impl Worker {
         let participant = (jid.is_group() && !from_me)
             .then(|| target.sender.clone())
             .and_then(|sender| Self::jid_of(&sender));
-        let expires_at = now + PIN_SECS;
+        let expires_at = now + time.seconds();
+        let duration = match time {
+            crate::more::PinTime::Day => PinDuration::Hours24,
+            crate::more::PinTime::Week => PinDuration::Days7,
+            crate::more::PinTime::Month => PinDuration::Days30,
+        };
         tokio::spawn(async move {
             let target = whatsapp_rust::MessageId::new(&id).and_then(|message_id| {
                 whatsapp_rust::MessageRef::new(&jid, message_id, participant.as_ref(), from_me)
             });
             let result = match target {
                 Ok(target) if pinned => client
-                    .pin_message(&target, PinDuration::Days7)
+                    .pin_message(&target, duration)
                     .await
                     .map(|_| ())
                     .map_err(|error| error.to_string()),
@@ -16502,6 +16513,7 @@ fn parse_conversation(conversation: wa::Conversation) -> ParsedChat {
     let mut reactions = Vec::new();
     let mut clips = Vec::new();
     let mut pins = Vec::new();
+    let mut notices = Vec::new();
     let mut newest = 0;
     for entry in &conversation.messages {
         let Some(info) = entry.message.as_option() else {
@@ -16547,6 +16559,11 @@ fn parse_conversation(conversation: wa::Conversation) -> ParsedChat {
                     sealed_edit: None,
                     edit_id: None,
                 });
+                continue;
+            }
+            let by = key.participant.clone().or_else(|| info.participant.clone());
+            if let Some(notice) = more::notice_from_history(info, &id, by) {
+                notices.push(notice);
                 continue;
             }
             diagnostics.missing_body += 1;
@@ -16905,6 +16922,7 @@ fn parse_conversation(conversation: wa::Conversation) -> ParsedChat {
         poll_updates,
         reactions,
         pins,
+        notices,
     }
 }
 
@@ -23707,6 +23725,7 @@ mod receipt_tests {
             poll_sending: HashSet::new(),
             prefetch: prefetch::State::default(),
             chat_export: chat_export::State::default(),
+            more: more::State::default(),
             older_serial: 0,
             late_older: VecDeque::new(),
             older_ids_match: false,
@@ -28641,14 +28660,26 @@ mod receipt_tests {
             .insert_message(&own_message("original", 100), Some(&original))
             .unwrap();
         let before = worker.archive.messages(PEER, None, 100).unwrap().len();
+        let mut waiting = 0;
         for quoting in [None, Some("original")] {
             for (command, unsent) in reply_sends(quoting.map(Into::into)) {
                 let label = format!("{command:?}");
+                // Texts and places need nothing from the server first, so they wait for the connection.
+                let waits = matches!(
+                    command,
+                    Command::SendText { .. } | Command::SendLocation { .. }
+                );
                 worker.handle_command(command).await;
                 let refused: Vec<_> = events
                     .try_iter()
                     .filter(|event| matches!(event, Event::SendRefused { .. }))
                     .collect();
+                if waits {
+                    waiting += 1;
+                    assert!(refused.is_empty(), "{label} with {quoting:?}: {refused:?}");
+                    assert_eq!(worker.archive.outbox().unwrap().len(), waiting);
+                    continue;
+                }
                 assert!(
                     matches!(
                         refused.as_slice(),
@@ -28671,10 +28702,10 @@ mod receipt_tests {
                 .try_iter()
                 .any(|event| matches!(event, Event::Error(_)))
         );
-        // Nothing was filed, so no bubble turned into a failed send.
+        // Only what waits was filed, so no bubble turned into a failed send.
         assert_eq!(
             worker.archive.messages(PEER, None, 100).unwrap().len(),
-            before
+            before + waiting
         );
     }
 
@@ -30195,6 +30226,7 @@ mod chat_removal_tests {
                 poll_updates: Vec::new(),
                 reactions: Vec::new(),
                 pins: Vec::new(),
+                notices: Vec::new(),
             }],
             push_names: Vec::new(),
             lids: Vec::new(),

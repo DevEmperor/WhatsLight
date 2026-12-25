@@ -1355,10 +1355,14 @@ pub enum Command {
         prepared: Box<crate::updates::Prepared>,
         arguments: Vec<String>,
     },
+    /// What WhatsLight adds.
+    More(crate::more::Ask),
 }
 
 #[derive(Debug)]
 pub enum Event {
+    /// What WhatsLight adds.
+    More(crate::more::Tell),
     Blocklist {
         state: crate::blocking::Blocklist,
         error: Option<crate::blocking::Failure>,

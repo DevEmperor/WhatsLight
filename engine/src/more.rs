@@ -1,0 +1,284 @@
+//! What WhatsLight can do beyond the engine it started from.
+//!
+//! These commands and events travel inside [`crate::backend::Command::More`] and [`crate::backend::Event::More`], and
+//! the worker answers them in `backend/worker/more.rs`. Keeping them apart leaves ZapFast's files almost untouched, so
+//! its fixes still merge.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::backend::Command;
+use crate::model::{ChatId, Message};
+
+/// How long a message stays pinned for everyone.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PinTime {
+    Day,
+    #[default]
+    Week,
+    Month,
+}
+
+impl PinTime {
+    pub fn seconds(self) -> i64 {
+        match self {
+            Self::Day => 86_400,
+            Self::Week => 7 * 86_400,
+            Self::Month => 30 * 86_400,
+        }
+    }
+}
+
+/// A person on a contact card.
+#[derive(Clone, Debug, Deserialize)]
+pub struct Card {
+    pub name: String,
+    pub phone: String,
+}
+
+/// A poll with more than a question and its answers.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Poll {
+    pub question: String,
+    pub options: Vec<String>,
+    pub several: bool,
+    /// Unix time after which nobody can vote
+    pub until: Option<i64>,
+    pub hide_voters: bool,
+    /// Makes it a quiz
+    pub correct: Option<usize>,
+}
+
+/// An event with its date.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Plan {
+    pub name: String,
+    pub text: String,
+    pub start: i64,
+    pub end: Option<i64>,
+    pub place: String,
+    /// "voice" or "video" adds a call link
+    pub call: String,
+    pub guests: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Answer {
+    Going,
+    NotGoing,
+    Maybe,
+}
+
+impl Answer {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Going => "going",
+            Self::NotGoing => "not_going",
+            Self::Maybe => "maybe",
+        }
+    }
+}
+
+/// A search for more than words.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Hunt {
+    /// Everywhere if empty
+    pub chat: ChatId,
+    pub text: String,
+    /// "", "image", "video", "gif", "link", "audio", "voice", "document", "poll", "location", "contact", "sticker"
+    pub kind: String,
+    /// Only messages of this person, "me" for our own
+    pub sender: ChatId,
+    pub from: Option<i64>,
+    pub until: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(tag = "do", rename_all = "snake_case")]
+pub enum Ask {
+    /// Sends a message again that could not be sent
+    Retry { chat: ChatId, id: String },
+    PinFor { chat: ChatId, id: String, time: PinTime },
+    /// Keeps a disappearing message for everyone, or lets it go again
+    Keep { chat: ChatId, id: String, on: bool },
+    /// Deletes somebody else's message for everyone, as an admin of the group
+    RevokeAsAdmin { chat: ChatId, id: String },
+    EditCaption { chat: ChatId, id: String, text: String },
+    /// Reports the last messages of a chat to WhatsApp, or chosen ones
+    Report { chat: ChatId, #[serde(default)] messages: Vec<String> },
+    /// Shows messages to the admins of a group
+    ReportToAdmins { chat: ChatId, messages: Vec<String> },
+    Hunt(Hunt),
+
+    // What can be sent
+    SendCards { chat: ChatId, people: Vec<Card> },
+    SendPollWith { chat: ChatId, #[serde(flatten)] poll: Poll },
+    SendEvent { chat: ChatId, #[serde(flatten)] plan: Plan },
+    AnswerEvent { chat: ChatId, id: String, answer: Answer, #[serde(default)] guests: i32 },
+    SendPlace { chat: ChatId, latitude: f64, longitude: f64, name: String, #[serde(default)] address: String },
+    Schedule { chat: ChatId, text: String, at: i64 },
+    Unschedule { chat: ChatId, id: String },
+    LoadScheduled,
+
+    // Groups and communities
+    LoadJoinRequests { chat: ChatId },
+    AnswerJoinRequest { chat: ChatId, people: Vec<ChatId>, accept: bool },
+    MemberTag { chat: ChatId, text: String },
+    /// Whether everybody may share the invite link ("link") or send old messages to new members ("history")
+    MemberRight { chat: ChatId, right: String, members: bool },
+    /// Keeps others from exporting the chat and from saving its media on their own
+    ChatPrivacy { chat: ChatId, on: bool },
+    AcceptInvite { chat: ChatId, code: String, expires: i64, admin: ChatId },
+    ShareHistory { chat: ChatId, people: Vec<ChatId> },
+    CreateCommunity { name: String, #[serde(default)] text: String, #[serde(default)] groups: Vec<ChatId> },
+    LinkGroups { community: ChatId, groups: Vec<ChatId> },
+    UnlinkGroup { community: ChatId, group: ChatId },
+    CreateSubgroup { community: ChatId, name: String, members: Vec<ChatId> },
+    DeactivateCommunity { community: ChatId },
+
+    // Chats and lists
+    SaveList { #[serde(default)] id: String, name: String, chats: Vec<ChatId> },
+    DeleteList { id: String },
+    OrderLists { ids: Vec<String> },
+    PutInList { id: String, chat: ChatId, on: bool },
+    /// Empties a chat but keeps what is starred
+    ClearChatKeeping { chat: ChatId },
+    ChatTheme { chat: ChatId, #[serde(default)] colour: String },
+
+    // People and the account
+    LoadPerson { id: ChatId },
+    FindUsername { name: String, #[serde(default)] key: String },
+    ForgetContact { id: ChatId },
+    LoadSecurityCode { id: ChatId },
+    DefaultTimer { seconds: u32 },
+    About { text: String, #[serde(default)] emoji: String, #[serde(default)] seconds: u64 },
+    LoadUsername,
+    LinkPreviews { on: bool },
+    /// Whether WhatsApp restricted what this account may do
+    LoadLimits,
+
+    // Status
+    StatusVideo { attempt: u64, path: PathBuf, #[serde(default)] caption: String },
+    StatusVoice { attempt: u64, path: PathBuf, #[serde(default)] background: u32 },
+    StatusText { attempt: u64, text: String, #[serde(default)] background: u32, #[serde(default)] font: i32 },
+    ReplyStatus { id: String, text: String },
+    ReactStatus { id: String, emoji: String },
+    DeleteStatus { id: String },
+    MuteStatus { person: ChatId, on: bool },
+    LoadStatusViewers { id: String },
+    /// "contacts", "except" or "only", with the people meant
+    StatusAudience { mode: String, #[serde(default)] people: Vec<ChatId> },
+    LoadStatusAudience,
+
+    // Channels
+    FindChannel { link: String },
+    FollowChannel { id: ChatId },
+    ChannelReact { chat: ChatId, id: String, emoji: String },
+    LoadChannelPosts { chat: ChatId, #[serde(default)] older: bool },
+    CreateChannel { name: String, #[serde(default)] text: String },
+    EditChannel { chat: ChatId, name: String, text: String },
+    DeleteChannel { chat: ChatId },
+    PostToChannel { chat: ChatId, text: String },
+    LoadChannel { chat: ChatId },
+
+    // Calls
+    CreateCallLink { video: bool },
+    RaiseHand { on: bool },
+    CallReaction { emoji: String },
+    AddToCall { people: Vec<ChatId> },
+    AdmitToCall { person: ChatId, on: bool },
+    CallApproval { on: bool },
+
+    // Answers of our own tasks
+    #[serde(skip)]
+    KeptHere { chat: ChatId, id: String, on: bool },
+    /// The link of an event's call is there
+    #[serde(skip)]
+    EventReady { chat: ChatId, plan: Plan, link: String },
+    /// The message waits for its time
+    #[serde(skip)]
+    ScheduledHere(Box<Scheduled>),
+    #[serde(skip)]
+    UnscheduledHere { chat: ChatId, id: String },
+    /// A message may have reached its time
+    #[serde(skip)]
+    Due,
+    #[serde(skip)]
+    AnsweredHere { chat: ChatId, id: String, answer: Answer, guests: i32 },
+    #[serde(skip)]
+    StatusGone { id: String },
+    #[serde(skip)]
+    ChannelPosts { chat: ChatId, posts: Vec<Post>, older: bool },
+    #[serde(skip)]
+    ChannelFollowed { chat: ChatId, name: String },
+}
+
+/// A post of a channel, read from the server.
+#[derive(Clone, Debug)]
+pub struct Post {
+    pub id: String,
+    pub server: u64,
+    pub at: i64,
+    pub mine: bool,
+    /// The message as WhatsApp sent it, nothing for a deleted one
+    pub raw: Vec<u8>,
+    pub reactions: Vec<(String, u64)>,
+    pub views: Option<u64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Scheduled {
+    pub chat: ChatId,
+    pub id: String,
+    pub at: i64,
+    pub text: String,
+    /// Set if WhatsApp keeps the message and sends it even while this computer is off. Without it WhatsLight sends it
+    #[serde(skip)]
+    pub reveal: Option<String>,
+}
+
+/// Something that happened in a chat and is shown between its messages, such as "Anna added Ben".
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Notice {
+    pub id: String,
+    pub at: i64,
+    /// "create", "add", "join", "leave", "remove", "promote", "demote", "subject", "icon", "description", "link",
+    /// "locked", "unlocked", "announce", "everyone", "approval", "security", "number", "delete"
+    pub kind: String,
+    /// Who did it, empty if unknown
+    pub who: ChatId,
+    /// To whom
+    pub whom: Vec<ChatId>,
+    pub text: String,
+}
+
+#[derive(Debug)]
+pub enum Tell {
+    /// A file did not reach WhatsApp. The window offers to try again with the same files
+    UploadFailed { files: Box<Command>, chat: ChatId, name: String, error: String },
+    /// More about messages than their content says, by their ids
+    Details(Vec<(String, Value)>),
+    /// The disappearing messages of a chat that somebody kept
+    Kept { chat: ChatId, ids: Vec<String> },
+    /// Everything that happened in a chat, or only what is new
+    Notices { chat: ChatId, items: Vec<Notice>, all: bool },
+    Found { hunt: Hunt, messages: Vec<Message> },
+    JoinRequests { chat: ChatId, people: Vec<(ChatId, i64)> },
+    Scheduled(Vec<Scheduled>),
+    /// People whose status updates stay out of sight
+    MutedStatus(Vec<ChatId>),
+    StatusViewers { id: String, people: Vec<(ChatId, i64)> },
+    /// Opens a chat, for example a group just joined
+    Open(ChatId),
+    /// A short word about something that worked
+    Done(String),
+    /// Anything the window shows as it comes
+    Event(&'static str, Value),
+}

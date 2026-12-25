@@ -1,0 +1,280 @@
+//! Answers the commands of [`crate::more`].
+
+use super::*;
+use crate::more::{Ask, Tell};
+use whatsapp_rust::prelude::MessageField;
+
+mod details;
+mod messages;
+mod notices;
+mod outbox;
+#[cfg(test)]
+mod tests;
+
+pub(super) use notices::stub as notice_from_history;
+
+/// What these commands remember between two events.
+#[derive(Default)]
+pub(super) struct State {
+    outbox: outbox::Outbox,
+    /// Rings when the next scheduled message is due
+    alarm: Option<tokio::task::JoinHandle<()>>,
+}
+
+/// Lets a task of its own speak to the window and to the worker.
+#[derive(Clone)]
+struct Voice {
+    events: std::sync::mpsc::Sender<Event>,
+    waker: Waker,
+    commands: mpsc::UnboundedSender<Command>,
+    locale: crate::i18n::Locale,
+}
+
+impl Voice {
+    fn say(&self, event: Event) {
+        let _ = self.events.send(event);
+        self.waker.wake();
+    }
+
+    fn tell(&self, tell: Tell) {
+        self.say(Event::More(tell));
+    }
+
+    fn done(&self, what: &str) {
+        self.tell(Tell::Done(what.to_owned()));
+    }
+
+    /// Says that something asked for could not be done.
+    fn sorry(&self, what: &str, error: impl std::fmt::Display) {
+        let error = failure_text(self.locale, &error.to_string());
+        self.say(Event::Error(
+            crate::i18n::gettext(self.locale, "{what}: {error}").replace("{what}", what).replace("{error}", &error),
+        ));
+    }
+
+    fn offline(&self) {
+        self.say(Event::Error(crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned()));
+    }
+
+    fn ask(&self, ask: Ask) {
+        let _ = self.commands.send(Command::More(ask));
+    }
+}
+
+impl Worker {
+    pub(super) fn tell(&self, tell: Tell) {
+        self.emit(Event::More(tell));
+    }
+
+    fn voice(&self) -> Voice {
+        Voice {
+            events: self.events.clone(),
+            waker: self.waker.clone(),
+            commands: self.commands.clone(),
+            locale: self.locale,
+        }
+    }
+
+    fn sorry(&self, what: &str, error: impl std::fmt::Display) {
+        self.voice().sorry(what, error);
+    }
+
+    /// The connection and the address of a chat, or a word about why there is none.
+    fn line_to(&self, chat: &str) -> Option<(Arc<Client>, Jid)> {
+        let line = self.connected_client().zip(Self::jid_of(chat));
+        if line.is_none() {
+            self.voice().offline();
+        }
+        line
+    }
+
+    /// Runs a request and reports only its failure.
+    fn in_background<F, T, E>(&self, what: &'static str, work: F)
+    where
+        F: std::future::Future<Output = Result<T, E>> + Send + 'static,
+        T: Send + 'static,
+        E: std::fmt::Display + Send + 'static,
+    {
+        let voice = self.voice();
+        tokio::spawn(async move {
+            if let Err(error) = work.await {
+                voice.sorry(what, error);
+            }
+        });
+    }
+
+    pub(super) fn handle_more(&mut self, ask: Ask) {
+        match ask {
+            Ask::Retry { chat, id } => self.retry(&chat, &id),
+            Ask::PinFor { chat, id, time } => self.set_pin_for(chat, id, Some(time)),
+            Ask::Keep { chat, id, on } => self.keep(chat, id, on),
+            Ask::KeptHere { chat, id, on } => self.kept_here(&chat, &id, on),
+            Ask::RevokeAsAdmin { chat, id } => self.revoke_as_admin(chat, id),
+            Ask::EditCaption { chat, id, text } => self.edit_caption(chat, id, text),
+            Ask::Report { chat, messages } => self.report(&chat, &messages),
+            Ask::ReportToAdmins { chat, messages } => self.report_to_admins(&chat, messages),
+            Ask::Hunt(hunt) => self.hunt(hunt),
+
+            Ask::SendCards { chat, people } => self.send_cards(&chat, &people),
+            Ask::SendPollWith { chat, poll } => self.send_poll_with(&chat, poll),
+            Ask::SendEvent { chat, plan } => self.send_event(chat, plan, None),
+            Ask::EventReady { chat, plan, link } => self.send_event(chat, plan, Some(link)),
+            Ask::AnswerEvent { chat, id, answer, guests } => self.answer_event(chat, id, answer, guests),
+            Ask::AnsweredHere { chat, id, answer, guests } => {
+                let at = crate::util::now() * 1000;
+                self.answered_here(&chat, &id, crate::archive::EventAnswer { person: self.me(), answer, guests, at });
+            }
+            Ask::SendPlace { chat, latitude, longitude, name, address } => {
+                self.send_place(&chat, (latitude, longitude), name, address);
+            }
+            Ask::Schedule { chat, text, at } => self.schedule(chat, text, at),
+            Ask::ScheduledHere(message) => self.scheduled_here(&message),
+            Ask::Unschedule { chat, id } => self.unschedule(chat, id),
+            Ask::UnscheduledHere { chat, id } => self.unscheduled_here(&chat, &id),
+            Ask::LoadScheduled => self.emit_scheduled(),
+            Ask::Due => self.scheduled_due(),
+            other => log::warn!("not built yet: {other:?}"),
+        }
+    }
+
+    /// Looks at every event of the library before ZapFast's own code does.
+    pub(super) fn more_event(&mut self, event: &wa_events::Event) {
+        if let wa_events::Event::Connected(_) = event {
+            self.more.outbox.connected();
+            self.wait_for_scheduled();
+        }
+        self.notice_event(event);
+    }
+
+    /// Messages that change other messages and would otherwise be dropped. True if there is nothing left to do.
+    pub(super) fn more_message(
+        &mut self,
+        chat: &str,
+        sender: &str,
+        from_me: bool,
+        base: &wa::Message,
+        info: &MessageInfo,
+    ) -> bool {
+        if let Some(keep) = base.keep_in_chat_message.as_option() {
+            let on = keep.keep_type == Some(wa::KeepType::KEEP_FOR_ALL);
+            if let Some(id) = keep.key.as_option().and_then(|key| key.id.clone()) {
+                self.kept_here(chat, &id, on);
+            }
+            return true;
+        }
+        if base.event_message.is_set() {
+            let creator = info.source.sender.to_non_ad_string();
+            let _ = self.archive.put_event_creator(chat, &info.id, &creator);
+        }
+        let sender = if from_me { self.me() } else { sender.to_owned() };
+        self.event_answer(chat, &sender, base, info)
+    }
+
+    /// A message as WhatsApp refers to it: with its author in groups.
+    fn message_key(
+        &self,
+        chat: &str,
+        jid: &Jid,
+        id: &str,
+    ) -> Result<(whatsapp_rust::MessageId, Option<Jid>, bool), String> {
+        let message = self.archive.message(chat, id).ok().flatten();
+        let message = message.ok_or("This message is not stored on this computer")?;
+        let author = (jid.is_group() && !message.from_me).then(|| Self::jid_of(&message.sender)).flatten();
+        let id = whatsapp_rust::MessageId::new(id).map_err(|error| error.to_string())?;
+        Ok((id, author, message.from_me))
+    }
+
+    fn keep(&mut self, chat: ChatId, id: String, on: bool) {
+        let Some((client, jid)) = self.line_to(&chat) else { return };
+        let (message, author, mine) = match self.message_key(&chat, &jid, &id) {
+            Ok(key) => key,
+            Err(error) => return self.sorry("Could not keep the message", error),
+        };
+        let voice = self.voice();
+        self.in_background("Could not keep the message", async move {
+            let target = whatsapp_rust::MessageRef::new(&jid, message, author.as_ref(), mine)
+                .map_err(|error| error.to_string())?;
+            client.keep_message(&target, on).await.map_err(|error| error.to_string())?;
+            voice.ask(Ask::KeptHere { chat, id, on });
+            Ok::<_, String>(())
+        });
+    }
+
+    fn kept_here(&mut self, chat: &str, id: &str, on: bool) {
+        if let Err(error) = self.archive.set_kept(chat, id, on) {
+            log::warn!("could not store a kept message: {error}");
+        }
+        self.emit_kept(chat);
+    }
+
+    pub(super) fn emit_kept(&self, chat: &str) {
+        self.tell(Tell::Kept { chat: chat.into(), ids: self.archive.kept(chat).unwrap_or_default() });
+    }
+
+    fn revoke_as_admin(&mut self, chat: ChatId, id: String) {
+        let Some((client, jid)) = self.line_to(&chat) else { return };
+        let sender = self.archive.message(&chat, &id).ok().flatten().and_then(|row| Self::jid_of(&row.sender));
+        let Some(sender) = sender else {
+            return self.sorry("Could not delete the message", "This message is not stored on this computer");
+        };
+        let (files, restore) = self.start_revoke(&chat, &id);
+        let commands = self.commands.clone();
+        tokio::spawn(async move {
+            let answer = client.revoke_message_raw(jid, id.clone(), RevokeType::Admin { original_sender: sender }).await;
+            let _ = commands.send(match answer {
+                Ok(_) => Command::RevokeAccepted { chat, id, files },
+                Err(error) => Command::RevokeFailed {
+                    chat,
+                    id,
+                    restore,
+                    error: format!("Could not delete the message for everyone: {error}"),
+                },
+            });
+        });
+    }
+
+    /// Reports the last messages of a chat, or chosen ones, to WhatsApp.
+    fn report(&mut self, chat: &str, messages: &[String]) {
+        use whatsapp_rust::spam_report::{SpamFlow, SpamReportRequest};
+        let Some((client, jid)) = self.line_to(chat) else { return };
+        let subject = self.archive.chat(chat).ok().flatten().filter(|_| jid.is_group()).map(|chat| chat.name);
+        let rows: Vec<Message> = if messages.is_empty() {
+            let newest = self.archive.messages(chat, None, 40).unwrap_or_default();
+            newest.into_iter().rev().filter(|row| !row.from_me && row.known_to_phone()).take(5).collect()
+        } else {
+            messages.iter().filter_map(|id| self.archive.message(chat, id).ok().flatten()).collect()
+        };
+        if rows.is_empty() {
+            return self.sorry("Could not report", "There is no message to report");
+        }
+        let flow = || match (messages.is_empty(), jid.is_group()) {
+            (false, _) => SpamFlow::MessageMenu,
+            (true, true) => SpamFlow::GroupInfoReport,
+            (true, false) => SpamFlow::ContactInfo,
+        };
+        let requests: Vec<SpamReportRequest> = rows
+            .iter()
+            .map(|row| {
+                let sender = Self::jid_of(&row.sender);
+                let mut request = SpamReportRequest::default();
+                request.message_id = row.id.clone();
+                request.message_timestamp = row.timestamp.max(0) as u64;
+                request.from_jid = Some(jid.clone());
+                request.participant_jid = sender.filter(|_| jid.is_group());
+                request.group_jid = jid.is_group().then(|| jid.clone());
+                request.group_subject = subject.clone();
+                request.spam_flow = flow();
+                request.raw_message = self.archive.raw(chat, &row.id).ok().flatten();
+                request
+            })
+            .collect();
+        let voice = self.voice();
+        self.in_background("Could not report", async move {
+            for request in requests {
+                client.send_spam_report(request).await?;
+            }
+            voice.done("Report sent to WhatsApp");
+            Ok::<_, whatsapp_rust::request::IqError>(())
+        });
+    }
+}

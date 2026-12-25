@@ -28,6 +28,7 @@ pub mod lottie;
 pub mod markup;
 pub mod mentions;
 pub mod model;
+pub mod more;
 pub mod new_group;
 pub mod notify;
 pub mod opener;

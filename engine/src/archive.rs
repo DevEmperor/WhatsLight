@@ -21,10 +21,14 @@ mod drafts;
 mod encryption;
 pub(crate) use encryption::key_literal;
 pub use encryption::{archive_key_identity, copy_archive_key, forget_archive_key, session_key};
+mod extras;
+pub use extras::{ChannelPost, EventAnswer};
 mod favorites;
 pub use favorites::Favorite;
 mod labels;
 pub use labels::{DEFAULT_COLOR, LABEL_LIMIT, NAME_LIMIT};
+mod outbox;
+pub use outbox::Waiting;
 mod pins;
 pub use pins::{Pinned, Pinner};
 mod polls;
@@ -714,6 +718,8 @@ impl Archive {
         connection.execute_batch(stars::SCHEMA)?;
         connection.execute_batch(pins::SCHEMA)?;
         connection.execute_batch(transcripts::SCHEMA)?;
+        connection.execute_batch(outbox::SCHEMA)?;
+        connection.execute_batch(extras::SCHEMA)?;
         for (table, column, definition) in MIGRATIONS {
             let exists = connection
                 .prepare(&format!("PRAGMA table_info({table})"))?
@@ -3646,6 +3652,7 @@ impl Archive {
 
     /// Clears all archived data during unlinking.
     pub fn clear(&self) -> Result<()> {
+        self.connection.execute_batch(extras::CLEAR)?;
         self.connection.execute_batch(
             "DELETE FROM poll_history; DELETE FROM poll_votes; DELETE FROM polls; DELETE FROM group_receipts; DELETE FROM edit_ids; DELETE FROM messages; DELETE FROM stars; DELETE FROM motion_clips; DELETE FROM statuses; DELETE FROM community_subgroups; DELETE FROM communities; DELETE FROM chats; DELETE FROM chat_removals; DELETE FROM message_removals; DELETE FROM pending_message_removals; DELETE FROM contacts; DELETE FROM meta; DELETE FROM lids; DELETE FROM drafts; DELETE FROM local_chat_labels; DELETE FROM local_labels; DELETE FROM removed_recent_stickers; DELETE FROM favorite_stickers; DELETE FROM favorites; DELETE FROM favorite_changes;",
         )

@@ -1,0 +1,134 @@
+//! Messages written without a connection wait and go out later, and failed ones can be sent again.
+//!
+//! WhatsApp recognises a message by its id, so sending one twice after a lost answer shows it only once.
+
+use super::*;
+
+#[derive(Default)]
+pub(in crate::backend::worker) struct Outbox {
+    /// Counts the connections, to tell whether one was lost while a message was on its way
+    connection: u64,
+    sending: HashMap<(ChatId, String), u64>,
+}
+
+impl Outbox {
+    pub(super) fn connected(&mut self) {
+        self.connection += 1;
+    }
+}
+
+impl Worker {
+    /// Files an outgoing message, and sends it now or as soon as there is a connection.
+    pub(in crate::backend::worker) fn dispatch(
+        &mut self,
+        client: Arc<Client>,
+        jid: Jid,
+        row: Message,
+        raw: Vec<u8>,
+        message: wa::Message,
+        expiration: Option<u32>,
+        done: Option<oneshot::Sender<()>>,
+    ) {
+        let (chat, id) = (row.chat.clone(), row.id.clone());
+        self.store_message(row, Some(raw), None);
+        if let Err(error) = self.archive.put_outbox(&chat, &id, expiration) {
+            log::warn!("could not note a message as waiting: {error}");
+        }
+        if !client.is_socket_connected() {
+            log::info!("outbox: a message waits for the connection");
+            return;
+        }
+        self.more.outbox.sending.insert((chat.clone(), id.clone()), self.more.outbox.connection);
+        tokio::spawn(send_outgoing(client, self.commands.clone(), chat, jid, id, message, expiration, done));
+    }
+
+    /// Takes the answer to a message. True if it failed only because the connection was lost, so it goes on waiting.
+    pub(in crate::backend::worker) fn outbox_settled(&mut self, chat: &str, id: &str, failed: bool) -> bool {
+        let began = self.more.outbox.sending.remove(&(chat.to_owned(), id.to_owned()));
+        let connected = self.connected_client().is_some();
+        if failed && let Some(began) = began && (!connected || began != self.more.outbox.connection) {
+            if connected {
+                self.flush_outbox();
+            }
+            return true;
+        }
+        if let Err(error) = self.archive.take_outbox(chat, id) {
+            log::warn!("could not take a message off the waiting list: {error}");
+        }
+        false
+    }
+
+    /// Sends everything that waits, one after the other.
+    pub(in crate::backend::worker) fn flush_outbox(&mut self) {
+        if !self.privacy_ready {
+            return;
+        }
+        let Some(client) = self.connected_client() else { return };
+        let mut jobs = Vec::new();
+        for waiting in self.archive.outbox().unwrap_or_default() {
+            let key = (waiting.chat.clone(), waiting.id.clone());
+            if self.more.outbox.sending.contains_key(&key) {
+                continue;
+            }
+            let raw = self.archive.raw(&waiting.chat, &waiting.id).ok().flatten();
+            let message = raw.and_then(|raw| wa::Message::decode_from_slice(&raw).ok());
+            let jid = Self::jid_of(&waiting.chat).filter(|_| self.destination_writable(&waiting.chat));
+            let (Some(message), Some(jid)) = (message, jid) else {
+                let _ = self.archive.take_outbox(&waiting.chat, &waiting.id);
+                let _ = self.archive.set_status(&waiting.chat, &waiting.id, Delivery::Failed, crate::util::now());
+                self.emit_message(&waiting.chat, &waiting.id);
+                self.emit_chat(&waiting.chat);
+                continue;
+            };
+            self.awaiting_ack.insert(waiting.id.clone(), AwaitingAck::Message(waiting.chat.clone()));
+            self.more.outbox.sending.insert(key, self.more.outbox.connection);
+            jobs.push((waiting, jid, message));
+        }
+        if jobs.is_empty() {
+            return;
+        }
+        log::info!("outbox: sending {} waiting messages", jobs.len());
+        let commands = self.commands.clone();
+        tokio::spawn(async move {
+            for (waiting, jid, message) in jobs {
+                let crate::archive::Waiting { chat, id, expiration } = waiting;
+                send_outgoing(client.clone(), commands.clone(), chat, jid, id, message, expiration, None).await;
+            }
+        });
+    }
+
+    /// What to say when a file does not reach WhatsApp. The window can then ask for the same command again.
+    pub(in crate::backend::worker) fn upload_failed(
+        &self,
+        again: Command,
+        path: &Path,
+    ) -> impl FnOnce(String) + Send + 'static {
+        let voice = self.voice();
+        let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+        move |error| {
+            let chat = if let Command::SendFiles { chat, .. } = &again { chat.clone() } else { ChatId::new() };
+            let error = failure_text(voice.locale, &error);
+            voice.tell(Tell::UploadFailed { files: Box::new(again), chat, name, error });
+        }
+    }
+
+    /// Sends a failed message again.
+    pub(super) fn retry(&mut self, chat: &str, id: &str) {
+        let raw = self.archive.raw(chat, id).ok().flatten();
+        let expiration = raw
+            .and_then(|raw| wa::Message::decode_from_slice(&raw).ok())
+            .map(|message| message.base_message().get_ephemeral_expiration().filter(|seconds| *seconds > 0));
+        let Some(expiration) = expiration else {
+            return self.sorry("Message not sent", "The original message is not stored on this computer");
+        };
+        if !self.archive.unfail(chat, id).unwrap_or(false) {
+            return;
+        }
+        if let Err(error) = self.archive.put_outbox(chat, id, expiration) {
+            log::warn!("could not note a message as waiting: {error}");
+        }
+        self.emit_message(chat, id);
+        self.emit_chat(chat);
+        self.flush_outbox();
+    }
+}

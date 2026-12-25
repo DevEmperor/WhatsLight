@@ -1,0 +1,151 @@
+use super::super::receipt_tests::worker;
+use super::*;
+use crate::more::{Answer, Notice};
+
+const PEER: &str = "15550001111@s.whatsapp.net";
+const GROUP: &str = "120363000000000001@g.us";
+
+fn message(chat: &str, id: &str, from_me: bool, status: Delivery, content: Content) -> Message {
+    Message {
+        id: id.into(),
+        chat: chat.into(),
+        sender: if from_me { "me".into() } else { PEER.into() },
+        sender_name: None,
+        from_me,
+        timestamp: 100,
+        history_order: None,
+        content,
+        status,
+        delivered_at: None,
+        read_at: None,
+        quoted: None,
+        reactions: Vec::new(),
+        edited: false,
+        mentions: Vec::new(),
+        forwarded: false,
+        thumbnail: None,
+    }
+}
+
+fn told(events: &std::sync::mpsc::Receiver<Event>) -> Vec<Tell> {
+    events.try_iter().filter_map(|event| if let Event::More(tell) = event { Some(tell) } else { None }).collect()
+}
+
+#[test]
+fn a_failed_message_waits_again_after_a_retry() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    let raw = wa::Message::text("hello").encode_to_vec();
+    let row = message(PEER, "m", true, Delivery::Failed, Content::text("hello"));
+    worker.archive.insert_message(&row, Some(&raw)).unwrap();
+    worker.handle_more(Ask::Retry { chat: PEER.into(), id: "m".into() });
+    assert_eq!(worker.archive.message(PEER, "m").unwrap().unwrap().status, Delivery::Pending);
+    assert_eq!(worker.archive.outbox().unwrap().len(), 1);
+    // Still on its way, so asking twice changes nothing
+    worker.handle_more(Ask::Retry { chat: PEER.into(), id: "m".into() });
+    assert_eq!(worker.archive.outbox().unwrap().len(), 1);
+}
+
+#[test]
+fn a_refused_message_leaves_the_waiting_list() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    worker.archive.insert_message(&message(PEER, "m", true, Delivery::Pending, Content::text("x")), None).unwrap();
+    worker.archive.put_outbox(PEER, "m", None).unwrap();
+    assert!(!worker.outbox_settled(PEER, "m", true));
+    assert!(worker.archive.outbox().unwrap().is_empty());
+}
+
+#[test]
+fn an_answer_to_an_event_is_read_and_shown() {
+    use wa::message::event_response_message::EventResponseType;
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    let secret = [7_u8; 32];
+    let mut original = wa::Message::default();
+    let mut context = wa::MessageContextInfo::default();
+    context.message_secret = Some(secret.to_vec());
+    original.message_context_info = MessageField::some(context);
+    let mut event = wa::message::EventMessage::default();
+    event.name = Some("Lunch".into());
+    event.start_time = Some(1_800_000_000);
+    original.event_message = MessageField::some(event);
+    let row = message(PEER, "event", false, Delivery::None, classify(&original).unwrap());
+    worker.archive.insert_message(&row, Some(&original.encode_to_vec())).unwrap();
+    worker.archive.put_event_creator(PEER, "event", PEER).unwrap();
+
+    let mut answer = wa::message::EventResponseMessage::default();
+    answer.response = Some(EventResponseType::GOING);
+    answer.timestamp_ms = Some(5);
+    answer.extra_guest_count = Some(2);
+    let (payload, iv) =
+        whatsapp_rust::wacore::event::encrypt_event_response_with_secret(&answer, &secret, "event", PEER, PEER).unwrap();
+    let mut key = wa::MessageKey::default();
+    key.id = Some("event".into());
+    let mut sealed = wa::message::EncEventResponseMessage::default();
+    sealed.event_creation_message_key = MessageField::some(key);
+    sealed.enc_payload = Some(payload.to_vec());
+    sealed.enc_iv = Some(iv.to_vec());
+    let mut reply = wa::Message::default();
+    reply.enc_event_response_message = MessageField::some(sealed);
+    let mut info = MessageInfo::default();
+    info.source.sender = PEER.parse().unwrap();
+    assert!(worker.more_message(PEER, PEER, false, &reply, &info));
+
+    let answers = worker.archive.event_answers(PEER, "event").unwrap();
+    assert_eq!((answers[0].answer, answers[0].guests), (Answer::Going, 2));
+    let details = told(&events).into_iter().find_map(|tell| if let Tell::Details(all) = tell { Some(all) } else { None });
+    let (id, shown) = details.unwrap().remove(0);
+    assert_eq!(id, "event");
+    assert_eq!(shown["event"]["name"], "Lunch");
+    assert_eq!(shown["event"]["answers"][0]["guests"], 2);
+}
+
+#[test]
+fn the_history_tells_who_was_added() {
+    use wa::web_message_info::StubType;
+    let mut info = wa::WebMessageInfo::default();
+    info.message_stub_type = Some(StubType::GROUP_PARTICIPANT_ADD);
+    info.message_stub_parameters = vec!["1@s.whatsapp.net".into(), r#"{"id":"2@lid","phoneNumber":"3"}"#.into()];
+    info.message_timestamp = Some(9);
+    let notice = notice_from_history(&info, "n", Some(PEER.into())).unwrap();
+    assert_eq!((notice.kind.as_str(), notice.at, notice.who.as_str()), ("add", 9, PEER));
+    assert_eq!(notice.whom, ["1@s.whatsapp.net", "2@lid"]);
+    info.message_stub_type = Some(StubType::CIPHERTEXT);
+    assert!(notice_from_history(&info, "n", None).is_none());
+}
+
+#[test]
+fn notices_come_with_the_chat() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(GROUP, "Fixture").unwrap();
+    let notice = Notice { id: "n".into(), at: 1, kind: "subject".into(), text: "New".into(), ..Notice::default() };
+    worker.history_notices(GROUP, vec![notice.clone()]);
+    worker.history_notices(GROUP, vec![notice.clone()]);
+    let shown: Vec<_> = told(&events)
+        .into_iter()
+        .filter_map(|tell| if let Tell::Notices { items, all, .. } = tell { Some((items, all)) } else { None })
+        .collect();
+    assert_eq!(shown, [(vec![notice], true)]);
+}
+
+#[test]
+fn commands_are_read_as_the_window_writes_them() {
+    let ask = |text: &str| serde_json::from_str::<Ask>(text).unwrap();
+    assert!(matches!(
+        ask(r#"{"do":"pin_for","chat":"a","id":"b","time":"month"}"#),
+        Ask::PinFor { time: crate::more::PinTime::Month, .. }
+    ));
+    let Ask::SendPollWith { poll, .. } =
+        ask(r#"{"do":"send_poll_with","chat":"a","question":"?","options":["1","2"],"correct":1}"#)
+    else {
+        panic!()
+    };
+    assert_eq!((poll.options.len(), poll.correct, poll.several), (2, Some(1), false));
+    let Ask::Hunt(hunt) = ask(r#"{"do":"hunt","kind":"link","text":"x"}"#) else { panic!() };
+    assert_eq!((hunt.kind.as_str(), hunt.chat.as_str()), ("link", ""));
+    assert!(serde_json::from_str::<Ask>(r#"{"do":"due"}"#).is_err());
+}
