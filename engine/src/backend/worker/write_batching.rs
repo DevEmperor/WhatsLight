@@ -8,8 +8,8 @@
 //! cargo test --lib history_write_bench -- --ignored --nocapture
 //! ```
 //!
-//! `HOMILIA_BENCH_CHATS`, `HOMILIA_BENCH_MESSAGES` and
-//! `HOMILIA_BENCH_REMOVALS` change the size. All the data is synthetic:
+//! `WHATSLIGHT_BENCH_CHATS`, `WHATSLIGHT_BENCH_MESSAGES` and
+//! `WHATSLIGHT_BENCH_REMOVALS` change the size. All the data is synthetic:
 //! made-up ids, text and thumbnails.
 
 use super::*;
@@ -239,9 +239,9 @@ fn measure(work: impl FnOnce()) -> Measured {
 #[test]
 #[ignore = "a benchmark: run alone with --ignored --nocapture"]
 fn history_write_bench() {
-    let chats = setting("HOMILIA_BENCH_CHATS", 2_000);
-    let messages = setting("HOMILIA_BENCH_MESSAGES", 40_000);
-    let removals = setting("HOMILIA_BENCH_REMOVALS", 5_000);
+    let chats = setting("WHATSLIGHT_BENCH_CHATS", 2_000);
+    let messages = setting("WHATSLIGHT_BENCH_MESSAGES", 40_000);
+    let removals = setting("WHATSLIGHT_BENCH_REMOVALS", 5_000);
     let chunks = synthetic_history(chats, messages, 40);
     let stored: usize = chunks
         .iter()
