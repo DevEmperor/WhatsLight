@@ -9,7 +9,7 @@
 #include <QQmlPropertyMap>
 #include <QVariantMap>
 
-struct HomiliaCore;
+struct WhatsLightCore;
 
 // The window's end of the Rust core. Requests go out as JSON; values, lists and events come back and are applied on
 // the main thread in the order they were sent.
@@ -69,7 +69,7 @@ Q_SIGNALS:
 private:
     void apply(const QJsonArray &changes);
 
-    HomiliaCore *m_core = nullptr;
+    WhatsLightCore *m_core = nullptr;
     QQmlPropertyMap *m_state;
     LiveTimeline *m_timeline;
     QHash<QString, RowModel *> m_lists;

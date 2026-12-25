@@ -746,7 +746,7 @@ impl App {
             json!({
                 "chat": id,
                 "message": message.id,
-                "title": if private { "Homilia".into() } else { title },
+                "title": if private { "WhatsLight".into() } else { title },
                 "body": if private { "New message".into() } else { body },
                 "picture": picture.filter(|_| !private),
                 "sound": sound,

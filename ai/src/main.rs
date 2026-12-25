@@ -1,7 +1,7 @@
-//! Speech to text in a process of its own. Homilia starts it with the first voice message and lets it go a few minutes
+//! Speech to text in a process of its own. WhatsLight starts it with the first voice message and lets it go a few minutes
 //! after the last one, so the memory of the model is only taken while it is needed.
 //!
-//! `homilia-ai <kind> <folder of the model> <language> <threads>`
+//! `whatslight-ai <kind> <folder of the model> <language> <threads>`
 //!
 //! A request is a line `{"id": "…", "samples": 480000}` followed by that many samples, little endian 32 bit floats,
 //! mono, 16 kHz. The answers are lines: `{"ready": true}` once the model is there, `{"id": "…", "part": 1, "of": 3}`
@@ -38,7 +38,7 @@ fn read_samples(input: &mut impl Read, count: usize) -> std::io::Result<Vec<f32>
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let [kind, folder, language, threads] = arguments.as_slice() else {
-        eprintln!("Homilia starts this program itself.");
+        eprintln!("WhatsLight starts this program itself.");
         std::process::exit(2);
     };
     let recognizer = match speech::Recognizer::load(kind, folder.as_ref(), language, threads.parse().unwrap_or(4)) {

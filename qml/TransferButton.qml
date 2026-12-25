@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Homilia
+import WhatsLight
 
 // In the middle of a picture or file: download, progress, try again or play
 Rectangle {

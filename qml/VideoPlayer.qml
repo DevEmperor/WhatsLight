@@ -1,6 +1,6 @@
 import QtQuick
 import QtMultimedia
-import Homilia
+import WhatsLight
 
 // Video with controls
 Item {

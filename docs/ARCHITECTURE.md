@@ -1,12 +1,12 @@
 # Architecture
 
-How Homilia is put together and why. Based on reading the source code of ZapFast 0.22.2, whatsapp-rust 0.9.0,
+How WhatsLight is put together and why. Based on reading the source code of ZapFast 0.22.2, whatsapp-rust 0.9.0,
 oxidezap and whatevr-kde on 2026-12-24. Only numbers marked with a date were measured.
 
 ## Overview
 
 ```
-┌──────────────────────────────── homilia (one process) ────────────────────────────────┐
+┌──────────────────────────────── whatslight (one process) ────────────────────────────────┐
 │  qml/      interface, looks like WhatsApp Web                                          │
 │  app/      C++: message list, list models, pictures, tray, notifications, links        │
 │              │ small C interface, JSON in both directions                              │
@@ -15,7 +15,7 @@ oxidezap and whatevr-kde on 2026-12-24. Only numbers marked with a date were mea
 │            └── whatsapp-rust: the WhatsApp protocol                                    │
 └────────────────────────────────────────────────────────────────────────────────────────┘
                                           │ pipe, started on demand
-┌──────────────────────────────── homilia-ai (own process) ─────────────────────────────┐
+┌──────────────────────────────── whatslight-ai (own process) ─────────────────────────────┐
 │  ai/       speech to text (sherpa-onnx), quits when idle                               │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -40,7 +40,7 @@ oxidezap has the cleaner split into processes, but no stable version, no encrypt
 
 ### One process, narrow bridge
 
-`app/core/homilia_core.h` is the whole bridge: start, stop, send a request, and one callback for changes. Requests and
+`app/core/whatslight_core.h` is the whole bridge: start, stop, send a request, and one callback for changes. Requests and
 changes are JSON, for example `{"do":"open_chat","chat":"…"}` and `{"list":"chats","steps":[…]}`. The engine runs in the
 same process, so this costs little, nothing has to be generated, and every message can be read in a test.
 
@@ -70,14 +70,14 @@ git merge vendor/zapfast
 - `a11y`, `app`, `notify`, `ui` and `updates` are our own small modules. `updates` never downloads anything, ZapFast
   would install its own releases there.
 - Drawing code was cut from `markup`, `animation`, `wallpaper`, `opener`, `settings` and `util`.
-- Folders are `~/.config/homilia`, `~/.local/state/homilia` and `~/.cache/homilia`, keys are in the keyring under
-  `net.devemperor.Homilia`. Data of an installed ZapFast is never read or moved.
+- Folders are `~/.config/whatslight`, `~/.local/state/whatslight` and `~/.cache/whatslight`, keys are in the keyring under
+  `net.devemperor.WhatsLight`. Data of an installed ZapFast is never read or moved.
 - `tools/engine-files.txt` lists what is taken over.
 
 Tests must not reach the network, the keyring or the home folder of the person running them:
 
 ```bash
-cargo test --no-run -p homilia-engine                # prints the path of the test program
+cargo test --no-run -p whatslight-engine                # prints the path of the test program
 cd engine && ../tools/isolated.sh <test program>
 ```
 
@@ -115,13 +115,13 @@ Planned changes:
 
 There are no locks between interface and state, and a list is never rebuilt because of a single change.
 
-`core/src/demo.rs` answers the commands instead of the engine for `homilia --demo`. It has made-up chats, never opens a
+`core/src/demo.rs` answers the commands instead of the engine for `whatslight --demo`. It has made-up chats, never opens a
 connection and never reads the folders of the user. Development, click tests and pictures of the app use it.
 
 ## Message list
 
 QML's `ListView` only guesses the height of rows it has not shown, which makes the scroll bar and jumps inexact.
-Homilia therefore has its own list element in `app/timeline/`:
+WhatsLight therefore has its own list element in `app/timeline/`:
 
 - `RowHeights` keeps one height per row, an estimate until the row was shown once. Sums come from a Fenwick tree,
   so finding a position takes a few steps in a chat of any length.
@@ -130,7 +130,7 @@ Homilia therefore has its own list element in `app/timeline/`:
 - Items exist only for visible rows and a margin around them, and are reused for other rows of the same kind.
 - `MessageText` draws the text and leaves room for the time behind the last word.
 
-`homilia-benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
+`whatslight-benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
 (25 December 2026), computing time per frame in milliseconds, median and worst:
 
 | Case | Main thread | Render thread |
@@ -145,8 +145,8 @@ The process used 128 MB at the start and 187 MB at the end, with all messages in
 the time between frames says nothing, since Qt waits up to 100 ms for the compositor there.
 
 ```bash
-tools/build.sh homilia-benchmark
-tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia-benchmark
+tools/build.sh whatslight-benchmark
+tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight-benchmark
 ```
 
 ## Transcription
@@ -155,7 +155,7 @@ tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia-benchmark
 |---|---|
 | Speech to text | sherpa-onnx with Cohere Transcribe 2 Nano (517 MB, 4.2 % word errors in German) or Fluid Speech Pro (729 MB, 4.7 %, 25 languages) |
 | Model | Not part of the app. Downloaded only when the user asks for it, continues after an interruption, checked by its hash, can be deleted again |
-| Helper | `core/src/speech.rs` starts `homilia-ai` with a click on Transcribe and ends it after three idle minutes. Sound goes in as numbers, text comes back as JSON lines |
+| Helper | `core/src/speech.rs` starts `whatslight-ai` with a click on Transcribe and ends it after three idle minutes. Sound goes in as numbers, text comes back as JSON lines |
 | Long messages | Cut at pauses, at most 28 or 110 seconds depending on the model |
 | Results | In the encrypted archive, part of the search |
 
@@ -164,16 +164,16 @@ The word error rates were measured for the Dictate keyboard with the FLEURS test
 ## Development
 
 ```bash
-tools/build.sh                                        # into ~/.cache/homilia-dev/app
-tools/headless.sh 1400x900 ~/.cache/homilia-dev/app/homilia --demo
+tools/build.sh                                        # into ~/.cache/whatslight-dev/app
+tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight --demo
 ```
 
-A build with `HOMILIA_DEVELOPMENT` can run a script inside the demo that moves the mouse, types, checks what is visible and
-saves pictures: `homilia --demo --script test.js`, see `app/demo/hand.h`. `tools/headless.sh` does this on an invisible
+A build with `WHATSLIGHT_DEVELOPMENT` can run a script inside the demo that moves the mouse, types, checks what is visible and
+saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`. `tools/headless.sh` does this on an invisible
 desktop.
 
-Homilia writes `~/.local/state/homilia/homilia.log`, a new one with every start and at most 2 MB. It contains no names,
-numbers or messages. `HOMILIA_VERBOSE=1` adds more technical lines.
+WhatsLight writes `~/.local/state/whatslight/whatslight.log`, a new one with every start and at most 2 MB. It contains no names,
+numbers or messages. `WHATSLIGHT_VERBOSE=1` adds more technical lines.
 
 ## Package
 
@@ -184,7 +184,7 @@ numbers or messages. `HOMILIA_VERBOSE=1` adds more technical lines.
 
 ## Licenses
 
-Homilia is MIT, like the engine. [THIRD-PARTY.md](../THIRD-PARTY.md) names everything else. Nothing of WhatsApp's own
+WhatsLight is MIT, like the engine. [THIRD-PARTY.md](../THIRD-PARTY.md) names everything else. Nothing of WhatsApp's own
 icons, pictures or sounds is included.
 
 ## Staying up to date

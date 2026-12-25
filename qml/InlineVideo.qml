@@ -1,6 +1,6 @@
 import QtQuick
 import QtMultimedia
-import Homilia
+import WhatsLight
 
 // Plays a GIF or a round video message in place, again and again
 Item {

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Photo, video and GIF
 Bubble {

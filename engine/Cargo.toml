@@ -1,9 +1,9 @@
 # The engine: connection, archive, media and calls of ZapFast without its interface.
 # Upstream's reasons for pinned revisions and features are in its own Cargo.toml (branch vendor/zapfast).
 [package]
-name = "homilia-engine"
+name = "whatslight-engine"
 version = "0.22.2" # the version of ZapFast it is based on
-description = "WhatsApp engine of Homilia, based on ZapFast"
+description = "WhatsApp engine of WhatsLight, based on ZapFast"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -83,7 +83,7 @@ fastframe-log = { git = "https://github.com/crmne/fastframe", tag = "v0.20.0" }
 fastframe-file = { git = "https://github.com/crmne/fastframe", tag = "v0.20.0" }
 fastframe-desktop = { git = "https://github.com/crmne/fastframe", tag = "v0.20.0" }
 
-# Stand-ins for the interface ZapFast has and Homilia replaces
+# Stand-ins for the interface ZapFast has and WhatsLight replaces
 egui = { path = "compat/egui" }
 fastframe-shell = { path = "compat/fastframe-shell" }
 
@@ -101,5 +101,5 @@ png = "0.18"
 fastframe-i18n = { git = "https://github.com/crmne/fastframe", tag = "v0.20.0", features = ["build"] }
 
 [features]
-# ZapFast's switch for its sample chats. Homilia has its own, the name only stays because the engine asks for it.
+# ZapFast's switch for its sample chats. WhatsLight has its own, the name only stays because the engine asks for it.
 demo = []

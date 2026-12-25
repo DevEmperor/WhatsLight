@@ -38,11 +38,11 @@ git -C "$work/tree" diff --cached --quiet || git -C "$work/tree" commit -q -m "Z
 # The name is part of folders, keyring entries, ids and texts. Changing it here keeps it out of every merge.
 # The licence and the package description keep the original name.
 cd "$work/tree/engine"
-grep -rliZ zapfast src assets tests | xargs -0r sed -i 's/ZapFast/Homilia/g; s/zapfast/homilia/g; s/ZAPFAST/HOMILIA/g'
+grep -rliZ zapfast src assets tests | xargs -0r sed -i 's/ZapFast/WhatsLight/g; s/zapfast/whatslight/g; s/ZAPFAST/WHATSLIGHT/g'
 find src assets tests -name '*zapfast*' -print0 | while IFS= read -r -d '' path; do
-    mv "$path" "$(dirname "$path")/$(basename "$path" | sed 's/zapfast/homilia/g')"
+    mv "$path" "$(dirname "$path")/$(basename "$path" | sed 's/zapfast/whatslight/g')"
 done
 git add -A
-git commit -q -m "Rename ZapFast $version to Homilia"
+git commit -q -m "Rename ZapFast $version to WhatsLight"
 cd "$project"
 git log -2 --stat --format='%h %s' "$branch" | grep -E '^[0-9a-f]{7,} |changed'

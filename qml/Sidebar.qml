@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // The left column: the page of the navigation bar with everything opened on top of it
 Rectangle {

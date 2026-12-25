@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // A call in the chat, a click calls again
 Bubble {

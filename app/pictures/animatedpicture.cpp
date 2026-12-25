@@ -1,6 +1,6 @@
 #include "animatedpicture.h"
 
-#include "homilia_core.h"
+#include "whatslight_core.h"
 
 #include <QHash>
 #include <QPointer>
@@ -21,13 +21,13 @@ QThreadPool *threads()
 std::shared_ptr<Frames> decode(const QString &path)
 {
     auto result = std::make_shared<Frames>();
-    HomiliaAnimation *animation = homilia_animation_open(path.toUtf8().constData(), false);
-    for (size_t i = 0; i < homilia_animation_length(animation); ++i) {
-        const HomiliaAnimationFrame frame = homilia_animation_frame(animation, i);
+    WhatsLightAnimation *animation = whatslight_animation_open(path.toUtf8().constData(), false);
+    for (size_t i = 0; i < whatslight_animation_length(animation); ++i) {
+        const WhatsLightAnimationFrame frame = whatslight_animation_frame(animation, i);
         const QImage image(frame.rgba, int(frame.width), int(frame.height), QImage::Format_RGBA8888_Premultiplied);
         result->frames.append({image.copy(), int(frame.milliseconds)});
     }
-    homilia_animation_close(animation);
+    whatslight_animation_close(animation);
     return result;
 }
 } // namespace

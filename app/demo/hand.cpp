@@ -44,9 +44,9 @@ void Hand::run(QQmlEngine *engine, const QString &name)
     QJSEngine::setObjectOwnership(m_window, QJSEngine::CppOwnership);
     const QJSValue result = function.isError()
         ? function
-        : function.call({engine->newQObject(m_window), engine->singletonInstance<QJSValue>("Homilia", "Core"),
-                         engine->singletonInstance<QJSValue>("Homilia", "Ui"),
-                         engine->singletonInstance<QJSValue>("Homilia", "Desktop"), engine->newQObject(this)});
+        : function.call({engine->newQObject(m_window), engine->singletonInstance<QJSValue>("WhatsLight", "Core"),
+                         engine->singletonInstance<QJSValue>("WhatsLight", "Ui"),
+                         engine->singletonInstance<QJSValue>("WhatsLight", "Desktop"), engine->newQObject(this)});
     if (result.isError())
         qWarning().noquote() << "script:" << result.property(u"lineNumber"_s).toInt() << result.toString();
 }

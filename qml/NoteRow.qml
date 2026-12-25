@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Deleted messages, and those that only open on the phone or are of an unknown kind
 Bubble {

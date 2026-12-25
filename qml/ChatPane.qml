@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // The open chat: header, messages and the field to write
 Item {

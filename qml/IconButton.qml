@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // Round button with only an icon. The hint appears after a moment.
 AbstractButton {

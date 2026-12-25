@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // Name of a button without text
 ToolTip {

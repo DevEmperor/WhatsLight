@@ -1,6 +1,6 @@
 pragma Singleton
 import QtQuick
-import Homilia
+import WhatsLight
 
 // What the parts of the window tell each other: the page on the left, the message somebody answers to, selected
 // messages, menus, dialogs and short notices

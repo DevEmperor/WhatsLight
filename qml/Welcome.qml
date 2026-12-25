@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Beside the list while no chat is open
 Rectangle {
@@ -8,9 +8,9 @@ Rectangle {
     Column {
         anchors.centerIn: parent
         spacing: 14
-        Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(112, 112) }
+        Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(112, 112) }
         Item { width: 1; height: 6 }
-        Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Homilia for Linux"); size: 30; font.weight: Font.Light }
+        Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("WhatsLight for Linux"); size: 30; font.weight: Font.Light }
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Choose a chat or start a new one"); size: 14.5; dim: true }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter

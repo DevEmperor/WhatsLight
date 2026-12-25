@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Picture of a message with round corners: first the small preview that came with it, then the file
 Item {

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Title of a page in the left column, with a way back where there is one
 Item {

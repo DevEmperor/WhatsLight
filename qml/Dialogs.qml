@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import Homilia
+import WhatsLight
 
 // Creates the dialogs by name. Each lives only as long as it is open.
 Item {
@@ -197,7 +197,7 @@ Item {
         Dialog {
             property var given: ({})
             title: qsTr("Log out?")
-            text: qsTr("Homilia is removed from your linked devices, and the messages on this computer are deleted. Nothing changes on your phone.")
+            text: qsTr("WhatsLight is removed from your linked devices, and the messages on this computer are deleted. Nothing changes on your phone.")
             confirm: qsTr("Log out")
             danger: true
             onConfirmed: Core.send({ do: "unlink" })
@@ -466,8 +466,8 @@ Item {
         Dialog {
             property var given: ({})
             cancel: qsTr("Close")
-            Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(88, 88) }
-            Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Homilia %1").arg(Desktop.version); size: 20; topPadding: 8 }
+            Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(88, 88) }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("WhatsLight %1").arg(Desktop.version); size: 20; topPadding: 8 }
             Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone; size: 14; dim: true
                     text: qsTr("A native client for WhatsApp on Linux. It is an independent project and not connected to WhatsApp or Meta. WhatsApp is a trademark of its owner.") }
             Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone; size: 13; dim: true

@@ -1999,105 +1999,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "homilia-ai"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sherpa-onnx",
-]
-
-[[package]]
-name = "homilia-core"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "egui",
- "emojis",
- "homilia-engine",
- "jiff 1.0.3",
- "log",
- "mime_guess2",
- "qrcode",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "homilia-engine"
-version = "0.22.2"
-dependencies = [
- "aes 0.9.4",
- "anyhow",
- "async-channel",
- "base64 0.23.1",
- "cbc",
- "diesel",
- "directories",
- "egui",
- "emojis",
- "env_logger",
- "fastframe-audio",
- "fastframe-desktop",
- "fastframe-file",
- "fastframe-i18n",
- "fastframe-log",
- "fastframe-shell",
- "gethostname",
- "getrandom 0.4.4",
- "hkdf",
- "hmac 0.13.0",
- "http",
- "icu_normalizer",
- "icu_properties",
- "image",
- "jiff 1.0.3",
- "keyring-core",
- "libc",
- "libwebp-sys2 0.2.0",
- "linuxvideo",
- "log",
- "mime_guess2",
- "mp4",
- "ogg",
- "open",
- "openh264",
- "openh264-sys2",
- "opus",
- "phonenumber",
- "png",
- "rand 0.10.5",
- "rasterlottie",
- "reqwest",
- "rfd",
- "ring",
- "rodio",
- "rtrb",
- "rusqlite",
- "rustls",
- "serde",
- "serde_json",
- "sha2",
- "sonora",
- "sonora-aec3",
- "symphonia",
- "tempfile",
- "tokio",
- "tokio-websockets",
- "unicode-segmentation",
- "ureq 3.5.0",
- "webp-animation",
- "whatsapp-rust",
- "zbus",
- "zbus-secret-service-keyring-store",
- "zeroize",
- "zip",
-]
-
-[[package]]
 name = "http"
 version = "1.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6210,6 +6111,105 @@ dependencies = [
  "tokio",
  "ureq 3.5.0",
  "wacore",
+]
+
+[[package]]
+name = "whatslight-ai"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sherpa-onnx",
+]
+
+[[package]]
+name = "whatslight-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "egui",
+ "emojis",
+ "jiff 1.0.3",
+ "log",
+ "mime_guess2",
+ "qrcode",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "unicode-segmentation",
+ "whatslight-engine",
+]
+
+[[package]]
+name = "whatslight-engine"
+version = "0.22.2"
+dependencies = [
+ "aes 0.9.4",
+ "anyhow",
+ "async-channel",
+ "base64 0.23.1",
+ "cbc",
+ "diesel",
+ "directories",
+ "egui",
+ "emojis",
+ "env_logger",
+ "fastframe-audio",
+ "fastframe-desktop",
+ "fastframe-file",
+ "fastframe-i18n",
+ "fastframe-log",
+ "fastframe-shell",
+ "gethostname",
+ "getrandom 0.4.4",
+ "hkdf",
+ "hmac 0.13.0",
+ "http",
+ "icu_normalizer",
+ "icu_properties",
+ "image",
+ "jiff 1.0.3",
+ "keyring-core",
+ "libc",
+ "libwebp-sys2 0.2.0",
+ "linuxvideo",
+ "log",
+ "mime_guess2",
+ "mp4",
+ "ogg",
+ "open",
+ "openh264",
+ "openh264-sys2",
+ "opus",
+ "phonenumber",
+ "png",
+ "rand 0.10.5",
+ "rasterlottie",
+ "reqwest",
+ "rfd",
+ "ring",
+ "rodio",
+ "rtrb",
+ "rusqlite",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sonora",
+ "sonora-aec3",
+ "symphonia",
+ "tempfile",
+ "tokio",
+ "tokio-websockets",
+ "unicode-segmentation",
+ "ureq 3.5.0",
+ "webp-animation",
+ "whatsapp-rust",
+ "zbus",
+ "zbus-secret-service-keyring-store",
+ "zeroize",
+ "zip",
 ]
 
 [[package]]

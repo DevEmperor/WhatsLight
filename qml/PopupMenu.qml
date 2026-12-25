@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // The one menu of the window. Entries: {icon, text, danger, separator, run}
 Popup {

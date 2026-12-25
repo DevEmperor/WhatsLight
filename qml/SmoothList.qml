@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // List that scrolls in even steps with a mouse wheel and keeps its rows for reuse
 ListView {

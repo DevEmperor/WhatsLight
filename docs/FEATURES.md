@@ -1,6 +1,6 @@
 # Feature list
 
-Everything Homilia should be able to do. The goal is WhatsApp Web as a native Linux app: same look, same
+Everything WhatsLight should be able to do. The goal is WhatsApp Web as a native Linux app: same look, same
 wording, same behaviour, but fast, light and properly integrated into the desktop.
 
 Sources, all read on 2026-12-24:
@@ -382,7 +382,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Links | `whatsapp://`, `wa.me`, group, call and channel links; a prepared text becomes a draft and is never sent by itself | Z+ | 2 |
 | Command line | Open a chat or link, start hidden, quit | Z | 2 |
 | Date and time | In the format of the system | Q | 1 |
-| Share to Homilia | From the file manager: "Send with Homilia" | N | 5 |
+| Share to WhatsLight | From the file manager: "Send with WhatsLight" | N | 5 |
 | Media keys | Control voice messages, other players pause meanwhile | Z+ | 2 |
 | Global shortcuts | Show window, mute in a call | N | 5 |
 | Standby | Saves before, reconnects after | Z | 1 |
@@ -453,11 +453,11 @@ The numbers are targets. They are measured for the first time at the end of stag
 
 ## Risks
 
-- **The account.** Homilia is an unofficial client. WhatsApp can restrict or ban accounts. No report of a ban
+- **The account.** WhatsLight is an unofficial client. WhatsApp can restrict or ban accounts. No report of a ban
   was found in the trackers of ZapFast and whatsapp-rust, which proves nothing. There is no second number for
   tests, so the interface is developed with made-up chats and a real account is linked as late as possible.
 - **Changes at WhatsApp.** Formats change without notice. whatsapp-rust has to be updated every few weeks.
 - **Group calls** depend on faults that have to be solved in the library.
-- **Rights.** Homilia will be published. WhatsApp's name, logo, icons, wallpaper and sounds belong to WhatsApp, so
-  Homilia gets its own app icon, icon set, wallpaper pattern and sounds. They follow the same style, size and
-  weight, but every line is drawn for Homilia or comes from a free set.
+- **Rights.** WhatsLight will be published. WhatsApp's name, logo, icons, wallpaper and sounds belong to WhatsApp, so
+  WhatsLight gets its own app icon, icon set, wallpaper pattern and sounds. They follow the same style, size and
+  weight, but every line is drawn for WhatsLight or comes from a free set.

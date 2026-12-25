@@ -1,6 +1,6 @@
 #include "core.h"
 
-#include "homilia_core.h"
+#include "whatslight_core.h"
 
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -76,14 +76,14 @@ void Core::start(const QVariantMap &options)
             },
             Qt::QueuedConnection);
     };
-    m_core = homilia_start(QJsonDocument::fromVariant(options).toJson(QJsonDocument::Compact).constData(), this, changed,
+    m_core = whatslight_start(QJsonDocument::fromVariant(options).toJson(QJsonDocument::Compact).constData(), this, changed,
                            frame);
 }
 
 void Core::stop()
 {
     if (m_core)
-        homilia_stop(std::exchange(m_core, nullptr));
+        whatslight_stop(std::exchange(m_core, nullptr));
 }
 
 // Compiled QML hands over lists and objects of a script as they are, and JSON knows nothing of those
@@ -117,7 +117,7 @@ void Core::send(const QVariantMap &request)
         if (value.isValid())
             object.insert(it.key(), QJsonValue::fromVariant(value));
     }
-    homilia_send(m_core, QJsonDocument(object).toJson(QJsonDocument::Compact).constData());
+    whatslight_send(m_core, QJsonDocument(object).toJson(QJsonDocument::Compact).constData());
 }
 
 const Core::Picture &Core::picture(const QString &id)

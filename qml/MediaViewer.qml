@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Photos and videos of a chat over the whole window
 Rectangle {

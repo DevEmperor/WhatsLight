@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Instead of the composer while messages are chosen
 Rectangle {

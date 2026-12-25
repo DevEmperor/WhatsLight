@@ -45,8 +45,8 @@ pub fn make(
     }
     let webp = encode(&sticker)?;
     let info = crate::sticker_meta::StickerInfo {
-        pack_id: "homilia".to_owned(),
-        pack_name: "Homilia".to_owned(),
+        pack_id: "whatslight".to_owned(),
+        pack_name: "WhatsLight".to_owned(),
         emojis: emojis.to_vec(),
         ..Default::default()
     };

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Chats, archived chats and channels with search and filters
 Item {

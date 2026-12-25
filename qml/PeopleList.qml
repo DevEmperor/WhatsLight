@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // The address book with a search field, to open a chat or to choose several people
 Item {

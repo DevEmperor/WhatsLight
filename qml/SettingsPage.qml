@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 Item {
     PageHeader { id: header; title: qsTr("Settings") }
@@ -28,7 +28,7 @@ Item {
             SettingRow { iconName: "transcribe"; visible: !!Core.state.speech && Core.state.speech.available; title: qsTr("Transcription"); text: qsTr("Voice messages as text, on this computer"); onClicked: Ui.push("settings", { name: "speech" }) }
             SettingRow { iconName: "folder"; title: qsTr("Storage"); text: qsTr("Downloads and space on this computer"); onClicked: Ui.push("settings", { name: "storage" }) }
             SettingRow { iconName: "keyboard"; title: qsTr("Keyboard shortcuts"); onClicked: Ui.dialog("shortcuts") }
-            SettingRow { iconName: "help"; title: qsTr("About Homilia"); text: qsTr("Version %1").arg(Desktop.version); onClicked: Ui.dialog("about") }
+            SettingRow { iconName: "help"; title: qsTr("About WhatsLight"); text: qsTr("Version %1").arg(Desktop.version); onClicked: Ui.dialog("about") }
             SettingRow { iconName: "logout"; title: qsTr("Log out"); danger: true; onClicked: Ui.dialog("unlink") }
         }
     }

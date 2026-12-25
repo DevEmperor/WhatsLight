@@ -42,8 +42,8 @@ fn text(text: impl Into<String>) -> Content {
 #[tokio::test]
 #[ignore = "needs a folder to fill, see tools/sample.sh"]
 async fn fill() {
-    let folder = PathBuf::from(std::env::var_os("HOMILIA_SAMPLE").expect("HOMILIA_SAMPLE names the folder"));
-    let hex = std::env::var("HOMILIA_SAMPLE_KEY").expect("HOMILIA_SAMPLE_KEY is the key of the archive");
+    let folder = PathBuf::from(std::env::var_os("WHATSLIGHT_SAMPLE").expect("WHATSLIGHT_SAMPLE names the folder"));
+    let hex = std::env::var("WHATSLIGHT_SAMPLE_KEY").expect("WHATSLIGHT_SAMPLE_KEY is the key of the archive");
     let key: [u8; 32] =
         std::array::from_fn(|at| u8::from_str_radix(&hex[at * 2..at * 2 + 2], 16).unwrap());
 

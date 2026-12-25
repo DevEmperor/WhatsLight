@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
-import Homilia
+import WhatsLight
 
 // What can be sent besides text
 Popup {

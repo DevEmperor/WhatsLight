@@ -1,6 +1,6 @@
 #include "emojimodel.h"
 
-#include "homilia_core.h"
+#include "whatslight_core.h"
 
 #include <QFontDatabase>
 #include <QHash>
@@ -41,10 +41,10 @@ const QList<Group> &all()
 {
     static const QList<Group> groups = [] {
         size_t length = 0;
-        uint8_t *bytes = homilia_emoji(&length);
+        uint8_t *bytes = whatslight_emoji(&length);
         const QByteArray json = QByteArray::fromRawData(reinterpret_cast<char *>(bytes), qsizetype(length));
         const QJsonArray array = QJsonDocument::fromJson(json).array();
-        homilia_free(bytes, length);
+        whatslight_free(bytes, length);
         QList<Group> result;
         for (const QJsonValue &group : array) {
             Group next{group[u"name"].toString(), {}};

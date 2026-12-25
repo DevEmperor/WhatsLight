@@ -149,7 +149,7 @@ pub fn open_link(link: &str, token: Option<&str>) {
         .into_iter()
         .map(|mut command| -> Attempt<'_> {
             // Its own process group, as a detached launcher has, so a Ctrl+C
-            // in the terminal Homilia was started from leaves the browser.
+            // in the terminal WhatsLight was started from leaves the browser.
             std::os::unix::process::CommandExt::process_group(&mut command, 0);
             for name in ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"] {
                 match token {
@@ -304,8 +304,8 @@ mod tests {
     fn file_uris_escape_what_a_path_segment_cannot_carry() {
         use linux::file_uri;
         assert_eq!(
-            file_uri(Path::new("/home/ada/.local/state/homilia/homilia.log")),
-            "file:///home/ada/.local/state/homilia/homilia.log"
+            file_uri(Path::new("/home/ada/.local/state/whatslight/whatslight.log")),
+            "file:///home/ada/.local/state/whatslight/whatslight.log"
         );
         assert_eq!(
             file_uri(Path::new("/home/José Ω/a#b%c.log")),
@@ -324,9 +324,9 @@ mod tests {
         assert_eq!(launch(Command::new("sh").args(["-c", "exit 0"])), Ok(()));
         let failed = launch(Command::new("sh").args(["-c", "exit 4"])).unwrap_err();
         assert!(failed.starts_with("sh failed"), "{failed}");
-        let missing = launch(&mut Command::new("homilia-no-such-launcher")).unwrap_err();
+        let missing = launch(&mut Command::new("whatslight-no-such-launcher")).unwrap_err();
         assert!(
-            missing.starts_with("homilia-no-such-launcher: "),
+            missing.starts_with("whatslight-no-such-launcher: "),
             "{missing}"
         );
         let started = Instant::now();

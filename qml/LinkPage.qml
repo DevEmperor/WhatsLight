@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // Before an account is linked: QR code, or a code to enter on the phone
 Rectangle {
@@ -18,8 +18,8 @@ Rectangle {
         x: 40
         y: 28
         spacing: 12
-        Image { source: "../icons/app/homilia.svg"; sourceSize: Qt.size(34, 34); anchors.verticalCenter: parent.verticalCenter }
-        Label { text: "Homilia"; size: 20; strong: true; color: Theme.dark ? Theme.content : "#1daa61"; anchors.verticalCenter: parent.verticalCenter }
+        Image { source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(34, 34); anchors.verticalCenter: parent.verticalCenter }
+        Label { text: "WhatsLight"; size: 20; strong: true; color: Theme.dark ? Theme.content : "#1daa61"; anchors.verticalCenter: parent.verticalCenter }
     }
 
     Rectangle {
@@ -44,7 +44,7 @@ Rectangle {
                 wrapMode: Text.Wrap
                 elide: Text.ElideNone
                 text: page.link.state === "locked"
-                      ? qsTr("Homilia stores your messages encrypted and keeps the key in the password store of your desktop, for example KWallet or GNOME Keyring. Unlock it or set it up, then try again.")
+                      ? qsTr("WhatsLight stores your messages encrypted and keeps the key in the password store of your desktop, for example KWallet or GNOME Keyring. Unlock it or set it up, then try again.")
                       : page.link.state === "key_missing"
                       ? qsTr("Your messages on this computer are encrypted, and their key is no longer in the password store of your desktop. Restore the password store and try again, or start over and link your phone once more.")
                       : page.link.reason || qsTr("Check your internet connection")
@@ -125,7 +125,7 @@ Rectangle {
                     height: 46
                     radius: 23
                     color: "white"
-                    Image { anchors.centerIn: parent; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(36, 36) }
+                    Image { anchors.centerIn: parent; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(36, 36) }
                 }
             }
         }

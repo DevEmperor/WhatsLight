@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the pattern behind the messages: icons/app/wallpaper.svg, a tile that repeats without a seam.
 
-Every drawing is made for Homilia. It sits around (0, 0) in a box of about 40 x 40 units and only has lines.
+Every drawing is made for WhatsLight. It sits around (0, 0) in a box of about 40 x 40 units and only has lines.
 """
 
 import math

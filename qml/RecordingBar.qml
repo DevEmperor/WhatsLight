@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Length and loudness while a voice message is recorded
 Item {

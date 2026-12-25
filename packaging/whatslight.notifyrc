@@ -1,7 +1,7 @@
 [Global]
-IconName=net.devemperor.homilia
-Comment=Homilia
-DesktopEntry=net.devemperor.homilia
+IconName=net.devemperor.whatslight
+Comment=WhatsLight
+DesktopEntry=net.devemperor.whatslight
 
 [Event/message]
 Name=New message

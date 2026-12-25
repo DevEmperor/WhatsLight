@@ -1,5 +1,5 @@
 # Local Arch package, built straight from the project folder: packaging/build.sh
-pkgname=homilia
+pkgname=whatslight
 pkgver=0.1.0 # taken from the VERSION file (pkgver())
 pkgrel=1
 pkgdesc="Fast, native WhatsApp client for Linux in the look of WhatsApp Web"
@@ -22,10 +22,10 @@ pkgver() {
 
 build() {
     # Messages about faults name source files, those need no home folder in front
-    export RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$HOME=~ --remap-path-prefix=$(realpath "$startdir/..")=homilia"
+    export RUSTFLAGS="$RUSTFLAGS --remap-path-prefix=$HOME=~ --remap-path-prefix=$(realpath "$startdir/..")=whatslight"
     export CFLAGS="$CFLAGS -ffile-prefix-map=$HOME=~" CXXFLAGS="$CXXFLAGS -ffile-prefix-map=$HOME=~"
     cmake -S "$startdir/.." -B "$srcdir/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
-        -DCMAKE_SKIP_INSTALL_RPATH=ON ${HOMILIA_CARGO_DIR:+-DHOMILIA_CARGO_DIR="$HOMILIA_CARGO_DIR"}
+        -DCMAKE_SKIP_INSTALL_RPATH=ON ${WHATSLIGHT_CARGO_DIR:+-DWHATSLIGHT_CARGO_DIR="$WHATSLIGHT_CARGO_DIR"}
     cmake --build "$srcdir/build"
 }
 

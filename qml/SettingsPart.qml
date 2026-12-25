@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Dialogs
-import Homilia
+import WhatsLight
 
 // The pages behind the entries of the settings
 Item {
@@ -63,7 +63,7 @@ Item {
         Column {
             width: page.width
             SettingRow { title: qsTr("Start with the desktop"); toggles: true; on: Desktop.autostart; onClicked: { Desktop.autostart = !Desktop.autostart; Ui.set("autostart", Desktop.autostart) } }
-            SettingRow { title: qsTr("Keep running in the tray"); text: qsTr("Closing the window leaves Homilia connected"); toggles: true; on: page.settings.tray; onClicked: Ui.set("tray", !on) }
+            SettingRow { title: qsTr("Keep running in the tray"); text: qsTr("Closing the window leaves WhatsLight connected"); toggles: true; on: page.settings.tray; onClicked: Ui.set("tray", !on) }
             SettingRow { title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears"); toggles: true; available: page.settings.tray; on: page.settings.start_hidden; onClicked: Ui.set("start_hidden", !on) }
             SettingRow {
                 title: qsTr("Zoom")

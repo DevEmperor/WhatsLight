@@ -323,7 +323,7 @@ impl WallpaperColor {
 
 }
 
-/// How long Homilia may go without input before the app lock locks it:
+/// How long WhatsLight may go without input before the app lock locks it:
 /// WhatsApp Web's three choices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -403,7 +403,7 @@ pub enum NotificationSound {
     System,
     /// No sound.
     None,
-    /// An audio file Homilia plays itself.
+    /// An audio file WhatsLight plays itself.
     Custom(std::path::PathBuf),
 }
 
@@ -421,7 +421,7 @@ pub struct Settings {
     pub(crate) messages_theme: bool,
     /// The interface's typeface.
     pub font: FontChoice,
-    /// Windows and Linux: draw Homilia's own title bar and window buttons
+    /// Windows and Linux: draw WhatsLight's own title bar and window buttons
     /// instead of the desktop's. Off by default: on some Intel graphics
     /// drivers a frameless window shows a black band at the top and its
     /// clicks land below where they are drawn (Spotifast #348, #554).
@@ -453,7 +453,7 @@ pub struct Settings {
     pub wallpaper_color: WallpaperColor,
     /// Colour selected for the dark wallpaper picker.
     pub dark_wallpaper_color: WallpaperColor,
-    /// Homilia's own copy of the chosen wallpaper image, drawn in place of the
+    /// WhatsLight's own copy of the chosen wallpaper image, drawn in place of the
     /// colour and doodles in light and dark mode alike.
     pub wallpaper_image: Option<std::path::PathBuf>,
     /// Last open chat, restored at startup.
@@ -468,7 +468,7 @@ pub struct Settings {
     /// User GIPHY API key. Empty uses the optional built-in key.
     pub giphy_key: String,
     /// Keep the app linked in the tray when the window closes. On macOS,
-    /// where a closed Homilia always stays in the Dock, whether it has a
+    /// where a closed WhatsLight always stays in the Dock, whether it has a
     /// menu-bar item.
     pub keep_running_in_background: bool,
     /// Desktop notifications while away from the chat.
@@ -522,7 +522,7 @@ pub struct Settings {
     /// Salted, slow verifier of the app lock password
     /// ([`crate::app_lock::verifier`]); `None` leaves the app lock off.
     pub app_lock_hash: Option<String>,
-    /// How long Homilia may go unused before the app lock locks it.
+    /// How long WhatsLight may go unused before the app lock locks it.
     pub app_lock_after: AutoLock,
     /// Last window width in logical pixels (points at zoom 1), remembered
     /// across restarts; see [`fastframe_shell::window::Geometry`]. `None`
@@ -723,8 +723,8 @@ impl Default for Settings {
 ///    mode) become [`WallpaperColor::Theme`], the new default.
 pub const SETTINGS_VERSION: u32 = 1;
 
-/// Optional build-time GIPHY key from `HOMILIA_GIPHY_KEY`.
-pub const BUILT_IN_GIPHY_KEY: Option<&str> = option_env!("HOMILIA_GIPHY_KEY");
+/// Optional build-time GIPHY key from `WHATSLIGHT_GIPHY_KEY`.
+pub const BUILT_IN_GIPHY_KEY: Option<&str> = option_env!("WHATSLIGHT_GIPHY_KEY");
 
 impl Settings {
     pub fn wallpaper_color_for(&self, dark: bool) -> WallpaperColor {
@@ -1342,7 +1342,7 @@ mod tests {
 
     #[test]
     fn round_trips_through_disk() {
-        let dir = std::env::temp_dir().join(format!("homilia-settings-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("whatslight-settings-{}", std::process::id()));
         let path = dir.join("settings.json");
         let settings = Settings {
             zoom: 1.25,

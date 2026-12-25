@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // The messages of the open chat with floating day, scroll bar and the button to the end
 Item {

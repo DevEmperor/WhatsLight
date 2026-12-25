@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // The message somebody answers to, inside the bubble of the answer
 Item {

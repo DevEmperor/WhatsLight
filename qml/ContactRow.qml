@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Shared contacts, each with a way to write to them
 Bubble {

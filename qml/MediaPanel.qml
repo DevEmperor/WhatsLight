@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import Homilia
+import WhatsLight
 
 // Emoji, GIFs and stickers below the text field
 Item {

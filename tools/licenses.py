@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints the license texts of every Rust library in Homilia, equal texts only once.
+"""Prints the license texts of every Rust library in WhatsLight, equal texts only once.
 
 Usage: tools/licenses.py > licenses.txt
 """

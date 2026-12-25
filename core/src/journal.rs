@@ -1,4 +1,4 @@
-//! The log: `homilia.log` in the folder of the data, new with every start, and the terminal.
+//! The log: `whatslight.log` in the folder of the data, new with every start, and the terminal.
 //!
 //! No line may hold what somebody wrote. The WhatsApp library quotes parts of the protocol, so its lines are replaced
 //! by a fixed description of what went wrong.
@@ -23,7 +23,7 @@ struct Journal {
 
 impl Log for Journal {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        let ours = metadata.target().starts_with("homilia") || metadata.target().starts_with("engine");
+        let ours = metadata.target().starts_with("whatslight") || metadata.target().starts_with("engine");
         let most = match (self.verbose, ours) {
             (true, true) => Level::Debug,
             (true, false) | (false, true) => Level::Info,
@@ -58,7 +58,7 @@ pub(crate) fn start(file: Option<&Path>) {
         use std::os::unix::fs::OpenOptionsExt;
         File::options().create(true).write(true).truncate(true).mode(0o600).open(path).ok()
     });
-    let verbose = std::env::var_os("HOMILIA_VERBOSE").is_some();
+    let verbose = std::env::var_os("WHATSLIGHT_VERBOSE").is_some();
     let journal = JOURNAL.get_or_init(|| Journal { file: Mutex::new(None), verbose });
     if let Ok(mut known) = journal.file.lock() {
         *known = file.map(|file| (file, 0));

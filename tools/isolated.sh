@@ -7,7 +7,7 @@ project=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 program=$(realpath "$(command -v "$1")")
 shift
 exec bwrap --ro-bind / / --dev /dev --proc /proc --tmpfs /run --tmpfs /tmp --tmpfs /home \
-    --ro-bind "$project" "$project" --ro-bind "$program" "$program" ${HOMILIA_TEST_BIND:+--ro-bind "$HOMILIA_TEST_BIND" "$HOMILIA_TEST_BIND"} \
+    --ro-bind "$project" "$project" --ro-bind "$program" "$program" ${WHATSLIGHT_TEST_BIND:+--ro-bind "$WHATSLIGHT_TEST_BIND" "$WHATSLIGHT_TEST_BIND"} \
     --dir /tmp/home --dir /tmp/runtime --unshare-net --unshare-ipc --unshare-pid --die-with-parent \
     --unsetenv DISPLAY --unsetenv WAYLAND_DISPLAY --unsetenv DBUS_SESSION_BUS_ADDRESS \
     --setenv HOME /tmp/home --setenv XDG_RUNTIME_DIR /tmp/runtime --setenv TMPDIR /tmp \

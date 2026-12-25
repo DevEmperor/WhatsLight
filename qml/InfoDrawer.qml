@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
-import Homilia
+import WhatsLight
 
 // Contact info or group info
 Item {

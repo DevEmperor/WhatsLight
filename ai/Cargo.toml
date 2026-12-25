@@ -1,6 +1,6 @@
 [package]
-name = "homilia-ai"
-description = "Turns the voice messages of Homilia into text, on this computer"
+name = "whatslight-ai"
+description = "Turns the voice messages of WhatsLight into text, on this computer"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true

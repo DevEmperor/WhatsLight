@@ -1,4 +1,4 @@
-//! Not the real egui. ZapFast draws with egui, Homilia with Qt. ZapFast's engine still passes pictures around as
+//! Not the real egui. ZapFast draws with egui, WhatsLight with Qt. ZapFast's engine still passes pictures around as
 //! `egui::ColorImage` and asks for a new frame through `egui::Context`. This crate offers just these types under
 //! the same names, so the engine's files stay as they are and fixes from ZapFast can be merged.
 //!

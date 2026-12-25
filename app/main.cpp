@@ -1,7 +1,7 @@
 #include "core.h"
 #include "demo/demoimages.h"
 #include "desktop.h"
-#ifdef HOMILIA_DEVELOPMENT
+#ifdef WHATSLIGHT_DEVELOPMENT
 #include "demo/hand.h"
 #endif
 #include "pictureprovider.h"
@@ -29,7 +29,7 @@ void applyZoom()
 {
     if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
         return;
-    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/homilia/settings.json"_s);
+    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/whatslight/settings.json"_s);
     if (!file.open(QIODevice::ReadOnly))
         return;
     const double zoom = QJsonDocument::fromJson(file.readAll())[u"zoom"].toDouble(1);
@@ -54,12 +54,12 @@ int main(int argc, char *argv[])
     applyZoom();
     QQuickStyle::setStyle(u"Basic"_s);
     QApplication app(argc, argv);
-    QApplication::setApplicationName(u"homilia"_s);
+    QApplication::setApplicationName(u"whatslight"_s);
     QApplication::setOrganizationDomain(u"devemperor.net"_s);
-    QApplication::setApplicationDisplayName(u"Homilia"_s);
-    QApplication::setApplicationVersion(QStringLiteral(HOMILIA_VERSION));
-    QApplication::setDesktopFileName(u"net.devemperor.homilia"_s);
-    QApplication::setWindowIcon(QIcon(u":/qt/qml/Homilia/icons/app/homilia.svg"_s));
+    QApplication::setApplicationDisplayName(u"WhatsLight"_s);
+    QApplication::setApplicationVersion(QStringLiteral(WHATSLIGHT_VERSION));
+    QApplication::setDesktopFileName(u"net.devemperor.whatslight"_s);
+    QApplication::setWindowIcon(QIcon(u":/qt/qml/WhatsLight/icons/app/whatslight.svg"_s));
     QApplication::setQuitOnLastWindowClosed(false);
 
     QCommandLineParser parser;
@@ -109,7 +109,7 @@ int main(int argc, char *argv[])
     engine.addImageProvider(u"picture"_s, pictures);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, [pictures] { pictures->stop(); });
     engine.setInitialProperties({{u"themeName"_s, parser.value(theme)}});
-    engine.loadFromModule("Homilia", "Main");
+    engine.loadFromModule("WhatsLight", "Main");
     auto *window = engine.rootObjects().isEmpty() ? nullptr : qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     if (!window)
         return 1;
@@ -136,7 +136,7 @@ int main(int argc, char *argv[])
     if (!parser.isSet(hidden))
         window->show();
 
-#ifdef HOMILIA_DEVELOPMENT
+#ifdef WHATSLIGHT_DEVELOPMENT
     if (parser.isSet(script) || parser.isSet(grab)) {
         auto *hand = new Hand(window, &app);
         auto *timer = new QTimer(window);

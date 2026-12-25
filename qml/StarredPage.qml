@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 Item {
     PageHeader { id: header; title: qsTr("Starred messages"); back: true; onBackClicked: Ui.pop() }

@@ -1,6 +1,6 @@
-# Work of others in Homilia
+# Work of others in WhatsLight
 
-Homilia itself is published under the [MIT license](LICENSE). It contains or uses the following. The texts of all
+WhatsLight itself is published under the [MIT license](LICENSE). It contains or uses the following. The texts of all
 licenses of the Rust libraries are collected by `tools/licenses.py` and installed next to this file.
 
 | What | Used for | License |
@@ -20,12 +20,12 @@ licenses of the Rust libraries are collected by `tools/licenses.py` and installe
 
 ## Speech models
 
-They are not part of Homilia. It downloads one when the user asks for it.
+They are not part of WhatsLight. It downloads one when the user asks for it.
 
 | Model | By | License |
 |---|---|---|
 | Cohere Transcribe 2 Nano | Cohere Labs | Apache-2.0 |
 | Fluid Speech Pro | FluidVoice | CC-BY-4.0 |
 
-Wallpaper pattern, app icon and sounds were made for Homilia. WhatsApp is a trademark of WhatsApp LLC. Homilia has no
+Wallpaper pattern, app icon and sounds were made for WhatsLight. WhatsApp is a trademark of WhatsApp LLC. WhatsLight has no
 connection to WhatsApp or Meta.

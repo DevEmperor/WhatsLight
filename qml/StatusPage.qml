@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Dialogs
-import Homilia
+import WhatsLight
 
 Item {
     id: page

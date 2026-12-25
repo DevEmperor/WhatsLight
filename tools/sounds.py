@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the sounds of Homilia: sounds/*.wav, every tone is calculated here."""
+"""Makes the sounds of WhatsLight: sounds/*.wav, every tone is calculated here."""
 
 import math
 import struct

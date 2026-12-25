@@ -1,6 +1,6 @@
 #include "pictureprovider.h"
 
-#include "homilia_core.h"
+#include "whatslight_core.h"
 
 #include <QImageReader>
 #include <QPainter>
@@ -14,11 +14,11 @@ namespace {
 QImage preview(const QString &key)
 {
     size_t length = 0;
-    uint8_t *bytes = homilia_thumbnail(key.toUtf8().constData(), &length);
+    uint8_t *bytes = whatslight_thumbnail(key.toUtf8().constData(), &length);
     if (!bytes)
         return {};
     const QImage image = QImage::fromData(bytes, int(length));
-    homilia_free(bytes, length);
+    whatslight_free(bytes, length);
     return image;
 }
 
@@ -40,13 +40,13 @@ QImage read(const QString &path, QSize wanted, bool whole)
     if (!image.isNull())
         return image;
     // Animated stickers and formats Qt does not know
-    if (HomiliaAnimation *animation = homilia_animation_open(path.toUtf8().constData(), true)) {
-        const HomiliaAnimationFrame frame = homilia_animation_frame(animation, 0);
+    if (WhatsLightAnimation *animation = whatslight_animation_open(path.toUtf8().constData(), true)) {
+        const WhatsLightAnimationFrame frame = whatslight_animation_frame(animation, 0);
         if (frame.rgba) {
             image = QImage(frame.rgba, int(frame.width), int(frame.height), QImage::Format_RGBA8888_Premultiplied)
                         .copy();
         }
-        homilia_animation_close(animation);
+        whatslight_animation_close(animation);
     }
     return image;
 }
@@ -72,7 +72,7 @@ QImage qrCode(const QString &bits, const QColor &color, QSize wanted)
 
 QImage pattern(const QColor &color, QSize wanted)
 {
-    QSvgRenderer renderer(u":/qt/qml/Homilia/icons/app/wallpaper.svg"_s);
+    QSvgRenderer renderer(u":/qt/qml/WhatsLight/icons/app/wallpaper.svg"_s);
     QImage image(wanted, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
     QPainter painter(&image);

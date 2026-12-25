@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Below the header of a chat with somebody who is not in the address book
 Rectangle {

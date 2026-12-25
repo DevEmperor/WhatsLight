@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // Ground of every dialog: title, content, and buttons at the bottom right
 Popup {

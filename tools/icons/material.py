@@ -6,7 +6,7 @@ Reads the outlines from the compiled Compose library, which every Android build 
     python3 -I tools/icons/material.py path/to/material-icons-extended-release-runtime.jar \
                                        path/to/material-icons-core-release-runtime.jar
 
-All other files in icons/ were drawn for Homilia.
+All other files in icons/ were drawn for WhatsLight.
 """
 
 import re

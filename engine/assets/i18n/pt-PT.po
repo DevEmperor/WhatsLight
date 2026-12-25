@@ -1,14 +1,14 @@
-# European Portuguese translation of Homilia.
-# Distributed under the same MIT license as Homilia.
+# European Portuguese translation of WhatsLight.
+# Distributed under the same MIT license as WhatsLight.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Homilia\n"
-"Report-Msgid-Bugs-To: https://github.com/crmne/homilia/issues/new?"
+"Project-Id-Version: WhatsLight\n"
+"Report-Msgid-Bugs-To: https://github.com/crmne/whatslight/issues/new?"
 "template=translation.yml\n"
 "POT-Creation-Date: 2026-11-01 20:11+0100\n"
 "PO-Revision-Date: 2026-11-27 00:00+0000\n"
-"Last-Translator: Homilia contributors\n"
+"Last-Translator: WhatsLight contributors\n"
 "Language-Team: European Portuguese\n"
 "Language: pt_PT\n"
 "MIME-Version: 1.0\n"
@@ -611,8 +611,8 @@ msgid "You left this channel"
 msgstr "Saiu deste canal"
 
 #: src/ui/conversation.rs:1530
-msgid "Channels are read-only in Homilia"
-msgstr "Os canais são só de leitura no Homilia"
+msgid "Channels are read-only in WhatsLight"
+msgstr "Os canais são só de leitura no WhatsLight"
 
 #: src/ui/conversation.rs:1553
 msgid "You left this group"
@@ -1077,18 +1077,18 @@ msgstr "Configurar conversas trancadas"
 #: src/ui/dialogs.rs:358
 msgid ""
 "Choose a local code to open the Locked tab. It is separate from your phone's "
-"code. This hides chats in Homilia, it does not add another encryption layer."
+"code. This hides chats in WhatsLight, it does not add another encryption layer."
 msgstr ""
 "Escolha um código local para abrir o separador Trancadas. É diferente do "
-"código do telemóvel. Isto oculta conversas no Homilia, não acrescenta outra "
+"código do telemóvel. Isto oculta conversas no WhatsLight, não acrescenta outra "
 "camada de encriptação."
 
 #: src/ui/dialogs.rs:363
 msgid ""
-"Enter your local Homilia code. Leaving the Locked tab or closing the window "
+"Enter your local WhatsLight code. Leaving the Locked tab or closing the window "
 "locks it again."
 msgstr ""
-"Introduza o seu código local do Homilia. Sair do separador Trancadas ou "
+"Introduza o seu código local do WhatsLight. Sair do separador Trancadas ou "
 "fechar a janela volta a trancá-lo."
 
 #: src/ui/dialogs.rs:374
@@ -1128,12 +1128,12 @@ msgstr "Trancar esta conversa?"
 msgid ""
 "This moves the chat to the Locked tab, hiding it from the normal chat list, "
 "search, unread badges, and notifications. The lock status also syncs to your "
-"phone. Open Locked with a separate local Homilia code to read it."
+"phone. Open Locked with a separate local WhatsLight code to read it."
 msgstr ""
 "Isto move a conversa para o separador Trancadas e oculta-a da lista normal "
 "de conversas, da pesquisa, dos contadores de não lidas e das notificações. O "
 "estado de trancada também é sincronizado com o telemóvel. Abra Trancadas com "
-"um código local do Homilia à parte para a ler."
+"um código local do WhatsLight à parte para a ler."
 
 #: src/ui/dialogs.rs:489
 msgid "New chat"
@@ -1350,14 +1350,14 @@ msgstr "Recomeçar?"
 
 #: src/ui/dialogs.rs:1446
 msgid ""
-"Homilia keeps your unreadable archive as a separate file, creates a new one, "
+"WhatsLight keeps your unreadable archive as a separate file, creates a new one, "
 "and asks you to link again. Linking again brings back recent history from "
-"your phone. Afterwards, remove the old Homilia entry under Linked devices on "
+"your phone. Afterwards, remove the old WhatsLight entry under Linked devices on "
 "your phone."
 msgstr ""
-"O Homilia guarda o seu arquivo ilegível como um ficheiro à parte, cria um "
+"O WhatsLight guarda o seu arquivo ilegível como um ficheiro à parte, cria um "
 "novo e pede-lhe que associe novamente. Ao associar novamente, o histórico "
-"recente volta do telemóvel. Depois, remova a entrada antiga do Homilia em "
+"recente volta do telemóvel. Depois, remova a entrada antiga do WhatsLight em "
 "Dispositivos associados no telemóvel."
 
 #: src/ui/dialogs.rs:1450
@@ -1689,9 +1689,9 @@ msgstr "Barra de título personalizada"
 
 #: src/ui/settings.rs:422
 msgid ""
-"Draw Homilia's own title bar and window buttons instead of the desktop's."
+"Draw WhatsLight's own title bar and window buttons instead of the desktop's."
 msgstr ""
-"Desenhar a barra de título e os botões da janela do próprio Homilia em vez "
+"Desenhar a barra de título e os botões da janela do próprio WhatsLight em vez "
 "dos do ambiente de trabalho."
 
 #: src/ui/settings.rs:428 src/ui/rail.rs:293
@@ -1832,10 +1832,10 @@ msgstr "Gerir"
 
 #: src/ui/settings.rs:615
 msgid ""
-"Could not load your account privacy. Trying again when Homilia reconnects."
+"Could not load your account privacy. Trying again when WhatsLight reconnects."
 msgstr ""
 "Não foi possível carregar a privacidade da sua conta. Será tentado novamente "
-"quando o Homilia voltar a ligar-se."
+"quando o WhatsLight voltar a ligar-se."
 
 #: src/ui/settings.rs:620
 msgid "Connect to WhatsApp to change your account privacy."
@@ -1874,8 +1874,8 @@ msgid "Check for updates"
 msgstr "Procurar atualizações"
 
 #: src/ui/settings.rs:703
-msgid "Asks GitHub once a day, sending only the Homilia version."
-msgstr "Consulta o GitHub uma vez por dia, enviando apenas a versão do Homilia."
+msgid "Asks GitHub once a day, sending only the WhatsLight version."
+msgstr "Consulta o GitHub uma vez por dia, enviando apenas a versão do WhatsLight."
 
 #: src/ui/settings.rs:708
 msgid "Download updates automatically"
@@ -1884,10 +1884,10 @@ msgstr "Transferir atualizações automaticamente"
 #: src/ui/settings.rs:711
 msgid ""
 "You still choose when to restart. Package managers and Flatpak update "
-"Homilia themselves."
+"WhatsLight themselves."
 msgstr ""
 "Continua a escolher quando reiniciar. Os gestores de pacotes e o Flatpak "
-"atualizam o Homilia por si próprios."
+"atualizam o WhatsLight por si próprios."
 
 #: src/ui/settings.rs:724
 #, rust-format
@@ -2037,10 +2037,10 @@ msgstr "Bloquear após"
 
 #: src/ui/settings.rs:952
 msgid ""
-"Time without using Homilia, also counted while it is in the tray. "
+"Time without using WhatsLight, also counted while it is in the tray. "
 "Ctrl+Shift+L locks it at once."
 msgstr ""
-"Tempo sem usar o Homilia, contado também enquanto está na área de "
+"Tempo sem usar o WhatsLight, contado também enquanto está na área de "
 "notificação. Ctrl+Shift+L bloqueia-o de imediato."
 
 #: src/ui/settings.rs:994
@@ -2458,19 +2458,19 @@ msgstr "Chamada recebida"
 #: src/app/calls.rs:620
 #, rust-format
 msgid ""
-"{caller} is calling {group}. Homilia can't join group calls yet: answer on "
+"{caller} is calling {group}. WhatsLight can't join group calls yet: answer on "
 "your phone."
 msgstr ""
-"{caller} está a ligar para {group}. O Homilia ainda não consegue entrar em "
+"{caller} está a ligar para {group}. O WhatsLight ainda não consegue entrar em "
 "chamadas de grupo: atenda no seu telemóvel."
 
 #: src/app/calls.rs:628
 #, rust-format
 msgid ""
-"{caller} is calling you and others. Homilia can't join group calls yet: "
+"{caller} is calling you and others. WhatsLight can't join group calls yet: "
 "answer on your phone."
 msgstr ""
-"{caller} está a ligar-lhe a si e a outras pessoas. O Homilia ainda não "
+"{caller} está a ligar-lhe a si e a outras pessoas. O WhatsLight ainda não "
 "consegue entrar em chamadas de grupo: atenda no seu telemóvel."
 
 #. Translators: {name} is replaced by the author's name, shown as a link.
@@ -2618,9 +2618,9 @@ msgstr ""
 "sua conta. Peça a alguém do grupo para ligar e atenda aqui."
 
 #: src/app.rs:4907 src/app.rs:8029
-msgid "Homilia can't join group calls yet: open the link on your phone."
+msgid "WhatsLight can't join group calls yet: open the link on your phone."
 msgstr ""
-"O Homilia ainda não consegue entrar em chamadas de grupo: abra a ligação no "
+"O WhatsLight ainda não consegue entrar em chamadas de grupo: abra a ligação no "
 "seu telemóvel."
 
 #: src/app.rs:4913
@@ -2657,9 +2657,9 @@ msgstr ""
 "Não foi possível confirmar o desarquivamento no WhatsApp. Tente novamente"
 
 #: src/app.rs:4980
-msgid "WhatsApp updated this chat, but Homilia could not save the change"
+msgid "WhatsApp updated this chat, but WhatsLight could not save the change"
 msgstr ""
-"O WhatsApp atualizou esta conversa, mas o Homilia não conseguiu guardar a "
+"O WhatsApp atualizou esta conversa, mas o WhatsLight não conseguiu guardar a "
 "alteração"
 
 #: src/app.rs:5068
@@ -2671,8 +2671,8 @@ msgid "Unblock this contact to send messages."
 msgstr "Desbloqueie este contacto para enviar mensagens."
 
 #: src/app.rs:5740
-msgid "Not sent: Homilia is not connected to WhatsApp."
-msgstr "Não enviada: o Homilia não está ligado ao WhatsApp."
+msgid "Not sent: WhatsLight is not connected to WhatsApp."
+msgstr "Não enviada: o WhatsLight não está ligado ao WhatsApp."
 
 #: src/app.rs:5744
 msgid ""
@@ -2702,8 +2702,8 @@ msgstr "A enviar o pacote de autocolantes…"
 
 #: src/app.rs:9279 src/ui/labels.rs:257
 #, rust-format
-msgid "You have {limit} labels, the most Homilia keeps."
-msgstr "Tem {limit} etiquetas, o máximo que o Homilia guarda."
+msgid "You have {limit} labels, the most WhatsLight keeps."
+msgstr "Tem {limit} etiquetas, o máximo que o WhatsLight guarda."
 
 #: src/app.rs:9446
 msgid "No chat open"
@@ -3188,20 +3188,20 @@ msgid "Play motion photo"
 msgstr "Reproduzir fotografia com movimento"
 
 #: src/ui/image_preview.rs:738
-msgid "This image could not be displayed in Homilia."
-msgstr "Não foi possível mostrar esta imagem no Homilia."
+msgid "This image could not be displayed in WhatsLight."
+msgstr "Não foi possível mostrar esta imagem no WhatsLight."
 
 #: src/ui/image_preview.rs:741
 msgid "Open externally"
-msgstr "Abrir fora do Homilia"
+msgstr "Abrir fora do WhatsLight"
 
 #: src/ui/image_preview.rs:903
 msgid "Play or pause the video"
 msgstr "Reproduzir ou pausar o vídeo"
 
 #: src/ui/lock.rs:17
-msgid "Homilia is locked"
-msgstr "O Homilia está bloqueado"
+msgid "WhatsLight is locked"
+msgstr "O WhatsLight está bloqueado"
 
 #: src/ui/lock.rs:23
 msgid "Unlinking this computer…"
@@ -3585,8 +3585,8 @@ msgstr "A carregar o histórico de conversas…"
 
 #: src/ui/mod.rs:579
 #, rust-format
-msgid "Homilia {version} is available"
-msgstr "O Homilia {version} está disponível"
+msgid "WhatsLight {version} is available"
+msgstr "O WhatsLight {version} está disponível"
 
 #: src/ui/mod.rs:596
 #, rust-format
@@ -3869,8 +3869,8 @@ msgid "Participant details are not available yet"
 msgstr "Os detalhes dos participantes ainda não estão disponíveis"
 
 #: src/ui/update.rs:25 src/ui/update.rs:38
-msgid "Update Homilia"
-msgstr "Atualizar o Homilia"
+msgid "Update WhatsLight"
+msgstr "Atualizar o WhatsLight"
 
 #: src/ui/update.rs:49
 msgid "Close update"
@@ -3899,10 +3899,10 @@ msgstr "Pronto para instalar"
 
 #: src/ui/update.rs:113
 msgid ""
-"Finish any unsent messages or recordings before restarting. Homilia will "
+"Finish any unsent messages or recordings before restarting. WhatsLight will "
 "briefly disconnect, then reconnect automatically."
 msgstr ""
-"Termine as mensagens ou gravações por enviar antes de reiniciar. O Homilia "
+"Termine as mensagens ou gravações por enviar antes de reiniciar. O WhatsLight "
 "vai desligar-se brevemente e depois voltar a ligar-se automaticamente."
 
 #: src/ui/update.rs:121

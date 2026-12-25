@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Status updates of one person, one after the other
 Rectangle {

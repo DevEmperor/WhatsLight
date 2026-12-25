@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // A whole pack of stickers somebody shared
 Bubble {

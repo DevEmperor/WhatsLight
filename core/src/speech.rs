@@ -297,7 +297,7 @@ impl Drop for Speech {
 fn program() -> Option<PathBuf> {
     let own = std::env::current_exe().ok()?;
     let folder = own.parent()?;
-    [folder.join("homilia-ai"), folder.join("../lib/homilia/homilia-ai")].into_iter().find(|path| path.is_file())
+    [folder.join("whatslight-ai"), folder.join("../lib/whatslight/whatslight-ai")].into_iter().find(|path| path.is_file())
 }
 
 impl App {
@@ -755,7 +755,7 @@ mod tests {
     fn the_helper_gets_the_samples_and_its_answer_comes_back() {
         use std::os::unix::fs::PermissionsExt;
         let folder = tempfile::tempdir().unwrap();
-        let program = folder.path().join("homilia-ai");
+        let program = folder.path().join("whatslight-ai");
         let script = "#!/bin/sh\necho '{\"ready\":true}'\nread -r line\nbytes=$(head -c 64000 | wc -c)\n\
                       echo \"{\\\"id\\\":\\\"one\\\",\\\"text\\\":\\\"$1 $3 $bytes\\\"}\"\n";
         std::fs::write(&program, script).unwrap();

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Pinned messages below the header. A click goes to the message and shows the next one.
 Rectangle {

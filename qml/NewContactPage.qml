@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Adds somebody by number, or just writes to them
 Item {

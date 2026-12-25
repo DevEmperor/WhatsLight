@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // One chat in the list, also a contact, a found message or a heading between them
 Item {

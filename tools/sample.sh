@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Runs the real app, not the demo, with a made-up linked account on an invisible screen. It has a home folder and a
 # password store of its own and no network, so neither WhatsApp nor the data of the user is touched.
-# Usage: tools/sample.sh <options of homilia, for example --script test.js>
-#   HOMILIA_SAMPLE_HOME  folder for the home, a new one is filled, a known one is used again
-#   HOMILIA_SAMPLE_BIN   program to run instead of the development build
+# Usage: tools/sample.sh <options of whatslight, for example --script test.js>
+#   WHATSLIGHT_SAMPLE_HOME  folder for the home, a new one is filled, a known one is used again
+#   WHATSLIGHT_SAMPLE_BIN   program to run instead of the development build
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-cache=${HOMILIA_DEV:-$HOME/.cache/homilia-dev}
-program=${HOMILIA_SAMPLE_BIN:-$cache/app/homilia}
-home=${HOMILIA_SAMPLE_HOME:-$(mktemp -d "${TMPDIR:-/tmp}/homilia-sample.XXXXXX")}
-[[ -n ${HOMILIA_SAMPLE_HOME:-} ]] || trap 'rm -rf "$home"' EXIT
-state=$home/.local/state/homilia
+cache=${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}
+program=${WHATSLIGHT_SAMPLE_BIN:-$cache/app/whatslight}
+home=${WHATSLIGHT_SAMPLE_HOME:-$(mktemp -d "${TMPDIR:-/tmp}/whatslight-sample.XXXXXX")}
+[[ -n ${WHATSLIGHT_SAMPLE_HOME:-} ]] || trap 'rm -rf "$home"' EXIT
+state=$home/.local/state/whatslight
 mkdir -p "$home"
 
 run() { # <seconds> <options …>
@@ -32,9 +32,9 @@ if [[ ! -e $state/session.db ]]; then
     # The first start creates the key, then the account is filled in
     run 6 >/dev/null 2>&1 || true
     rm -f "$state"/archive.db*
-    test=$(cargo test --locked --manifest-path "$root/Cargo.toml" -p homilia-engine --lib --no-run \
+    test=$(cargo test --locked --manifest-path "$root/Cargo.toml" -p whatslight-engine --lib --no-run \
         --target-dir "$cache/target" 2>&1 | sed -n 's/.*Executable.*(\(.*\))/\1/p')
-    HOMILIA_SAMPLE=$state HOMILIA_SAMPLE_KEY=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[0][3])' \
+    WHATSLIGHT_SAMPLE=$state WHATSLIGHT_SAMPLE_KEY=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))[0][3])' \
         "$home/keys.json") "$test" --ignored --exact backend::worker::sample::fill >"$home/fill.log" 2>&1 ||
         { tail -20 "$home/fill.log"; exit 1; }
 fi

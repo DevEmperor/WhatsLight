@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Round picture of a person or group, or a figure on a coloured ground if they have none
 Item {

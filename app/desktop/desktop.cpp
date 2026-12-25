@@ -40,7 +40,7 @@ constexpr int longestEdge = 1600;
 QString autostartFile()
 {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-        + u"/autostart/net.devemperor.homilia.desktop"_s;
+        + u"/autostart/net.devemperor.whatslight.desktop"_s;
 }
 
 // Files made for sending. They are removed with the next start.
@@ -134,8 +134,8 @@ void Desktop::setAutostart(bool on)
         QDir().mkpath(QFileInfo(autostartFile()).path());
         QFile file(autostartFile());
         if (file.open(QIODevice::WriteOnly)) {
-            file.write("[Desktop Entry]\nType=Application\nName=Homilia\nIcon=net.devemperor.homilia\n"
-                       "Exec=homilia --hidden\nX-GNOME-Autostart-enabled=true\n");
+            file.write("[Desktop Entry]\nType=Application\nName=WhatsLight\nIcon=net.devemperor.whatslight\n"
+                       "Exec=whatslight --hidden\nX-GNOME-Autostart-enabled=true\n");
         }
     } else {
         QFile::remove(autostartFile());
@@ -148,14 +148,14 @@ void Desktop::showTray(bool on)
     if (!m_outside || on == hasTray())
         return;
     if (on) {
-        m_tray = new KStatusNotifierItem(u"homilia"_s, this);
+        m_tray = new KStatusNotifierItem(u"whatslight"_s, this);
         m_tray->setCategory(KStatusNotifierItem::Communications);
-        m_tray->setTitle(u"Homilia"_s);
+        m_tray->setTitle(u"WhatsLight"_s);
         m_tray->setStatus(KStatusNotifierItem::Active);
         m_tray->setStandardActionsEnabled(false);
         // The tray deletes its menu
         auto *menu = new QMenu;
-        connect(menu->addAction(tr("Open Homilia")), &QAction::triggered, this, &Desktop::raise);
+        connect(menu->addAction(tr("Open WhatsLight")), &QAction::triggered, this, &Desktop::raise);
         menu->addSeparator();
         connect(menu->addAction(tr("Quit")), &QAction::triggered, this, &Desktop::quitRequested);
         m_tray->setContextMenu(menu);
@@ -177,7 +177,7 @@ void Desktop::setUnread(int chats, int messages)
     qGuiApp->setBadgeNumber(messages);
     refreshTray();
     if (m_tray) {
-        m_tray->setToolTip(u"net.devemperor.homilia"_s, u"Homilia"_s,
+        m_tray->setToolTip(u"net.devemperor.whatslight"_s, u"WhatsLight"_s,
                            messages == 0       ? tr("No unread messages")
                                : messages == 1 ? tr("1 unread message")
                                : chats == 1    ? tr("%1 unread messages in 1 chat").arg(messages)
@@ -191,7 +191,7 @@ void Desktop::refreshTray()
         return;
     QIcon icon;
     for (const int size : {22, 32, 44, 64}) {
-        QPixmap picture = QIcon(u":/qt/qml/Homilia/icons/app/tray.svg"_s).pixmap(QSize(size, size), 1.0);
+        QPixmap picture = QIcon(u":/qt/qml/WhatsLight/icons/app/tray.svg"_s).pixmap(QSize(size, size), 1.0);
         if (m_unread > 0) {
             QPainter painter(&picture);
             painter.setRenderHint(QPainter::Antialiasing);
@@ -220,12 +220,12 @@ void Desktop::notify(const QVariantMap &data)
     const bool known = notification;
     if (!known) {
         notification = new KNotification(u"message"_s, KNotification::CloseOnTimeout, this);
-        notification->setComponentName(u"homilia"_s);
+        notification->setComponentName(u"whatslight"_s);
         m_notifications.insert(chat, notification);
     }
     notification->setTitle(data.value(u"title"_s).toString());
     notification->setText(data.value(u"body"_s).toString().toHtmlEscaped());
-    notification->setIconName(u"net.devemperor.homilia"_s);
+    notification->setIconName(u"net.devemperor.whatslight"_s);
     if (const QString picture = data.value(u"picture"_s).toString(); !picture.isEmpty()) {
         QImageReader reader(picture);
         reader.setDecideFormatFromContent(true);
@@ -261,10 +261,10 @@ void Desktop::announceCall(const QVariantMap &data)
         return;
     closeCall();
     m_call = new KNotification(u"call"_s, KNotification::Persistent, this);
-    m_call->setComponentName(u"homilia"_s);
+    m_call->setComponentName(u"whatslight"_s);
     m_call->setTitle(data.value(u"title"_s).toString());
     m_call->setText(data.value(u"body"_s).toString().toHtmlEscaped());
-    m_call->setIconName(u"net.devemperor.homilia"_s);
+    m_call->setIconName(u"net.devemperor.whatslight"_s);
     m_call->setUrgency(KNotification::CriticalUrgency);
     if (const QString picture = data.value(u"picture"_s).toString(); !picture.isEmpty())
         m_call->setPixmap(QPixmap(picture));
@@ -287,7 +287,7 @@ void Desktop::play(const QString &sound)
     QSoundEffect *&effect = m_sounds[sound];
     if (!effect) {
         effect = new QSoundEffect(this);
-        effect->setSource(QUrl(u"qrc:/qt/qml/Homilia/sounds/%1.wav"_s.arg(sound)));
+        effect->setSource(QUrl(u"qrc:/qt/qml/WhatsLight/sounds/%1.wav"_s.arg(sound)));
     }
     effect->play();
 }

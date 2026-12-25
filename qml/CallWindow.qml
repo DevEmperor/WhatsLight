@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // A call has its own window, like in WhatsApp for the desktop
 Window {

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Box or circle that shows whether something is chosen. The row around it takes the click.
 Rectangle {

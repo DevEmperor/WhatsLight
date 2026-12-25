@@ -6,7 +6,7 @@ use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
-use homilia_core::{Core, homilia_send, homilia_start, homilia_stop};
+use whatslight_core::{Core, whatslight_send, whatslight_start, whatslight_stop};
 use serde_json::{Value, json};
 
 extern "C" fn changed(context: *mut c_void, json: *const c_char, _: usize) {
@@ -29,13 +29,13 @@ impl Window {
         let (sender, received) = channel::<String>();
         let context = Box::into_raw(Box::new(sender)).cast();
         let options = CString::new(options.to_string()).unwrap();
-        let core = homilia_start(options.as_ptr(), context, changed, frame);
+        let core = whatslight_start(options.as_ptr(), context, changed, frame);
         Self { core, received, values: HashMap::new(), lists: HashMap::new(), events: Vec::new() }
     }
 
     fn ask(&self, request: Value) {
         let request = CString::new(request.to_string()).unwrap();
-        unsafe { homilia_send(self.core, request.as_ptr()) };
+        unsafe { whatslight_send(self.core, request.as_ptr()) };
     }
 
     fn apply(&mut self, change: &Value) {
@@ -88,7 +88,7 @@ impl Window {
 
 impl Drop for Window {
     fn drop(&mut self) {
-        unsafe { homilia_stop(self.core) };
+        unsafe { whatslight_stop(self.core) };
     }
 }
 

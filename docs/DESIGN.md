@@ -1,6 +1,6 @@
 # Design reference
 
-Homilia should look and behave like WhatsApp Web. The values below were read from the public files of
+WhatsLight should look and behave like WhatsApp Web. The values below were read from the public files of
 WhatsApp Web (client revision 1060685110, fetched on 2026-12-24) without a login. They come from the code and
 style sheets, not from a running chat. What still has to be compared with one is listed at the end.
 
@@ -12,7 +12,7 @@ python3 -I tools/wa-reference/sizes.py 'WAWeb(ChatCell|DrawerHeader)\.react'
 ```
 
 The downloaded files stay in `reference/` and are never committed. Icons, wallpaper, sounds and the logo
-belong to WhatsApp, so Homilia needs its own drawings with the same size, weight and position.
+belong to WhatsApp, so WhatsLight needs its own drawings with the same size, weight and position.
 
 ## Colours
 

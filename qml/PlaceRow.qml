@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // A place on the map. No map is loaded, that would tell its owner where the place is; a click opens it in the browser.
 Bubble {

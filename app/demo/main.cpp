@@ -1,4 +1,4 @@
-// homilia-benchmark: measures and checks the message list with a very long made-up chat
+// whatslight-benchmark: measures and checks the message list with a very long made-up chat
 #include "benchmark.h"
 #include "core.h"
 #include "demochat.h"
@@ -46,7 +46,7 @@ int main(int argc, char *argv[])
     window.engine()->addImageProvider(u"picture"_s, pictures);
     window.setResizeMode(QQuickView::SizeRootObjectToView);
     window.setInitialProperties({{u"source"_s, QVariant::fromValue(static_cast<TimelineSource *>(&chat))}});
-    window.loadFromModule("Homilia", "Conversation");
+    window.loadFromModule("WhatsLight", "Conversation");
     auto *view = window.rootObject() ? window.rootObject()->findChild<TimelineView *>(u"timeline"_s) : nullptr;
     if (!view)
         return 1;

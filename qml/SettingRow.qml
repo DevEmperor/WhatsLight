@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // One line of settings, with an icon, a second line, a switch or an arrow
 Item {

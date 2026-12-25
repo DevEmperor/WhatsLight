@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // Button with text. "flat" has no ground, "outlined" a line around it.
 AbstractButton {

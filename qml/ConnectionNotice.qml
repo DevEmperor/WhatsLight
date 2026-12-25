@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Above the list while messages are loaded or the connection is gone
 Rectangle {

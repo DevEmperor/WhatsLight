@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // The right column: details, search in the chat or message info
 Rectangle {

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 Window {
     id: window
@@ -24,7 +24,7 @@ Window {
     height: 800
     minimumWidth: 748
     minimumHeight: 512
-    title: counts && counts.messages ? "(" + counts.messages + ") Homilia" : "Homilia"
+    title: counts && counts.messages ? "(" + counts.messages + ") WhatsLight" : "WhatsLight"
     color: Theme.surface
 
     onSettingsChanged: {
@@ -166,7 +166,7 @@ Window {
         anchors.centerIn: parent
         visible: window.starting
         spacing: 24
-        Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/homilia.svg"; sourceSize: Qt.size(92, 92) }
+        Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(92, 92) }
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Loading your chats"); size: 15; dim: true }
     }
 

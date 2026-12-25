@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // A person in a list, optionally with a box to choose them
 Item {

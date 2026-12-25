@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Shapes
-import Homilia
+import WhatsLight
 
 // Circle around a picture with one part per status, green while it is new
 Item {

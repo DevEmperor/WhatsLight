@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Voice message, or an audio file with its length
 Bubble {

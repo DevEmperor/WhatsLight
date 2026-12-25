@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // A voice message that keeps playing after its chat was left
 Rectangle {

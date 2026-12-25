@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Day, unread divider, notices and the note about encryption, in the middle of the chat
 Item {

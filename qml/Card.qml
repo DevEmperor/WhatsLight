@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Effects
-import Homilia
+import WhatsLight
 
 // Ground of menus and dialogs with a soft shadow
 Item {

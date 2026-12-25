@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // All emoji with search, groups and skin tones
 Item {

@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Everything the bubbles have in common: place, tail, author, forwarded label, quote, time, reactions and the menu.
 // Kinds of messages put their content inside and say how large it is.

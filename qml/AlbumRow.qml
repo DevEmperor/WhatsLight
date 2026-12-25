@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Several pictures sent together: up to four tiles, the last one counts the rest
 Bubble {

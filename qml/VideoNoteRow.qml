@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Round video message. Plays in place, with sound.
 Bubble {

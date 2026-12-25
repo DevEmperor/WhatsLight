@@ -29,7 +29,7 @@ pub(crate) struct Settings {
     pub outgoing_sound: bool,
     pub ringtone: bool,
 
-    /// Closing the window keeps Homilia in the tray
+    /// Closing the window keeps WhatsLight in the tray
     pub tray: bool,
     pub autostart: bool,
     pub start_hidden: bool,

@@ -1,6 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic
-import Homilia
+import WhatsLight
 
 // The field to write in, with reply, link preview, mentions, emoji, attachments and recording
 Item {

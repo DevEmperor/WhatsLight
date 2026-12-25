@@ -1,4 +1,4 @@
-//! Homilia never replaces its own files, the package manager does. ZapFast downloads new versions from its own
+//! WhatsLight never replaces its own files, the package manager does. ZapFast downloads new versions from its own
 //! releases here. This module keeps the names the backend uses, and no request leaves the computer.
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -47,7 +47,7 @@ impl Updater {
 }
 
 pub fn updater() -> anyhow::Result<Updater> {
-    anyhow::bail!("Homilia is updated by the package manager")
+    anyhow::bail!("WhatsLight is updated by the package manager")
 }
 
 #[cfg(test)]

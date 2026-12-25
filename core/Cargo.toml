@@ -1,19 +1,19 @@
 # The state of the app between the engine and the window. See docs/ARCHITECTURE.md.
 [package]
-name = "homilia-core"
+name = "whatslight-core"
 version = "0.1.0"
-description = "State of Homilia between WhatsApp engine and interface"
+description = "State of WhatsLight between WhatsApp engine and interface"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish = false
 
 [lib]
-name = "homilia_core"
+name = "whatslight_core"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-homilia-engine = { path = "../engine" }
+whatslight-engine = { path = "../engine" }
 egui = { path = "../engine/compat/egui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

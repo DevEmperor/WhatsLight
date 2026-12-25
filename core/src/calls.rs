@@ -102,7 +102,7 @@ impl App {
         let picture = picture.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(picture);
         let view = json!({
             "chat": call.chat,
-            "title": if self.settings.previews { self.title_of(&call.chat) } else { "Homilia".into() },
+            "title": if self.settings.previews { self.title_of(&call.chat) } else { "WhatsLight".into() },
             "body": self.incoming_text(call),
             "picture": picture.filter(|_| self.settings.previews),
             "notify": self.settings.notifications,

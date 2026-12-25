@@ -925,7 +925,7 @@ mod tests {
             .add_frame(&square(40, 40, [0, 255, 0, 255]), 100)
             .expect("frame");
         let webp = encoder.finalize(200).expect("finalizes");
-        let dir = std::env::temp_dir().join(format!("homilia-ghost-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("whatslight-ghost-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join("moving.webp");
         std::fs::write(&path, &webp).expect("writes");
@@ -942,7 +942,7 @@ mod tests {
     #[test]
     fn animated_webp_decodes_into_frames() {
         // Two frames 100 ms apart.
-        let dir = std::env::temp_dir().join(format!("homilia-anim-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("whatslight-anim-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join("two.gif");
         {
@@ -972,7 +972,7 @@ mod tests {
         if !can_play_video() {
             return;
         }
-        let dir = std::env::temp_dir().join(format!("homilia-mp4-vfr-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("whatslight-mp4-vfr-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join("variable.mp4");
         let made = Command::new("ffmpeg")
@@ -1020,7 +1020,7 @@ mod tests {
 
     #[test]
     fn a_still_webp_is_not_an_animation() {
-        let dir = std::env::temp_dir().join(format!("homilia-still-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("whatslight-still-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join("still.webp");
         image::RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255]))
@@ -1033,7 +1033,7 @@ mod tests {
     #[test]
     fn a_webp_announcing_an_animation_shows_its_only_frame() {
         // Some sticker makers wrap one still frame in the animation container.
-        let dir = std::env::temp_dir().join(format!("homilia-one-frame-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("whatslight-one-frame-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let still = dir.join("still.webp");
         image::RgbaImage::from_pixel(4, 4, image::Rgba([1, 2, 3, 255]))
@@ -1144,12 +1144,12 @@ mod probe {
     use super::*;
     use std::time::Instant;
 
-    /// Decodes the file in `HOMILIA_MP4_PROBE`:
-    /// `HOMILIA_MP4_PROBE=some.mp4 cargo test --all-features probe -- --ignored --nocapture`.
+    /// Decodes the file in `WHATSLIGHT_MP4_PROBE`:
+    /// `WHATSLIGHT_MP4_PROBE=some.mp4 cargo test --all-features probe -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs a file to look at"]
     fn decodes_the_file_named_by_the_environment() {
-        let Some(path) = std::env::var_os("HOMILIA_MP4_PROBE") else {
+        let Some(path) = std::env::var_os("WHATSLIGHT_MP4_PROBE") else {
             return;
         };
         let started = Instant::now();

@@ -95,7 +95,7 @@ fn text<'a>(pointer: *const c_char) -> Option<&'a str> {
 
 /// Starts the core. `options` is JSON, see [`Options`].
 #[unsafe(no_mangle)]
-pub extern "C" fn homilia_start(
+pub extern "C" fn whatslight_start(
     options: *const c_char,
     context: *mut c_void,
     changed: Changed,
@@ -108,7 +108,7 @@ pub extern "C" fn homilia_start(
     let (inputs, received) = channel();
     let wake = inputs.clone();
     let thread = std::thread::Builder::new()
-        .name("homilia-core".into())
+        .name("whatslight-core".into())
         .spawn(move || app::run(options, window, wake, received))
         .ok();
     Box::into_raw(Box::new(Core { inputs, thread }))
@@ -117,9 +117,9 @@ pub extern "C" fn homilia_start(
 /// Sends a request, see [`requests::Request`].
 ///
 /// # Safety
-/// `core` comes from [`homilia_start`] and was not stopped yet, `json` ends with a zero byte.
+/// `core` comes from [`whatslight_start`] and was not stopped yet, `json` ends with a zero byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_send(core: *mut Core, json: *const c_char) {
+pub unsafe extern "C" fn whatslight_send(core: *mut Core, json: *const c_char) {
     if let (Some(core), Some(json)) = (unsafe { core.as_ref() }, text(json)) {
         let _ = core.inputs.send(Input::Request(json.to_owned()));
     }
@@ -128,9 +128,9 @@ pub unsafe extern "C" fn homilia_send(core: *mut Core, json: *const c_char) {
 /// Disconnects, waits a few seconds at most for the last messages and frees the core.
 ///
 /// # Safety
-/// `core` comes from [`homilia_start`] and is not used afterwards.
+/// `core` comes from [`whatslight_start`] and is not used afterwards.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_stop(core: *mut Core) {
+pub unsafe extern "C" fn whatslight_stop(core: *mut Core) {
     if core.is_null() {
         return;
     }
@@ -141,13 +141,13 @@ pub unsafe extern "C" fn homilia_stop(core: *mut Core) {
     }
 }
 
-/// Copies the small preview of a message, a JPEG, into a buffer the caller frees with [`homilia_free`]. Works from any
+/// Copies the small preview of a message, a JPEG, into a buffer the caller frees with [`whatslight_free`]. Works from any
 /// thread. Returns null if there is none.
 ///
 /// # Safety
 /// `key` ends with a zero byte, `length` points to writable memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_thumbnail(key: *const c_char, length: *mut usize) -> *mut u8 {
+pub unsafe extern "C" fn whatslight_thumbnail(key: *const c_char, length: *mut usize) -> *mut u8 {
     let Some(bytes) = text(key).and_then(pictures::thumbnail) else {
         return std::ptr::null_mut();
     };
@@ -155,21 +155,21 @@ pub unsafe extern "C" fn homilia_thumbnail(key: *const c_char, length: *mut usiz
     Box::into_raw(bytes.to_vec().into_boxed_slice()).cast()
 }
 
-/// All emoji for the picker as JSON, to be freed with [`homilia_free`].
+/// All emoji for the picker as JSON, to be freed with [`whatslight_free`].
 ///
 /// # Safety
 /// `length` points to writable memory.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_emoji(length: *mut usize) -> *mut u8 {
+pub unsafe extern "C" fn whatslight_emoji(length: *mut usize) -> *mut u8 {
     let json = emoji::list().to_string().into_bytes().into_boxed_slice();
     unsafe { *length = json.len() };
     Box::into_raw(json).cast()
 }
 
 /// # Safety
-/// `bytes` and `length` come from the same call of [`homilia_thumbnail`] or [`homilia_emoji`].
+/// `bytes` and `length` come from the same call of [`whatslight_thumbnail`] or [`whatslight_emoji`].
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_free(bytes: *mut u8, length: usize) {
+pub unsafe extern "C" fn whatslight_free(bytes: *mut u8, length: usize) {
     if !bytes.is_null() {
         drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(bytes, length)) });
     }
@@ -185,7 +185,7 @@ pub struct Animation {
 /// # Safety
 /// `path` ends with a zero byte.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_animation_open(path: *const c_char, still: bool) -> *mut Animation {
+pub unsafe extern "C" fn whatslight_animation_open(path: *const c_char, still: bool) -> *mut Animation {
     let Some(path) = text(path).map(std::path::Path::new) else {
         return std::ptr::null_mut();
     };
@@ -199,7 +199,7 @@ pub unsafe extern "C" fn homilia_animation_open(path: *const c_char, still: bool
     }
 }
 
-/// One picture of an animation, premultiplied RGBA, valid until [`homilia_animation_close`].
+/// One picture of an animation, premultiplied RGBA, valid until [`whatslight_animation_close`].
 #[repr(C)]
 pub struct AnimationFrame {
     pub rgba: *const u8,
@@ -209,16 +209,16 @@ pub struct AnimationFrame {
 }
 
 /// # Safety
-/// `animation` comes from [`homilia_animation_open`] and is still open.
+/// `animation` comes from [`whatslight_animation_open`] and is still open.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_animation_length(animation: *const Animation) -> usize {
+pub unsafe extern "C" fn whatslight_animation_length(animation: *const Animation) -> usize {
     unsafe { animation.as_ref() }.map_or(0, |animation| animation.frames.len())
 }
 
 /// # Safety
-/// `animation` comes from [`homilia_animation_open`] and is still open.
+/// `animation` comes from [`whatslight_animation_open`] and is still open.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_animation_frame(animation: *const Animation, index: usize) -> AnimationFrame {
+pub unsafe extern "C" fn whatslight_animation_frame(animation: *const Animation, index: usize) -> AnimationFrame {
     let frame = unsafe { animation.as_ref() }.and_then(|animation| animation.frames.get(index));
     match frame {
         Some((image, duration)) => AnimationFrame {
@@ -232,9 +232,9 @@ pub unsafe extern "C" fn homilia_animation_frame(animation: *const Animation, in
 }
 
 /// # Safety
-/// `animation` comes from [`homilia_animation_open`] and is not used afterwards.
+/// `animation` comes from [`whatslight_animation_open`] and is not used afterwards.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn homilia_animation_close(animation: *mut Animation) {
+pub unsafe extern "C" fn whatslight_animation_close(animation: *mut Animation) {
     if !animation.is_null() {
         drop(unsafe { Box::from_raw(animation) });
     }

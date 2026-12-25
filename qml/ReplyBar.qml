@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Above the text field: the message that is answered or edited
 Item {

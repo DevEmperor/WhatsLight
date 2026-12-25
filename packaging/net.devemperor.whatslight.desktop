@@ -1,15 +1,15 @@
 [Desktop Entry]
 Type=Application
-Name=Homilia
+Name=WhatsLight
 GenericName=Messenger
 Comment=WhatsApp client for Linux
-Exec=homilia %u
-Icon=net.devemperor.homilia
+Exec=whatslight %u
+Icon=net.devemperor.whatslight
 Terminal=false
 Categories=Network;InstantMessaging;Qt;
 Keywords=chat;message;whatsapp;call;
 MimeType=x-scheme-handler/whatsapp;
 StartupNotify=true
-StartupWMClass=net.devemperor.homilia
+StartupWMClass=net.devemperor.whatslight
 SingleMainWindow=true
 DBusActivatable=false

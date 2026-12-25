@@ -1,5 +1,5 @@
 import QtQuick
-import Homilia
+import WhatsLight
 
 // Short notices at the bottom left, one at a time, and running uploads
 Column {

@@ -1,0 +1,35 @@
+#pragma once
+
+// The C interface of core/src/lib.rs, where everything is explained
+
+#include <cstddef>
+#include <cstdint>
+
+extern "C" {
+
+struct WhatsLightCore;
+struct WhatsLightAnimation;
+
+struct WhatsLightAnimationFrame {
+    const uint8_t *rgba;
+    uint32_t width;
+    uint32_t height;
+    uint32_t milliseconds;
+};
+
+using WhatsLightChanged = void (*)(void *context, const char *json, size_t length);
+using WhatsLightFrame = void (*)(void *context, const char *slot, uint32_t width, uint32_t height, const uint8_t *rgba);
+
+WhatsLightCore *whatslight_start(const char *options, void *context, WhatsLightChanged changed, WhatsLightFrame frame);
+void whatslight_send(WhatsLightCore *core, const char *json);
+void whatslight_stop(WhatsLightCore *core);
+
+uint8_t *whatslight_emoji(size_t *length);
+uint8_t *whatslight_thumbnail(const char *key, size_t *length);
+void whatslight_free(uint8_t *bytes, size_t length);
+
+WhatsLightAnimation *whatslight_animation_open(const char *path, bool still);
+size_t whatslight_animation_length(const WhatsLightAnimation *animation);
+WhatsLightAnimationFrame whatslight_animation_frame(const WhatsLightAnimation *animation, size_t index);
+void whatslight_animation_close(WhatsLightAnimation *animation);
+}
