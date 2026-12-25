@@ -1,17 +1,29 @@
 import QtQuick
 import WhatsLight
 
-// Chats, archived chats and channels with search and filters
+// Chats, archived or locked chats and channels, with search, filters and lists
 Item {
     id: page
 
-    property string kind: "chats"
+    property string kind: "chats" // "chats", "archived", "locked" or "channels"
+    property string searchKind: ""
     readonly property var counts: Core.state.counts
     readonly property string filter: Ui.settings ? Ui.settings.filter : "all"
+    readonly property var lists: Ui.more.lists
+    readonly property bool searching: kind === "chats" && (search.text !== "" || searchKind !== "" || search.activeFocus)
 
     function focusSearch() {
         search.forceActiveFocus()
         search.selectAll()
+    }
+    function runSearch() {
+        searchTimer.stop()
+        Core.send({ do: "search", text: search.text, kind: searchKind })
+    }
+    function endSearch() {
+        search.clear()
+        searchKind = ""
+        runSearch()
     }
     // Next or previous chat, for the keyboard
     function step(by) {
@@ -22,15 +34,43 @@ Item {
         if (index >= 0 && index < Core.chats.count)
             open(Core.chats.at(index))
     }
+    // Chat number 1 to 9 of the list
+    function openAt(number) {
+        for (let i = 0; i < Core.chats.count; ++i)
+            if (Core.chats.at(i).kind === "chat" && --number === 0)
+                return open(Core.chats.at(i))
+    }
     function open(row) {
+        if (Ui.picking)
+            return Ui.pick(row)
         if (row.id)
             Ui.openChat(row.id, row.message)
     }
+    function showLocked() {
+        if (Ui.more.lockedOpen)
+            Ui.push("locked")
+        else if (Ui.settings.chat_lock)
+            Ui.dialog("code", { kind: "chat_lock", ask: true, done: () => Ui.push("locked") })
+        else
+            Ui.dialog("code", { kind: "chat_lock", done: () => Ui.dialog("code", { kind: "chat_lock", ask: true, done: () => Ui.push("locked") }) })
+    }
+    function listMenu(list, item) {
+        Ui.menu([
+            { icon: "edit", text: qsTr("Edit list"), run: () => Ui.dialog("list", list) },
+            { icon: "list", text: qsTr("All lists"), run: () => Ui.dialog("lists") },
+            { separator: true },
+            { icon: "delete", text: qsTr("Delete list"), danger: true, run: () => Ui.dialog("deleteList", list) }
+        ], item, 0, item.height + 4)
+    }
+
+    // A filter whose list was deleted on the phone shows nothing
+    onListsChanged: if (filter.startsWith("list ") && !lists.some(list => "list " + list.id === filter)) Ui.set("filter", "all")
 
     PageHeader {
         id: header
-        title: page.kind === "archived" ? qsTr("Archived") : page.kind === "channels" ? qsTr("Channels") : qsTr("Chats")
-        back: page.kind === "archived"
+        visible: !Ui.picking
+        title: page.kind === "archived" ? qsTr("Archived") : page.kind === "locked" ? qsTr("Locked chats") : page.kind === "channels" ? qsTr("Channels") : qsTr("Chats")
+        back: page.kind === "archived" || page.kind === "locked"
         onBackClicked: Ui.pop()
         actions: [
             IconButton {
@@ -46,14 +86,28 @@ Item {
                 onClicked: Ui.menu([
                     { icon: "group-add", text: qsTr("New group"), run: () => Ui.push("newGroup") },
                     { icon: "star", text: qsTr("Starred messages"), run: () => Ui.push("starred") },
+                    { icon: "select", text: qsTr("Select chats"), run: () => { Ui.picking = true } },
+                    { icon: "list", text: qsTr("Lists"), run: () => Ui.dialog("lists") },
                     { icon: "mail-read", text: qsTr("Mark all as read"), run: () => Ui.dialog("markAllRead") },
                     { icon: "archive", text: qsTr("Archived"), run: () => Ui.push("archived") },
                     { separator: true },
+                    { icon: "lock", text: qsTr("Lock WhatsLight"), run: () => Ui.settings.app_lock ? Core.send({ do: "lock" }) : Ui.dialog("code", { kind: "app_lock" }) },
                     { icon: "logout", text: qsTr("Log out"), danger: true, run: () => Ui.dialog("unlink") }
+                ], this, width, height + 4)
+            },
+            IconButton {
+                visible: page.kind === "locked"
+                iconName: "more"
+                hint: qsTr("Menu")
+                onClicked: Ui.menu([
+                    { icon: "key", text: qsTr("Change secret code"), run: () => Ui.dialog("code", { kind: "chat_lock" }) },
+                    Ui.settings.locked_hidden ? { icon: "eye", text: qsTr("Show locked chats in the list"), run: () => Ui.set("locked_hidden", false) }
+                                              : { icon: "eye-off", text: qsTr("Hide locked chats from the list"), run: () => { Ui.set("locked_hidden", true); Ui.toast(qsTr("Type your secret code into the search to find them")) } }
                 ], this, width, height + 4)
             }
         ]
     }
+    ChatPicker { anchors.fill: header; visible: Ui.picking }
 
     SearchField {
         id: search
@@ -61,29 +115,48 @@ Item {
         anchors { top: header.bottom; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
         placeholderText: qsTr("Search or start a new chat")
         onTextChanged: searchTimer.restart()
-        onCleared: { searchTimer.stop(); Core.send({ do: "search", text: "" }) }
+        busy: page.searching
+        onCleared: { page.endSearch(); focus = false }
         Keys.onDownPressed: page.step(1)
         Keys.onReturnPressed: {
             for (let i = 0; i < Core.chats.count; ++i) {
-                if (Core.chats.at(i).kind !== "heading") {
-                    page.open(Core.chats.at(i))
-                    break
-                }
+                if (Core.chats.at(i).kind !== "heading")
+                    return page.open(Core.chats.at(i))
+            }
+            // Nothing found: it may be the code of the hidden chats
+            if (Ui.settings.locked_hidden && text)
+                Core.send({ do: "show_locked", code: text })
+        }
+        Timer { id: searchTimer; interval: 90; onTriggered: page.runSearch() }
+    }
+    Connections {
+        target: Core
+        enabled: page.kind === "chats"
+        function onHappened(name, data) {
+            if (name === "locked_open" && search.text) {
+                page.endSearch()
+                Ui.push("locked")
             }
         }
-        Timer { id: searchTimer; interval: 90; onTriggered: Core.send({ do: "search", text: search.text }) }
     }
 
     Flickable {
         id: chips
-        visible: page.kind === "chats" && !search.text
+        visible: page.kind === "chats"
         anchors { top: search.bottom; topMargin: visible ? 10 : 0; left: parent.left; right: parent.right }
         height: visible ? 32 : 0
-        contentWidth: chipRow.width + 40
+        contentWidth: (page.searching ? kindRow.width : chipRow.width) + 40
         boundsBehavior: Flickable.StopAtBounds
+        clip: true
+        // A wheel only turns up and down
+        WheelHandler {
+            acceptedDevices: PointerDevice.Mouse
+            onWheel: event => chips.contentX = Math.max(0, Math.min(chips.contentWidth - chips.width, chips.contentX - event.angleDelta.y - event.angleDelta.x))
+        }
         Row {
             id: chipRow
             x: 20
+            visible: !page.searching
             spacing: 8
             Repeater {
                 model: [
@@ -92,25 +165,43 @@ Item {
                     { name: "favorites", text: qsTr("Favorites"), count: page.counts ? page.counts.favorites : 0 },
                     { name: "groups", text: qsTr("Groups"), count: page.counts ? page.counts.groups : 0 }
                 ]
-                Rectangle {
-                    id: chip
+                FilterChip {
                     required property var modelData
-                    readonly property bool active: page.filter === modelData.name
-                    width: name.implicitWidth + 24
-                    height: 32
-                    radius: 16
-                    color: active ? Theme.accentDim : chipHover.hovered ? Theme.surfaceHighlight : "transparent"
-                    border { width: active ? 0 : 1; color: Theme.divider }
-                    Label {
-                        id: name
-                        anchors.centerIn: parent
-                        text: chip.modelData.text + (chip.modelData.count ? " " + chip.modelData.count : "")
-                        size: 14
-                        strong: true
-                        color: chip.active ? Theme.accentEmphasized : Theme.contentDim
-                    }
-                    HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: Ui.set("filter", chip.modelData.name) }
+                    text: modelData.text + (modelData.count ? " " + modelData.count : "")
+                    chosen: page.filter === modelData.name
+                    onClicked: Ui.set("filter", modelData.name)
+                }
+            }
+            Repeater {
+                model: page.lists
+                FilterChip {
+                    id: listChip
+                    required property var modelData
+                    readonly property int count: page.counts && page.counts.lists[modelData.id] || 0
+                    text: modelData.name + (count ? " " + count : "")
+                    chosen: page.filter === "list " + modelData.id
+                    onClicked: Ui.set("filter", "list " + modelData.id)
+                    onMenuRequested: page.listMenu(modelData, listChip)
+                }
+            }
+            IconButton { width: 32; height: 32; iconName: "add"; iconSize: 20; tint: Theme.contentDim; hint: qsTr("New list"); onClicked: Ui.dialog("list") }
+        }
+        Row {
+            id: kindRow
+            x: 20
+            visible: page.searching
+            spacing: 8
+            Repeater {
+                model: [
+                    { name: "image", text: qsTr("Photos") }, { name: "video", text: qsTr("Videos") }, { name: "link", text: qsTr("Links") },
+                    { name: "gif", text: qsTr("GIFs") }, { name: "voice", text: qsTr("Voice messages") }, { name: "document", text: qsTr("Documents") },
+                    { name: "audio", text: qsTr("Audio") }, { name: "poll", text: qsTr("Polls") }, { name: "event", text: qsTr("Events") }
+                ]
+                FilterChip {
+                    required property var modelData
+                    text: modelData.text
+                    chosen: page.searchKind === modelData.name
+                    onClicked: { page.searchKind = chosen ? "" : modelData.name; page.runSearch(); search.forceActiveFocus() }
                 }
             }
         }
@@ -123,35 +214,54 @@ Item {
         sourceComponent: ConnectionNotice {}
     }
 
-    Item {
-        id: archivedRow
-        anchors { top: notice.bottom; topMargin: 6; left: parent.left; right: parent.right }
-        height: visible ? 48 : 0
-        visible: page.kind === "chats" && !search.text && page.filter === "all" && !!page.counts && page.counts.archivedChats > 0
+    component FolderRow: Item {
+        id: folder
+        property string iconName
+        property string text
+        property string count
+        signal clicked()
+        width: parent ? parent.width : 0
+        height: 48
+        Accessible.role: Accessible.Button
+        Accessible.name: text
         Rectangle {
             anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
             radius: 12
-            color: archivedHover.hovered ? Theme.surfaceHighlight : "transparent"
+            color: folderHover.hovered ? Theme.surfaceHighlight : "transparent"
         }
-        Icon { x: 34; anchors.verticalCenter: parent.verticalCenter; iconName: "archive"; size: 21; color: Theme.link }
-        Label { x: 83; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Archived"); size: 16 }
-        Label {
-            anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter }
-            text: page.counts && page.counts.archived ? page.counts.archived : ""
-            size: 12
-            strong: true
-            color: Theme.link
+        Icon { x: 34; anchors.verticalCenter: parent.verticalCenter; iconName: folder.iconName; size: 21; color: Theme.link }
+        Label { x: 83; anchors.verticalCenter: parent.verticalCenter; text: folder.text; size: 16 }
+        Label { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } text: folder.count; size: 12; strong: true; color: Theme.link }
+        HoverHandler { id: folderHover; cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: folder.clicked() }
+    }
+    Column {
+        id: folders
+        readonly property bool wanted: page.kind === "chats" && !page.searching && page.filter === "all" && !!page.counts && !Ui.picking
+        anchors { top: notice.bottom; topMargin: 6; left: parent.left; right: parent.right }
+        FolderRow {
+            visible: folders.wanted && page.counts.lockedChats > 0 && !Ui.settings.locked_hidden
+            iconName: "lock"
+            text: qsTr("Locked chats")
+            onClicked: page.showLocked()
         }
-        HoverHandler { id: archivedHover }
-        TapHandler { onTapped: Ui.push("archived") }
+        FolderRow {
+            visible: folders.wanted && page.counts.archivedChats > 0
+            iconName: "archive"
+            text: qsTr("Archived")
+            count: page.counts && page.counts.archived ? page.counts.archived : ""
+            onClicked: Ui.push("archived")
+        }
     }
 
     SmoothList {
         id: list
-        anchors { top: archivedRow.bottom; topMargin: 2; left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors { top: folders.bottom; topMargin: 2; left: parent.left; right: parent.right; bottom: parent.bottom }
         model: Core.chats
         delegate: ChatRow {
             width: ListView.view.width
+            choosing: Ui.picking
+            chosen: !!Ui.picked[row.id]
             onClicked: page.open(row)
         }
         move: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
@@ -166,12 +276,14 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
-                text: search.text ? qsTr("No chats, contacts or messages found")
+                text: search.text || page.searchKind ? qsTr("No chats, contacts or messages found")
                       : page.kind === "archived" ? qsTr("No archived chats")
+                      : page.kind === "locked" ? qsTr("No locked chats")
                       : page.kind === "channels" ? qsTr("Channels you follow on your phone appear here")
                       : page.filter === "unread" ? qsTr("No unread chats")
                       : page.filter === "favorites" ? qsTr("Add people and groups to your favorites from their menu")
                       : page.filter === "groups" ? qsTr("No groups")
+                      : page.filter !== "all" ? qsTr("No chats in this list")
                       : Core.state.link && Core.state.link.syncing ? qsTr("Your chats are on their way") : qsTr("No chats")
                 size: 14.5
                 dim: true

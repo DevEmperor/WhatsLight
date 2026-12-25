@@ -21,6 +21,7 @@ Item {
 
     readonly property var components: ({
         mute: mute, disappearing: disappearing, block: block, clear: clear, leave: leave, deleteChat: deleteChat,
+        deleteChats: deleteChats, deleteList: deleteList, forgetContact: forgetContact,
         markAllRead: markAllRead, unlink: unlink, reaction: reaction, forward: forward, deleteMessages: deleteMessages,
         contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
         about: about, textStatus: textStatus, photoStatus: photoStatus, addMembers: addMembers, inviteLink: inviteLink,
@@ -145,7 +146,44 @@ Item {
             text: qsTr("This chat will be empty but will remain in your chat list.")
             confirm: qsTr("Clear chat")
             danger: true
-            onConfirmed: Core.send({ do: "clear_chat", chat: given.chat })
+            onConfirmed: Core.send({ do: keep.checked ? "clear_chat_keeping" : "clear_chat", chat: given.chat })
+            Choice { id: keep; box: true; text: qsTr("Keep starred messages"); onClicked: checked = !checked }
+        }
+    }
+    Component {
+        id: deleteChats
+        Dialog {
+            property var given: ({})
+            title: given.chats.length === 1 ? qsTr("Delete this chat?") : qsTr("Delete %1 chats?").arg(given.chats.length)
+            text: qsTr("Messages will be removed from all devices. You stay in the groups among them.")
+            confirm: qsTr("Delete")
+            danger: true
+            onConfirmed: {
+                Core.send({ do: "several", chats: given.chats, request: { do: "delete_chat" }, text: given.chats.length === 1 ? qsTr("Chat deleted") : qsTr("%1 chats deleted").arg(given.chats.length) })
+                Ui.stopPicking()
+            }
+        }
+    }
+    Component {
+        id: deleteList
+        Dialog {
+            property var given: ({})
+            title: qsTr("Delete list \"%1\"?").arg(given.name)
+            text: qsTr("The chats in it are not deleted.")
+            confirm: qsTr("Delete list")
+            danger: true
+            onConfirmed: Core.send({ do: "delete_list", id: given.id })
+        }
+    }
+    Component {
+        id: forgetContact
+        Dialog {
+            property var given: ({})
+            title: qsTr("Delete %1 from your contacts?").arg(given.title)
+            text: qsTr("The contact is also deleted from the address book of your phone if it was synced. The chat stays.")
+            confirm: qsTr("Delete")
+            danger: true
+            onConfirmed: Core.send({ do: "forget_contact", id: given.id })
         }
     }
     Component {

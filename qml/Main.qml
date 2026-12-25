@@ -214,6 +214,7 @@ Window {
         onActivated: {
             if (statuses.visible) statuses.close()
             else if (files.visible) files.close()
+            else if (Ui.picking) Ui.stopPicking()
             else if (Ui.selecting) Ui.stopSelecting()
             else if (window.chat && pane.composer.cancel()) return
             else if (Ui.drawer) Ui.closeDrawer()

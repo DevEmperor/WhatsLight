@@ -8,6 +8,8 @@ Item {
     required property var row
     property bool current: Ui.chat !== null && Ui.chat.id === row.id && row.kind === "chat"
     property bool plain: false // without menu
+    property bool choosing: false
+    property bool chosen: false
     signal clicked()
 
     readonly property bool heading: row.kind === "heading"
@@ -28,11 +30,13 @@ Item {
         visible: !item.heading
         anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 }
         radius: 12
-        color: item.current ? Theme.surfaceSelected : hover.hovered ? Theme.surfaceHighlight : "transparent"
+        color: item.current || item.chosen ? Theme.surfaceSelected : hover.hovered ? Theme.surfaceHighlight : "transparent"
+        border { width: drop.containsDrag ? 2 : 0; color: Theme.accent }
 
+        CheckMark { x: 12; anchors.verticalCenter: parent.verticalCenter; visible: item.choosing; checked: item.chosen }
         Avatar {
             id: avatar
-            x: 10
+            x: item.choosing ? 44 : 10
             anchors.verticalCenter: parent.verticalCenter
             person: item.heading ? "" : item.row.id || ""
             group: !!item.row.group
@@ -146,7 +150,7 @@ Item {
                     color: Theme.accent
                 }
                 Icon {
-                    visible: hover.hovered && !item.plain && item.row.kind === "chat"
+                    visible: hover.hovered && !item.plain && !item.choosing && item.row.kind === "chat"
                     iconName: "chevron-down"
                     size: 20
                     TapHandler { onTapped: (point) => item.showMenu(point.position.x, point.position.y, parent) }
@@ -157,9 +161,16 @@ Item {
         HoverHandler { id: hover }
         TapHandler { enabled: !item.heading; onTapped: item.clicked() }
         TapHandler {
-            enabled: !item.plain && item.row.kind === "chat"
+            enabled: !item.plain && !item.choosing && item.row.kind === "chat"
             acceptedButtons: Qt.RightButton
             onTapped: point => item.showMenu(point.position.x, point.position.y, parent)
+        }
+        DropArea {
+            id: drop
+            anchors.fill: parent
+            enabled: item.row.kind === "chat" && !item.row.channel
+            onEntered: drag => drag.accepted = drag.hasUrls
+            onDropped: event => Ui.openWith(item.row.id, Desktop.localFiles(event.urls))
         }
     }
 

@@ -245,6 +245,12 @@ Item {
                 title: drawer.info.name ? qsTr("Edit contact") : qsTr("Save contact")
                 onClicked: Ui.dialog("saveContact", { id: drawer.info.id, name: drawer.info.name || drawer.info.pushName || "", phone: drawer.info.phone })
             }
+            SettingRow {
+                visible: drawer.isPerson && !drawer.info.me && !!drawer.info.name
+                iconName: "person-remove"
+                title: qsTr("Delete contact")
+                onClicked: Ui.dialog("forgetContact", { id: drawer.info.id, title: drawer.info.title })
+            }
             SettingRow { iconName: "clear-chat"; title: qsTr("Clear chat"); danger: true; onClicked: Ui.dialog("clear", { chat: drawer.info.id, title: drawer.info.title, group: drawer.info.group }) }
             SettingRow {
                 visible: drawer.isPerson && !drawer.info.me

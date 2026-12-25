@@ -14,6 +14,8 @@ AbstractButton {
     property color ink: flat || outlined ? (danger ? Theme.negative : Theme.link)
                                          : (danger ? "white" : Theme.contentOnAccent)
 
+    // A click leaves the cursor in the text field
+    focusPolicy: Qt.TabFocus
     implicitHeight: 40
     implicitWidth: row.implicitWidth + (flat ? 28 : 48)
     // Not dim while a menu above disables everything

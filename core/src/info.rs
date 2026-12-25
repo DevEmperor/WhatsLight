@@ -254,6 +254,7 @@ impl App {
             "archived": chat.archived,
             "pinned": chat.pinned,
             "favorite": chat.favorite,
+            "locked": chat.locked,
             "leavable": chat.can_leave(&self.our_ids()),
             "disappearing": chat.disappearing_timer(),
             "stranger": !chat.is_group() && !chat.is_channel() && !self.is_me(&chat.id)

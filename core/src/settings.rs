@@ -121,6 +121,8 @@ pub(crate) struct Settings {
     pub lock_after: u32,
     /// Opens the locked chats, as a salted hash
     pub chat_lock: String,
+    /// The chat list does not mention locked chats, typing the code into its search opens them
+    pub locked_hidden: bool,
     /// Blurs the chats while another window is in use
     pub privacy_screen: bool,
 
@@ -186,6 +188,7 @@ impl Default for Settings {
             autostart: false,
             start_hidden: false,
             app_lock: String::new(),
+            locked_hidden: false,
             lock_after: 0,
             chat_lock: String::new(),
             privacy_screen: false,

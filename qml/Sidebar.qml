@@ -49,6 +49,7 @@ Rectangle {
                 return null
             switch (Ui.top.page) {
             case "archived": return archivedPage
+            case "locked": return lockedPage
             case "starred": return starredPage
             case "newChat": return newChatPage
             case "newGroup": return newGroupPage
@@ -68,6 +69,7 @@ Rectangle {
     }
 
     Component { id: archivedPage; ChatList { kind: "archived" } }
+    Component { id: lockedPage; ChatList { kind: "locked" } }
     Component { id: channelsPage; ChatList { kind: "channels" } }
     Component { id: callsPage; CallsPage {} }
     Component { id: statusPage; StatusPage {} }

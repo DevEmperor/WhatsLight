@@ -5,6 +5,8 @@ import WhatsLight
 TextField {
     id: field
 
+    // Something to end with Escape
+    property bool busy: text !== ""
     signal cleared()
 
     implicitHeight: 38
@@ -22,9 +24,9 @@ TextField {
         color: Theme.surfaceEmphasized
         border { width: field.activeFocus ? 2 : 0; color: Theme.accent }
     }
-    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && text !== ""
+    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && busy
     Keys.onEscapePressed: event => {
-        if (!text) {
+        if (!busy) {
             event.accepted = false
             return
         }

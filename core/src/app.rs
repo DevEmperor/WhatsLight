@@ -183,6 +183,8 @@ pub(crate) struct App {
     pub requests: u64,
     pub more: More,
     pub locks: Locks,
+    /// No notices for now, one for several chats follows
+    pub silent: bool,
     pub deleting: Option<Deleting>,
     /// The export that runs, with its numbers so far
     pub exporting: Option<(u64, serde_json::Value)>,
@@ -309,6 +311,7 @@ impl App {
             search_hits_for: String::new(),
             kept_unread: HashSet::new(),
             show_archived: false,
+            silent: false,
             open_chat: None,
             divider: None,
             unfolded: HashSet::new(),
@@ -450,7 +453,11 @@ impl App {
     }
 
     pub(crate) fn toast(&mut self, text: impl Into<String>) {
-        self.out.event("toast", json!({ "text": text.into(), "error": false }));
+        let text = text.into();
+        if self.silent || text.is_empty() {
+            return;
+        }
+        self.out.event("toast", json!({ "text": text, "error": false }));
     }
 
     pub(crate) fn fail(&mut self, text: impl Into<String>) {

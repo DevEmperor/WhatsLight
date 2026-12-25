@@ -2,6 +2,7 @@
 
 #include "messagetext.h"
 
+#include <QDateTime>
 #include <QFile>
 #include <QGuiApplication>
 #include <QKeySequence>
@@ -122,6 +123,8 @@ void Hand::wheel(qreal x, qreal y, int notches)
     const QPointF at(x, y);
     for (int i = 0; i < qAbs(notches); ++i) {
         QWheelEvent event(at, shown()->mapToGlobal(at), {}, QPoint(0, notches > 0 ? 120 : -120), Qt::NoButton, {}, Qt::NoScrollPhase, false);
+        // Lists measure the speed of the wheel
+        event.setTimestamp(quint64(QDateTime::currentMSecsSinceEpoch()));
         QCoreApplication::sendEvent(shown(), &event);
         wait(30);
     }

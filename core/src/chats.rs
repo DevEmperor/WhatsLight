@@ -61,6 +61,8 @@ pub(crate) struct Row {
     pub channel: bool,
     #[serde(skip_serializing_if = "no")]
     pub locked: bool,
+    #[serde(skip_serializing_if = "no")]
+    pub me: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lists: Vec<String>,
     /// The found message, to open the chat there
@@ -255,6 +257,7 @@ impl App {
             leavable: chat.is_group() && chat.can_leave(&self.our_ids()),
             channel: chat.is_channel(),
             locked: chat.locked,
+            me: self.is_me(&chat.id),
             lists: chat.labels.clone(),
             activity: self.activity(chat, true),
             ..Row::default()

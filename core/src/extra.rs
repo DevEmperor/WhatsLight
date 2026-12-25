@@ -40,6 +40,9 @@ pub(crate) enum Extra {
     ReloadHistory { message: String },
     KeepGif { id: String, on: bool },
 
+    /// The same request for several chats, with one notice for all of them and a request that takes it back
+    Several { chats: Vec<String>, request: Value, #[serde(default)] text: String, #[serde(default)] back: Value },
+
     Export { chat: String, #[serde(default)] media: bool },
     CancelExport,
 }
@@ -142,6 +145,20 @@ impl App {
                 self.change_setting("gifs", serde_json::to_value(gifs).unwrap_or_default());
             }
 
+            Extra::Several { chats, mut request, text, back } => {
+                self.silent = true;
+                for chat in &chats {
+                    request["chat"] = json!(chat);
+                    self.request(&request.to_string());
+                }
+                self.silent = false;
+                if back.is_null() {
+                    self.toast(text);
+                } else {
+                    self.toast_back(&text, json!({ "do": "several", "chats": chats, "request": back, "text": "" }));
+                }
+            }
+
             Extra::Export { chat, media } => {
                 let request = self.next_request();
                 self.exporting = Some((request, json!({ "files": 0, "messages": 0 })));
@@ -232,7 +249,9 @@ impl App {
 
     /// A short note with a way back.
     pub(crate) fn toast_back(&mut self, text: &str, undo: Value) {
-        self.out.event("toast", json!({ "text": text, "error": false, "undo": undo }));
+        if !self.silent {
+            self.out.event("toast", json!({ "text": text, "error": false, "undo": undo }));
+        }
     }
 
     pub(crate) fn exported(&mut self, request: u64, result: Result<Option<PathBuf>, String>) {

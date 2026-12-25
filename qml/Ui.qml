@@ -37,6 +37,10 @@ QtObject {
     property var selected: ({})
     readonly property int selectedCount: Object.keys(selected).length
 
+    // Several chats of the list at once, their rows by id
+    property bool picking: false
+    property var picked: ({})
+
     // A message that lights up for a moment after a jump
     property string highlighted: ""
 
@@ -59,21 +63,62 @@ QtObject {
     function set(key, value) { Core.send({ do: "set", key: key, value: value }) }
 
     function go(name) {
+        stopPicking()
+        if (stack.some(entry => entry.page === "locked"))
+            Core.send({ do: "hide_locked" })
         stack = []
         page = name
         Core.send({ do: "page", name: name })
     }
     function push(name, data) {
         stack = stack.concat([Object.assign({ page: name }, data || {})])
-        if (name === "starred" || name === "archived")
+        if (["starred", "archived", "locked"].includes(name))
             Core.send({ do: "page", name: name })
     }
     function pop() {
         const left = stack[stack.length - 1]
+        stopPicking()
         stack = stack.slice(0, -1)
-        if (left && (left.page === "starred" || left.page === "archived"))
+        // Leaving the locked chats locks them again
+        if (left && left.page === "locked")
+            Core.send({ do: "hide_locked" })
+        if (left && ["starred", "archived", "locked"].includes(left.page))
             Core.send({ do: "page", name: page })
     }
+
+    function pick(row) {
+        const next = Object.assign({}, picked)
+        if (next[row.id])
+            delete next[row.id]
+        else if (row.kind === "chat")
+            next[row.id] = row
+        picked = next
+    }
+    function stopPicking() {
+        picking = false
+        picked = ({})
+    }
+    // Without a code nobody could open it again on this computer
+    function lockChat(id) {
+        const lock = () => Core.send({ do: "lock_chat", chat: id, on: true })
+        settings.chat_lock ? lock() : dialog("code", { kind: "chat_lock", done: lock })
+    }
+
+    // Files dropped onto a chat of the list wait until it is open
+    property var waiting: null
+    function openWith(id, paths) {
+        waiting = { chat: id, paths: paths }
+        openChat(id)
+        deliver()
+    }
+    function deliver() {
+        if (!waiting || !chat || chat.id !== waiting.chat)
+            return
+        const paths = waiting.paths
+        waiting = null
+        filesRequested(paths, false)
+    }
+    onChatChanged: deliver()
 
     function openChat(id, message) {
         const request = { do: "open_chat", chat: id }
@@ -245,9 +290,18 @@ QtObject {
         if (!row.channel)
             entries.push(row.favorite ? { icon: "heart-filled", text: qsTr("Remove from favorites"), run: send({ do: "favorite", on: false }) }
                                       : { icon: "heart", text: qsTr("Add to favorites"), run: send({ do: "favorite", on: true }) })
+        if (!row.channel) {
+            entries.push({ icon: "list", text: qsTr("Add to lists"), run: () => dialog("lists", { chats: [id], title: row.title }) })
+            entries.push(row.locked ? { icon: "lock", text: qsTr("Unlock chat"), run: send({ do: "lock_chat", on: false }) }
+                                    : { icon: "lock", text: qsTr("Lock chat"), run: () => lockChat(id) })
+        }
         if (open)
             entries.push({ icon: "close", text: qsTr("Close chat"), run: closeChat })
+        else
+            entries.push({ icon: "select", text: qsTr("Select chats"), run: () => { picking = true; pick(row) } })
         entries.push({ separator: true })
+        if (!row.me && !row.channel)
+            entries.push({ icon: "report", text: qsTr("Report"), run: () => dialog("report", { chat: id, title: row.title, group: row.group }) })
         if (!row.group && !row.channel && !row.me)
             entries.push(row.blocked ? { icon: "block", text: qsTr("Unblock"), run: send({ do: "block", on: false }) }
                                      : { icon: "block", text: qsTr("Block"), run: () => dialog("block", { chat: id, title: row.title }) })
