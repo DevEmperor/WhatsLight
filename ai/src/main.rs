@@ -5,9 +5,11 @@
 //!
 //! A request is a line `{"id": "…", "samples": 480000}` followed by that many samples, little endian 32 bit floats,
 //! mono, 16 kHz. The answers are lines: `{"ready": true}` once the model is there, `{"id": "…", "part": 1, "of": 3}`
-//! while it works, and `{"id": "…", "text": "…"}` or `{"error": "…"}`. Nothing is written to a file.
+//! while it works, and `{"id": "…", "text": "…", "times": [0, 4, …]}` or `{"error": "…"}`. The times say when each word
+//! starts, in tenths of a second. Nothing is written to a file.
 
 mod speech;
+mod times;
 
 use std::io::{BufRead, BufReader, Read, Write};
 
@@ -20,8 +22,8 @@ struct Request {
     samples: usize,
 }
 
-/// Half an hour, far more than a voice message has
-const LONGEST: usize = 30 * 60 * speech::RATE;
+/// An hour and a half. WhatsLight cuts longer recordings there
+const LONGEST: usize = 90 * 60 * speech::RATE;
 
 fn answer(value: Value) {
     let mut out = std::io::stdout().lock();
@@ -66,7 +68,7 @@ fn main() {
         let id = request.id;
         let text = recognizer.text(&samples, |part, of| answer(json!({ "id": id, "part": part, "of": of })));
         answer(match text {
-            Ok(text) => json!({ "id": id, "text": text }),
+            Ok(heard) => json!({ "id": id, "text": heard.text, "times": heard.times }),
             Err(error) => json!({ "id": id, "error": error }),
         });
     }

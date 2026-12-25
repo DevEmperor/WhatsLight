@@ -1,5 +1,6 @@
 //! What the window asks for.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -13,6 +14,7 @@ use serde_json::{Value, json};
 
 use crate::app::{App, Info, Invite};
 use crate::extra::Extra;
+use crate::media::MediaRequest;
 use crate::names::LOCALE;
 use crate::settings::KeptGif;
 use crate::stickers::StickerRequest;
@@ -236,6 +238,9 @@ pub(crate) enum Request {
     /// See `stickers.rs`
     #[serde(untagged)]
     Sticker(StickerRequest),
+    /// See `media.rs`
+    #[serde(untagged)]
+    Media(MediaRequest),
     /// Everything the core only hands on, see `engine/src/more.rs`
     #[serde(untagged)]
     More(Ask),
@@ -305,6 +310,7 @@ impl App {
                 shared.media.iter().chain(&shared.docs).find(|message| message.id == id)
             })
             .or_else(|| self.conversations.values().find_map(|conversation| conversation.get(id)))
+            .or_else(|| self.media.library.messages.iter().find(|message| message.id == id))
     }
 
     fn answer(&mut self, request: Request) {
@@ -346,7 +352,7 @@ impl App {
                     if kind.is_empty() && sender.is_empty() {
                         self.send(Command::SearchChatMessages { chat, query, from, until });
                     } else {
-                        self.hunt(Hunt { chat, text: query, kind, sender, from, until });
+                        self.hunt(Hunt { chat, text: query, kind, sender, from, until, ..Hunt::default() });
                     }
                 } else {
                     self.chat_search_hits.clear();
@@ -482,13 +488,13 @@ impl App {
             }
 
             Request::React { message, emoji } => {
-                let Some(found) = self.find(&message) else { return };
-                let chat = found.chat.clone();
+                let Some(chat) = self.chat_of(&message) else { return };
                 let channel = chat.ends_with("@newsletter");
                 let mine = if channel {
                     self.more.details.get(&message).is_some_and(|details| details["mine"] == emoji.as_str())
                 } else {
-                    found.reactions.iter().any(|reaction| reaction.from_me && reaction.emoji == emoji)
+                    let found = self.find(&message);
+                    found.is_some_and(|found| found.reactions.iter().any(|one| one.from_me && one.emoji == emoji))
                 };
                 if !mine && !emoji.is_empty() {
                     self.remember_emoji(&emoji);
@@ -502,7 +508,7 @@ impl App {
             }
             Request::Star { messages, on } => {
                 for message in messages {
-                    let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { continue };
+                    let Some(chat) = self.chat_of(&message) else { continue };
                     self.send(Command::SetStar { chat, message, starred: on });
                 }
             }
@@ -528,27 +534,31 @@ impl App {
                 }
             }
             Request::Forward { messages, chats } => {
-                let Some(from_chat) = messages.first().and_then(|id| self.find(id)).map(|found| found.chat.clone())
-                else {
-                    return;
-                };
-                // The oldest first, whatever the order of the clicks was
-                let mut messages = messages;
-                if let Some(conversation) = self.conversations.get(&from_chat) {
-                    messages.sort_by_key(|id| conversation.messages.iter().position(|message| message.id == *id));
+                // Media of all chats can come from several of them
+                let mut sources: BTreeMap<String, Vec<String>> = BTreeMap::new();
+                for id in messages {
+                    if let Some(chat) = self.chat_of(&id) {
+                        sources.entry(chat).or_default().push(id);
+                    }
                 }
                 for chat in &chats {
                     self.make_chat(chat);
                 }
+                for (from_chat, mut messages) in sources {
+                    // The oldest first, whatever the order of the clicks was
+                    if let Some(conversation) = self.conversations.get(&from_chat) {
+                        messages.sort_by_key(|id| conversation.messages.iter().position(|message| message.id == *id));
+                    }
+                    self.send(Command::Forward { from_chat, messages, to_chats: chats.clone() });
+                }
                 let only = chats.first().filter(|_| chats.len() == 1).cloned();
-                self.send(Command::Forward { from_chat, messages, to_chats: chats });
                 match only {
                     Some(chat) => self.open_chat(chat, None),
                     None => self.toast("Message forwarded"),
                 }
             }
             Request::ForwardLimit { messages } => {
-                let Some(from_chat) = self.open() else { return };
+                let Some(from_chat) = messages.first().and_then(|id| self.chat_of(id)) else { return };
                 self.send(Command::ForwardLimit { from_chat, messages });
             }
             Request::Copy { messages } => self.copy(&messages),
@@ -633,7 +643,7 @@ impl App {
             }
             Request::OpenLink { link } => self.open_link(&link),
             Request::Gallery { message } => {
-                let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
+                let Some(chat) = self.chat_of(&message) else { return };
                 self.send(Command::LoadChatMedia { chat, around: Some(message) });
             }
 
@@ -643,11 +653,7 @@ impl App {
                 self.voice.stop();
                 self.changes.side = true;
             }
-            Request::Speed => {
-                let speed = engine::audio::next_cycled_speed(self.voice.speed());
-                self.voice.set_speed(speed);
-                self.change_setting("voice_speed", json!(speed));
-            }
+            Request::Speed => self.next_speed(),
             Request::Transcribe { message } => self.transcribe(&message),
             Request::LoadModel { model } => self.load_model(&model),
             Request::CancelModel => self.cancel_model(),
@@ -927,6 +933,7 @@ impl App {
             }
             Request::Extra(request) => self.extra(request),
             Request::Sticker(request) => self.sticker(request),
+            Request::Media(request) => self.media(request),
             Request::More(ask) => self.ask(ask),
         }
     }
@@ -968,6 +975,8 @@ impl App {
             "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
             "devices" => self.send(Command::SetPreferredDevices(self.settings.devices.clone())),
             "speech_model" => self.continue_speech(),
+            "folders" => self.tell_folders(),
+            "storage_limit" => self.trim_files(true),
             _ => {}
         }
         if self.demo.is_none() {
@@ -1191,8 +1200,10 @@ impl App {
     }
 
     pub(crate) fn file_of(&self, message: &str) -> Option<(String, PathBuf)> {
-        let found = self.find(message)?;
-        Some((found.chat.clone(), found.content.media()?.path.clone()?))
+        match self.find(message) {
+            Some(found) => Some((found.chat.clone(), found.content.media()?.path.clone()?)),
+            None => self.media.seen.get(message).and_then(|(chat, path)| Some((chat.clone(), path.clone()?))),
+        }
     }
 
     /// Loads what a message needs to be shown, if the settings allow it.
@@ -1222,7 +1233,7 @@ impl App {
     }
 
     pub(crate) fn download(&mut self, message: &str, manual: bool) {
-        let Some(chat) = self.find(message).map(|found| found.chat.clone()) else { return };
+        let Some(chat) = self.chat_of(message) else { return };
         if let Some(media) = self
             .conversations
             .get_mut(&chat)

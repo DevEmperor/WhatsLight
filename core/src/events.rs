@@ -290,14 +290,18 @@ impl App {
             }
             Event::ChatMedia { chat, around, items } => {
                 let title = self.title_of(&chat);
+                self.media.seen = items.iter().map(|item| (item.id.clone(), (chat.clone(), item.path.clone()))).collect();
                 let items: Vec<_> = items
                     .iter()
                     .map(|item| {
                         let me = self.is_me(&item.sender);
                         json!({
                             "message": item.id, "video": item.video, "path": item.path, "sender": item.sender,
+                            "colour": crate::names::colour(&item.sender),
                             "name": if me { "You".into() } else { self.person(&item.sender, item.sender_name.as_deref()) },
-                            "time": util::moment_stamp(LOCALE, item.timestamp),
+                            "time": util::moment_stamp(LOCALE, item.timestamp), "chat": chat,
+                            "starred": self.stars.get(&chat).is_some_and(|stars| stars.contains(&item.id)),
+                            "reaction": self.find(&item.id).and_then(|message| self.own_reaction(message)),
                             "thumbnail": item.thumbnail.as_ref().map(|bytes| crate::pictures::keep(&item.id, bytes)),
                         })
                     })
@@ -326,6 +330,7 @@ impl App {
                         message.content.forget_files_in(&folder);
                     }
                     self.timeline_changed = true;
+                    self.ask(Ask::LoadFiles);
                     self.toast("Downloaded files deleted");
                 }
                 self.storage = stats.or(self.storage.take());
@@ -745,9 +750,16 @@ impl App {
             put(media);
             self.changes.side = true;
         }
+        if card.is_none() {
+            self.library_file(id, result.as_ref().ok());
+            if let (Some((_, seen)), Ok(path)) = (self.media.seen.get_mut(id), &result) {
+                *seen = Some(path.clone());
+            }
+        }
         if let Ok(path) = &result {
             self.out.event("file", json!({ "message": id, "path": path }));
             self.voice_arrived(id);
+            self.trim_files(false);
         }
         self.speech_file(id, result.as_deref().ok());
         self.timeline_changed = true;

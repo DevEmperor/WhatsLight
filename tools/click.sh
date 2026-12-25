@@ -26,7 +26,7 @@ mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 export root app size work
 printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-5}" -I{} bash -c '
     status=0
-    timeout 55 "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
+    SOUND=1 timeout 55 "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
         --script "$work/{}.js" >"$work/{}.log" 2>&1 || status=$?
     [[ $status -eq 124 ]] && echo "FAILED: takes too long" >>"$work/{}.log"
     out=$(grep -v "dbus-daemon\|portal\|^$\|Gtk-WARNING\|kf.windowsystem" "$work/{}.log")

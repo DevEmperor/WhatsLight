@@ -1187,7 +1187,9 @@ fn newest_device_preferences(
 fn keep_locked_setting(kept: &mut VecDeque<Command>, command: Command) {
     if matches!(
         command,
-        Command::SetDownloadFolder(_) | Command::SetKeepChatsArchived(_)
+        Command::SetDownloadFolder(_)
+            | Command::SetKeepChatsArchived(_)
+            | Command::More(crate::more::Ask::ChatFolders { .. })
     ) {
         kept.retain(|older| std::mem::discriminant(older) != std::mem::discriminant(&command));
         kept.push_back(command);
@@ -3957,6 +3959,9 @@ impl Worker {
     /// An unavailable destination falls back to the cache, so an unplugged
     /// drive does not stop downloads.
     fn download_dir(&self, chat: &str) -> PathBuf {
+        if let Some(folder) = self.folder_of_chat(&self.canonical_str(chat)) {
+            return folder;
+        }
         if let Some(root) = &self.download_folder {
             let chat = self.canonical_str(chat);
             let name = self
@@ -8380,6 +8385,7 @@ impl Worker {
             return;
         }
         match command {
+            Command::More(crate::more::Ask::ScreenChosen { on }) => self.screen_chosen(on).await,
             Command::More(ask) => self.handle_more(ask),
             Command::FetchBlocklist => self.fetch_blocklist(),
             Command::SetBlocked { chat, blocked } => self.set_blocked(chat, blocked),
@@ -8650,8 +8656,8 @@ impl Worker {
                 Ok(list) => self.emit(Event::Transcripts(list)),
                 Err(error) => self.emit(Event::Error(error.to_string())),
             },
-            Command::SaveTranscript { chat, message, text } => {
-                if let Err(error) = self.archive.save_transcript(&chat, &message, &text) {
+            Command::SaveTranscript { chat, message, spoken } => {
+                if let Err(error) = self.archive.save_transcript(&chat, &message, &spoken) {
                     self.emit(Event::Error(error.to_string()));
                 }
             }

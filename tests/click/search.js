@@ -49,9 +49,7 @@ holds("the chat opens", () => Ui.chat && Ui.chat.title !== "Weekend hike 🥾" &
 
 Ui.showInfo(chats().find(row => row.title === "Emma Clarke").id)
 hand.wait(500)
-for (let i = 0; i < 6 && !hand.sees("Delete contact"); ++i) hand.wheel(1200, 500, -10)
-hand.wheel(1200, 500, -10)
-hand.wait(400)
+reach("Delete contact", window.width - 200, 500)
 picture("search-info")
 click("Delete contact", 400)
 click("Delete", 500)

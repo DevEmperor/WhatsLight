@@ -383,6 +383,7 @@ impl App {
         let spoken = self
             .transcripts
             .get(&hit.id)
+            .map(|spoken| &spoken.text)
             .filter(|spoken| !query.is_empty() && spoken.to_lowercase().contains(&query.to_lowercase()));
         let symbol = if spoken.is_some() { "mic" } else { "" };
         let mut text = spoken.cloned().unwrap_or_else(|| self.plain(hit));

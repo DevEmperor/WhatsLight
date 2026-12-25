@@ -59,9 +59,22 @@ pub fn cameras() -> Vec<(String, String)> {
     cameras
 }
 
+/// Where the frames come from: a camera, or a screen in its place.
+enum Feed {
+    Camera(backend::Camera),
+    Screen(crate::screen::Screen),
+}
+
+impl Feed {
+    fn stopped(error: &str) -> Read {
+        log::warn!("[CALL] the camera stopped delivering: {error}");
+        Read::Ended
+    }
+}
+
 /// One open camera, delivering YUV 4:2:0 frames of [`Source::size`].
 pub struct Source {
-    camera: backend::Camera,
+    camera: Feed,
     /// The size frames are delivered at, both sides even.
     size: (usize, usize),
 }
@@ -70,6 +83,12 @@ impl Source {
     /// Opens the camera `id` (the first one when `None`) in the mode that
     /// best fits `budget` at `fps`.
     pub fn open(id: Option<&str>, budget: (usize, usize), fps: u32) -> Result<Self, String> {
+        if id == Some(crate::screen::DEVICE) {
+            let screen = crate::screen::Screen::open()?;
+            let size = fit_even(screen.size(), budget);
+            log::info!("[CALL] screen opened {:?}, delivering {}x{}", screen.size(), size.0, size.1);
+            return Ok(Self { camera: Feed::Screen(screen), size });
+        }
         let id = match id {
             Some(id) => id.to_owned(),
             None => {
@@ -92,7 +111,7 @@ impl Source {
             size.0,
             size.1
         );
-        Ok(Self { camera, size })
+        Ok(Self { camera: Feed::Camera(camera), size })
     }
 
     /// The largest size frames are delivered at, both sides even: the camera's own shape within
@@ -104,15 +123,28 @@ impl Source {
     /// The rate a call plans for, from what the driver granted: a camera that reports under 5
     /// frames a second, or would not say, is taken to deliver 30 (see `granted_fps`).
     pub fn fps(&self) -> u32 {
-        granted_fps(self.camera.mode().fps)
+        match &self.camera {
+            Feed::Camera(camera) => granted_fps(camera.mode().fps),
+            Feed::Screen(_) => crate::screen::RATE,
+        }
     }
 
     /// Waits for the next frame and writes it into `out` as YUV 4:2:0 of `size`: the Y plane,
     /// then U, then V. `size` is [`Source::size`] or a smaller size of the same shape, which is how
     /// a call sends a smaller picture when its path carries less.
     pub fn read(&mut self, out: &mut [u8], size: (usize, usize)) -> Read {
+        let camera = match &mut self.camera {
+            Feed::Camera(camera) => camera,
+            // A window can change its size, the call cannot
+            Feed::Screen(screen) => {
+                return match screen.read(|picture| picture.shrink_into(size, out)) {
+                    Ok(()) => Read::Frame(std::time::Instant::now()),
+                    Err(error) => Feed::stopped(&error),
+                };
+            }
+        };
         let mut taken = None;
-        let converted = self.camera.read(|pixel, data, width, height, stride| {
+        let converted = camera.read(|pixel, data, width, height, stride| {
             taken = Some(std::time::Instant::now());
             let picture = match pixel {
                 Pixel::I420 => planar_to_i420(data, width, height, stride),
@@ -128,10 +160,7 @@ impl Source {
         match converted {
             Ok(true) => Read::Frame(taken.unwrap_or_else(std::time::Instant::now)),
             Ok(false) => Read::Idle,
-            Err(error) => {
-                log::warn!("[CALL] the camera stopped delivering: {error}");
-                Read::Ended
-            }
+            Err(error) => Feed::stopped(&error),
         }
     }
 
@@ -139,21 +168,21 @@ impl Source {
     /// send cost a dequeue, not a conversion and a scale of the camera's full picture.
     pub fn skip(&mut self) -> Read {
         let mut taken = None;
-        match self
-            .camera
-            .read(|_, _, _, _, _| taken = Some(std::time::Instant::now()))
-        {
+        let waited = match &mut self.camera {
+            Feed::Camera(camera) => camera.read(|_, _, _, _, _| taken = Some(std::time::Instant::now())),
+            Feed::Screen(screen) => screen.read(|_| ()),
+        };
+        match waited {
             Ok(()) => Read::Frame(taken.unwrap_or_else(std::time::Instant::now)),
-            Err(error) => {
-                log::warn!("[CALL] the camera stopped delivering: {error}");
-                Read::Ended
-            }
+            Err(error) => Feed::stopped(&error),
         }
     }
 
     /// Stops the stream; the device is released when the source is dropped.
     pub fn stop(&mut self) {
-        self.camera.stop();
+        if let Feed::Camera(camera) = &mut self.camera {
+            camera.stop();
+        }
     }
 }
 
@@ -240,6 +269,52 @@ impl I420 {
         let source_chroma = (self.width / 2, self.height / 2);
         sample(&self.u, source_chroma, u_out, (chroma_w, chroma_h));
         sample(&self.v, source_chroma, v_out, (chroma_w, chroma_h));
+    }
+
+    /// Like [`I420::scale_into`], but every point is the average of what it stands for, so small letters on a screen
+    /// stay readable. A picture of another shape keeps it, with black beside it.
+    pub fn shrink_into(&self, size: (usize, usize), out: &mut [u8]) {
+        let inner = fit_even((self.width, self.height), size);
+        let inner = (inner.0.min(size.0), inner.1.min(size.1));
+        let half = |(width, height): (usize, usize)| (width / 2, height / 2);
+        let (y_out, rest) = out.split_at_mut(size.0 * size.1);
+        let (u_out, v_out) = rest.split_at_mut(half(size).0 * half(size).1);
+        let own = (self.width, self.height);
+        average(&self.y, own, y_out, size, inner, 16);
+        average(&self.u, half(own), u_out, half(size), half(inner), 128);
+        average(&self.v, half(own), v_out, half(size), half(inner), 128);
+    }
+}
+
+/// Fits one plane into the middle of another one.
+fn average(
+    from: &[u8],
+    from_size: (usize, usize),
+    to: &mut [u8],
+    to_size: (usize, usize),
+    inner: (usize, usize),
+    empty: u8,
+) {
+    if inner != to_size {
+        to.fill(empty);
+    }
+    let (left, top) = ((to_size.0 - inner.0) / 2, (to_size.1 - inner.1) / 2);
+    let span = |at: usize, inner: usize, from: usize| {
+        let start = at * from / inner;
+        start..((at + 1) * from / inner).max(start + 1).min(from)
+    };
+    let columns: Vec<_> = (0..inner.0).map(|at| span(at, inner.0, from_size.0)).collect();
+    for row in 0..inner.1 {
+        let rows = span(row, inner.1, from_size.1);
+        let target = &mut to[(top + row) * to_size.0 + left..][..inner.0];
+        for (value, columns) in target.iter_mut().zip(&columns) {
+            let count = (rows.len() * columns.len()) as u32;
+            let sum: u32 = rows
+                .clone()
+                .map(|line| from[line * from_size.0..][columns.clone()].iter().map(|value| u32::from(*value)).sum::<u32>())
+                .sum();
+            *value = ((sum + count / 2) / count) as u8;
+        }
     }
 }
 
@@ -1070,6 +1145,22 @@ mod backend {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_smaller_screen_is_an_average_and_keeps_its_shape() {
+        let y = vec![0, 100, 200, 200, 100, 200, 200, 200];
+        let picture = super::I420 { width: 4, height: 2, y, u: vec![10, 30], v: vec![50, 70] };
+        let mut out = vec![1; 2 * 2 * 3 / 2];
+        picture.shrink_into((2, 2), &mut out);
+        // Twice as wide as high, so it would fill one line of the two. Sides are even, so it takes both
+        assert_eq!(out, [50, 200, 150, 200, 20, 60]);
+
+        let square = super::I420 { width: 2, height: 2, y: vec![90; 4], u: vec![100], v: vec![110] };
+        let mut out = vec![1; 6 * 2 * 3 / 2];
+        square.shrink_into((6, 2), &mut out);
+        assert_eq!(out[..6], [16, 16, 90, 90, 16, 16]);
+        assert_eq!(out[12..], [128, 100, 128, 128, 110, 128]);
+    }
+
     /// The photo is the newest frame converted at its full size, while the
     /// preview stays the smaller picture; a camera that stopped gives none.
     #[test]
@@ -1168,9 +1259,8 @@ mod tests {
     fn hardware_yu12_capture_encodes_and_decodes() {
         use openh264::formats::YUVSource as _;
         let mut source = Source::open(None, (1280, 720), 25).expect("camera opens");
-        assert_eq!(
-            source.camera.mode().pixel,
-            Pixel::I420,
+        assert!(
+            matches!(&source.camera, Feed::Camera(camera) if camera.mode().pixel == Pixel::I420),
             "select a YU12 camera"
         );
         let (width, height) = source.size();

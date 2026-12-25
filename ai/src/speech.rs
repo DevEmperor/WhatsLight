@@ -7,6 +7,8 @@ use sherpa_onnx::{
     OfflineTransducerModelConfig,
 };
 
+use crate::times;
+
 pub const RATE: usize = 16_000;
 
 /// Below this peak Cohere's model makes sentences up instead of staying silent
@@ -59,11 +61,13 @@ impl Recognizer {
         Ok(Self { recognizer, longest, raises_quiet, silence })
     }
 
-    pub fn text(&self, samples: &[f32], progress: impl Fn(usize, usize)) -> Result<String, String> {
+    pub fn text(&self, samples: &[f32], progress: impl Fn(usize, usize)) -> Result<Heard, String> {
         let raised = if self.raises_quiet { raise(samples) } else { None };
         let samples = raised.as_deref().unwrap_or(samples);
         let parts = parts(samples, self.longest * RATE);
         let mut texts = Vec::new();
+        let mut times = Vec::new();
+        let mut before = 0;
         for (at, part) in parts.iter().enumerate() {
             progress(at, parts.len());
             let mut heard = part.to_vec();
@@ -74,11 +78,21 @@ impl Recognizer {
             let result = stream.get_result().ok_or("the model gave no answer")?;
             let text = result.text.trim();
             if !text.is_empty() {
+                let start = before as f32 / RATE as f32;
+                let words = times::of_words(text, &result.tokens, result.timestamps.as_deref(), part);
+                times.extend(words.into_iter().map(|time| ((start + time) * 10.0) as u32));
                 texts.push(text.to_owned());
             }
+            before += part.len();
         }
-        Ok(texts.join(" "))
+        Ok(Heard { text: texts.join(" "), times })
     }
+}
+
+pub struct Heard {
+    pub text: String,
+    /// The start of every word in tenths of a second
+    pub times: Vec<u32>,
 }
 
 fn raise(samples: &[f32]) -> Option<Vec<f32>> {

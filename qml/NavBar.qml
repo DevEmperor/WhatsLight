@@ -85,6 +85,7 @@ Rectangle {
     }
     Column {
         anchors { bottom: parent.bottom; bottomMargin: 10 }
+        Entry { name: "media"; iconName: "image"; filled: false; text: qsTr("Media"); onClicked: Ui.go("media") }
         Entry { name: "settings"; iconName: "settings"; text: qsTr("Settings"); onClicked: Ui.go("settings") }
         Item {
             width: Theme.navWidth

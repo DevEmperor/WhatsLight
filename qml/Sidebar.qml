@@ -32,6 +32,7 @@ Rectangle {
             case "status": return statusPage
             case "channels": return channelsPage
             case "communities": return communitiesPage
+            case "media": return libraryPage
             case "settings": return settingsPage
             case "profile": return profilePage
             }
@@ -56,7 +57,7 @@ Rectangle {
             case "newContact": return newContactPage
             case "newCommunity": return newCommunityPage
             case "community": return communityPage
-            case "settings": return settingsPart
+            case "settings": return Ui.top.name === "large" ? largeFiles : settingsPart
             }
             return null
         }
@@ -76,8 +77,10 @@ Rectangle {
     Component { id: callsPage; CallsPage {} }
     Component { id: statusPage; StatusPage {} }
     Component { id: communitiesPage; CommunitiesPage {} }
+    Component { id: libraryPage; LibraryPage {} }
     Component { id: settingsPage; SettingsPage {} }
     Component { id: settingsPart; SettingsPart { name: Ui.top ? Ui.top.name || "" : "" } }
+    Component { id: largeFiles; LargeFiles {} }
     Component { id: profilePage; ProfilePage {} }
     Component { id: starredPage; StarredPage {} }
     Component { id: newChatPage; NewChatPage {} }

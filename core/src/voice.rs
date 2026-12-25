@@ -102,7 +102,32 @@ impl Voice {
 }
 
 impl App {
+    /// The chat of a message if its voice messages have a speed of their own.
+    fn chat_with_speed(&self, message: &str) -> Option<String> {
+        let chat = &self.find(message)?.chat;
+        self.settings.voice_speeds.contains_key(chat).then(|| chat.clone())
+    }
+
+    /// 1×, 1.5×, 2× and again from the start, for this chat if it has its own speed, or for all of them.
+    pub(crate) fn next_speed(&mut self) {
+        let speed = engine::audio::next_cycled_speed(self.voice.speed());
+        self.voice.set_speed(speed);
+        match self.voice.current.clone().and_then(|message| self.chat_with_speed(&message)) {
+            Some(chat) => {
+                let mut speeds = self.settings.voice_speeds.clone();
+                speeds.insert(chat, speed);
+                self.change_setting("voice_speeds", json!(speeds));
+            }
+            None => self.change_setting("voice_speed", json!(speed)),
+        }
+    }
+
     pub(crate) fn play(&mut self, message: &str) {
+        let chat = self.chat_with_speed(message);
+        let speed = chat.map_or(self.settings.voice_speed, |chat| self.settings.voice_speeds[&chat]);
+        if speed != self.voice.speed() {
+            self.voice.set_speed(speed);
+        }
         let Some((_, path)) = self.file_of(message).filter(|(_, path)| path.exists()) else {
             self.voice.wanted = Some(message.to_owned());
             self.voice.current = Some(message.to_owned());

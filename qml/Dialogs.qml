@@ -26,7 +26,7 @@ Item {
         contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
-        speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink
+        speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person
     })
 
     Component {
@@ -733,6 +733,22 @@ Item {
             onConfirmed: Core.send({ do: "join_call", token: given.token, video: given.video })
         }
     }
+    // Chooses one person from the address book
+    Component {
+        id: person
+        Dialog {
+            id: dialog
+            property var given: ({}) // {title, run}
+            title: given.title
+            cancel: qsTr("Cancel")
+            PeopleList {
+                x: -20
+                width: parent.width + 40
+                height: 420
+                onPicked: person => { dialog.close(); dialog.given.run(person) }
+            }
+        }
+    }
     Component {
         id: newCall
         Dialog {
@@ -741,7 +757,8 @@ Item {
             title: qsTr("New call")
             cancel: qsTr("Close")
             PeopleList {
-                width: parent.width
+                x: -20
+                width: parent.width + 40
                 height: 420
                 onPicked: person => {
                     dialog.close()

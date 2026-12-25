@@ -557,16 +557,17 @@ impl App {
                 (row.width, row.height) = size(media);
                 row.seconds = seconds.unwrap_or_default();
                 row.file = Some(file(media, self.percent(message)));
+                if let Some(spoken) = self.spoken_view(&message.id) {
+                    row.extra = spoken;
+                }
             }
             Content::Audio { media, seconds, voice_note, waveform } => {
                 row.kind = if *voice_note { "voice" } else { "audio" };
                 row.seconds = seconds.unwrap_or_default();
                 row.waveform = waveform.clone();
                 row.file = Some(file(media, self.percent(message)));
-                if let Some(text) = self.transcripts.get(&message.id) {
-                    row.extra = json!({ "transcript": text });
-                } else if let Some(percent) = self.speech.progress(&message.id) {
-                    row.extra = json!({ "transcribing": percent });
+                if let Some(spoken) = self.spoken_view(&message.id) {
+                    row.extra = spoken;
                 }
             }
             Content::Document { media, file_name, pages, .. } => {
@@ -853,6 +854,10 @@ impl App {
             CallStatus::Missed | CallStatus::NoAnswer => "Click to call back".into(),
         };
         json!({ "title": title, "text": text, "video": video, "missed": missed, "group": group, "people": people })
+    }
+
+    pub(crate) fn own_reaction(&self, message: &Message) -> Option<String> {
+        message.reactions.iter().find(|reaction| reaction.from_me).map(|reaction| reaction.emoji.clone())
     }
 
     fn count_reactions(&self, message: &Message, row: &mut Row) {

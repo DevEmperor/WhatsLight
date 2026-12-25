@@ -10,9 +10,13 @@ Rectangle {
     property string title
     // A single picture without a chat around it, like somebody's profile photo
     property string single
+    // Only the video on the whole screen
+    property bool full: false
+    property real start: 0
     readonly property var item: items[current] || null
     readonly property string path: single || (item ? item.path || "" : "")
     readonly property bool isVideo: !single && !!item && item.video
+    readonly property bool canAnswer: !!item && !String(item.chat).endsWith("@newsletter") && !String(item.chat).endsWith("@broadcast")
 
     function openMessage(message) { Core.send({ do: "gallery", message: message }) }
     function showGallery(data) {
@@ -38,52 +42,89 @@ Rectangle {
         if (item && !item.path)
             Core.send({ do: "download", message: item.message })
     }
-    function arrived(message, file) {
+    function change(message, values) {
         const at = items.findIndex(item => item.message === message)
         if (at < 0)
             return
         const next = items.slice()
-        next[at] = Object.assign({}, next[at], { path: file })
+        next[at] = Object.assign({}, next[at], values)
         items = next
     }
+    function arrived(message, file) { change(message, { path: file }) }
     function step(by) {
         if (current + by < 0 || current + by >= items.length)
             return
         current += by
+        start = 0
         reset()
         load()
     }
-    function reset() { picture.zoom = 1; picture.x = 0; picture.y = 0 }
-    function close() { visible = false; items = []; single = "" }
+    function reset() { frame.zoom = 1; frame.x = 0; frame.y = 0; frame.turn = 0 }
+    function close() {
+        fill(false)
+        visible = false
+        items = []
+        single = ""
+        start = 0
+    }
+    function fill(on) {
+        if (full === on)
+            return
+        full = on
+        const window = viewer.Window.window
+        on ? window.showFullScreen() : window.showNormal()
+    }
+    function goTo() {
+        const shown = item
+        close()
+        Ui.openChat(shown.chat, shown.message)
+    }
+    function reply() {
+        const shown = item
+        close()
+        Ui.answerIn(shown.chat, { id: shown.message, author: shown.name, colour: shown.colour || 0, text: shown.video ? qsTr("Video") : qsTr("Photo"), thumbnail: shown.thumbnail || "" })
+    }
+    function react(emoji) {
+        const next = emoji === item.reaction ? "" : emoji
+        Core.send({ do: "react", message: item.message, emoji: emoji })
+        change(item.message, { reaction: next })
+        reactions.visible = false
+    }
+    function star() {
+        Core.send({ do: "star", messages: [item.message], on: !item.starred })
+        change(item.message, { starred: !item.starred })
+    }
 
     visible: false
     focus: visible
-    color: Theme.dark ? "#0b0c0c" : "#ffffff"
-    Keys.onEscapePressed: close()
-    Keys.onLeftPressed: step(-1)
-    Keys.onRightPressed: step(1)
+    color: full ? "#000000" : Theme.dark ? "#0b0c0c" : "#ffffff"
+    Keys.onEscapePressed: full ? fill(false) : reactions.visible ? reactions.visible = false : close()
+    Keys.onLeftPressed: isVideo && full ? film.item.jump(-5) : step(-1)
+    Keys.onRightPressed: isVideo && full ? film.item.jump(5) : step(1)
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_Plus) picture.zoomTo(picture.zoom * 1.25)
-        else if (event.key === Qt.Key_Minus) picture.zoomTo(picture.zoom / 1.25)
+        if (event.key === Qt.Key_Plus) frame.zoomTo(frame.zoom * 1.25)
+        else if (event.key === Qt.Key_Minus) frame.zoomTo(frame.zoom / 1.25)
+        else if (event.key === Qt.Key_R && !isVideo) frame.turn += 90
+        else if (event.key === Qt.Key_Space && isVideo && film.item) film.item.toggle()
+        else if (event.key === Qt.Key_F && isVideo) fill(!full)
         else return
         event.accepted = true
     }
-    MouseArea { anchors.fill: parent; onClicked: viewer.close() }
+    MouseArea { anchors.fill: parent; onClicked: reactions.visible ? reactions.visible = false : viewer.close() }
 
     Item {
         id: stage
-        anchors { top: bar.bottom; left: parent.left; right: parent.right; bottom: strip.top; leftMargin: 76; rightMargin: 76; topMargin: 8; bottomMargin: 8 }
-        clip: picture.zoom > 1
+        anchors { top: viewer.full ? parent.top : bar.bottom; left: parent.left; right: parent.right; bottom: viewer.full ? parent.bottom : strip.top }
+        anchors { leftMargin: viewer.full ? 0 : 76; rightMargin: viewer.full ? 0 : 76; topMargin: viewer.full ? 0 : 8; bottomMargin: viewer.full ? 0 : 8 }
+        clip: frame.zoom > 1
 
-        Image {
-            anchors.fill: parent
-            visible: !viewer.isVideo && picture.status !== Image.Ready && !viewer.single
-            source: viewer.item && viewer.item.thumbnail ? Pictures.preview(viewer.item.thumbnail) : ""
-            fillMode: Image.PreserveAspectFit
-        }
-        Image {
-            id: picture
+        // Moves and grows, the picture in it only turns
+        Item {
+            id: frame
             property real zoom: 1
+            property int turn: 0
+            readonly property bool across: turn % 180 !== 0
+            readonly property real sharpness: Screen.devicePixelRatio * (zoom > 1 ? 3 : 1)
             function zoomTo(next) {
                 zoom = Math.max(1, Math.min(6, next))
                 if (zoom === 1) { x = 0; y = 0 }
@@ -92,20 +133,54 @@ Rectangle {
             height: parent.height
             visible: !viewer.isVideo
             scale: zoom
-            source: viewer.isVideo ? "" : Pictures.whole(viewer.path)
-            sourceSize: Qt.size(Math.max(1, stage.width) * Screen.devicePixelRatio * (zoom > 1 ? 3 : 1), Math.max(1, stage.height) * Screen.devicePixelRatio * (zoom > 1 ? 3 : 1))
-            fillMode: Image.PreserveAspectFit
-            asynchronous: true
-            retainWhileLoading: true
             Behavior on scale { NumberAnimation { duration: 120 } }
-            DragHandler { enabled: picture.zoom > 1 }
-            TapHandler { onDoubleTapped: { picture.zoom > 1 ? viewer.reset() : picture.zoomTo(2.5) } }
-            WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => picture.zoomTo(picture.zoom * (event.angleDelta.y > 0 ? 1.15 : 1 / 1.15)) }
+            DragHandler { enabled: frame.zoom > 1 }
+            TapHandler { onDoubleTapped: frame.zoom > 1 ? frame.zoomTo(1) : frame.zoomTo(2.5) }
+            WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => frame.zoomTo(frame.zoom * (event.angleDelta.y > 0 ? 1.15 : 1 / 1.15)) }
+
+            Image {
+                anchors.centerIn: parent
+                width: picture.width
+                height: picture.height
+                rotation: picture.rotation
+                visible: picture.status !== Image.Ready && !viewer.single
+                source: viewer.item && viewer.item.thumbnail ? Pictures.preview(viewer.item.thumbnail) : ""
+                fillMode: Image.PreserveAspectFit
+            }
+            Image {
+                id: picture
+                anchors.centerIn: parent
+                width: frame.across ? parent.height : parent.width
+                height: frame.across ? parent.width : parent.height
+                rotation: frame.turn
+                source: viewer.isVideo ? "" : Pictures.whole(viewer.path)
+                sourceSize: Qt.size(Math.max(1, width) * frame.sharpness, Math.max(1, height) * frame.sharpness)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                retainWhileLoading: true
+                Behavior on rotation { enabled: frame.turn !== 0; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+        }
+        Image {
+            anchors.fill: parent
+            visible: viewer.isVideo && viewer.path === ""
+            source: viewer.isVideo && viewer.item.thumbnail ? Pictures.preview(viewer.item.thumbnail) : ""
+            fillMode: Image.PreserveAspectFit
         }
         Loader {
+            id: film
             anchors.fill: parent
             active: viewer.visible && viewer.isVideo && viewer.path !== ""
-            sourceComponent: VideoPlayer { path: viewer.path }
+            sourceComponent: VideoPlayer {
+                path: viewer.path
+                start: viewer.start
+                full: viewer.full
+                onFullRequested: viewer.fill(!viewer.full)
+                onCornerRequested: {
+                    Ui.corner = { path: viewer.path, message: viewer.item.message, title: viewer.item.name, position: position }
+                    viewer.close()
+                }
+            }
         }
         Icon {
             anchors.centerIn: parent
@@ -121,6 +196,7 @@ Rectangle {
         id: bar
         width: parent.width
         height: 66
+        visible: !viewer.full
         Avatar { x: 20; anchors.verticalCenter: parent.verticalCenter; size: 40; visible: !!viewer.item; person: viewer.item ? viewer.item.sender : "" }
         Column {
             x: viewer.item ? 74 : 24
@@ -133,27 +209,67 @@ Rectangle {
             id: tools
             anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
             spacing: 6
-            IconButton { visible: !viewer.isVideo; iconName: picture.zoom > 1 ? "zoom-out" : "zoom-in"; hint: qsTr("Zoom"); onClicked: picture.zoom > 1 ? viewer.reset() : picture.zoomTo(2.5) }
-            IconButton { visible: !!viewer.item; iconName: "chats"; hint: qsTr("Go to message"); onClicked: { const message = viewer.item.message; viewer.close(); Core.send({ do: "go_to", message: message }) } }
-            IconButton { visible: !!viewer.item; iconName: "star"; hint: qsTr("Star"); onClicked: Core.send({ do: "star", messages: [viewer.item.message], on: true }) }
+            IconButton { visible: !viewer.isVideo; iconName: frame.zoom > 1 ? "zoom-out" : "zoom-in"; hint: qsTr("Zoom"); onClicked: frame.zoom > 1 ? frame.zoomTo(1) : frame.zoomTo(2.5) }
+            IconButton { visible: !viewer.isVideo; iconName: "rotate"; hint: qsTr("Rotate"); onClicked: frame.turn += 90 }
+            IconButton { visible: !!viewer.item; iconName: "chats"; hint: qsTr("Go to message"); onClicked: viewer.goTo() }
+            IconButton { visible: viewer.canAnswer; iconName: "undo"; hint: qsTr("Reply"); onClicked: viewer.reply() }
+            IconButton {
+                visible: !!viewer.item
+                iconName: "emoji"
+                hint: qsTr("React")
+                fill: viewer.item && viewer.item.reaction ? Theme.accentDim : "transparent"
+                onClicked: reactions.visible = !reactions.visible
+            }
+            IconButton { visible: !!viewer.item; iconName: viewer.item && viewer.item.starred ? "star-filled" : "star"; hint: viewer.item && viewer.item.starred ? qsTr("Unstar") : qsTr("Star"); onClicked: viewer.star() }
             IconButton { visible: !!viewer.item; iconName: "forwarded"; hint: qsTr("Forward"); onClicked: { const message = viewer.item.message; viewer.close(); Ui.dialog("forward", { messages: [message] }) } }
             IconButton { visible: !viewer.isVideo && viewer.path !== ""; iconName: "copy"; hint: qsTr("Copy"); onClicked: { Desktop.copyPicture(viewer.path); Ui.toast(qsTr("Image copied")) } }
             IconButton { visible: !!viewer.item; iconName: "download"; hint: qsTr("Save as…"); onClicked: Core.send({ do: "save_as", message: viewer.item.message }) }
             IconButton { iconName: "close"; hint: qsTr("Close"); onClicked: viewer.close() }
         }
     }
-    IconButton { anchors { left: parent.left; leftMargin: 18; verticalCenter: stage.verticalCenter } visible: viewer.current > 0; fill: Theme.surfaceHighlight; iconName: "chevron-left"; hint: qsTr("Previous"); onClicked: viewer.step(-1) }
-    IconButton { anchors { right: parent.right; rightMargin: 18; verticalCenter: stage.verticalCenter } visible: viewer.current < viewer.items.length - 1; fill: Theme.surfaceHighlight; iconName: "chevron-right"; hint: qsTr("Next"); onClicked: viewer.step(1) }
+    Card {
+        id: reactions
+        anchors { right: parent.right; rightMargin: 120; top: bar.bottom }
+        width: quick.width + 16
+        height: 54
+        visible: false
+        Row {
+            id: quick
+            anchors.centerIn: parent
+            spacing: 2
+            Repeater {
+                model: {
+                    const list = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+                    const own = viewer.item ? viewer.item.reaction : ""
+                    return own && !list.includes(own) ? list.concat([own]) : list
+                }
+                Rectangle {
+                    id: choice
+                    required property string modelData
+                    width: 40
+                    height: 40
+                    radius: 20
+                    color: viewer.item && modelData === viewer.item.reaction ? Theme.surfaceSelected : choiceHover.hovered ? Theme.surfaceHighlight : "transparent"
+                    Text { anchors.centerIn: parent; text: choice.modelData; font.pointSize: Theme.points(23); renderType: Text.NativeRendering }
+                    HoverHandler { id: choiceHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: viewer.react(choice.modelData) }
+                }
+            }
+        }
+    }
+    IconButton { anchors { left: parent.left; leftMargin: 18; verticalCenter: stage.verticalCenter } visible: !viewer.full && viewer.current > 0; fill: Theme.surfaceHighlight; iconName: "chevron-left"; hint: qsTr("Previous"); onClicked: viewer.step(-1) }
+    IconButton { anchors { right: parent.right; rightMargin: 18; verticalCenter: stage.verticalCenter } visible: !viewer.full && viewer.current < viewer.items.length - 1; fill: Theme.surfaceHighlight; iconName: "chevron-right"; hint: qsTr("Next"); onClicked: viewer.step(1) }
 
     ListView {
         id: strip
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
         width: Math.min(parent.width - 40, contentWidth)
         height: viewer.items.length > 1 ? 72 : 0
+        visible: !viewer.full
         orientation: ListView.Horizontal
         spacing: 5
         clip: true
-        model: viewer.items
+        model: viewer.items.length
         currentIndex: viewer.current
         preferredHighlightBegin: width / 2 - 36
         preferredHighlightEnd: width / 2 + 36
@@ -161,13 +277,13 @@ Rectangle {
         highlightMoveDuration: 160
         delegate: Item {
             id: small
-            required property var modelData
             required property int index
+            readonly property var item: viewer.items[index] || ({})
             width: 72
             height: 72
             opacity: viewer.current === index ? 1 : 0.55
-            RoundedImage { anchors { fill: parent; margins: viewer.current === small.index ? 0 : 3 } path: small.modelData.video ? "" : small.modelData.path || ""; preview: small.modelData.thumbnail || ""; radius: 6 }
-            Icon { anchors.centerIn: parent; visible: small.modelData.video; iconName: "play"; size: 26; color: "white" }
+            RoundedImage { anchors { fill: parent; margins: viewer.current === small.index ? 0 : 3 } path: small.item.video ? "" : small.item.path || ""; preview: small.item.thumbnail || ""; radius: 6 }
+            Icon { anchors.centerIn: parent; visible: !!small.item.video; iconName: "play"; size: 26; color: "white" }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: viewer.step(small.index - viewer.current) }
         }

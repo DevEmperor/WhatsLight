@@ -129,6 +129,10 @@ pub(crate) struct Settings {
     pub download_folder: Option<String>,
     /// Files of these chats go to a folder of their own
     pub folders: BTreeMap<String, String>,
+    /// So many bytes of downloaded files stay on this computer, 0 is all of them
+    pub storage_limit: u64,
+    /// GIFs play as soon as they are seen
+    pub auto_gifs: bool,
     pub keep_archived: bool,
     pub voice_speed: f32,
     pub voice_speeds: BTreeMap<String, f32>,
@@ -194,6 +198,8 @@ impl Default for Settings {
             privacy_screen: false,
             download_folder: None,
             folders: BTreeMap::new(),
+            storage_limit: 0,
+            auto_gifs: false,
             keep_archived: true,
             voice_speed: 1.0,
             voice_speeds: BTreeMap::new(),

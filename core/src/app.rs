@@ -13,13 +13,14 @@ use engine::model::{
     Chat, ChatActivity, ChatMedia, CommunityInfo, ComposedPreview, Contact, Gif, InviteInfo, Message, MessageReceipts,
     StatusUpdate, StickerPack, StorageStats, Upload,
 };
-use engine::more::Ask;
+use engine::more::{Ask, Spoken};
 use engine::paths::{AccountDirs, AppDirs};
 use engine::privacy::Snapshot;
 use serde_json::json;
 
 use crate::demo::Demo;
 use crate::extra::{Deleting, Locks};
+use crate::media::Media;
 use crate::more::More;
 use crate::names::LOCALE;
 use crate::output::Output;
@@ -129,7 +130,7 @@ pub(crate) struct App {
     pub downloads: HashMap<String, u8>,
     pub uploads: Vec<Upload>,
     /// Voice messages as text, by the id of the message
-    pub transcripts: HashMap<String, String>,
+    pub transcripts: HashMap<String, Spoken>,
     pub speech: Speech,
 
     /// "chats", "calls", "status", "channels", "communities", "archived", "starred", "settings"
@@ -182,6 +183,7 @@ pub(crate) struct App {
     pub storage: Option<StorageStats>,
     pub requests: u64,
     pub more: More,
+    pub media: Media,
     pub locks: Locks,
     /// No notices for now, one for several chats follows
     pub silent: bool,
@@ -344,6 +346,7 @@ impl App {
             storage: None,
             requests: 0,
             more: More::default(),
+            media: Media::default(),
             locks,
             deleting: None,
             exporting: None,
@@ -366,6 +369,7 @@ impl App {
         self.send(Command::LoadStatuses);
         self.ask(Ask::LoadScheduled);
         self.ask(Ask::LoadStatusAudience);
+        self.tell_folders();
         for event in self.demo.as_mut().map(Demo::beginning).unwrap_or_default() {
             self.event(event);
         }

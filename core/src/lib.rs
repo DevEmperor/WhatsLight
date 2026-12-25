@@ -14,6 +14,7 @@ mod events;
 mod extra;
 mod info;
 mod journal;
+mod media;
 mod more;
 mod names;
 mod output;

@@ -36,6 +36,9 @@ Bubble {
         id: picture
         anchors.fill: parent
         path: row.message.media
+        // Without animations it only moves under the pointer
+        playing: !Ui.settings || Ui.settings.animations || over.hovered
+        HoverHandler { id: over }
     }
     // Some stickers can be heard
     Lazy {

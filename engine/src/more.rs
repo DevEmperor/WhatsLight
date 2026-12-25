@@ -4,6 +4,7 @@
 //! the worker answers them in `backend/worker/more.rs`. Keeping them apart leaves ZapFast's files almost untouched, so
 //! its fixes still merge.
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -87,6 +88,9 @@ impl Answer {
     }
 }
 
+/// A search answers with this many messages at most. `Hunt::skip` asks for the next ones.
+pub const PAGE: usize = 200;
+
 /// A search for more than words.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
@@ -94,12 +98,39 @@ pub struct Hunt {
     /// Everywhere if empty
     pub chat: ChatId,
     pub text: String,
-    /// "", "image", "video", "gif", "link", "audio", "voice", "document", "poll", "location", "contact", "sticker"
+    /// "", "image", "video", "gif", "link", "audio", "voice", "document", "poll", "location", "contact", "sticker", or
+    /// "media" for pictures and videos
     pub kind: String,
     /// Only messages of this person, "me" for our own
     pub sender: ChatId,
     pub from: Option<i64>,
     pub until: Option<i64>,
+    /// "" is newest first, "old" oldest first, "big" the largest files first
+    pub order: String,
+    /// Leaves out this many of the first results
+    pub skip: usize,
+}
+
+/// A voice message as text.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Spoken {
+    pub text: String,
+    /// The start of every word in tenths of a second
+    pub times: Vec<u32>,
+}
+
+/// A file of a message on this computer.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StoredFile {
+    pub chat: ChatId,
+    pub id: String,
+    pub at: i64,
+    /// As in the archive: "image", "video", "audio", "document", "sticker"
+    pub kind: String,
+    pub path: PathBuf,
+    /// Only documents have one
+    pub name: String,
+    pub size: u64,
 }
 
 /// Files sent together, in this order.
@@ -242,6 +273,22 @@ pub enum Ask {
     AddToCall { people: Vec<ChatId> },
     AdmitToCall { person: ChatId, on: bool },
     CallApproval { on: bool },
+    /// Shows the screen or a window in the call. The desktop asks which one
+    ShareScreen { on: bool },
+    /// The desktop has a picture for us, or ended it
+    #[serde(skip)]
+    ScreenChosen { on: bool },
+
+    /// Files on this computer, by chat and kind
+    LoadFiles,
+    /// Deletes files of messages from this computer. They can be downloaded again
+    DeleteFiles { files: Vec<(ChatId, String)> },
+    /// Deletes the oldest files until all of them together take less than this
+    TrimFiles { limit: u64 },
+    /// New downloads of these chats go to a folder of their own
+    ChatFolders { folders: BTreeMap<ChatId, PathBuf> },
+    #[serde(skip)]
+    FilesDeleted { files: Vec<(ChatId, String)> },
 
     // Answers of our own tasks
     #[serde(skip)]
@@ -372,6 +419,10 @@ pub enum Tell {
     /// People whose status updates stay out of sight
     MutedStatus(Vec<ChatId>),
     StatusViewers { id: String, people: Vec<StatusView> },
+    /// Every file in the cache with its real size
+    Files(Vec<StoredFile>),
+    /// These messages have no file any more
+    FilesDeleted(Vec<(ChatId, String)>),
     /// Opens a chat, for example a group just joined
     Open(ChatId),
     /// A short word about something that worked

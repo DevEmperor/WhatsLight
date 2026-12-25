@@ -37,6 +37,7 @@ pub mod paths;
 pub mod privacy;
 pub mod proxy;
 pub mod safety;
+pub mod screen;
 pub mod settings;
 pub mod sticker_meta;
 pub mod target;

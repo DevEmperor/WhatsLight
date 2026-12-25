@@ -2647,6 +2647,7 @@ impl Call {
             lost.push((DeviceKind::Speaker, device));
         }
         if let Some(device) = self.camera.clone()
+            && device != crate::screen::DEVICE
             && !list.cameras.is_empty()
             && !list.cameras.iter().any(|known| known.id == device)
         {

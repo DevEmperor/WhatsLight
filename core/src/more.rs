@@ -131,7 +131,13 @@ impl App {
                 known.dedup_by(|a, b| a.id == b.id);
                 self.timeline_changed = true;
             }
+            Tell::Files(files) => self.files_measured(files),
+            Tell::FilesDeleted(files) => self.files_deleted(&files),
             Tell::Found { hunt, messages } => {
+                let messages = match self.library_found(&hunt, messages) {
+                    Ok(()) => return,
+                    Err(messages) => messages,
+                };
                 if hunt.chat.is_empty() && hunt == self.more.hunt {
                     self.search_hits = messages;
                     self.search_hits_for = hunt.text;

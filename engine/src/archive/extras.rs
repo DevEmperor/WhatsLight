@@ -5,7 +5,7 @@ use rusqlite::{OptionalExtension, params};
 
 use super::{Archive, Result};
 use crate::model::{Label, Message};
-use crate::more::{Answer, Hunt, Notice, Scheduled, StatusView};
+use crate::more::{Answer, Hunt, Notice, Scheduled, StatusView, StoredFile};
 
 pub(super) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS notices (
@@ -440,6 +440,16 @@ impl Archive {
             }
             _ => "json_extract(content, '$.kind') NOT IN ('disappearing_timer', 'call')",
         };
+        let kind = if hunt.kind == "media" {
+            "json_extract(content, '$.kind') IN ('image', 'video') AND NOT coalesce(json_extract(content, '$.gif'), 0)"
+        } else {
+            kind
+        };
+        let order = match hunt.order.as_str() {
+            "old" => "timestamp, COALESCE(history_order, 9223372036854775807), rowid",
+            "big" => "coalesce(json_extract(content, '$.media.size'), 0) DESC, timestamp DESC, rowid DESC",
+            _ => "timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC",
+        };
         let mine = hunt.sender == "me" || me.contains(&hunt.sender);
         let needle = super::search_pattern(&hunt.text);
         let sql = format!(
@@ -449,7 +459,7 @@ impl Archive {
                AND {kind}
                AND (?6 IS NULL OR {} LIKE ?6 ESCAPE '\\')
                AND (?1 != '' OR NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = messages.chat AND c.locked = 1))
-             ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC LIMIT ?7",
+             ORDER BY {order} LIMIT ?7 OFFSET ?8",
             super::SEARCH_COLUMNS,
             super::SEARCHED_TEXT
         );
@@ -462,10 +472,33 @@ impl Archive {
                 hunt.sender,
                 mine,
                 needle,
-                limit as i64
+                limit as i64,
+                hunt.skip as i64
             ],
             super::searched_message,
         )?;
+        rows.collect()
+    }
+
+    /// Every message with a file on this computer, newest first. The size is what the sender said.
+    pub fn stored_files(&self) -> Result<Vec<StoredFile>> {
+        let mut statement = self.connection.prepare(
+            "SELECT chat, id, timestamp, json_extract(content, '$.kind'), json_extract(content, '$.media.path') AS path,
+                    coalesce(json_extract(content, '$.file_name'), '')
+             FROM messages WHERE json_valid(content) AND path IS NOT NULL ORDER BY timestamp DESC, rowid DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            let kind: Option<String> = row.get(3)?;
+            Ok(StoredFile {
+                chat: row.get(0)?,
+                id: row.get(1)?,
+                at: row.get(2)?,
+                kind: kind.unwrap_or_default(),
+                path: row.get::<_, String>(4)?.into(),
+                name: row.get(5)?,
+                size: 0,
+            })
+        })?;
         rows.collect()
     }
 }

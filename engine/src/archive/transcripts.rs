@@ -3,12 +3,14 @@
 use rusqlite::params;
 
 use super::{Archive, Result};
+use crate::more::Spoken;
 
 pub(super) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS transcripts (
     chat TEXT NOT NULL,
     id TEXT NOT NULL,
     text TEXT NOT NULL,
+    times TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (chat, id)
 );
 CREATE TRIGGER IF NOT EXISTS delete_transcript AFTER DELETE ON messages BEGIN
@@ -22,19 +24,22 @@ END;
 
 impl Archive {
     /// Keeps a transcript, unless the message is gone by now.
-    pub fn save_transcript(&self, chat: &str, id: &str, text: &str) -> Result<()> {
+    pub fn save_transcript(&self, chat: &str, id: &str, spoken: &Spoken) -> Result<()> {
         self.connection.execute(
-            "INSERT OR REPLACE INTO transcripts (chat, id, text)
-             SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM messages WHERE chat = ?1 AND id = ?2)",
-            params![chat, id, text],
+            "INSERT OR REPLACE INTO transcripts (chat, id, text, times)
+             SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM messages WHERE chat = ?1 AND id = ?2)",
+            params![chat, id, spoken.text, serde_json::to_string(&spoken.times).unwrap_or_default()],
         )?;
         Ok(())
     }
 
     /// Every transcript by the id of its message.
-    pub fn transcripts(&self) -> Result<Vec<(String, String)>> {
-        let mut statement = self.connection.prepare("SELECT id, text FROM transcripts")?;
-        let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+    pub fn transcripts(&self) -> Result<Vec<(String, Spoken)>> {
+        let mut statement = self.connection.prepare("SELECT id, text, times FROM transcripts")?;
+        let rows = statement.query_map([], |row| {
+            let times: String = row.get(2)?;
+            Ok((row.get(0)?, Spoken { text: row.get(1)?, times: serde_json::from_str(&times).unwrap_or_default() }))
+        })?;
         rows.collect()
     }
 
@@ -47,6 +52,7 @@ impl Archive {
 #[cfg(test)]
 mod tests {
     use super::super::Archive;
+    use super::Spoken;
     use crate::model::{Content, Delivery, Message};
 
     const CHAT: &str = "1@s.whatsapp.net";
@@ -77,16 +83,17 @@ mod tests {
     fn a_transcript_is_found_and_goes_with_its_message() {
         let archive = Archive::in_memory().unwrap();
         archive.ensure_chat(CHAT, "Fixture").unwrap();
+        let spoken = |id: &str| Spoken { text: format!("Über den Hügel {id}"), times: vec![0, 4, 9, 15] };
         for id in ["a", "b"] {
             archive.insert_message(&message(id, Content::text("…")), None).unwrap();
-            archive.save_transcript(CHAT, id, &format!("Über den Hügel {id}")).unwrap();
+            archive.save_transcript(CHAT, id, &spoken(id)).unwrap();
         }
-        archive.save_transcript(CHAT, "unknown", "nobody").unwrap();
+        archive.save_transcript(CHAT, "unknown", &spoken("nobody")).unwrap();
         assert_eq!(archive.transcripts().unwrap().len(), 2);
         assert_eq!(archive.search_messages("hugel b", 10).unwrap().len(), 1);
 
         archive.execute_for_tests("DELETE FROM messages WHERE id = 'a'");
-        assert_eq!(archive.transcripts().unwrap(), [("b".to_owned(), "Über den Hügel b".to_owned())]);
+        assert_eq!(archive.transcripts().unwrap(), [("b".to_owned(), spoken("b"))]);
         archive.execute_for_tests("UPDATE messages SET content = '{\"kind\":\"revoked\"}' WHERE id = 'b'");
         assert!(archive.transcripts().unwrap().is_empty());
     }

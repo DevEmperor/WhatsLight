@@ -6183,6 +6183,7 @@ dependencies = [
  "openh264-sys2",
  "opus",
  "phonenumber",
+ "pipewire",
  "png",
  "rand 0.10.5",
  "rasterlottie",

@@ -62,7 +62,7 @@ Item {
             entries.push({ icon: "copy", text: qsTr("Copy"), run: () => Core.send({ do: "copy", messages: [id] }) })
         if (canTranscribe)
             entries.push({ icon: "transcribe", text: qsTr("Transcribe"), run: () => Ui.transcribe(id) })
-        if ((message.kind === MessageKind.Voice || message.kind === MessageKind.Audio) && message.extra.transcript) {
+        if ([MessageKind.Voice, MessageKind.Audio, MessageKind.Video].includes(message.kind) && message.extra.transcript) {
             const words = message.extra.transcript
             entries.push({ icon: "copy", text: qsTr("Copy transcript"), run: () => Desktop.copy(words) })
         }

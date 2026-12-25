@@ -394,7 +394,7 @@ pub enum Command {
     SaveTranscript {
         chat: ChatId,
         message: String,
-        text: String,
+        spoken: crate::more::Spoken,
     },
     ClearTranscripts,
     /// Asks for the starred messages.
@@ -1445,7 +1445,7 @@ pub enum Event {
     /// The starred messages, newest star first.
     StarredList(Vec<crate::archive::Starred>),
     /// Every transcript by the id of its message.
-    Transcripts(Vec<(String, String)>),
+    Transcripts(Vec<(String, crate::more::Spoken)>),
     /// Messages in one chat matching a search, newest first, echoing the
     /// query and range asked for so a stale answer can be told apart.
     ChatHits {

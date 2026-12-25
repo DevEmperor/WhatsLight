@@ -1,0 +1,72 @@
+import QtQuick
+import QtQuick.Dialogs
+import WhatsLight
+
+// What is downloaded, where it goes and how much room it takes
+Column {
+    id: page
+
+    readonly property var settings: Ui.settings || ({})
+    readonly property var files: Core.state.files || ({ total: "", bytes: 0, chats: [], large: [] })
+    readonly property real gigabyte: 1024 * 1024 * 1024
+    property bool all: false
+
+    Component.onCompleted: Core.send({ do: "load_storage" })
+
+    component Section: Label { x: 26; topPadding: 18; bottomPadding: 6; size: 14; strong: true; color: Theme.link }
+
+    Section { text: qsTr("Download automatically") }
+    SettingRow { title: qsTr("Photos"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_photos; onClicked: Ui.set("auto_photos", !on) }
+    SettingRow { title: qsTr("Audio"); text: qsTr("Voice messages are always included"); toggles: true; on: page.settings.auto_audio; onClicked: Ui.set("auto_audio", !on) }
+    SettingRow { title: qsTr("Videos"); toggles: true; on: page.settings.auto_videos; onClicked: Ui.set("auto_videos", !on) }
+    SettingRow { title: qsTr("Documents"); toggles: true; on: page.settings.auto_documents; onClicked: Ui.set("auto_documents", !on) }
+
+    Section { text: qsTr("Saved files") }
+    SettingRow { title: qsTr("Folder for saved files"); text: page.settings.download_folder || qsTr("Downloads"); arrow: true; onClicked: folder.open() }
+    Repeater {
+        model: Object.keys(page.settings.folders || {})
+        SettingRow {
+            required property string modelData
+            readonly property var chat: { const at = Core.chats.find(modelData); return at < 0 ? null : Core.chats.at(at) }
+            title: chat ? chat.title : modelData
+            text: page.settings.folders[modelData]
+            value: qsTr("Remove")
+            onClicked: Core.send({ do: "set_for", key: "folders", chat: modelData, value: null })
+        }
+    }
+
+    Section { text: qsTr("Space on this computer") }
+    SettingRow { title: qsTr("Downloaded files"); value: page.files.total; onClicked: Core.send({ do: "load_storage" }) }
+    SettingRow {
+        readonly property var names: [0, 1, 2, 5, 10, 20, 50].reduce((all, size) => { all[size * page.gigabyte] = size ? qsTr("%1 GB").arg(size) : qsTr("None"); return all }, {})
+        title: qsTr("Upper limit")
+        text: qsTr("The oldest files are deleted when it is reached")
+        value: names[page.settings.storage_limit || 0] || Desktop.formatSize(page.settings.storage_limit)
+        onClicked: Ui.dialog("choose", {
+            title: title, chosen: String(page.settings.storage_limit || 0),
+            choices: Object.keys(names).map(key => ({ key: key, label: names[key] })),
+            run: key => Ui.set("storage_limit", Number(key))
+        })
+    }
+    SettingRow { title: qsTr("Large files"); text: qsTr("Over 5 MB"); value: page.files.large.length || qsTr("None"); onClicked: Ui.push("settings", { name: "large" }) }
+    Repeater {
+        model: page.all ? page.files.chats : page.files.chats.slice(0, 8)
+        PersonRow {
+            required property var modelData
+            width: page.width
+            person: modelData.id
+            group: modelData.group
+            title: modelData.title
+            text: modelData.size + " • " + (modelData.files === 1 ? qsTr("1 file") : qsTr("%1 files").arg(modelData.files))
+            onClicked: Ui.dialog("chatFiles", { chat: modelData.id, title: modelData.title })
+        }
+    }
+    PushButton { x: 12; visible: !page.all && page.files.chats.length > 8; flat: true; text: qsTr("Show all %1 chats").arg(page.files.chats.length); onClicked: page.all = true }
+    Item { width: 1; height: 10 }
+    PushButton { x: 26; outlined: true; text: qsTr("Delete downloaded files"); onClicked: Ui.dialog("clearCache") }
+
+    FolderDialog {
+        id: folder
+        onAccepted: Ui.set("download_folder", Desktop.localFiles([selectedFolder])[0] || null)
+    }
+}

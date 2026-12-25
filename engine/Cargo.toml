@@ -92,6 +92,7 @@ zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-tokio-c
 zbus = { version = "5.19", default-features = false, features = ["blocking-api", "tokio"] }
 libc = "0.2"
 linuxvideo = "0.3.5"
+pipewire = "0.10"
 
 [dev-dependencies]
 env_logger = { version = "0.11", default-features = false }

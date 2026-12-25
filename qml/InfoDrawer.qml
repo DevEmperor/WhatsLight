@@ -22,6 +22,13 @@ Item {
         onAccepted: Core.send({ do: "channel_picture", chat: drawer.info.id, path: Desktop.localFiles([selectedFile])[0] })
     }
 
+    FolderDialog {
+        id: chatFolder
+        onAccepted: drawer.setFor("folders", Desktop.localFiles([selectedFolder])[0] || null)
+    }
+    // A setting of this chat alone, null follows the others again
+    function setFor(key, value) { Core.send({ do: "set_for", key: key, chat: info.id, value: value }) }
+
     // The page belongs to the person or group it was opened for
     readonly property string shownId: info.id || ""
     onShownIdChanged: { page = ""; scroller.contentY = 0 }
@@ -312,6 +319,44 @@ Item {
                 }
             }
             SettingRow { iconName: "star"; title: qsTr("Starred messages"); value: drawer.info.starred || ""; arrow: true; onClicked: Ui.push("starred") }
+            SettingRow { iconName: "storage"; title: qsTr("Files on this computer"); arrow: true; onClicked: Ui.dialog("chatFiles", { chat: drawer.info.id, title: drawer.info.title }) }
+            SettingRow {
+                iconName: "folder"
+                title: qsTr("Folder for saved files")
+                text: drawer.info.folder || qsTr("The same as for all chats")
+                arrow: true
+                onClicked: drawer.info.folder ? Ui.menu([
+                    { icon: "folder", text: qsTr("Choose another folder"), run: () => chatFolder.open() },
+                    { icon: "close", text: qsTr("Same as for all chats"), run: () => drawer.setFor("folders", null) }
+                ], this, 60, 40) : chatFolder.open()
+            }
+            SettingRow {
+                visible: !drawer.info.channel
+                iconName: "mic"
+                title: qsTr("Speed of voice messages")
+                text: drawer.info.voiceSpeed ? drawer.info.voiceSpeed + "×" : qsTr("The same as for all chats")
+                arrow: true
+                onClicked: Ui.dialog("choose", {
+                    title: title, chosen: String(drawer.info.voiceSpeed || ""),
+                    choices: [{ key: "", label: qsTr("The same as for all chats") }].concat([1, 1.25, 1.5, 1.75, 2].map(speed => ({ key: String(speed), label: speed + "×" }))),
+                    run: key => drawer.setFor("voice_speeds", key ? Number(key) : null)
+                })
+            }
+            SettingRow {
+                visible: !drawer.info.channel && Core.state.speech.available && Core.state.speech.languages.length > 0
+                iconName: "transcribe"
+                title: qsTr("Language of voice messages")
+                text: {
+                    const known = Core.state.speech.languages.find(language => language.key === drawer.info.speechLanguage)
+                    return known ? known.label : qsTr("The same as for all chats")
+                }
+                arrow: true
+                onClicked: Ui.dialog("choose", {
+                    title: title, chosen: drawer.info.speechLanguage || "",
+                    choices: [{ key: "", label: qsTr("The same as for all chats") }].concat(Core.state.speech.languages),
+                    run: key => drawer.setFor("speech_languages", key || null)
+                })
+            }
 
             Gap {}
             SettingRow {

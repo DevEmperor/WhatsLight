@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use engine::backend::Command;
 use engine::model::Content;
+use engine::more::Spoken;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -21,6 +22,8 @@ use crate::app::App;
 /// The helper takes several hundred megabytes, so it goes when nobody needs it
 const IDLE: Duration = Duration::from_secs(180);
 const RATE: usize = 16_000;
+/// Longer recordings are cut here
+const LONGEST: Duration = Duration::from_secs(90 * 60);
 
 pub(crate) struct Model {
     pub id: &'static str,
@@ -256,9 +259,9 @@ impl Speech {
         std::thread::spawn(move || {
             let mut input = input;
             for (id, path) in received {
-                match engine::audio::decode_file(&path) {
+                match sound_of(&path) {
                     Ok(samples) => {
-                        if hand_over(&mut input, &id, &lower(&samples)).is_err() {
+                        if hand_over(&mut input, &id, &samples).is_err() {
                             return;
                         }
                     }
@@ -328,10 +331,25 @@ impl App {
         })
     }
 
-    /// Turns a voice message into text, or continues where a missing file or model stopped it.
+    /// What a bubble shows of a transcript, or of the work on it.
+    pub(crate) fn spoken_view(&self, message: &str) -> Option<Value> {
+        match self.transcripts.get(message) {
+            Some(spoken) => Some(json!({ "transcript": spoken.text, "times": spoken.times })),
+            None => self.speech.progress(message).map(|percent| json!({ "transcribing": percent })),
+        }
+    }
+
+    /// The language somebody chose for the voice messages of a chat, or for all of them.
+    fn wished_language(&self, chat: &str) -> &str {
+        self.settings.speech_languages.get(chat).unwrap_or(&self.settings.speech_language)
+    }
+
+    /// Turns what is said in a voice message, a recording or a video into text, or continues where a missing file or
+    /// model stopped it.
     pub(crate) fn transcribe(&mut self, id: &str) {
         let Some(message) = self.find(id) else { return };
-        if !matches!(message.content, Content::Audio { .. }) || self.speech.progress(id).is_some() {
+        let speaks = matches!(message.content, Content::Audio { .. } | Content::Video { gif: false, .. });
+        if !speaks || self.speech.progress(id).is_some() {
             return;
         }
         let chat = message.chat.clone();
@@ -353,7 +371,7 @@ impl App {
             None => {
                 self.speech.waiting.remove(at);
                 self.timeline_changed = true;
-                self.fail("This voice message could not be downloaded");
+                self.fail("This message could not be downloaded");
             }
         }
         self.continue_speech();
@@ -371,7 +389,7 @@ impl App {
         }
         let Some(file) = waiting.file.clone() else { return };
         let message = waiting.message.clone();
-        let set_up = (model.id, model.language(&self.settings.speech_language));
+        let set_up = (model.id, model.language(self.wished_language(&waiting.chat)));
         if self.speech.helper.as_ref().is_some_and(|helper| helper.set_up != set_up) {
             self.speech.stop();
         }
@@ -462,13 +480,16 @@ impl App {
         let done = self.speech.waiting.pop_front_if(|waiting| waiting.message == id);
         match (answer["text"].as_str(), done) {
             (Some(text), Some(Waiting { chat, message, .. })) => {
-                self.transcripts.insert(message.clone(), text.to_owned());
-                self.send(Command::SaveTranscript { chat, message, text: text.to_owned() });
+                let times = answer["times"].as_array().into_iter().flatten();
+                let times = times.filter_map(|time| time.as_u64()?.try_into().ok()).collect();
+                let spoken = Spoken { text: text.to_owned(), times };
+                self.transcripts.insert(message.clone(), spoken.clone());
+                self.send(Command::SaveTranscript { chat, message, spoken });
                 self.changes.side = true;
             }
             (None, Some(_)) => {
-                log::warn!("a voice message could not be transcribed");
-                self.fail("This voice message could not be transcribed");
+                log::warn!("a message could not be transcribed");
+                self.fail("This message could not be transcribed");
             }
             _ => {}
         }
@@ -526,7 +547,7 @@ impl App {
     }
 
     /// Transcripts from the archive, or from the demo.
-    pub(crate) fn speech_done(&mut self, list: &[(String, String)]) {
+    pub(crate) fn speech_done(&mut self, list: &[(String, Spoken)]) {
         self.speech.waiting.retain(|waiting| list.iter().all(|(message, _)| *message != waiting.message));
     }
 
@@ -569,6 +590,44 @@ fn hand_over(input: &mut impl Write, id: &str, samples: &[f32]) -> std::io::Resu
     let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
     input.write_all(&bytes)?;
     input.flush()
+}
+
+/// The format of a recording or video by its name. ffmpeg is told, because a file that only claims to be a sound could
+/// otherwise be a playlist that fetches something from the internet.
+fn format_of(path: &Path) -> Option<&'static str> {
+    Some(match path.extension()?.to_str()?.to_ascii_lowercase().as_str() {
+        "mp4" | "m4v" | "mov" | "3gp" | "3gpp" | "quicktime" | "x-m4v" | "m4a" => "mov",
+        "webm" | "mkv" | "x-matroska" => "matroska",
+        "mp3" | "mpeg" => "mp3",
+        "ogg" | "oga" | "opus" => "ogg",
+        "wav" => "wav",
+        "flac" => "flac",
+        "aac" => "aac",
+        "amr" => "amr",
+        _ => return None,
+    })
+}
+
+/// What is heard in a file, mono with 16 kHz. Voice messages need no help, everything else goes through ffmpeg.
+fn sound_of(path: &Path) -> Result<Vec<f32>, String> {
+    let own = |path: &Path| engine::audio::decode_file(path).map(|samples| lower(&samples));
+    let mut start = [0; 4];
+    let _ = std::fs::File::open(path).and_then(|mut file| file.read_exact(&mut start));
+    let Some(format) = format_of(path).filter(|_| start != *b"OggS") else { return own(path) };
+    let output = std::process::Command::new("ffmpeg")
+        .args(["-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe", "-f", format, "-i"])
+        .arg(path)
+        .args(["-t", &LONGEST.as_secs().to_string(), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1"])
+        .stdin(Stdio::null())
+        .output();
+    match output {
+        Ok(output) if output.status.success() && !output.stdout.is_empty() => Ok(output
+            .stdout
+            .chunks_exact(4)
+            .map(|bytes| f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+            .collect()),
+        _ => own(path),
+    }
 }
 
 /// 48 kHz to 16 kHz. What lies above 8 kHz has to go first, or it comes back as noise.

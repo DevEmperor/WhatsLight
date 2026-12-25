@@ -2,7 +2,7 @@
 
 use engine::backend::Event;
 use engine::model::{ChatKind, Label};
-use engine::more::{Answer, Ask, FileSet, Notice, Plan, Scheduled, SetFile, StatusView, Tell};
+use engine::more::{Answer, Ask, FileSet, Notice, Plan, Scheduled, SetFile, StatusView, StoredFile, Tell};
 use serde_json::{Value, json};
 
 use super::*;
@@ -28,6 +28,8 @@ pub(super) struct Extra {
     timer: u32,
     no_previews: bool,
     pub(super) communities: Vec<CommunityInfo>,
+    /// Files that were deleted and can be downloaded again
+    pub(super) gone: HashMap<String, PathBuf>,
 }
 
 fn unsupported(what: &str) -> Content {
@@ -311,6 +313,7 @@ impl Demo {
                             && hunt.until.is_none_or(|until| message.timestamp < until)
                     })
                     .filter(|message| match hunt.kind.as_str() {
+                        "media" => matches!(message.content, Content::Image { .. } | Content::Video { gif: false, .. }),
                         "image" => matches!(message.content, Content::Image { .. }),
                         "video" => matches!(message.content, Content::Video { gif: false, .. }),
                         "gif" => matches!(message.content, Content::Video { gif: true, .. }),
@@ -326,8 +329,55 @@ impl Demo {
                     .filter(|message| key.is_empty() || message.text_matching(&key).is_some())
                     .cloned()
                     .collect();
-                messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp));
+                let size = |message: &Message| message.content.media().map_or(0, |media| media.size);
+                match hunt.order.as_str() {
+                    "old" => messages.sort_by_key(|message| message.timestamp),
+                    "big" => messages.sort_by_key(|message| std::cmp::Reverse(size(message))),
+                    _ => messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp)),
+                }
+                let messages = messages.into_iter().skip(hunt.skip).collect();
                 self.tell(20, Tell::Found { hunt, messages });
+            }
+
+            Ask::LoadFiles => {
+                let mut files: Vec<StoredFile> = self
+                    .messages
+                    .values()
+                    .flatten()
+                    .filter_map(|message| {
+                        let media = message.content.media()?;
+                        let (kind, name) = match &message.content {
+                            Content::Image { .. } => ("image", ""),
+                            Content::Video { .. } => ("video", ""),
+                            Content::Audio { .. } => ("audio", ""),
+                            Content::Document { file_name, .. } => ("document", file_name.as_str()),
+                            _ => ("sticker", ""),
+                        };
+                        Some(StoredFile {
+                            chat: message.chat.clone(),
+                            id: message.id.clone(),
+                            at: message.timestamp,
+                            kind: kind.into(),
+                            path: media.path.clone()?,
+                            name: name.into(),
+                            // The clips of the demo are tiny
+                            size: media.size + if kind == "video" { 24_000_000 } else { 0 },
+                        })
+                    })
+                    .collect();
+                files.sort_by_key(|file| std::cmp::Reverse(file.at));
+                self.tell(60, Tell::Files(files));
+            }
+            Ask::DeleteFiles { files } => {
+                for message in self.messages.values_mut().flatten() {
+                    if files.iter().any(|(chat, id)| *chat == message.chat && *id == message.id)
+                        && let Some(path) = message.content.media_mut().and_then(|media| media.path.take())
+                    {
+                        self.extra.gone.insert(message.id.clone(), path);
+                    }
+                }
+                self.tell(120, Tell::FilesDeleted(files));
+                self.answer_more(Ask::LoadFiles);
             }
 
             Ask::SendCards { chat, people } => {
@@ -711,6 +761,10 @@ impl Demo {
             Ask::CallApproval { on } => {
                 let people = if on { vec![STRANGER] } else { Vec::new() };
                 self.tell(50, Tell::Event("call_waiting", json!({ "on": on, "admin": true, "people": people })));
+            }
+            Ask::ShareScreen { on } => {
+                self.change_call(|call| call.camera_on = on);
+                self.tell(300, Tell::Event("call_screen", json!({ "person": "me", "on": on })));
             }
             _ => {}
         }

@@ -41,6 +41,16 @@ QtObject {
     property bool picking: false
     property var picked: ({})
 
+    // Video in the corner of the window: {path, message, title, position}
+    property var corner: null
+    // Where the next video in the viewer starts, in milliseconds
+    property real resumeAt: 0
+    // Of all videos, 0 to 1
+    property real volume: 1
+
+    // Long transcripts that were unfolded, by message
+    property var openTranscripts: ({})
+
     // A message that lights up for a moment after a jump
     property string highlighted: ""
 
@@ -118,7 +128,27 @@ QtObject {
         waiting = null
         filesRequested(paths, false)
     }
-    onChatChanged: deliver()
+    onChatChanged: {
+        deliver()
+        if (chat && awaited && awaited.chat === chat.id) {
+            const next = awaited
+            // The composer forgets the answer of the chat before
+            Qt.callLater(() => answerIn(next.chat, next.reply))
+        }
+    }
+
+    // An answer to something outside the open chat waits until its chat is there
+    property var awaited: null
+    function answerIn(id, message) {
+        if (!chat || chat.id !== id) {
+            awaited = { chat: id, reply: message }
+            return openChat(id, message.id)
+        }
+        awaited = null
+        editing = ""
+        reply = message
+        composerFocusRequested()
+    }
 
     function openChat(id, message) {
         const request = { do: "open_chat", chat: id }

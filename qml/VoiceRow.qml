@@ -28,6 +28,22 @@ Bubble {
     contentWidth: Math.min(maximumContentWidth, 324)
     contentHeight: 55 + (transcript ? words.implicitHeight + 24 : 0)
 
+    // A message that rests starts first and jumps as soon as it plays
+    property real jump: -1
+    function playFrom(seconds) {
+        jump = seconds
+        if (!playing || playing.state !== "playing")
+            Core.send({ do: "play", message: message.messageId })
+        goThere()
+    }
+    function goThere() {
+        if (jump < 0 || !playing || !(playing.total > 0))
+            return
+        Core.send({ do: "seek", message: message.messageId, to: Math.min(0.999, jump * 1000 / playing.total) })
+        jump = -1
+    }
+    onPlayingChanged: goThere()
+
     function want() {
         if (message.messageId && !message.media && message.mediaState === "")
             Core.send({ do: "want", message: message.messageId })
@@ -93,7 +109,7 @@ Bubble {
             visible: row.here
             iconName: row.running ? "pause" : "play"
             size: 34
-            TapHandler { onTapped: Core.send({ do: "play", message: row.message.messageId }) }
+            TapHandler { onTapped: { row.jump = -1; Core.send({ do: "play", message: row.message.messageId }) } }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         TransferButton {
@@ -157,16 +173,17 @@ Bubble {
             renderType: Text.NativeRendering
         }
     }
-    Label {
+    Transcript {
         id: words
         x: 6
         y: 62
         width: parent.width - 12
-        visible: row.transcript
+        height: implicitHeight
+        visible: row.transcript !== ""
+        message: row.message.messageId
         text: row.transcript
-        wrapMode: Text.Wrap
-        elide: Text.ElideNone
-        size: 14
-        dim: row.transcribing || !row.message.extra.transcript
+        times: row.message.extra.times || []
+        working: row.transcribing || !row.message.extra.transcript
+        onWordClicked: seconds => row.playFrom(seconds)
     }
 }

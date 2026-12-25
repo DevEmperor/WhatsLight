@@ -94,7 +94,8 @@ async fn fill() {
         waveform: (0..64).map(|at| (at * 7 % 100) as u8).collect(),
     };
     archive.insert_message(&message(NOAH, "VOICE".into(), NOAH, now - 7200, voice), None).unwrap();
-    archive.save_transcript(NOAH, "VOICE", "The lighthouse opens at nine.").unwrap();
+    let spoken = crate::more::Spoken { text: "The lighthouse opens at nine.".into(), times: vec![4, 9, 21, 30, 34] };
+    archive.save_transcript(NOAH, "VOICE", &spoken).unwrap();
     archive.touch_activity(NOAH, now - 7200).unwrap();
     archive.set_unread(NOAH, 1).unwrap();
     archive.set_pinned(HIKE, true).unwrap();

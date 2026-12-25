@@ -97,7 +97,7 @@ Window {
         function onMenuRequested(entries, at, header) { menu.show(entries, at, header) }
         function onDialogRequested(name, data) { dialogs.show(name, data) }
         function onToastRequested(text, error) { toasts.show(text, error) }
-        function onViewerRequested(message) { viewer.openMessage(message) }
+        function onViewerRequested(message) { viewer.start = Ui.resumeAt; Ui.resumeAt = 0; viewer.openMessage(message) }
         function onStatusRequested(person) { statuses.show(person) }
         function onPersonRequested(id, title) {
             if (Ui.drawer === "info" && Core.state.info && Core.state.info.id === id) {
@@ -174,6 +174,7 @@ Window {
             visible: width > 0
         }
         VoiceBar { anchors { horizontalCenter: middle.horizontalCenter; top: parent.top; topMargin: Theme.headerHeight + 8 } }
+        CornerVideo {}
         MediaViewer { id: viewer; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
         StatusViewer { id: statuses; anchors.fill: parent }
     }

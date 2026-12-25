@@ -18,8 +18,8 @@ click("Without sound")
 picture("video-cut")
 hand.type("Cut")
 click("Send", 300)
-hand.wait(3500)
-hand.check("the video was sent", last().text === "Cut" && last().media.endsWith(".mp4"))
+hand.wait(2500)
+holds("the video was sent", () => last().text === "Cut" && last().media.endsWith(".mp4"))
 picture("video-sent")
 const film = last().kind
 
@@ -27,8 +27,8 @@ Ui.filesRequested([clip], false)
 hand.wait(900)
 click("Send as GIF")
 click("Send", 300)
-hand.wait(3000)
-hand.check("sent as a GIF", last().kind !== film && last().media.endsWith(".mp4"))
+hand.wait(2000)
+holds("sent as a GIF", () => last().kind !== film && last().media.endsWith(".mp4"))
 
 Desktop.sendFiles({ do: "send_files", chat: Ui.chat.id, files: [{ path: clip, note: true }] })
 hand.wait(2500)
@@ -48,8 +48,8 @@ picture("video-live")
 
 open("City choir")
 for (let i = 0; i < 12 && !hand.sees("Play sound"); ++i) { hand.wheel(900, 400, 3); hand.wait(150) }
-click("Play sound", 900)
-hand.check("the sticker is heard", !!playing() && playing().sound)
+click("Play sound", 600)
+holds("the sticker is heard", () => !!playing() && playing().sound)
 picture("video-sticker")
 
 Ui.dialog("camera")

@@ -434,6 +434,7 @@ impl App {
             "firstName": self.contacts.get(&info.chat).and_then(|contact| contact.first_name.clone()),
             "tone": self.settings.tones.get(&info.chat),
             "folder": self.settings.folders.get(&info.chat),
+            "voiceSpeed": self.settings.voice_speeds.get(&info.chat),
             "speechLanguage": self.settings.speech_languages.get(&info.chat),
         });
         let mut view = json!({
@@ -520,7 +521,7 @@ impl App {
         view
     }
 
-    fn tile(&self, message: &Message) -> Value {
+    pub(crate) fn tile(&self, message: &Message) -> Value {
         let media = message.content.media();
         let (name, ending) = match &message.content {
             Content::Document { file_name, .. } => {

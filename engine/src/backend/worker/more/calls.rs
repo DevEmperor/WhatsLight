@@ -81,6 +81,81 @@ impl Worker {
         self.in_background("Could not change the waiting room", async move { call.set_approval_required(on).await });
     }
 
+    pub(super) fn share_screen(&mut self, on: bool) {
+        if !on {
+            return self.voice().ask(Ask::ScreenChosen { on: false });
+        }
+        if self.running_call().is_none() || self.more.screen.is_some() {
+            return;
+        }
+        let voice = self.voice();
+        tokio::spawn(async move {
+            match crate::screen::choose().await {
+                Ok(session) => {
+                    voice.ask(Ask::ScreenChosen { on: true });
+                    session.ended().await;
+                    voice.ask(Ask::ScreenChosen { on: false });
+                }
+                // Nobody chose anything
+                Err(error) if error.is_empty() => {}
+                Err(error) => voice.sorry("Could not share the screen", error),
+            }
+        });
+    }
+
+    /// Puts the screen in the place of the camera, or the camera back into its own.
+    pub(in crate::backend::worker) async fn screen_chosen(&mut self, on: bool) {
+        let screen = Some(crate::screen::DEVICE.to_owned());
+        let before = self.more.screen.take();
+        let Some(runtime) = self.call.as_mut() else { return crate::screen::stop().await };
+        let mut done = Ok(());
+        if on {
+            let before = (runtime.call.selections().2, runtime.call.update().camera_on);
+            let camera_on = before.1;
+            self.more.screen = Some(before);
+            done = runtime.call.set_camera_device(screen).await.map(|_| ());
+            if done.is_ok() && !camera_on {
+                done = if runtime.call.is_video() {
+                    runtime.call.set_camera(true).await.map(|_| ())
+                } else {
+                    let screen = runtime.call.selections().2;
+                    runtime.call.upgrade_to_video(screen).await.map(|frames| {
+                        if frames.is_some() {
+                            runtime.frames = frames;
+                        }
+                    })
+                };
+            }
+            if let (Ok(()), Some(handle)) = (&done, runtime.call.handle())
+                && let Err(error) = handle.start_screen_share(None).await
+            {
+                // The picture is sent all the same, only named wrongly
+                log::warn!("[CALL] the others were not told about the screen: {error}");
+            }
+        } else if let Some((camera, was_on)) = before {
+            if let Some(handle) = runtime.call.handle()
+                && let Err(error) = handle.stop_screen_share().await
+            {
+                log::warn!("[CALL] the others were not told that the screen is gone: {error}");
+            }
+            if !was_on {
+                let _ = runtime.call.set_camera(false).await;
+            }
+            let _ = runtime.call.set_camera_device(camera).await;
+        }
+        let update = runtime.call.update();
+        self.emit_call(update);
+        if let Err(error) = &done {
+            log::error!("[CALL] the screen could not be shown: {error}");
+            self.sorry("Could not share the screen", error);
+            self.voice().ask(Ask::ScreenChosen { on: false });
+        }
+        if !on {
+            crate::screen::stop().await;
+        }
+        self.tell(Tell::Event("call_screen", json!({"person": "me", "on": on && done.is_ok()})));
+    }
+
     /// Passes on what others do in the call.
     pub(in crate::backend::worker) fn more_call_event(&self, event: &CallEvent) {
         let (name, data) = match event {

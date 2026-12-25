@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Dialogs
 import WhatsLight
 
 // The pages behind the entries of the settings
@@ -19,8 +18,6 @@ Item {
             Core.send({ do: "load_privacy" })
         if (name === "calls")
             Core.send({ do: "devices" })
-        if (name === "storage")
-            Core.send({ do: "storage" })
     }
 
     component Section: Label {
@@ -147,6 +144,9 @@ Item {
             SettingRow { title: qsTr("Wallpaper"); arrow: true; onClicked: Ui.dialog("wallpaper") }
             Section { text: qsTr("Writing") }
             SettingRow { title: qsTr("Enter is send"); text: qsTr("Shift and enter starts a new line"); toggles: true; on: page.settings.enter_sends; onClicked: Ui.set("enter_sends", !on) }
+            Section { text: qsTr("Animations") }
+            SettingRow { title: qsTr("Stickers"); text: qsTr("Otherwise they only move under the pointer"); toggles: true; on: page.settings.animations; onClicked: Ui.set("animations", !on) }
+            SettingRow { title: qsTr("GIFs"); text: qsTr("They play as soon as you see them"); toggles: true; on: page.settings.auto_gifs; onClicked: Ui.set("auto_gifs", !on) }
             Section { text: qsTr("Archive") }
             SettingRow { title: qsTr("Keep chats archived"); text: qsTr("Archived chats stay archived when a new message arrives"); toggles: true; on: page.settings.keep_archived; onClicked: Ui.set("keep_archived", !on) }
         }
@@ -194,23 +194,7 @@ Item {
     }
     Component {
         id: storage
-        Column {
-            width: page.width
-            Section { text: qsTr("Download automatically") }
-            SettingRow { title: qsTr("Photos"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_photos; onClicked: Ui.set("auto_photos", !on) }
-            SettingRow { title: qsTr("Audio"); text: qsTr("Voice messages are always included"); toggles: true; on: page.settings.auto_audio; onClicked: Ui.set("auto_audio", !on) }
-            SettingRow { title: qsTr("Videos"); toggles: true; on: page.settings.auto_videos; onClicked: Ui.set("auto_videos", !on) }
-            SettingRow { title: qsTr("Documents"); toggles: true; on: page.settings.auto_documents; onClicked: Ui.set("auto_documents", !on) }
-            Section { text: qsTr("Saved files") }
-            SettingRow { title: qsTr("Folder for saved files"); text: page.settings.download_folder || qsTr("Downloads"); arrow: true; onClicked: folder.open() }
-            Section { text: qsTr("Space on this computer") }
-            Repeater {
-                model: Core.state.storage || []
-                SettingRow { required property var modelData; title: modelData.label; text: qsTr("%1 files").arg(modelData.files); value: modelData.size }
-            }
-            Item { width: 1; height: 10 }
-            PushButton { x: 26; outlined: true; text: qsTr("Delete downloaded files"); onClicked: Ui.dialog("clearCache") }
-        }
+        StorageSettings { width: page.width }
     }
     Component {
         id: speech
@@ -265,9 +249,5 @@ Item {
             Item { width: 1; height: 10 }
             PushButton { x: 26; outlined: true; enabled: part.state_.kept > 0; text: qsTr("Delete all transcripts"); onClicked: Core.send({ do: "forget_transcripts" }) }
         }
-    }
-    FolderDialog {
-        id: folder
-        onAccepted: Ui.set("download_folder", Desktop.localFiles([selectedFolder])[0] || null)
     }
 }

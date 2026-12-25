@@ -3,9 +3,7 @@
 use super::*;
 use crate::archive::EventAnswer;
 use crate::model::{PollDraft, PollState};
-use crate::more::{Answer, Card, Hunt, Plan, Poll, Scheduled};
-
-const HUNT_LIMIT: usize = 200;
+use crate::more::{Answer, Card, Hunt, PAGE, Plan, Poll, Scheduled};
 
 impl Worker {
     /// Files a message of our own and sends it, now or with the next connection. Returns its id.
@@ -239,7 +237,7 @@ impl Worker {
 
     pub(super) fn hunt(&mut self, hunt: Hunt) {
         let me: Vec<String> = self.me_pn.iter().chain(&self.me_lid).cloned().collect();
-        match self.archive.hunt(&hunt, &me, HUNT_LIMIT) {
+        match self.archive.hunt(&hunt, &me, PAGE) {
             Ok(mut messages) => {
                 for message in &mut messages {
                     self.polish(message);

@@ -67,7 +67,8 @@ pub(crate) struct Locks {
 /// Messages on their way out of this device.
 pub(crate) struct Deleting {
     pub ids: Vec<String>,
-    chat: String,
+    /// The chat of each of them
+    chats: Vec<String>,
     until: Instant,
 }
 
@@ -235,17 +236,24 @@ impl App {
     /// Hides messages at once and deletes them a little later.
     pub(crate) fn delete_here(&mut self, ids: Vec<String>) {
         self.finish_deleting();
-        let Some(chat) = ids.first().and_then(|id| self.find(id)).map(|found| found.chat.clone()) else { return };
+        let (ids, chats): (Vec<_>, Vec<_>) = ids.into_iter().filter_map(|id| self.chat_of(&id).map(|chat| (id, chat))).unzip();
+        if ids.is_empty() {
+            return;
+        }
         let text = if ids.len() == 1 { "Message deleted for me".into() } else { format!("{} messages deleted for me", ids.len()) };
-        self.deleting = Some(Deleting { ids, chat, until: Instant::now() + WAY_BACK });
+        self.deleting = Some(Deleting { ids, chats, until: Instant::now() + WAY_BACK });
         self.timeline_changed = true;
         self.toast_back(&text, json!({ "do": "undo_delete" }));
     }
 
     pub(crate) fn finish_deleting(&mut self) {
         if let Some(deleting) = self.deleting.take() {
-            for id in deleting.ids {
-                self.send(Command::DeleteLocal { chat: deleting.chat.clone(), id });
+            for (id, chat) in deleting.ids.into_iter().zip(deleting.chats) {
+                self.media.library.messages.retain(|message| message.id != id);
+                self.send(Command::DeleteLocal { chat, id });
+            }
+            if !self.media.library.messages.is_empty() {
+                self.tell_library();
             }
         }
     }

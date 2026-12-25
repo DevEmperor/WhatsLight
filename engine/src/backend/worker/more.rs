@@ -15,6 +15,7 @@ mod outbox;
 mod people;
 mod sending;
 mod status;
+mod storage;
 #[cfg(test)]
 mod tests;
 
@@ -27,6 +28,10 @@ pub(super) struct State {
     outbox: outbox::Outbox,
     /// What the files handed to `send_files` right now belong to
     pub(super) album: Option<sending::Album>,
+    /// The camera and whether it was on, from before the screen took its place
+    screen: Option<(Option<String>, bool)>,
+    /// Chats whose files go to a folder of their own
+    folders: std::collections::BTreeMap<ChatId, PathBuf>,
     /// Rings when the next scheduled message is due
     alarm: Option<tokio::task::JoinHandle<()>>,
 }
@@ -238,6 +243,15 @@ impl Worker {
             Ask::AddToCall { people } => self.add_to_call(&people),
             Ask::AdmitToCall { person, on } => self.admit_to_call(&person, on),
             Ask::CallApproval { on } => self.call_approval(on),
+            Ask::ShareScreen { on } => self.share_screen(on),
+            // Answered in `handle_command`, it has to wait for the call
+            Ask::ScreenChosen { .. } => {}
+
+            Ask::LoadFiles => self.load_files(),
+            Ask::DeleteFiles { files } => self.delete_files(files),
+            Ask::TrimFiles { limit } => self.trim_files(limit),
+            Ask::FilesDeleted { files } => self.files_deleted(files),
+            Ask::ChatFolders { folders } => self.more.folders = folders,
         }
     }
 

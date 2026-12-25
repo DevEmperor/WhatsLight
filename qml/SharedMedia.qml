@@ -1,13 +1,21 @@
 import QtQuick
 import WhatsLight
 
-// Everything shared in a chat, by month
+// Everything shared in a chat or in all of them, by month. Several can be chosen
 Item {
     id: shared
 
     property var info: ({ media: [], docs: [], links: [] })
     property string tab: "media"
+    property bool choosing: false
+    property var chosen: ({}) // message ids
+    readonly property var chosenIds: Object.keys(chosen)
     readonly property int columns: Math.max(3, Math.floor((width - 20) / 118))
+    // The end of the list comes into view
+    signal moreWanted()
+
+    onTabChanged: stop()
+    onVisibleChanged: if (!visible) stop()
 
     function months(list, group) {
         const rows = []
@@ -25,11 +33,43 @@ Item {
         }
         return rows
     }
+    function toggle(message) {
+        const next = Object.assign({}, chosen)
+        next[message] ? delete next[message] : next[message] = true
+        chosen = next
+        choosing = Object.keys(next).length > 0
+    }
+    function stop() { choosing = false; chosen = ({}) }
+    function finish(request) {
+        Core.send(Object.assign({ messages: chosenIds }, request))
+        stop()
+    }
+    function showMenu(item, x, y, from) {
+        const message = item.message
+        const chat = item.chat || info.id
+        const send = request => () => Core.send(Object.assign({ message: message }, request))
+        const entries = [
+            { icon: "chats", text: qsTr("Go to message"), run: () => Ui.openChat(chat, message) },
+            { icon: "forwarded", text: qsTr("Forward"), run: () => Ui.dialog("forward", { messages: [message] }) },
+            { icon: "star", text: qsTr("Star"), run: () => Core.send({ do: "star", messages: [message], on: true }) }
+        ]
+        if (item.url) {
+            entries.push({ icon: "copy", text: qsTr("Copy link"), run: () => { Desktop.copy(item.url); Ui.toast(qsTr("Link copied")) } })
+        } else {
+            entries.push({ icon: "save", text: qsTr("Save as…"), run: send({ do: "save_as" }) })
+            if (item.path)
+                entries.push({ icon: "folder", text: qsTr("Show in folder"), run: send({ do: "show_in_folder" }) })
+            entries.push({ separator: true })
+            entries.push({ icon: "select", text: qsTr("Select"), run: () => toggle(message) })
+        }
+        Ui.menu(entries, from, x, y)
+    }
 
     Row {
         id: tabs
         width: parent.width
         height: 46
+        visible: !shared.choosing
         Repeater {
             model: [{ name: "media", text: qsTr("Media") }, { name: "docs", text: qsTr("Docs") }, { name: "links", text: qsTr("Links") }]
             Item {
@@ -44,11 +84,27 @@ Item {
             }
         }
     }
+    Item {
+        width: parent.width
+        height: 46
+        visible: shared.choosing
+        IconButton { id: leave; x: 14; anchors.verticalCenter: parent.verticalCenter; iconName: "close"; hint: qsTr("Cancel"); onClicked: shared.stop() }
+        Label { anchors { left: leave.right; leftMargin: 10; verticalCenter: parent.verticalCenter } text: qsTr("%1 selected").arg(shared.chosenIds.length); size: 15 }
+        Row {
+            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+            spacing: 2
+            IconButton { iconName: "star"; hint: qsTr("Star"); onClicked: shared.finish({ do: "star", on: true }) }
+            IconButton { iconName: "save"; hint: qsTr("Save files"); onClicked: shared.finish({ do: "save_many" }) }
+            IconButton { iconName: "delete"; hint: qsTr("Delete"); onClicked: { Ui.dialog("deleteMessages", { messages: shared.chosenIds, everyone: false }); shared.stop() } }
+            IconButton { iconName: "forwarded"; hint: qsTr("Forward"); onClicked: { Ui.dialog("forward", { messages: shared.chosenIds }); shared.stop() } }
+        }
+    }
     SmoothList {
         id: list
         anchors { top: tabs.bottom; topMargin: 6; left: parent.left; right: parent.right; bottom: parent.bottom }
         model: shared.tab === "media" ? shared.months(shared.info.media, true)
                : shared.tab === "docs" ? shared.months(shared.info.docs, false) : shared.info.links.map(link => ({ link: link }))
+        onAtYEndChanged: if (atYEnd && count) shared.moreWanted()
         delegate: Loader {
             id: line
             required property var modelData
@@ -64,7 +120,16 @@ Item {
                     spacing: 6
                     Repeater {
                         model: line.modelData.items
-                        MediaTile { required property var modelData; item: modelData; width: (shared.width - 20 - (shared.columns - 1) * 6) / shared.columns; height: width }
+                        MediaTile {
+                            required property var modelData
+                            item: modelData
+                            width: (shared.width - 20 - (shared.columns - 1) * 6) / shared.columns
+                            height: width
+                            choosing: shared.choosing
+                            checked: !!shared.chosen[modelData.message]
+                            onToggled: shared.toggle(modelData.message)
+                            onMenuWanted: (x, y, from) => shared.showMenu(modelData, x, y, from)
+                        }
                     }
                 }
             }
@@ -72,10 +137,11 @@ Item {
                 id: document
                 SettingRow {
                     readonly property var file: line.modelData.item
-                    iconName: "document"
+                    iconName: shared.chosen[file.message] ? "check-circle" : "document"
                     title: file.name
-                    text: [file.ending, file.size, file.time].filter(part => part).join(" • ")
-                    onClicked: Core.send({ do: "open", message: file.message })
+                    text: [file.chatName, file.ending, file.size, file.time].filter(part => part).join(" • ")
+                    onClicked: shared.choosing ? shared.toggle(file.message) : Core.send({ do: "open", message: file.message })
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => shared.showMenu(parent.file, point.position.x, point.position.y, parent) }
                 }
             }
             Component {
@@ -84,8 +150,9 @@ Item {
                     readonly property var page: line.modelData.link
                     iconName: "link"
                     title: page.title || page.url
-                    text: page.title ? page.url : page.time
+                    text: [page.title ? page.url : "", page.chatName, page.chatName || !page.title ? page.time : ""].filter(part => part).join(" • ")
                     onClicked: Core.send({ do: "open_link", link: page.url })
+                    TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => shared.showMenu(parent.page, point.position.x, point.position.y, parent) }
                 }
             }
         }
