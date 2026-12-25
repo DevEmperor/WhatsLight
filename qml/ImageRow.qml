@@ -28,7 +28,10 @@ Bubble {
             Core.send({ do: "want", message: message.messageId })
     }
     Component.onCompleted: want()
-    Connections { target: row.message; function onChanged() { gif.active = false; row.want() } }
+    // Rows are used again for other messages
+    readonly property string shown: message.messageId
+    onShownChanged: { gif.active = false; film.active = false; film.awaited = "" }
+    Connections { target: row.message; function onChanged() { row.want() } }
 
     RoundedImage {
         id: picture
@@ -39,8 +42,8 @@ Bubble {
         shade: !row.hasCaption
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler {
-            onTapped: {
-                if (!row.message.media)
+            onTapped: point => {
+                if (!row.message.media || row.message.extra.motion && point.position.x < live.x + live.width && point.position.y < live.y + live.height)
                     return
                 if (row.message.kind === MessageKind.Gif)
                     gif.active = !gif.active
@@ -53,7 +56,7 @@ Bubble {
         id: gif
         anchors.fill: picture
         active: false
-        sourceComponent: InlineVideo { path: row.message.media }
+        sourceComponent: InlineVideo { path: row.message.media; onFinished: gif.active = false }
     }
     TransferButton {
         anchors.centerIn: picture
@@ -65,6 +68,44 @@ Bubble {
         size_: Desktop.formatSize(row.message.fileSize)
         onDownload: Core.send({ do: "download", message: row.message.messageId })
         onActivated: row.message.kind === MessageKind.Gif ? gif.active = true : Ui.viewerRequested(row.message.messageId)
+    }
+    // Some photos bring a short clip along
+    Lazy {
+        id: live
+        x: 10
+        y: 10
+        z: 1
+        wanted: !!row.message.extra.motion && row.message.media !== ""
+        sourceComponent: Rectangle {
+            id: badge
+            readonly property var motion: row.message.extra.motion || ({})
+            width: liveText.implicitWidth + 36
+            height: 26
+            radius: 13
+            color: Qt.rgba(0, 0, 0, 0.5)
+            onMotionChanged: if (film.awaited === row.shown && motion.path) { film.awaited = ""; film.active = true }
+            Icon { x: 8; anchors.verticalCenter: parent.verticalCenter; iconName: badge.motion.loading ? "refresh" : "circle"; size: 16; color: "white" }
+            Label { id: liveText; x: 28; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Live"); size: 12.5; color: "white" }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+            TapHandler {
+                gesturePolicy: TapHandler.WithinBounds
+                onTapped: {
+                    if (badge.motion.path)
+                        film.active = !film.active
+                    else if (!badge.motion.loading) {
+                        film.awaited = row.shown
+                        Core.send({ do: "motion", message: row.message.messageId })
+                    }
+                }
+            }
+        }
+    }
+    Loader {
+        id: film
+        property string awaited // the message whose clip is on its way
+        anchors.fill: picture
+        active: false
+        sourceComponent: InlineVideo { path: row.message.extra.motion ? row.message.extra.motion.path || "" : ""; once: true; onFinished: film.active = false }
     }
     Lazy {
         x: 9

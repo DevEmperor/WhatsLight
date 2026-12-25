@@ -21,7 +21,9 @@ Bubble {
             Core.send({ do: "want", message: message.messageId })
     }
     Component.onCompleted: want()
-    Connections { target: row.message; function onChanged() { video.active = false; row.want() } }
+    readonly property string shown: message.messageId
+    onShownChanged: video.active = false
+    Connections { target: row.message; function onChanged() { row.want() } }
 
     Image {
         anchors.fill: parent
@@ -33,7 +35,7 @@ Bubble {
         id: video
         anchors.fill: parent
         active: false
-        sourceComponent: InlineVideo { path: row.message.media; sound: true; round: true }
+        sourceComponent: InlineVideo { path: row.message.media; sound: true; round: true; onFinished: video.active = false }
     }
     TransferButton {
         anchors.centerIn: parent

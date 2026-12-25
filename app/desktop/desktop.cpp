@@ -2,6 +2,7 @@
 
 #include "core.h"
 #include "messagetext.h"
+#include "outbox.h"
 
 #include <KNotification>
 #include <KNotificationReplyAction>
@@ -17,7 +18,6 @@
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImageReader>
-#include <QImageWriter>
 #include <QJSEngine>
 #include <QLocale>
 #include <QMenu>
@@ -27,15 +27,12 @@
 #include <QSoundEffect>
 #include <QStandardPaths>
 #include <QThreadPool>
-#include <QUuid>
 #include <QWindow>
 
 using namespace Qt::StringLiterals;
 
 namespace {
 Desktop *theDesktop = nullptr;
-// The size WhatsApp sends pictures in
-constexpr int longestEdge = 1600;
 
 QString autostartFile()
 {
@@ -43,59 +40,13 @@ QString autostartFile()
         + u"/autostart/net.devemperor.whatslight.desktop"_s;
 }
 
-// Files made for sending. They are removed with the next start.
-QString outbox()
-{
-    const QString folder = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/outbox"_s;
-    QDir().mkpath(folder);
-    return folder;
-}
-
-QString newFile(const QString &ending)
-{
-    const QString time = QDateTime::currentDateTime().toString(u"yyyy-MM-dd 'at' HH.mm.ss"_s);
-    const QString id = QUuid::createUuid().toString(QUuid::Id128).left(4);
-    return outbox() + u"/Image %1 %2.%3"_s.arg(time, id, ending);
-}
-
-// Returns the original if it cannot be read, WhatsApp then gets it as it is
-QString prepared(const QString &path)
-{
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    reader.setDecideFormatFromContent(true);
-    const QByteArray format = reader.format();
-    if (!reader.canRead() || format == "gif" || format == "svg" || reader.supportsAnimation())
-        return path;
-    const QSize size = reader.size();
-    if (size.isValid() && qMax(size.width(), size.height()) > longestEdge)
-        reader.setScaledSize(size.scaled(longestEdge, longestEdge, Qt::KeepAspectRatio));
-    QImage image = reader.read();
-    if (image.isNull())
-        return path;
-    if (image.hasAlphaChannel()) {
-        QImage opaque(image.size(), QImage::Format_RGB32);
-        opaque.fill(Qt::white);
-        QPainter(&opaque).drawImage(0, 0, image);
-        image = opaque;
-    }
-    // A new picture has none of the notes of the old one
-    QImage clean = image.convertToFormat(QImage::Format_RGB32);
-    for (const QString &key : clean.textKeys())
-        clean.setText(key, {});
-    const QString target = newFile(u"jpg"_s);
-    QImageWriter writer(target, "jpeg");
-    writer.setQuality(88);
-    writer.setOptimizedWrite(true);
-    return writer.write(clean) ? target : path;
-}
 } // namespace
 
 Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
     theDesktop = this;
-    QDir(outbox()).removeRecursively();
+    Outbox::clear();
 }
 
 Desktop::~Desktop()
@@ -362,7 +313,7 @@ QStringList Desktop::clipboardFiles()
     if (!data->hasImage() || data->hasText())
         return {};
     const QImage image = QGuiApplication::clipboard()->image();
-    const QString path = newFile(u"png"_s);
+    const QString path = Outbox::newFile(u"Image"_s, u"png"_s);
     return !image.isNull() && image.save(path) ? QStringList{path} : QStringList{};
 }
 
@@ -392,20 +343,51 @@ void Desktop::sendFiles(const QVariantMap &request)
 {
     if (request.value(u"documents"_s).toBool())
         return Core::instance()->send(request);
+    ++m_preparing;
+    Q_EMIT preparingChanged();
     QThreadPool::globalInstance()->start([request] {
-        QStringList paths;
-        for (const QString &path : request.value(u"paths"_s).toStringList())
-            paths.append(describe(path).value(u"picture"_s).toBool() ? prepared(path) : path);
+        const bool hd = request.value(u"hd"_s).toBool();
+        QVariantList files;
+        QStringList errors;
+        for (const QVariant &entry : request.value(u"files"_s).toList()) {
+            QVariantMap file = entry.toMap();
+            const QString path = file.value(u"path"_s).toString();
+            const QVariantMap known = describe(path);
+            if (known.value(u"video"_s).toBool() || Outbox::needsVideo(path)) {
+                QString error;
+                const QString made = Outbox::video(path, file, hd, &error);
+                if (made.isEmpty()) {
+                    errors.append(u"%1: %2"_s.arg(known.value(u"name"_s).toString(), error));
+                    continue;
+                }
+                file.insert(u"path"_s, made);
+                file.insert(u"gif"_s, file.value(u"gif"_s).toBool() || known.value(u"picture"_s).toBool());
+            } else if (known.value(u"picture"_s).toBool()) {
+                file.insert(u"path"_s, Outbox::picture(path, hd));
+            }
+            files.append(file);
+        }
         QVariantMap ready = request;
-        ready.insert(u"paths"_s, paths);
+        ready.insert(u"files"_s, files);
         QMetaObject::invokeMethod(
             qApp,
-            [ready] {
-                if (Core *core = Core::instance())
+            [ready, errors] {
+                if (theDesktop) {
+                    --theDesktop->m_preparing;
+                    Q_EMIT theDesktop->preparingChanged();
+                    if (!errors.isEmpty())
+                        Q_EMIT theDesktop->notPrepared(errors.join(u'\n'));
+                }
+                if (Core *core = Core::instance(); core && !ready.value(u"files"_s).toList().isEmpty())
                     core->send(ready);
             },
             Qt::QueuedConnection);
     });
+}
+
+QString Desktop::newFile(const QString &kind, const QString &ending)
+{
+    return Outbox::newFile(kind, ending);
 }
 
 void Desktop::openUrl(const QString &url)

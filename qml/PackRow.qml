@@ -7,14 +7,19 @@ Bubble {
 
     readonly property var pack: message.extra
 
-    contentWidth: Math.min(maximumContentWidth, 270)
-    contentHeight: 58
+    paddingTop: 10
+    paddingBottom: 0
+    paddingLeft: 0
+    paddingRight: 0
+    metaBottom: 45
+    contentWidth: Math.min(maximumContentWidth, 290)
+    contentHeight: 104
 
-    Icon { y: 8; iconName: "sticker"; size: 40; color: Theme.accent }
+    Icon { x: 14; y: 6; iconName: "sticker"; size: 40; color: Theme.accent }
     Column {
-        x: 54
-        y: 7
-        width: parent.width - x
+        x: 68
+        y: 5
+        width: parent.width - x - 12
         Label { width: parent.width; text: row.pack.name || qsTr("Sticker pack"); size: 15; strong: true }
         Label {
             width: parent.width
@@ -22,5 +27,10 @@ Bubble {
             size: 13
             dim: true
         }
+    }
+    CardActions {
+        y: parent.height - 39
+        width: parent.width
+        entries: [{ text: qsTr("View sticker pack"), run: () => Core.send({ do: "view_pack", message: row.message.messageId }) }]
     }
 }

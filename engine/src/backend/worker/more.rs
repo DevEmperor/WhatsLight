@@ -13,16 +13,20 @@ mod messages;
 mod notices;
 mod outbox;
 mod people;
+mod sending;
 mod status;
 #[cfg(test)]
 mod tests;
 
 pub(super) use notices::stub as notice_from_history;
+pub(super) use sending::{as_sent, join_album, large, make_note, prepare_large};
 
 /// What these commands remember between two events.
 #[derive(Default)]
 pub(super) struct State {
     outbox: outbox::Outbox,
+    /// What the files handed to `send_files` right now belong to
+    pub(super) album: Option<sending::Album>,
     /// Rings when the next scheduled message is due
     alarm: Option<tokio::task::JoinHandle<()>>,
 }
@@ -111,6 +115,15 @@ impl Worker {
 
     pub(super) fn handle_more(&mut self, ask: Ask) {
         match ask {
+            Ask::SendSet(set) => self.send_set(*set),
+            Ask::ImportStickers { path } => {
+                let commands = self.commands.clone();
+                let packs = self.packs_dir();
+                tokio::task::spawn_blocking(move || {
+                    let result = crate::backend::sticker_import::import_archive(&path, &packs);
+                    let _ = commands.send(Command::StickerPackImported { result });
+                });
+            }
             Ask::Retry { chat, id } => self.retry(&chat, &id),
             Ask::PinFor { chat, id, time } => self.set_pin_for(chat, id, Some(time)),
             Ask::Keep { chat, id, on } => self.keep(chat, id, on),

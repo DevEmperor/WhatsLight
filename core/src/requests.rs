@@ -6,7 +6,7 @@ use std::time::Instant;
 use engine::backend::Command;
 use engine::group_admin::{MemberChange, Permission};
 use engine::model::{Content, Gif, MediaState, MentionRef, PollDraft, ReplyTarget};
-use engine::more::{Ask, Hunt};
+use engine::more::{Ask, FileSet, Hunt, SetFile};
 use engine::{opener, util};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -15,9 +15,21 @@ use crate::app::{App, Info, Invite};
 use crate::extra::Extra;
 use crate::names::LOCALE;
 use crate::settings::KeptGif;
+use crate::stickers::StickerRequest;
 use crate::timeline::{Divider, caption, caption_mut};
 
-/// A person mentioned in the composer: "@Anna" in the text stands for this id.
+#[derive(Debug, Deserialize)]
+pub(crate) struct OutFile {
+    path: PathBuf,
+    #[serde(default)]
+    caption: String,
+    #[serde(default)]
+    gif: bool,
+    #[serde(default)]
+    note: bool,
+}
+
+/// A person mentioned in the composer:"@Anna" in the text stands for this id.
 #[derive(Clone, Debug, Deserialize)]
 pub(crate) struct Mentioned {
     pub id: String,
@@ -70,13 +82,11 @@ pub(crate) enum Request {
     EditSource { message: String },
     SendFiles {
         chat: String,
-        paths: Vec<PathBuf>,
+        files: Vec<OutFile>,
         #[serde(default)]
         documents: bool,
         #[serde(default)]
         view_once: bool,
-        #[serde(default)]
-        caption: String,
         #[serde(default)]
         reply: Option<Reply>,
         #[serde(default)]
@@ -100,6 +110,8 @@ pub(crate) enum Request {
     Reactions { message: String },
     Votes { message: String },
     Download { message: String },
+    /// The clip of a photo or the sound of a sticker
+    Motion { message: String },
     Open { message: String },
     ShowInFolder { message: String },
     SaveAs { message: String },
@@ -119,8 +131,10 @@ pub(crate) enum Request {
     DeleteModel { model: String },
     ForgetTranscripts,
     Record,
+    PauseRecording,
+    HearRecording { #[serde(default)] to: Option<f32> },
     CancelRecording,
-    SendRecording { #[serde(default)] reply: Option<Reply> },
+    SendRecording { #[serde(default)] reply: Option<Reply>, #[serde(default)] once: bool },
 
     // Chats
     MarkRead { chat: String },
@@ -203,12 +217,15 @@ pub(crate) enum Request {
     /// See `extra.rs`
     #[serde(untagged)]
     Extra(Extra),
+    /// See `stickers.rs`
+    #[serde(untagged)]
+    Sticker(StickerRequest),
     /// Everything the core only hands on, see `engine/src/more.rs`
     #[serde(untagged)]
     More(Ask),
 }
 
-fn target(reply: Option<Reply>, chat: &str) -> Option<ReplyTarget> {
+pub(crate) fn target(reply: Option<Reply>, chat: &str) -> Option<ReplyTarget> {
     reply.map(|reply| ReplyTarget { chat: reply.chat.filter(|source| source != chat), id: reply.id })
 }
 
@@ -388,22 +405,20 @@ impl App {
                 let id = message.id.clone();
                 self.out.event("editing", json!({ "message": id, "text": text, "mentions": mentions }));
             }
-            Request::SendFiles { chat, paths, documents, view_once, caption, reply, mentions } => {
-                if paths.is_empty() {
+            Request::SendFiles { chat, files, documents, view_once, reply, mentions } => {
+                if files.is_empty() {
                     return;
                 }
-                let (caption, mentions) = encode_mentions(caption.trim(), &mentions);
+                let files = files.into_iter().map(|file| {
+                    let (caption, mentions) = encode_mentions(file.caption.trim(), &mentions);
+                    let caption = Some(caption).filter(|caption| !caption.is_empty());
+                    SetFile { path: file.path, caption, mentions, gif: file.gif, note: file.note }
+                });
                 self.stop_composing();
                 self.sent(&chat);
-                self.send(Command::SendFiles {
-                    quoting: target(reply, &chat),
-                    chat,
-                    paths,
-                    documents,
-                    view_once,
-                    caption: Some(caption).filter(|caption| !caption.is_empty()),
-                    mentions,
-                });
+                let quoting = target(reply, &chat);
+                let set = FileSet { chat, files: files.collect(), documents, view_once, quoting };
+                self.ask(Ask::SendSet(Box::new(set)));
             }
             Request::SendLocation { chat, latitude, longitude } => {
                 self.sent(&chat);
@@ -546,6 +561,11 @@ impl App {
                 self.out.event("votes", json!({ "question": question, "options": options }));
             }
             Request::Download { message } => self.download(&message, true),
+            Request::Motion { message } => {
+                let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
+                self.change_motion(&chat, &message, |motion| motion.state = MediaState::Downloading);
+                self.send(Command::DownloadMotion { chat, message });
+            }
             Request::Open { message } => {
                 let Some((chat, path)) = self.file_of(&message) else { return self.download(&message, true) };
                 if !path.exists() {
@@ -601,8 +621,10 @@ impl App {
                 self.changes.side = true;
             }
             Request::Record => self.record(),
+            Request::PauseRecording => self.pause_recording(),
+            Request::HearRecording { to } => self.hear_recording(to),
             Request::CancelRecording => self.cancel_recording(),
-            Request::SendRecording { reply } => self.send_recording(reply),
+            Request::SendRecording { reply, once } => self.send_recording(reply, once),
 
             Request::MarkRead { chat } => self.mark_read(&chat),
             Request::MarkUnread { chat } => {
@@ -854,6 +876,7 @@ impl App {
                 }
             }
             Request::Extra(request) => self.extra(request),
+            Request::Sticker(request) => self.sticker(request),
             Request::More(ask) => self.ask(ask),
         }
     }
@@ -1214,7 +1237,7 @@ impl App {
         self.gifs.error.clear();
         self.changes.side = true;
         let key = self.settings.giphy_key.clone();
-        if key.is_empty() {
+        if key.is_empty() && self.demo.is_none() {
             self.gifs.waiting = false;
             self.gifs.error = "key".into();
             return;

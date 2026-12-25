@@ -45,6 +45,24 @@ Column {
         }
     }
 
+    // Cutting and converting a video takes a moment
+    Rectangle {
+        visible: Desktop.preparing > 0
+        width: 260
+        height: 48
+        radius: 12
+        color: Theme.surfaceInverse
+        Icon {
+            id: wheel
+            x: 16
+            anchors.verticalCenter: parent.verticalCenter
+            iconName: "refresh"
+            size: 20
+            color: Theme.accent
+            RotationAnimation on rotation { running: Desktop.preparing > 0; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+        }
+        Label { x: 48; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Preparing files…"); size: 14; color: Theme.contentInverse }
+    }
     Repeater {
         model: toasts.uploads
         Rectangle {

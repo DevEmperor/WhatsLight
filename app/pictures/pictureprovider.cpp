@@ -111,15 +111,16 @@ public:
         } else if (kind == "tile"_L1) {
             m_image = pattern(QColor(name), m_size);
         } else {
-            m_image = kind == "preview"_L1 ? preview(name) : read(name, m_size, kind == "whole"_L1);
+            m_image = kind == "preview"_L1 || kind == "page"_L1 ? preview(name) : read(name, m_size, kind == "whole"_L1);
             if (kind != "whole"_L1 && !m_image.isNull() && !m_size.isEmpty())
-                cut(radius);
+                cut(radius, kind == "page"_L1);
         }
         Q_EMIT finished();
     }
 
 private:
-    void cut(int radius)
+    // Pages keep their upper edge, everything else its middle
+    void cut(int radius, bool fromTop)
     {
         const QSize scaled = m_image.size().scaled(m_size, Qt::KeepAspectRatioByExpanding);
         QImage result(m_size, QImage::Format_ARGB32_Premultiplied);
@@ -128,8 +129,8 @@ private:
         painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
         if (scaled.width() * 2 < m_image.width())
             m_image = m_image.scaled(scaled, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        const QRectF target(QPointF((m_size.width() - scaled.width()) / 2.0, (m_size.height() - scaled.height()) / 2.0),
-                            scaled);
+        const double y = fromTop ? 0 : (m_size.height() - scaled.height()) / 2.0;
+        const QRectF target(QPointF((m_size.width() - scaled.width()) / 2.0, y), scaled);
         if (radius) {
             // A brush draws smooth edges, a clip would leave steps
             QBrush brush(m_image);
@@ -197,6 +198,11 @@ QString Pictures::whole(const QString &path)
 QString Pictures::preview(const QString &key, int radius)
 {
     return key.isEmpty() ? QString() : address("preview", radius, 0, key);
+}
+
+QString Pictures::page(const QString &key, int radius)
+{
+    return key.isEmpty() ? QString() : address("page", radius, 0, key);
 }
 
 QString Pictures::tile(const QColor &color)

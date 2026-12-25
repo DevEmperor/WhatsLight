@@ -22,6 +22,7 @@ pub mod call_diag;
 pub mod calls;
 pub mod camera;
 pub mod diagnostics;
+pub mod first_page;
 pub mod group_admin;
 pub mod i18n;
 pub mod lottie;

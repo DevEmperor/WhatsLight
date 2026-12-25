@@ -1,6 +1,7 @@
 //! Voice messages: playing them one after the other, and recording.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 use std::time::Duration;
 
 use engine::audio::{Player, Recorder, State};
@@ -16,6 +17,46 @@ const BEAT: Duration = Duration::from_millis(100);
 /// Shorter recordings are a slip of the finger.
 const SHORTEST: usize = 48_000 / 2;
 
+/// So many bars show how loud a recording is.
+const BARS: usize = 120;
+/// The player knows what is recorded so far under this name.
+const DRAFT: &str = "recording";
+
+/// A voice message in the making. While it is paused there is no recorder, and it can be listened to.
+struct Take {
+    chat: String,
+    recorder: Option<Recorder>,
+    /// What was recorded before the last pause
+    samples: Vec<f32>,
+    levels: Vec<f32>,
+    /// The part so far as a file, for listening
+    file: Option<PathBuf>,
+}
+
+impl Take {
+    fn seconds(&self) -> u64 {
+        let now = self.recorder.as_ref().map_or(Duration::ZERO, Recorder::elapsed);
+        (now + Duration::from_secs_f64(self.samples.len() as f64 / f64::from(engine::voice::RATE))).as_secs()
+    }
+
+    /// Lets the microphone go and keeps what was said.
+    fn stop(&mut self) -> Result<(), String> {
+        if let Some(recorder) = self.recorder.take() {
+            self.levels.extend(recorder.levels());
+            self.samples.extend(recorder.finish()?);
+        }
+        Ok(())
+    }
+}
+
+impl Drop for Take {
+    fn drop(&mut self) {
+        if let Some(file) = &self.file {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
 pub(crate) struct Voice {
     player: Player,
     waker: Waker,
@@ -25,7 +66,7 @@ pub(crate) struct Voice {
     /// Plays as soon as its file is here
     wanted: Option<String>,
     told: HashSet<String>,
-    recorder: Option<(String, Recorder)>,
+    take: Option<Take>,
     /// A recording that could not be sent
     kept: Option<Vec<f32>>,
 }
@@ -34,7 +75,7 @@ impl Voice {
     pub fn new(waker: Waker, speed: f32) -> Self {
         let mut player = Player::new(waker.clone());
         let speed = player.set_speed(speed);
-        Self { player, waker, speed, current: None, wanted: None, told: HashSet::new(), recorder: None, kept: None }
+        Self { player, waker, speed, current: None, wanted: None, told: HashSet::new(), take: None, kept: None }
     }
 
     pub fn speed(&self) -> f32 {
@@ -56,7 +97,7 @@ impl Voice {
     }
 
     pub fn pause(&self) -> Option<Duration> {
-        (self.recorder.is_some() || self.player.is_playing()).then_some(BEAT)
+        (self.take.as_ref().is_some_and(|take| take.recorder.is_some()) || self.player.is_playing()).then_some(BEAT)
     }
 }
 
@@ -136,9 +177,14 @@ impl App {
                 self.play(&next);
             }
         }
-        let failure = self.voice.recorder.as_ref().and_then(|(_, recorder)| recorder.failure());
-        if let Some(failure) = failure {
-            self.voice.recorder = None;
+        if let Some(take) = &mut self.voice.take
+            && let Some(failure) = take.recorder.as_ref().and_then(Recorder::failure)
+        {
+            take.recorder = None;
+            // What was said before a pause is still there
+            if take.samples.is_empty() {
+                self.voice.take = None;
+            }
             self.changes.side = true;
             self.fail(failure);
         }
@@ -149,23 +195,82 @@ impl App {
         let Some(chat) = self.open_chat.clone() else { return };
         self.voice.player.stop();
         self.voice.current = None;
-        self.voice.recorder = Some((chat, Recorder::start(self.voice.waker.clone())));
+        let recorder = Some(self.recorder());
+        self.voice.take = Some(Take { chat, recorder, samples: Vec::new(), levels: Vec::new(), file: None });
+        self.changes.side = true;
+    }
+
+    fn recorder(&self) -> Recorder {
+        let waker = self.voice.waker.clone();
+        if self.demo.is_some() { Recorder::simulated(waker) } else { Recorder::start(waker) }
+    }
+
+    /// Pauses a recording, or goes on with it.
+    pub(crate) fn pause_recording(&mut self) {
+        self.voice.player.stop();
+        let recorder = self.recorder();
+        let Some(take) = &mut self.voice.take else { return };
+        self.changes.side = true;
+        if take.recorder.is_none() {
+            take.recorder = Some(recorder);
+            if let Some(file) = take.file.take() {
+                let _ = std::fs::remove_file(file);
+            }
+        } else if let Err(error) = take.stop() {
+            self.voice.take = None;
+            self.fail(error);
+        }
+    }
+
+    /// Plays what is recorded so far, or stops it. `to` jumps to a part of it.
+    pub(crate) fn hear_recording(&mut self, to: Option<f32>) {
+        let folder = self.dirs.media_cache_dir();
+        let Some(take) = self.voice.take.as_mut().filter(|take| take.recorder.is_none()) else { return };
+        let file = match &take.file {
+            Some(file) => file.clone(),
+            None => {
+                let written = std::fs::create_dir_all(&folder).map_err(|error| error.to_string()).and_then(|()| {
+                    let mut samples = take.samples.clone();
+                    engine::voice::normalize(&mut samples);
+                    let file = folder.join(format!("recording-{}.ogg", std::process::id()));
+                    std::fs::write(&file, engine::voice::encode(&samples)?).map_err(|error| error.to_string())?;
+                    Ok(file)
+                });
+                match written {
+                    Ok(file) => take.file.insert(file).clone(),
+                    Err(error) => return self.fail(error),
+                }
+            }
+        };
+        self.voice.current = None;
+        let done = match to {
+            Some(to) => self.voice.player.seek(DRAFT, &file, to.clamp(0.0, 1.0)),
+            None => self.voice.player.toggle(DRAFT, &file),
+        };
+        if let Err(error) = done {
+            self.fail(error);
+        }
         self.changes.side = true;
     }
 
     pub(crate) fn cancel_recording(&mut self) {
-        self.voice.recorder = None;
+        if self.voice.take.take().is_some() {
+            self.voice.player.stop();
+        }
         self.voice.kept = None;
         self.changes.side = true;
     }
 
-    pub(crate) fn send_recording(&mut self, reply: Option<Reply>) {
+    pub(crate) fn send_recording(&mut self, reply: Option<Reply>, once: bool) {
         self.changes.side = true;
-        let (chat, samples) = match (self.voice.recorder.take(), self.voice.kept.take()) {
-            (Some((chat, recorder)), _) => match recorder.finish() {
-                Ok(samples) => (chat, samples),
-                Err(error) => return self.fail(error),
-            },
+        let (chat, samples) = match (self.voice.take.take(), self.voice.kept.take()) {
+            (Some(mut take), _) => {
+                self.voice.player.stop();
+                if let Err(error) = take.stop() {
+                    return self.fail(error);
+                }
+                (std::mem::take(&mut take.chat), std::mem::take(&mut take.samples))
+            }
             (None, Some(samples)) => match self.open_chat.clone() {
                 Some(chat) => (chat, samples),
                 None => return,
@@ -176,7 +281,7 @@ impl App {
             return self.toast("The recording is too short");
         }
         let quoting = reply.map(|reply| ReplyTarget { id: reply.id, chat: reply.chat });
-        self.send(Command::SendVoice { chat, samples, quoting });
+        self.send(Command::SendVoice { chat, samples, view_once: once, quoting });
     }
 
     pub(crate) fn voice_view(&self) -> Value {
@@ -200,11 +305,25 @@ impl App {
                 }),
             })
         });
-        let recording = voice.recorder.as_ref().map(|(chat, recorder)| {
-            let levels = recorder.levels();
-            let newest = levels.len().saturating_sub(120);
-            let levels: Vec<u8> = levels[newest..].iter().map(|level| (level.clamp(0.0, 1.0) * 100.0) as u8).collect();
-            json!({ "chat": chat, "seconds": recorder.elapsed().as_secs(), "ready": recorder.listening(), "levels": levels })
+        let recording = voice.take.as_ref().map(|take| {
+            let mut levels = take.levels.clone();
+            levels.extend(take.recorder.iter().flat_map(Recorder::levels));
+            let bar = |level: f32| (level.clamp(0.0, 1.0) * 100.0) as u8;
+            let paused = take.recorder.is_none();
+            // While listening the whole take is one picture, while recording only its end is seen
+            let levels: Vec<u8> = if paused && levels.len() > BARS {
+                levels.chunks(levels.len().div_ceil(BARS)).map(|part| bar(part.iter().copied().fold(0.0, f32::max))).collect()
+            } else {
+                levels[levels.len().saturating_sub(BARS)..].iter().copied().map(bar).collect()
+            };
+            let status = voice.player.status(DRAFT);
+            let total = status.total.as_secs_f64();
+            json!({
+                "chat": take.chat, "seconds": take.seconds(), "levels": levels, "paused": paused,
+                "ready": take.recorder.as_ref().is_none_or(Recorder::listening),
+                "playing": paused && matches!(status.state, State::Playing | State::Loading),
+                "heard": if paused && total > 0.0 { status.position.as_secs_f64() / total } else { 0.0 },
+            })
         });
         json!({ "speed": voice.speed, "playing": playing, "recording": recording, "kept": voice.kept.is_some() })
     }

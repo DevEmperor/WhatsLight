@@ -260,6 +260,15 @@ impl App {
 
             // Files
             Event::Media { card, chat, message, result } => self.file_arrived(&chat, &message, card, result),
+            Event::Motion { chat, message, result } => {
+                self.change_motion(&chat, &message, |motion| {
+                    motion.state = MediaState::Idle;
+                    motion.path = result.as_ref().ok().cloned();
+                });
+                if let Err(error) = result {
+                    self.fail(error);
+                }
+            }
             Event::DownloadProgress { message, percent, .. } => {
                 self.downloads.insert(message, percent);
                 self.timeline_changed = true;
@@ -327,10 +336,17 @@ impl App {
             }
 
             // Stickers and GIFs
-            Event::Stickers { favorites, packs, recent, received, .. } => {
-                self.stickers = crate::app::Stickers { favorites, packs, recent, received };
+            Event::Stickers { favorites, packs, recent, received, emojis } => {
+                self.stickers = crate::app::Stickers { favorites, packs, recent, received, emojis };
                 self.changes.side = true;
             }
+            Event::StickerPackPreview(Ok((pack, publisher))) => {
+                let known = self.stickers.packs.iter().any(|known| known.name == pack.name);
+                self.out.event("sticker_pack", json!({
+                    "name": pack.name, "publisher": publisher, "dir": pack.dir, "stickers": pack.stickers, "known": known,
+                }));
+            }
+            Event::StickerPackPreview(Err(error)) => self.fail(error),
             Event::Gifs { request, results, offset, .. } => {
                 if request != self.gifs.request {
                     return;
@@ -355,6 +371,10 @@ impl App {
                 self.changes.side = true;
             }
             Event::GifAnimated { id, path } => {
+                if let Some(gif) = self.settings.gifs.iter_mut().find(|gif| gif.id == id) {
+                    gif.animated.clone_from(&path);
+                    self.changes.side = true;
+                }
                 if let Some(gif) = self.gifs.found.iter_mut().find(|gif| gif.id == id) {
                     gif.animated = path;
                     self.changes.side = true;
@@ -683,6 +703,17 @@ impl App {
         self.timeline_changed = true;
     }
 
+    /// The clip of a photo or the sound of a sticker
+    pub(crate) fn change_motion(&mut self, chat: &str, id: &str, change: impl FnOnce(&mut engine::model::Motion)) {
+        let message = self.conversations.get_mut(chat).and_then(|conversation| conversation.get_mut(id));
+        if let Some(Content::Image { motion: Some(motion), .. } | Content::Sticker { audio: Some(motion), .. }) =
+            message.map(|message| &mut message.content)
+        {
+            change(motion);
+            self.timeline_changed = true;
+        }
+    }
+
     fn file_arrived(&mut self, chat: &str, id: &str, card: Option<usize>, result: Result<PathBuf, String>) {
         self.downloads.remove(id);
         let put = |media: &mut Media| match &result {
@@ -726,7 +757,7 @@ impl App {
             Refusal::Blocked => "Unblock this contact to send messages",
             Refusal::Offline => "Not connected. Your message was not sent",
             Refusal::QuoteUnavailable => "The message you reply to is not available anymore",
-            Refusal::UnsupportedViewOnce => "Only a single photo can be sent as view once",
+            Refusal::UnsupportedViewOnce => "Only photos and MP4 videos can be sent as view once",
         });
         match unsent {
             Unsent::Text(text) => self.restore(chat, &text, reply.as_ref()),

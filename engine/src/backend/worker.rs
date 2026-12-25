@@ -1904,6 +1904,10 @@ struct EditGenerations {
 struct FileSendOptions {
     documents: bool,
     view_once: bool,
+    /// A silent video that repeats
+    gif: bool,
+    /// A round video message
+    note: bool,
 }
 
 /// What a server ack settles.
@@ -8843,6 +8847,8 @@ impl Worker {
                     FileSendOptions {
                         documents,
                         view_once,
+                        gif: false,
+                        note: false,
                     },
                     caption,
                     mentions,
@@ -9660,8 +9666,9 @@ impl Worker {
             Command::SendVoice {
                 chat,
                 samples,
+                view_once,
                 quoting,
-            } => self.send_voice(chat, samples, quoting),
+            } => self.send_voice(chat, samples, view_once, quoting),
             Command::MarkPlayed {
                 chat,
                 message,
@@ -13341,6 +13348,8 @@ impl Worker {
         let FileSendOptions {
             documents,
             view_once,
+            gif,
+            note,
         } = options;
         let unsent = |paths, caption| Unsent::Files {
             paths,
@@ -13353,7 +13362,7 @@ impl Worker {
                 || paths.len() != 1
                 || !paths
                     .first()
-                    .is_some_and(|path| crate::app::Pending::is_view_once_photo_file(path)))
+                    .is_some_and(|path| crate::app::Pending::is_view_once_file(path)))
         {
             self.refuse(
                 chat,
@@ -13381,7 +13390,9 @@ impl Worker {
         {
             crate::mentions::push_everyone_id(&mut mentions);
         }
+        let album = self.more.album.clone();
         for (index, path) in paths.into_iter().enumerate() {
+            let album = album.clone();
             let client = client.clone();
             // Like the caption, the reply belongs to the first file.
             let quote = quote.take();
@@ -13421,6 +13432,19 @@ impl Worker {
 
             tokio::spawn(async move {
                 let outcome = async {
+                    if let Some(size) = more::large(&path)?.filter(|_| !view_once) {
+                        let prepared =
+                            more::prepare_large(&client, &path, size, &dir, documents, &uploading)
+                                .await?;
+                        let (row, raw) = quoted_outbound(
+                            &client, &chat, &me, &dir, prepared, caption, mentions, quote,
+                        )
+                        .await?;
+                        if let Some(kept) = row.content.media().and_then(|media| media.path.as_ref()) {
+                            tokio::fs::copy(&path, kept).await.map_err(|error| error.to_string())?;
+                        }
+                        return Ok((row, raw));
+                    }
                     let bytes = tokio::fs::read(&path)
                         .await
                         .map_err(|error| format!("{}: {error}", path.display()))?;
@@ -13445,13 +13469,16 @@ impl Worker {
                             bytes,
                             &mime,
                             file_name.as_deref(),
-                            false,
+                            gif,
                             Some(&uploading),
                         )
                         .await?
                     };
                     if view_once {
-                        mark_view_once_photo(&mut prepared)?;
+                        mark_view_once(&mut prepared)?;
+                    }
+                    if note {
+                        more::make_note(&mut prepared);
                     }
                     if uploading.cancelled() {
                         return Err(UPLOAD_CANCELLED.to_owned());
@@ -13471,6 +13498,7 @@ impl Worker {
                     Ok((mut row, raw)) => {
                         // Stamped now, after the one before it, so it sorts after it.
                         row.timestamp = crate::util::now();
+                        let raw = more::join_album(&mut row, raw, album.as_ref());
                         let _ = commands.send(Command::Outbound {
                             chat,
                             row: Box::new(row),
@@ -13557,7 +13585,7 @@ impl Worker {
                 )
                 .await?;
                 if view_once {
-                    mark_view_once_photo(&mut prepared)?;
+                    mark_view_once(&mut prepared)?;
                 }
                 if uploading.cancelled() {
                     return Err(UPLOAD_CANCELLED.to_owned());
@@ -13603,6 +13631,7 @@ impl Worker {
         &mut self,
         chat: ChatId,
         samples: Vec<f32>,
+        view_once: bool,
         quoting: Option<crate::model::ReplyTarget>,
     ) {
         let (context, shown) = match self.quote_target(&chat, quoting.as_ref()) {
@@ -13635,7 +13664,10 @@ impl Worker {
                 })
                 .await
                 .map_err(|error| error.to_string())??;
-                let prepared = prepare_voice(&client, bytes, seconds, waveform, context).await?;
+                let mut prepared = prepare_voice(&client, bytes, seconds, waveform, context).await?;
+                if view_once {
+                    mark_view_once(&mut prepared)?;
+                }
                 file_outbound(&client, &chat, &me, &dir, prepared, None, Vec::new()).await
             }
             .await;
@@ -14168,6 +14200,7 @@ async fn send_outgoing(
     ephemeral_expiration: Option<u32>,
     done: Option<oneshot::Sender<()>>,
 ) {
+    let message = more::as_sent(message);
     let result = async {
         if jid.is_group() {
             // Uses whatsapp-rust's send cache; only a miss queries the server,
@@ -15932,22 +15965,28 @@ async fn prepare_document(
     let mime_owned = mime.to_owned();
     let upload = upload_media(client, bytes.clone(), MediaType::Document, uploading).await?;
     let name = file_name.unwrap_or("file").to_owned();
-    let message = document_message(
-        upload,
-        DocumentOptions::default()
-            .with_mimetype(mime_owned.clone())
-            .with_file_name(name.clone())
-            .with_title(name.clone()),
-    );
+    let mut options = DocumentOptions::default()
+        .with_mimetype(mime_owned.clone())
+        .with_file_name(name.clone())
+        .with_title(name.clone());
+    let first = {
+        let bytes = bytes.clone();
+        tokio::task::spawn_blocking(move || crate::first_page::draw(&bytes)).await.ok().flatten()
+    };
+    let pages = first.as_ref().map(|first| first.pages);
+    let thumbnail = first.map(|first| first.picture);
+    options.page_count = pages;
+    options.jpeg_thumbnail = thumbnail.clone();
+    let message = document_message(upload, options);
     Ok(Prepared {
         message,
         content: Content::Document {
             media: media(Some(&mime_owned), Some(size), None, None),
             file_name: name.clone(),
             caption: None,
-            pages: None,
+            pages,
         },
-        thumbnail: None,
+        thumbnail,
         bytes,
         mime: mime_owned,
         file_name: Some(name),
@@ -16320,16 +16359,20 @@ fn add_mentions(message: &mut wa::Message, mentions: &[String]) {
     message.set_context_info(context);
 }
 
-/// Marks a prepared photo for WhatsApp's view-once send path. The protocol
-/// library recognizes this field when it builds the outgoing stanza metadata.
-fn mark_view_once_photo(prepared: &mut Prepared) -> Result<(), String> {
-    if !matches!(&prepared.content, Content::Image { .. }) {
-        return Err("View once is only available for photos".to_owned());
+/// Marks a prepared photo, video or voice message for WhatsApp's view-once
+/// send path. The protocol library recognizes this field when it builds the
+/// outgoing stanza metadata.
+fn mark_view_once(prepared: &mut Prepared) -> Result<(), String> {
+    let message = &mut prepared.message;
+    if let Some(image) = message.image_message.as_option_mut() {
+        image.view_once = Some(true);
+    } else if let Some(video) = message.video_message.as_option_mut() {
+        video.view_once = Some(true);
+    } else if let Some(voice) = message.audio_message.as_option_mut().filter(|audio| audio.ptt == Some(true)) {
+        voice.view_once = Some(true);
+    } else {
+        return Err("Only photos, videos and voice messages can be viewed once".to_owned());
     }
-    let Some(image) = prepared.message.image_message.as_option_mut() else {
-        return Err("View once is only available for photos".to_owned());
-    };
-    image.view_once = Some(true);
     Ok(())
 }
 
@@ -16340,6 +16383,9 @@ fn attachment_archive_raw(message: &wa::Message) -> Vec<u8> {
         let mut archived = message.clone();
         if let Some(image) = archived.image_message.as_option_mut() {
             image.jpeg_thumbnail = None;
+        }
+        if let Some(video) = archived.video_message.as_option_mut() {
+            video.jpeg_thumbnail = None;
         }
         archived.encode_to_vec()
     } else {
@@ -16378,8 +16424,8 @@ pub(super) async fn file_outbound(
     let mut content = prepared.content;
     let thumbnail = if prepared.message.is_view_once() {
         let once = crate::model::OnceMedia::of(&content)
-            .filter(|kind| *kind == crate::model::OnceMedia::Photo)
-            .ok_or_else(|| "View once is only available for photos".to_owned())?;
+            .filter(|kind| *kind != crate::model::OnceMedia::Audio)
+            .ok_or_else(|| "Only photos, videos and voice messages can be viewed once".to_owned())?;
         content = Content::PhoneOnly {
             view_once: true,
             live_location: false,
@@ -21168,7 +21214,7 @@ mod tests {
                 file_name: None,
             };
             if view_once {
-                mark_view_once_photo(&mut prepared).unwrap();
+                mark_view_once(&mut prepared).unwrap();
             }
             let (row, raw) = quoted_outbound(
                 &client,
@@ -28182,10 +28228,11 @@ mod receipt_tests {
                 Refusal::UnsupportedViewOnce,
             ),
             (
-                vec![PathBuf::from("clip.mp4")],
+                vec![PathBuf::from("clip.mkv")],
                 false,
                 Refusal::UnsupportedViewOnce,
             ),
+            (vec![PathBuf::from("clip.mp4")], false, Refusal::Offline),
             (
                 vec![PathBuf::from("photo.bmp")],
                 false,
@@ -28269,6 +28316,7 @@ mod receipt_tests {
                 Command::SendVoice {
                     chat: PEER.into(),
                     samples: vec![0.25; 8],
+                    view_once: false,
                     quoting: quoting.clone(),
                 },
                 Unsent::Voice(vec![0.25; 8]),

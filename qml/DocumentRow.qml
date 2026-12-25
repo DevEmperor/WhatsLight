@@ -23,14 +23,28 @@ Bubble {
     paddingBottom: hasCaption ? 8 : 22
     paddingLeft: 3
     contentWidth: Math.min(maximumContentWidth, 330)
-    contentHeight: 62 + (hasCaption ? 6 + caption.implicitHeight : 0)
+    contentHeight: cardTop + 62 + (hasCaption ? 6 + caption.implicitHeight : 0)
 
+    // The upper part of the first page
+    readonly property int cardTop: message.thumbnail ? 118 : 0
+    Lazy {
+        width: parent.width
+        height: 124
+        wanted: row.cardTop > 0
+        sourceComponent: Image {
+            source: Pictures.page(row.message.thumbnail, Math.round(6 * Screen.devicePixelRatio))
+            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+            asynchronous: true
+        }
+    }
     Rectangle {
+        y: row.cardTop
         width: parent.width
         height: 62
         radius: 6
-        color: Theme.bubbleOverlay
+        color: row.message.outgoing ? Theme.bubbleOutgoing : Theme.bubbleIncoming
 
+        Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.bubbleOverlay }
         Rectangle {
             x: 12
             y: 14
@@ -73,7 +87,7 @@ Bubble {
     BodyText {
         id: caption
         x: 6
-        y: 68
+        y: row.cardTop + 68
         width: parent.width - 10
         height: implicitHeight
         visible: row.hasCaption

@@ -47,6 +47,76 @@ fn a_failed_message_waits_again_after_a_retry() {
     assert_eq!(worker.archive.outbox().unwrap().len(), 1);
 }
 
+fn picture(caption: Option<&str>) -> (Message, Vec<u8>) {
+    let content: Content = serde_json::from_value(serde_json::json!({
+        "kind": "image", "caption": caption, "media": { "mime": "image/jpeg", "size": 1, "width": 2, "height": 2, "path": null },
+    }))
+    .unwrap();
+    let mut image = wa::message::ImageMessage::default();
+    image.caption = caption.map(str::to_owned);
+    let mut raw = wa::Message::default();
+    raw.image_message = MessageField::some(image);
+    (message(PEER, "part", true, Delivery::Pending, content), raw.encode_to_vec())
+}
+
+#[test]
+fn a_picture_of_an_album_is_stored_plain_and_sent_wrapped() {
+    let (mut row, raw) = picture(Some("one"));
+    let album = super::sending::Album::default();
+    // Without an answer from WhatsApp it stays a picture of its own
+    assert_eq!(super::sending::join_album(&mut row, raw.clone(), Some(&album)), raw);
+    let mut key = wa::MessageKey::default();
+    key.id = Some("ALBUM".into());
+    album.set(key).unwrap();
+    let stored = super::sending::join_album(&mut row, raw, Some(&album));
+    assert_eq!(row.content.media().unwrap().album.as_deref(), Some("ALBUM"));
+    let stored = wa::Message::decode_from_slice(&stored).unwrap();
+    assert!(stored.image_message.is_set());
+    let sent = super::sending::as_sent(stored);
+    assert!(!sent.image_message.is_set());
+    let inner = sent.associated_child_message.as_option().and_then(|child| child.message.as_option()).unwrap();
+    assert_eq!(inner.image_message.as_option().unwrap().caption.as_deref(), Some("one"));
+    let context = sent.message_context_info.as_option().unwrap();
+    let parent = context.message_association.as_option().unwrap().parent_message_key.as_option().unwrap();
+    assert_eq!(parent.id.as_deref(), Some("ALBUM"));
+    // A second time changes nothing, for a message that goes out again
+    assert_eq!(super::sending::as_sent(sent.clone()), sent);
+}
+
+#[test]
+fn a_plain_picture_is_sent_as_it_is() {
+    let (_, raw) = picture(None);
+    let plain = wa::Message::decode_from_slice(&raw).unwrap();
+    assert_eq!(super::sending::as_sent(plain.clone()), plain);
+}
+
+#[test]
+fn files_come_back_when_they_cannot_go_out() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    let file = |name: &str, caption: Option<&str>| crate::more::SetFile {
+        path: name.into(),
+        caption: caption.map(str::to_owned),
+        mentions: Vec::new(),
+        gif: false,
+        note: false,
+    };
+    worker.handle_more(Ask::SendSet(Box::new(crate::more::FileSet {
+        chat: PEER.into(),
+        files: vec![file("/a.jpg", None), file("/b.jpg", Some("second"))],
+        documents: false,
+        view_once: true,
+        quoting: None,
+    })));
+    let refused: Vec<_> = events
+        .try_iter()
+        .filter_map(|event| match event {
+            Event::SendRefused { unsent: Unsent::Files { paths, caption, view_once, .. }, .. } => Some((paths.len(), caption, view_once)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(refused, [(2, Some("second".to_owned()), true)]);
+}
+
 #[test]
 fn a_refused_message_leaves_the_waiting_list() {
     let (mut worker, _events, _inbox, _wa) = worker();

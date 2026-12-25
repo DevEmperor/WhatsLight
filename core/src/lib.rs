@@ -21,6 +21,7 @@ mod pictures;
 mod requests;
 mod settings;
 mod speech;
+mod stickers;
 mod text;
 mod timeline;
 mod voice;

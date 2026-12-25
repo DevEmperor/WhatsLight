@@ -66,6 +66,7 @@ pub(crate) struct Stickers {
     pub packs: Vec<StickerPack>,
     pub recent: Vec<PathBuf>,
     pub received: Vec<PathBuf>,
+    pub emojis: HashMap<PathBuf, Vec<String>>,
 }
 
 /// The drawer with details about a chat, group or person.

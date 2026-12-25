@@ -35,6 +35,8 @@ public:
     Q_INVOKABLE static QString whole(const QString &path);
     // The small preview of a message, by its key
     Q_INVOKABLE static QString preview(const QString &key, int radius = 0);
+    // The same for the first page of a document, cut at the bottom
+    Q_INVOKABLE static QString page(const QString &key, int radius = 0);
     // The pattern behind the messages in one colour
     Q_INVOKABLE static QString tile(const QColor &color);
     // A QR code from its dark and light points, one letter each

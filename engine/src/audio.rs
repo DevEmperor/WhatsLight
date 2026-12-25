@@ -709,7 +709,6 @@ impl Recorder {
     /// Records a synthetic voice instead of the microphone, at the pace a
     /// real take would, for offline demos: the waveform grows while it runs
     /// and sending it yields that many seconds of a speech-like tone.
-    #[cfg(any(test, feature = "demo"))]
     pub fn simulated(waker: Waker) -> Self {
         Self::spawn(waker, rehearse)
     }
@@ -850,7 +849,6 @@ impl Drop for Recorder {
 }
 
 /// A speech-like tone for [`Recorder::simulated`], one level per 50 ms.
-#[cfg(any(test, feature = "demo"))]
 fn rehearse(stop: &AtomicBool, live: &Live, wake: &dyn Fn()) -> Result<Vec<f32>, String> {
     live.begin();
     let segment = voice::RATE as usize / 20;

@@ -104,13 +104,7 @@ impl App {
             })
             .collect();
         self.out.set("uploads", &uploads);
-        let stickers = json!({
-            "favorites": self.stickers.favorites, "recent": self.stickers.recent, "received": self.stickers.received,
-            "packs": self.stickers.packs.iter().map(|pack| {
-                json!({ "name": pack.name, "stickers": pack.stickers })
-            }).collect::<Vec<_>>(),
-        });
-        self.out.set("stickers", &stickers);
+        self.out.set("stickers", &self.stickers_view());
         let gifs = json!({
             "waiting": self.gifs.waiting, "error": self.gifs.error, "more": self.gifs.next.is_some(),
             "found": self.gifs.found.iter().map(|gif| {

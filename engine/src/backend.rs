@@ -510,7 +510,7 @@ pub enum Command {
         /// Sends every file as a document with its original bytes, instead
         /// of turning pictures, videos and audio into media messages.
         documents: bool,
-        /// Sends the one supported photo as a WhatsApp view-once message.
+        /// Sends the one photo or MP4 video as a WhatsApp view-once message.
         view_once: bool,
         caption: Option<String>,
         mentions: Vec<String>,
@@ -555,6 +555,8 @@ pub enum Command {
     SendVoice {
         chat: ChatId,
         samples: Vec<f32>,
+        /// Can be listened to once
+        view_once: bool,
         quoting: Option<crate::model::ReplyTarget>,
     },
     /// Places a 1:1 call, or starts a call in a group for a group chat, offering video from the
@@ -1937,7 +1939,7 @@ pub enum Refusal {
     /// message is quoted from its row, without one). Sending anyway
     /// would deliver the reply without its quote.
     QuoteUnavailable,
-    /// View-once sends must be one photo, not a document or batch.
+    /// View-once sends must be one photo or MP4 video, not a document or batch.
     UnsupportedViewOnce,
 }
 

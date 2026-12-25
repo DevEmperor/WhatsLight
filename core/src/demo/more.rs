@@ -2,7 +2,7 @@
 
 use engine::backend::Event;
 use engine::model::{ChatKind, Label};
-use engine::more::{Answer, Ask, Notice, Plan, Scheduled, StatusView, Tell};
+use engine::more::{Answer, Ask, FileSet, Notice, Plan, Scheduled, SetFile, StatusView, Tell};
 use serde_json::{Value, json};
 
 use super::*;
@@ -231,6 +231,23 @@ impl Demo {
     #[allow(clippy::too_many_lines)]
     pub(super) fn answer_more(&mut self, ask: Ask) {
         match ask {
+            Ask::SendSet(set) => {
+                let FileSet { chat, files, documents, view_once, quoting } = *set;
+                let mut quoting = quoting.map(|target| target.id);
+                for SetFile { path, caption, gif, note, .. } in files {
+                    let mime = mime_guess2::from_path(&path).first_or_octet_stream().to_string();
+                    let file_name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
+                    let media = media(path, &mime, (0, 0));
+                    let content = if mime.starts_with("image/") && !documents {
+                        Content::Image { caption, media, motion: None }
+                    } else if mime == "video/mp4" && !documents {
+                        Content::Video { caption, media, seconds: Some(5), gif, note }
+                    } else {
+                        Content::Document { media, file_name, caption, pages: None }
+                    };
+                    self.send(&chat, if view_once { once(&content) } else { content }, quoting.take());
+                }
+            }
             Ask::Retry { chat, id } => {
                 for (after, status) in [(300, Delivery::Sent), (900, Delivery::Delivered)] {
                     self.change_message(&chat, &id, after, |message| message.status = status);

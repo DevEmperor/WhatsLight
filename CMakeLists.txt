@@ -82,6 +82,8 @@ qt_add_qml_module(whatslight_ui
         app/core/rowmodel.cpp app/core/rowmodel.h
         app/desktop/composerformat.cpp app/desktop/composerformat.h
         app/desktop/desktop.cpp app/desktop/desktop.h
+        app/desktop/outbox.cpp app/desktop/outbox.h
+        app/desktop/pictureeditor.cpp app/desktop/pictureeditor.h
         app/desktop/placesearch.cpp app/desktop/placesearch.h
         app/pictures/animatedpicture.cpp app/pictures/animatedpicture.h
         app/pictures/callvideo.cpp app/pictures/callvideo.h

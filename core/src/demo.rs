@@ -2,6 +2,7 @@
 //! the commands the engine would get, a little later, the way a phone and a friend would.
 
 mod more;
+mod stickers;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -57,6 +58,7 @@ pub(crate) struct Demo {
     running: Option<CallUpdate>,
     unlinked: bool,
     extra: more::Extra,
+    shelf: stickers::Shelf,
 }
 
 pub(crate) fn text(id: &str, chat: &str, sender: &str, at: i64, text: &str) -> Message {
@@ -92,6 +94,11 @@ fn media(path: PathBuf, mime: &str, size: (u32, u32)) -> Media {
         path: path.exists().then_some(path),
         state: MediaState::Idle,
     }
+}
+
+/// What is left of a message that can be opened once.
+fn once(content: &Content) -> Content {
+    Content::PhoneOnly { view_once: true, live_location: false, once: engine::model::OnceMedia::of(content) }
 }
 
 fn reaction(sender: &str, emoji: &str) -> Reaction {
@@ -178,9 +185,11 @@ impl Demo {
             running: None,
             unlinked,
             extra: more::Extra::default(),
+            shelf: stickers::Shelf::default(),
         };
         demo.write_chats();
         demo.write_more();
+        demo.write_stickers();
         demo
     }
 
@@ -235,7 +244,10 @@ impl Demo {
                     },
                 };
                 s.show(1400, EMMA, content);
-                let picture = s.picture("lake.jpg", (1600, 1067), Some("Found this from last year. *That* spot for lunch again?"));
+                let mut picture = s.picture("lake.jpg", (1600, 1067), Some("Found this from last year. *That* spot for lunch again?"));
+                if let Content::Image { motion, .. } = &mut picture {
+                    *motion = Some(engine::model::Motion::default());
+                }
                 s.show(95, LIAM, picture).reactions = vec![reaction(MIA, "😍"), reaction(EMMA, "😍"), reaction(NOAH, "👍")];
                 s.show(90, LIAM, Script::voice(s.folder, 23, 5));
                 s.say(62, ME, "Perfect. I booked the return tickets, here is the plan:\n\n- 8:12 train\n- 9:40 start at the station\n- 13:00 lunch at the lake\n- 17:20 train home");
@@ -248,7 +260,8 @@ impl Demo {
                         caption: None,
                         pages: Some(2),
                     },
-                );
+                )
+                .thumbnail = engine::first_page::read(&s.folder.join("tickets.pdf")).map(|first| first.picture);
                 let mention = s.say(14, EMMA, "@491700000001 you're the best 🙌");
                 mention.mentions = vec![engine::model::MentionRef { user: "491700000001".into(), id: ME.into() }];
                 s.say(9, NOAH, "Weather looks great by the way: https://example.org/forecast");
@@ -352,6 +365,13 @@ impl Demo {
             CHOIR,
             "City choir",
             |s| {
+                let sticker = media(s.folder.join("cat.jpg"), "image/webp", (512, 512));
+                s.show(660, OLIVIA, Content::Sticker {
+                    media: sticker, animated: false, audio: Some(engine::model::Motion::default()),
+                });
+                s.show(640, OLIVIA, Content::StickerPack {
+                    name: "Bookworms".into(), publisher: "Olivia Rossi".into(), count: 5, caption: None,
+                });
                 s.say(620, OLIVIA, "The hall is free from 18:30, so we can start with warming up a bit earlier");
                 s.show(540, LIAM, Content::Audio {
                     media: Media { size: 3_400_000, ..media(PathBuf::from("tenor.mp3"), "audio/mpeg", (0, 0)) },
@@ -542,6 +562,18 @@ impl Demo {
         self.count += 1;
         let mut message = text(&format!("sent-{}", self.count), chat, ME, util::now(), "");
         message.content = content;
+        if let Content::Video { media, seconds, .. } = &mut message.content
+            && let Some((picture, (width, height), length)) = media.path.as_deref().and_then(engine::animation::preview)
+        {
+            (media.width, media.height, *seconds) = (Some(width), Some(height), Some(length));
+            message.thumbnail = picture;
+        }
+        if let Content::Document { media, pages, .. } = &mut message.content
+            && let Some(first) = media.path.as_deref().and_then(engine::first_page::read)
+        {
+            *pages = Some(first.pages);
+            message.thumbnail = Some(first.picture);
+        }
         message.mentions = std::mem::take(&mut self.mentions);
         message.status = Delivery::Pending;
         message.quoted = reply
@@ -676,22 +708,9 @@ impl Demo {
                     self.ring();
                 }
             }
-            Command::SendFiles { chat, paths, caption, documents, .. } => {
-                for path in paths {
-                    let mime = mime_guess2::from_path(&path).first_or_octet_stream().to_string();
-                    let file_name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-                    let caption = caption.clone();
-                    let content = if mime.starts_with("image/") && !documents {
-                        Content::Image { caption, media: media(path, &mime, (0, 0)), motion: None }
-                    } else {
-                        Content::Document { media: media(path, &mime, (0, 0)), file_name, caption, pages: None }
-                    };
-                    self.send(&chat, content, None);
-                }
-            }
-            Command::SendVoice { chat, samples, .. } => {
+            Command::SendVoice { chat, samples, view_once, .. } => {
                 let content = Script::voice(&self.folder, (samples.len() / 48_000) as u32, 3);
-                self.send(&chat, content, None);
+                self.send(&chat, if view_once { once(&content) } else { content }, None);
             }
             Command::CreatePoll { chat, draft } => {
                 let state = PollState {
@@ -837,17 +856,17 @@ impl Demo {
                 let content = Content::Image { caption, media: media(path, "image/jpeg", (1200, 900)), motion: None };
                 self.post_status(attempt, content, None);
             }
-            Command::More(ask) => self.answer_more(ask),
-            Command::RecentStickers => {
-                let stickers: Vec<PathBuf> = ["cat.jpg", "cake.jpg"].iter().map(|name| self.folder.join(name)).collect();
-                self.later(0, Event::Stickers {
-                    favorites: Vec::new(),
-                    packs: Vec::new(),
-                    recent: stickers,
-                    received: Vec::new(),
-                    emojis: HashMap::new(),
+            // There is no made-up clip, so it is a video somebody sent before
+            Command::DownloadMotion { chat, message } => {
+                let clip = self.messages.values().flatten().find_map(|message| match &message.content {
+                    Content::Video { media, .. } => media.path.clone(),
+                    _ => None,
                 });
+                self.later(400, Event::Motion { chat, message, result: clip.ok_or_else(|| "This photo has no clip".into()) });
             }
+            Command::SearchGifs { query, offset, request, .. } => self.answer_gifs(query, offset, request),
+            Command::More(engine::more::Ask::ImportStickers { .. }) => self.answer_sticker(command),
+            Command::More(ask) => self.answer_more(ask),
             Command::WatchReceipts(Some((chat, message))) => {
                 let at = util::now() - 60;
                 let person = |id: &str, read: bool| Recipient {
@@ -941,7 +960,7 @@ impl Demo {
                 });
                 self.later(200, Event::InvitePreview { code, result });
             }
-            _ => {}
+            command => self.answer_sticker(command),
         }
     }
 

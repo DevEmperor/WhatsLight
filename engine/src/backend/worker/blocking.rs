@@ -225,6 +225,7 @@ impl Worker {
                 chat,
                 samples,
                 quoting,
+                ..
             } => (chat, quoting, Unsent::Voice(samples)),
             Command::SendSticker { chat, quoting, .. }
             | Command::StickerMade {

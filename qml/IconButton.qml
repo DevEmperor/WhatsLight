@@ -11,7 +11,10 @@ AbstractButton {
     property color tint: Theme.content
     property color fill: "transparent"
     property string hint
+    signal menuRequested()
 
+    // A click leaves the cursor in the text field
+    focusPolicy: Qt.TabFocus
     implicitWidth: 40
     implicitHeight: 40
     // Not dim while a menu above disables everything
@@ -38,5 +41,6 @@ AbstractButton {
     }
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
+    TapHandler { acceptedButtons: Qt.RightButton; onTapped: button.menuRequested() }
     Hint { text: button.hint; shown: button.hovered && !button.down }
 }

@@ -30,6 +30,7 @@ Item {
         field.text = text
         field.cursorPosition = text.length
         restoring = false
+        wrote = text.length
         findSuggestions()
     }
     function replyRequest() {
@@ -106,9 +107,67 @@ Item {
             return
         const bare = text.length > 2 * sign.length && text.startsWith(sign) && text.endsWith(sign)
                    ? text.slice(sign.length, -sign.length) : sign + text + sign
-        field.remove(from, to)
-        field.insert(from, bare)
+        replace(from, to, bare)
         field.select(from, from + bare.length)
+    }
+    function replace(from, to, text) {
+        field.remove(from, to)
+        field.insert(from, text)
+    }
+    // Makes a list or a quote of the selected lines, or plain lines again
+    function markLines(kind) {
+        const all = field.text
+        const from = all.lastIndexOf("\n", field.selectionStart - 1) + 1
+        const next = all.indexOf("\n", field.selectionEnd)
+        const to = next < 0 ? all.length : next
+        const lines = all.slice(from, to).split("\n")
+        const sign = { quote: /^> /, bullets: /^[-*] /, numbers: /^\d+\. / }[kind]
+        const already = lines.every(line => sign.test(line))
+        const text = lines.map((line, index) => {
+            const bare = line.replace(/^(> |[-*] |\d+\. )/, "")
+            return already ? bare : (kind === "quote" ? "> " : kind === "bullets" ? "- " : (index + 1) + ". ") + bare
+        }).join("\n")
+        replace(from, to, text)
+        lines.length > 1 ? field.select(from, from + text.length) : field.cursorPosition = from + text.length
+    }
+    function format(kind) {
+        const sign = { bold: "*", italic: "_", strike: "~", code: "`", block: "```" }[kind]
+        sign ? mark(sign) : markLines(kind)
+        focusField()
+    }
+    // A new line inside of a list goes on with the list. An empty entry ends it.
+    function newLine() {
+        const at = field.cursorPosition
+        const line = field.text.slice(field.text.lastIndexOf("\n", at - 1) + 1, at)
+        const entry = line.match(/^(> |[-*] |(\d+)\. )(.*)$/)
+        if (!entry || field.selectedText)
+            return false
+        if (entry[3])
+            field.insert(at, "\n" + (entry[2] ? (Number(entry[2]) + 1) + ". " : entry[1]))
+        else
+            field.remove(at - line.length, at)
+        return true
+    }
+    // ":-)" and the like become emoji while they are typed
+    readonly property var emoticons: ({
+        ":-)": "🙂", ":)": "🙂", ";-)": "😉", ";)": "😉", ":-D": "😀", ":D": "😀", ":-(": "🙁", ":(": "🙁", ":'(": "😢", ":-P": "😛", ":P": "😛", ":-p": "😛", ":p": "😛",
+        ":-O": "😮", ":O": "😮", ":-o": "😮", ":-*": "😘", ":*": "😘", ":-/": "😕", ":-|": "😐", ":|": "😐", "8-)": "😎", "B-)": "😎", "<3": "❤️", "(y)": "👍", "(Y)": "👍", "(n)": "👎", "(N)": "👎"
+    })
+    property int wrote: 0 // length of the text before the last change
+    function replaceEmoticon() {
+        const typed = field.text.length === wrote + 1
+        wrote = field.text.length
+        if (!typed || Ui.settings && Ui.settings.emoticons === false)
+            return
+        const at = field.cursorPosition
+        const word = field.text.slice(Math.max(0, at - 4), at).match(/(?:^|\s)(\S{2,3})$/)
+        const emoji = word && emoticons[word[1]]
+        if (emoji)
+            replace(at - word[1].length, at, emoji)
+    }
+    function schedule() {
+        const chat = chatId
+        Ui.dialog("schedule", { chat: chat, text: field.text.trim(), done: () => { if (chat === composer.chatId) setText("") ; Core.send({ do: "compose", chat: chat, text: "" }) } })
     }
     function attach(kind) { attachments.choose(kind) }
 
@@ -187,6 +246,23 @@ Item {
             }
         }
         Item { width: 1; height: composer.suggestions.length ? 6 : 0 }
+
+        // Texts of this chat that wait for their time
+        Rectangle {
+            id: waiting
+            readonly property int count: (Ui.more.scheduled || []).filter(one => one.chat === composer.chatId).length
+            visible: count > 0
+            width: parent.width
+            height: 40
+            radius: 20
+            color: waitingHover.hovered ? Theme.surfaceHighlight : Theme.composer
+            Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; iconName: "schedule"; size: 20 }
+            Label { x: 48; width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter; text: waiting.count === 1 ? qsTr("1 scheduled message") : qsTr("%1 scheduled messages").arg(waiting.count); size: 14 }
+            Icon { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } iconName: "chevron-right"; size: 20 }
+            HoverHandler { id: waitingHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: Ui.dialog("scheduled", { chat: composer.chatId }) }
+        }
+        Item { width: 1; height: waiting.visible ? 6 : 0 }
 
         Rectangle {
             id: box
@@ -307,6 +383,7 @@ Item {
                     onTextChanged: {
                         if (composer.restoring)
                             return
+                        composer.replaceEmoticon()
                         composer.findSuggestions()
                         if (!Ui.editing)
                             Core.send({ do: "compose", chat: composer.chatId, text: text })
@@ -315,6 +392,10 @@ Item {
                     Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && composer.cancellable
                     Keys.onPressed: event => {
                         const enter = event.key === Qt.Key_Return || event.key === Qt.Key_Enter
+                        const control = (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) === Qt.ControlModifier
+                        const shift = !!(event.modifiers & Qt.ShiftModifier)
+                        // Shift changes what a digit or the dot is, each keyboard in its own way. The place stays.
+                        const place = shift ? event.nativeScanCode : 0
                         event.accepted = true
                         if (composer.suggestions.length && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
                             const count = composer.suggestions.length
@@ -324,10 +405,14 @@ Item {
                         } else if (enter && !(event.modifiers & Qt.ShiftModifier)
                                    && (!Ui.settings || Ui.settings.enter_sends || event.modifiers & Qt.ControlModifier)) {
                             composer.submit()
+                        } else if (enter && composer.newLine()) {
+                            // Went on with the list
                         } else if (event.key === Qt.Key_Escape && composer.cancel()) {
                             // Done
-                        } else if (event.key === Qt.Key_Up && !text && Core.timeline.lastEditable()) {
+                        } else if (event.key === Qt.Key_Up && (!text || control) && Core.timeline.lastEditable()) {
                             Core.send({ do: "edit_source", message: Core.timeline.lastEditable() })
+                        } else if (control && shift && event.key === Qt.Key_V) {
+                            paste()
                         } else if (event.matches(StandardKey.Paste)) {
                             const files = Desktop.clipboardFiles()
                             if (files.length)
@@ -336,12 +421,20 @@ Item {
                                 event.accepted = false
                         } else if (event.matches(StandardKey.Copy) && !selectedText && Desktop.copySelection()) {
                             // Text of a message was selected
-                        } else if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_B) {
-                            composer.mark("*")
-                        } else if (event.modifiers & Qt.ControlModifier && event.key === Qt.Key_I) {
-                            composer.mark("_")
-                        } else if (event.modifiers & Qt.ControlModifier && event.modifiers & Qt.ShiftModifier && event.key === Qt.Key_X) {
-                            composer.mark("~")
+                        } else if (control && event.key === Qt.Key_B) {
+                            composer.format("bold")
+                        } else if (control && event.key === Qt.Key_I) {
+                            composer.format(shift ? "code" : "italic")
+                        } else if (control && shift && event.key === Qt.Key_X) {
+                            composer.format("strike")
+                        } else if (control && shift && event.key === Qt.Key_K) {
+                            composer.format("block")
+                        } else if (control && shift && (place === 60 || event.key === Qt.Key_Greater || event.key === Qt.Key_Period)) {
+                            composer.format("quote")
+                        } else if (control && shift && (place === 16 || event.key === Qt.Key_7 || event.key === Qt.Key_Ampersand)) {
+                            composer.format("numbers")
+                        } else if (control && shift && (place === 17 || event.key === Qt.Key_8 || event.key === Qt.Key_Asterisk)) {
+                            composer.format("bullets")
                         } else {
                             event.accepted = false
                         }
@@ -352,8 +445,21 @@ Item {
                     }
                 }
             }
+            FormatBar {
+                id: formats
+                // Only once the selection is complete
+                property bool shown: false
+                readonly property bool wanted: field.selectedText !== "" && field.activeFocus && !composer.recordingHere
+                readonly property rect start: field.positionToRectangle(field.selectionStart)
+                onWantedChanged: { shown = false; wanted ? appear.restart() : appear.stop() }
+                Timer { id: appear; interval: 350; onTriggered: formats.shown = true }
+                visible: shown && wanted
+                x: Math.max(8, Math.min(parent.width - width - 8, scroll.x + start.x - 20))
+                y: Math.max(scroll.y, scroll.y + start.y - scroll.contentY) - height - 2
+                onChosen: kind => composer.format(kind)
+            }
             ComposerFormat {
-                id: format
+                id: spelling
                 textDocument: field.textDocument
                 mentions: composer.mentions.map(person => person.name)
                 linkColor: Theme.link
@@ -361,6 +467,7 @@ Item {
             }
 
             RecordingBar {
+                id: recorder
                 anchors { left: parent.left; right: action.left; bottom: parent.bottom; leftMargin: 6; rightMargin: 6; bottomMargin: 6 }
                 visible: composer.recordingHere
                 recording: composer.recordingHere ? composer.recording : null
@@ -377,13 +484,20 @@ Item {
                 hint: Ui.editing ? qsTr("Save") : sends ? qsTr("Send") : qsTr("Voice message")
                 onClicked: {
                     if (composer.recordingHere) {
-                        Core.send({ do: "send_recording", reply: composer.replyRequest() })
+                        Core.send({ do: "send_recording", reply: composer.replyRequest(), once: recorder.once })
                         Ui.reply = null
                     } else if (sends) {
                         composer.submit()
                     } else {
                         Core.send({ do: "record" })
                     }
+                }
+                onMenuRequested: {
+                    if (sends && !composer.recordingHere && !Ui.editing)
+                        Ui.menu([
+                            { icon: "send", text: qsTr("Send"), run: () => composer.submit() },
+                            { icon: "schedule", text: qsTr("Schedule message"), run: () => composer.schedule() }
+                        ], action, 0, 0)
                 }
             }
         }
@@ -404,22 +518,23 @@ Item {
 
     function fieldMenu(at) {
         const entries = []
-        const found = format.correctionsAt(field.positionAt(at.x, at.y))
+        const found = spelling.correctionsAt(field.positionAt(at.x, at.y))
         if (found.word) {
             for (const word of found.suggestions)
                 entries.push({ icon: "check", text: word, run: () => { field.remove(found.from, found.to); field.insert(found.from, word) } })
-            entries.push({ icon: "add", text: qsTr("Add to dictionary"), run: () => format.addWord(found.word) })
+            entries.push({ icon: "add", text: qsTr("Add to dictionary"), run: () => spelling.addWord(found.word) })
             entries.push({ separator: true })
         }
         if (field.selectedText) {
-            entries.push({ icon: "bold", text: qsTr("Bold"), run: () => mark("*") })
-            entries.push({ icon: "italic", text: qsTr("Italic"), run: () => mark("_") })
-            entries.push({ icon: "strike", text: qsTr("Strikethrough"), run: () => mark("~") })
-            entries.push({ icon: "code", text: qsTr("Code"), run: () => mark("`") })
+            entries.push({ icon: "bold", text: qsTr("Bold"), run: () => composer.format("bold") })
+            entries.push({ icon: "italic", text: qsTr("Italic"), run: () => composer.format("italic") })
+            entries.push({ icon: "strike", text: qsTr("Strikethrough"), run: () => composer.format("strike") })
+            entries.push({ icon: "code", text: qsTr("Code"), run: () => composer.format("code") })
             entries.push({ separator: true })
+            entries.push({ icon: "cut", text: qsTr("Cut"), run: () => field.cut() })
             entries.push({ icon: "copy", text: qsTr("Copy"), run: () => field.copy() })
         }
-        entries.push({ icon: "document", text: qsTr("Paste"), run: () => {
+        entries.push({ icon: "paste", text: qsTr("Paste"), run: () => {
             const files = Desktop.clipboardFiles()
             files.length ? Ui.filesRequested(files, false) : field.paste()
         } })

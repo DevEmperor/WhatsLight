@@ -242,8 +242,19 @@ void writeDemoPictures(const QString &folder)
 
     QPdfWriter pdf(target + u"tickets.pdf"_s);
     QPainter painter(&pdf);
-    painter.setFont(QFont(u"sans-serif"_s, 24));
-    painter.drawText(QRect(0, 0, pdf.width(), pdf.height()), Qt::AlignCenter, u"Tickets for Saturday"_s);
+    const int line = pdf.height() / 32;
+    painter.fillRect(QRect(0, 0, pdf.width(), line * 3), QColor(0xff1f6f54));
+    painter.setPen(Qt::white);
+    painter.setFont(QFont(u"sans-serif"_s, 24, QFont::Bold));
+    painter.drawText(QRect(line, 0, pdf.width(), line * 3), Qt::AlignVCenter, u"Lakeside Railway"_s);
+    painter.setPen(Qt::black);
+    painter.setFont(QFont(u"sans-serif"_s, 16));
+    const QStringList lines{u"Return ticket, 4 adults, second class"_s, u"8:12   Central station – Lakeside"_s,
+                            u"17:20   Lakeside – Central station"_s, u"Coach 4, seats 41 to 44"_s};
+    for (qsizetype i = 0; i < lines.size(); ++i)
+        painter.drawText(QRect(line, line * (4 + 2 * int(i)), pdf.width(), line), Qt::AlignVCenter, lines[i]);
+    pdf.newPage();
+    painter.drawText(QRect(0, 0, pdf.width(), pdf.height()), Qt::AlignCenter, u"Terms and conditions"_s);
 }
 
 void writeDemoPhotos(const QString &folder, int count)

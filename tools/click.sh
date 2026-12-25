@@ -15,8 +15,10 @@ if [[ $# -eq 0 ]]; then
 else
     tests=("$@")
 fi
+# A short video for the tests that need one
+ffmpeg -v error -f lavfi -i testsrc=size=640x360:rate=25:duration=4 -f lavfi -i sine=duration=4 -pix_fmt yuv420p "$work/clip.mkv"
 for name in "${tests[@]}"; do
-    { echo "const shots = \"${SHOTS:+$(realpath "$SHOTS")/}\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
+    { echo "const shots = \"${SHOTS:+$(realpath "$SHOTS")/}\", clip = \"$work/clip.mkv\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
 done
 # Several windows at once can fill the memory of a dedicated NVIDIA card, the integrated one shares that of the system
 mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json

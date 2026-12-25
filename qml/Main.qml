@@ -55,6 +55,7 @@ Window {
         function onAnswerCall() { Core.send({ do: "answer_call" }) }
         function onDeclineCall() { Core.send({ do: "decline_call" }) }
         function onQuitRequested() { Qt.quit() }
+        function onNotPrepared(error) { toasts.show(error, true) }
         function onToggleRequested() { window.visible && window.active ? window.hide() : Desktop.raise() }
     }
     Connections {
@@ -68,12 +69,13 @@ Window {
             case "show": pane.show(data.message); break
             case "gallery": viewer.showGallery(data); break
             case "file": viewer.arrived(data.message, data.path); break
-            case "files": files.add(data.paths, !!data.documents); break
+            case "files": files.add(data.paths, !!data.documents, data.caption || ""); break
             case "picture_full": if (window.wantedPicture === data.id) { viewer.showPicture(data.path, window.wantedName); window.wantedPicture = "" } break
             case "reactions": dialogs.show("reactions", data); break
             case "votes": dialogs.show("votes", data); break
             case "receipts": Ui.receipts = data; break
             case "call_link": dialogs.show("callLink", data); break
+            case "sticker_pack": dialogs.show("stickerPack", data); break
             case "notify": Desktop.notify(data); break
             case "notify_close": Desktop.closeNotification(data.chat); break
             case "call": Desktop.announceCall(data); break
@@ -155,7 +157,7 @@ Window {
             visible: !Ui.drawerCovers
             Welcome { anchors.fill: parent; visible: !window.chat }
             ChatPane { id: pane; anchors.fill: parent; visible: !!window.chat }
-            FilesPanel { id: files; anchors.fill: parent; onFinished: pane.composer.focusField() }
+            FilesPanel { id: files; anchors.fill: parent; onFinished: pane.composer.focusField(); onMore: pane.composer.attach(documents ? "document" : "photos") }
         }
         Drawer {
             id: drawer

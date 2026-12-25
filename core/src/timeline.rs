@@ -544,10 +544,13 @@ impl App {
                     row.thumbnail.clear();
                 }
             }
-            Content::Image { media, .. } => {
+            Content::Image { media, motion, .. } => {
                 row.kind = "image";
                 (row.width, row.height) = size(media);
                 row.file = Some(file(media, self.percent(message)));
+                if let Some(motion) = motion {
+                    row.extra = json!({ "motion": motion_view(motion) });
+                }
             }
             Content::Video { media, seconds, gif, note, .. } => {
                 row.kind = if *note { "note" } else if *gif { "gif" } else { "video" };
@@ -577,11 +580,11 @@ impl App {
                     "size": util::bytes(media.size),
                 });
             }
-            Content::Sticker { media, animated, .. } => {
+            Content::Sticker { media, animated, audio } => {
                 row.kind = "sticker";
                 (row.width, row.height) = size(media);
                 row.file = Some(file(media, self.percent(message)));
-                row.extra = json!({ "animated": animated });
+                row.extra = json!({ "animated": animated, "sound": audio.as_ref().map(motion_view) });
             }
             Content::StickerPack { name, publisher, count, .. } => {
                 row.kind = "pack";
@@ -1046,6 +1049,11 @@ pub(crate) fn caption(content: &Content) -> Option<&str> {
         | Content::StickerPack { caption, .. } => caption.as_deref().filter(|caption| !caption.trim().is_empty()),
         _ => None,
     }
+}
+
+/// The clip of a photo or the sound of a sticker
+fn motion_view(motion: &engine::model::Motion) -> Value {
+    json!({ "path": motion.path, "loading": motion.state == MediaState::Downloading })
 }
 
 fn put(extra: &mut Value, name: &str, value: Value) {

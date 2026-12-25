@@ -102,9 +102,36 @@ pub struct Hunt {
     pub until: Option<i64>,
 }
 
+/// Files sent together, in this order.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct FileSet {
+    pub chat: ChatId,
+    pub files: Vec<SetFile>,
+    /// Sends the original files, also of pictures and videos
+    pub documents: bool,
+    pub view_once: bool,
+    /// The first file answers this message
+    #[serde(skip)]
+    pub quoting: Option<crate::model::ReplyTarget>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct SetFile {
+    pub path: PathBuf,
+    pub caption: Option<String>,
+    pub mentions: Vec<String>,
+    /// A silent video that repeats
+    pub gif: bool,
+    /// A round video message
+    pub note: bool,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub enum Ask {
+    SendSet(Box<FileSet>),
     /// Sends a message again that could not be sent
     Retry { chat: ChatId, id: String },
     PinFor { chat: ChatId, id: String, time: PinTime },
@@ -120,6 +147,8 @@ pub enum Ask {
     Hunt(Hunt),
 
     // What can be sent
+    /// Adds a pack of stickers from a .wastickers or .zip file
+    ImportStickers { path: PathBuf },
     SendCards { chat: ChatId, people: Vec<Card> },
     SendPollWith { chat: ChatId, #[serde(flatten)] poll: Poll },
     SendEvent { chat: ChatId, #[serde(flatten)] plan: Plan },

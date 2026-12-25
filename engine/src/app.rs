@@ -19,10 +19,10 @@ pub struct ComposerMention {
 pub struct Pending;
 
 impl Pending {
-    /// Whether this file can be decoded and sent as a view-once photo.
-    pub fn is_view_once_photo_file(path: &Path) -> bool {
+    /// Whether this file can be sent as a view-once photo or video.
+    pub fn is_view_once_file(path: &Path) -> bool {
         mime_guess2::from_path(path)
             .first_raw()
-            .is_some_and(|mime| matches!(mime, "image/jpeg" | "image/png" | "image/webp"))
+            .is_some_and(|mime| matches!(mime, "image/jpeg" | "image/png" | "image/webp" | "video/mp4"))
     }
 }

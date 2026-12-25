@@ -325,6 +325,13 @@ void TimelineView::layout()
             Q_EMIT dayLabelChanged();
         }
     }
+    m_dayAtTop = false;
+    for (int row = visible; row < m_heights.count(); ++row) {
+        const double y = m_heights.top(row) + m_topMargin - top;
+        if (y > 44)
+            break;
+        m_dayAtTop |= m_source->at(row).kind == MessageKind::Day;
+    }
     Q_EMIT scrolled();
     if (top < height())
         Q_EMIT startReached();
@@ -473,7 +480,7 @@ float TimelineView::estimate(int row) const
         height += 180;
         break;
     case MessageKind::Document:
-        height += 87;
+        height += message.thumbnail.isEmpty() ? 87 : 87 + 118;
         break;
     case MessageKind::Location:
         height += 180;
@@ -485,8 +492,10 @@ float TimelineView::estimate(int row) const
         height += 100 + 44 * message.extra.value(QStringLiteral("options")).toList().size();
         break;
     case MessageKind::Call:
-    case MessageKind::StickerPack:
         height += 66;
+        break;
+    case MessageKind::StickerPack:
+        height += 116;
         break;
     default:
         height += textHeight(textWidth) + 14;

@@ -409,8 +409,29 @@ pub(crate) struct Poster {
 
 /// Reads the size, length, and a poster frame of the MP4 in `bytes`.
 pub(crate) fn poster(bytes: &[u8]) -> Option<Poster> {
-    let size = bytes.len() as u64;
-    let mp4 = mp4::Mp4Reader::read_header(std::io::Cursor::new(bytes), size).ok()?;
+    poster_from(|| Some(std::io::Cursor::new(bytes)), bytes.len() as u64)
+}
+
+/// A small JPEG of the video at `path` with the size of the video and its length in seconds.
+pub fn preview(path: &Path) -> Option<(Option<Vec<u8>>, (u32, u32), u32)> {
+    let poster = poster_of(path)?;
+    let picture = poster.picture.and_then(|picture| {
+        let mut jpeg = Vec::new();
+        let small = image::DynamicImage::ImageRgb8(picture).thumbnail(96, 96);
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 60).encode_image(&small).ok()?;
+        Some(jpeg)
+    });
+    Some((picture, (poster.width, poster.height), poster.seconds))
+}
+
+/// The same for a file that is too large to hold in memory.
+pub(crate) fn poster_of(path: &Path) -> Option<Poster> {
+    let size = std::fs::metadata(path).ok()?.len();
+    poster_from(|| std::fs::File::open(path).ok().map(std::io::BufReader::new), size)
+}
+
+fn poster_from<R: std::io::Read + std::io::Seek>(open: impl Fn() -> Option<R>, size: u64) -> Option<Poster> {
+    let mp4 = mp4::Mp4Reader::read_header(open()?, size).ok()?;
     let track = mp4
         .tracks()
         .values()
@@ -419,7 +440,8 @@ pub(crate) fn poster(bytes: &[u8]) -> Option<Poster> {
     let seconds = mp4.duration().as_secs_f64().round() as u32;
     // A second in, within what a sixty-frame clip costs to decode.
     let frames = (track.frame_rate().round() as usize).clamp(1, 60);
-    let picture = decode_mp4_from(std::io::Cursor::new(bytes), size, frames)
+    let picture = open()
+        .and_then(|reader| decode_mp4_from(reader, size, frames))
         .and_then(|decoded| decoded.frames.into_iter().last())
         .and_then(|(frame, _)| {
             let [frame_width, frame_height] = frame.resolution();

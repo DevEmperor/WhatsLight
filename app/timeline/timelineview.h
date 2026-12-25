@@ -46,6 +46,8 @@ class TimelineView : public QQuickItem
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(int firstVisibleRow READ firstVisibleRow NOTIFY scrolled)
     Q_PROPERTY(QString dayLabel READ dayLabel NOTIFY dayLabelChanged)
+    // Whether the chip of a day is where the floating one would be
+    Q_PROPERTY(bool dayAtTop READ dayAtTop NOTIFY scrolled)
     // For the scroll bar, both between 0 and 1
     Q_PROPERTY(qreal visiblePosition READ visiblePosition NOTIFY scrolled)
     Q_PROPERTY(qreal visibleSize READ visibleSize NOTIFY scrolled)
@@ -66,6 +68,7 @@ public:
     bool moving() const { return m_moving; }
     int firstVisibleRow() const { return m_firstVisible; }
     QString dayLabel() const { return m_dayLabel; }
+    bool dayAtTop() const { return m_dayAtTop; }
     qreal visiblePosition() const;
     qreal visibleSize() const;
 
@@ -151,6 +154,7 @@ private:
     qreal m_estimatedWidth = 0;
     int m_firstVisible = -1;
     QString m_dayLabel;
+    bool m_dayAtTop = false;
 
     double m_pending = 0;  // pixels the wheel still has to move
     double m_velocity = 0; // pixels per second after a touchpad swipe

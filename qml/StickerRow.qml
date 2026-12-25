@@ -20,6 +20,9 @@ Bubble {
             Core.send({ do: "want", message: message.messageId })
     }
     Component.onCompleted: want()
+    // Rows are used again for other messages
+    readonly property string shown: message.messageId
+    onShownChanged: { player.active = false; player.awaited = "" }
     Connections { target: row.message; function onChanged() { row.want() } }
 
     Image {
@@ -33,6 +36,36 @@ Bubble {
         id: picture
         anchors.fill: parent
         path: row.message.media
+    }
+    // Some stickers can be heard
+    Lazy {
+        anchors { left: parent.left; top: parent.top }
+        wanted: !!row.message.extra.sound
+        sourceComponent: IconButton {
+            readonly property var sound: row.message.extra.sound || ({})
+            onSoundChanged: if (player.awaited === row.shown && sound.path) { player.awaited = ""; player.active = true }
+            width: 32
+            height: 32
+            iconSize: 18
+            fill: Qt.rgba(0, 0, 0, 0.5)
+            tint: "white"
+            iconName: player.active ? "speaker" : "play"
+            hint: qsTr("Play sound")
+            onClicked: {
+                if (sound.path) {
+                    player.active = !player.active
+                } else if (!sound.loading) {
+                    player.awaited = row.shown
+                    Core.send({ do: "motion", message: row.message.messageId })
+                }
+            }
+        }
+    }
+    Loader {
+        id: player
+        property string awaited // the message whose sound is on its way
+        active: false
+        sourceComponent: InlineVideo { path: row.message.extra.sound ? row.message.extra.sound.path || "" : ""; sound: true; onFinished: player.active = false }
     }
     TransferButton {
         anchors.centerIn: parent

@@ -25,6 +25,10 @@ class Desktop : public QObject
     Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
     // Closing the window leaves the app in the tray
     Q_PROPERTY(bool hasTray READ hasTray NOTIFY trayChanged)
+    // Whether camera, microphone and other programs may be used. Not with made-up chats.
+    Q_PROPERTY(bool real READ outside CONSTANT)
+    // Files that are made ready for sending
+    Q_PROPERTY(int preparing READ preparing NOTIFY preparingChanged)
 
 public:
     // No default for the parent: QML would prefer a second object of its own over create()
@@ -68,8 +72,12 @@ public:
     Q_INVOKABLE static QStringList localFiles(const QList<QUrl> &urls);
     // name, size, picture, video
     Q_INVOKABLE static QVariantMap describe(const QString &path);
-    // Sends files. Pictures are made smaller and lose what the camera wrote into them, such as the place.
+    // Sends files: {files: [{path, caption, from, to, mute, gif}], hd, documents, …}. Pictures are made smaller and lose
+    // what the camera wrote into them, such as the place. Videos are cut and converted if necessary.
     Q_INVOKABLE void sendFiles(const QVariantMap &request);
+    // A name for a file that something for sending can be written to
+    Q_INVOKABLE static QString newFile(const QString &kind, const QString &ending);
+    int preparing() const { return m_preparing; }
 
     Q_INVOKABLE void openUrl(const QString &url);
     Q_INVOKABLE void raise();
@@ -78,6 +86,8 @@ public:
 Q_SIGNALS:
     void autostartChanged();
     void trayChanged();
+    void preparingChanged();
+    void notPrepared(const QString &error);
     void openChat(const QString &chat, const QString &message);
     void reply(const QString &chat, const QString &text);
     void markRead(const QString &chat);
@@ -91,6 +101,7 @@ private:
 
     bool m_outside = true;
     int m_unread = 0;
+    int m_preparing = 0;
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;
     QHash<QString, QPointer<KNotification>> m_notifications;
