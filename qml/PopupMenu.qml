@@ -2,13 +2,14 @@ import QtQuick
 import QtQuick.Controls.Basic
 import WhatsLight
 
-// The one menu of the window. Entries: {icon, text, danger, separator, run}
+// The one menu of the window. Entries: {icon, text, danger, separator, heading, run}
 Popup {
     id: menu
 
     property var entries: []
     property var header: null
     property int current: -1
+    property bool elsewhere: false // in another window than the one with the chats
 
     // Opens next to a point of the window and stays inside it
     function show(list, at, top) {
@@ -30,7 +31,7 @@ Popup {
     function move(step) {
         for (let i = 0, next = current; i < entries.length; ++i) {
             next = (next + step + entries.length) % entries.length
-            if (!entries[next].separator) {
+            if (entries[next].run) {
                 current = next
                 return
             }
@@ -40,7 +41,7 @@ Popup {
     parent: Overlay.overlay
     padding: 8
     focus: true
-    onVisibleChanged: Ui.covers += visible ? 1 : -1
+    onVisibleChanged: if (!elsewhere) Ui.covers += visible ? 1 : -1
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 }
@@ -74,7 +75,7 @@ Popup {
 
                 implicitWidth: modelData.separator ? 0 : Math.max(196, label.implicitWidth + 68)
                 width: Math.max(implicitWidth, menu.availableWidth)
-                implicitHeight: modelData.separator ? 13 : 40
+                implicitHeight: modelData.separator ? 13 : modelData.heading ? 32 : 40
 
                 Rectangle {
                     visible: !!entry.modelData.separator
@@ -87,26 +88,27 @@ Popup {
                     anchors.fill: parent
                     radius: 8
                     color: entry.modelData.danger ? Qt.alpha(Theme.negative, 0.1) : Theme.surfaceHighlight
-                    visible: menu.current === entry.index && !entry.modelData.separator
+                    visible: menu.current === entry.index && !!entry.modelData.run
                 }
                 Icon {
                     x: 12
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !entry.modelData.separator
+                    visible: !!entry.modelData.icon
                     iconName: entry.modelData.icon || ""
                     size: 20
                     color: entry.modelData.danger && menu.current === entry.index ? Theme.negative : Theme.contentDim
                 }
                 Label {
                     id: label
-                    x: 44
+                    x: entry.modelData.heading ? 12 : 44
                     anchors.verticalCenter: parent.verticalCenter
                     text: entry.modelData.text || ""
-                    size: 14.5
-                    color: entry.modelData.danger && menu.current === entry.index ? Theme.negative : Theme.content
+                    size: entry.modelData.heading ? 13 : 14.5
+                    strong: !!entry.modelData.heading
+                    color: entry.modelData.heading ? Theme.contentDimSolid : entry.modelData.danger && menu.current === entry.index ? Theme.negative : Theme.content
                 }
                 HoverHandler { onHoveredChanged: menu.current = hovered ? entry.index : -1 }
-                TapHandler { enabled: !entry.modelData.separator; onTapped: menu.run(entry.modelData) }
+                TapHandler { enabled: !!entry.modelData.run; onTapped: menu.run(entry.modelData) }
             }
         }
     }

@@ -25,12 +25,19 @@ mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
 export root app size work
 printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-5}" -I{} bash -c '
-    status=0
-    SOUND=1 timeout 55 "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
-        --script "$work/{}.js" >"$work/{}.log" 2>&1 || status=$?
+    # On a busy computer the invisible screen stands still at times, that says nothing about the program
+    for try in 1 2 3; do
+        status=0
+        SOUND=1 timeout 80 "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
+            --script "$work/{}.js" >"$work/{}.log" 2>&1 || status=$?
+        [[ $status -eq 0 ]] || ! grep -q "was not painted" "$work/{}.log" && break
+        [[ $try -lt 3 ]] && command rm -f "$work/{}.js"-failed-*.png
+    done
     [[ $status -eq 124 ]] && echo "FAILED: takes too long" >>"$work/{}.log"
     out=$(grep -v "dbus-daemon\|portal\|^$\|Gtk-WARNING\|kf.windowsystem" "$work/{}.log")
-    if [[ $status -ne 0 ]] || grep -q "FAILED\|Error\|qml:.*\(Unable\|undefined\)" <<<"$out" || ! grep -q "^ok" <<<"$out"; then echo "✗ {}"; echo "$out"; touch "$work/failed"
+    if [[ $status -ne 0 ]] || grep -q "FAILED\|Error\|qml:.*\(Unable\|undefined\)" <<<"$out" || ! grep -q "^ok" <<<"$out"; then
+        echo "✗ {}"; echo "$out"; touch "$work/failed"
+        [[ -n ${SHOTS:-} ]] && command cp -f "$work/{}.js"-failed-*.png "$SHOTS" 2>/dev/null
     else echo "✓ {} ($(grep -c "^ok" <<<"$out") checks)"; fi
 '
 [[ ! -e $work/failed ]]

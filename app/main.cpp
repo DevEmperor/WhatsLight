@@ -152,7 +152,7 @@ int main(int argc, char *argv[])
                 hand->wait(parser.value(wait).toInt());
                 hand->picture(parser.value(grab));
             }
-            QCoreApplication::exit(hand->property("failed").toBool() ? 1 : 0);
+            QCoreApplication::exit(hand->failed() ? 1 : 0);
         });
         timer->start(20);
     }

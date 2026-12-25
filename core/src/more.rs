@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use engine::backend::Command;
+use engine::calls::CallUpdate;
 use engine::model::{Delivery, Label, Message};
 use engine::more::{Ask, Hunt, Notice, Scheduled, Tell};
 use engine::util;
@@ -61,6 +62,16 @@ pub(crate) struct More {
     pub limits: Value,
     pub pin_limit: usize,
     pub call: CallExtras,
+    /// The call that rings beside the running one
+    pub second: Option<CallUpdate>,
+    /// It takes the place of the running one now, so nobody has to hear of it again
+    pub second_known: bool,
+    /// The number that is looked up is not for a new chat
+    pub stay: bool,
+    /// When the window last heard how loud the microphone is, if it wants to know
+    pub level_told: Option<Instant>,
+    /// The calls page shows only calls with these words, or only missed ones
+    pub calls_with: (String, bool),
     /// The search in the chat list goes on with this one
     pub hunt: Hunt,
     pub chat_hunt: Hunt,
@@ -172,6 +183,7 @@ impl App {
                     .collect();
                 self.out.event("status_viewers", json!({ "id": id, "people": people }));
             }
+            Tell::SecondCall(call) => self.second_call(call.map(|call| *call)),
             Tell::Open(chat) => self.open_chat(chat, None),
             Tell::Done(text) => self.toast(text),
             Tell::Event(name, value) => self.told_event(name, value),

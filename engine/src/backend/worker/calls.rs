@@ -175,13 +175,14 @@ impl Worker {
             && let Some(runtime) = self.call.take()
         {
             self.file_finished_call(&runtime.call, &update);
+            self.second_call_moves_up();
         }
     }
 
     /// Files a group call's people under the chat ids the rest of the app uses, as every other
     /// `Jid` that reaches the window is: a privacy id becomes the phone number once it is known. Our
     /// own entry on the roster is left out, since the call screen draws the others.
-    fn canonical_call(&self, mut update: CallUpdate) -> CallUpdate {
+    pub(super) fn canonical_call(&self, mut update: CallUpdate) -> CallUpdate {
         if let Some(group) = update.group.as_mut() {
             group.caller = group.caller.as_deref().map(|id| self.canonical_str(id));
             for person in &mut group.participants {
@@ -205,6 +206,7 @@ impl Worker {
         if let Some(update) = update {
             self.emit_call(update);
         }
+        self.let_lapsed_second_call_go();
     }
 
     /// Whether a call is already up, which every entry point refuses to double. A ring that lapsed
@@ -809,6 +811,9 @@ impl Worker {
             }
             return;
         }
+        if self.second_call_signaling(action) {
+            return;
+        }
         if let Some(index) = self.phone_only_call(action.call_id()) {
             if let Some(update) = self.phone_only_calls[index].signaling(action) {
                 self.phone_only_changed(index, update);
@@ -838,6 +843,11 @@ impl Worker {
             return;
         }
         if self.call_busy() {
+            // One more may ring beside the running call, which can be left for it.
+            let chat = self.offer_chat(incoming, group);
+            if rings_in(&chat, group) && self.hold_second_call(incoming, chat) {
+                return;
+            }
             // Refuse it to the caller rather than dropping it. An offer that is only dropped leaves
             // the other side ringing until its own protocol timeout, believing this device might
             // still answer; a real `<reject>` ends it there and then. The call that is already up
@@ -963,6 +973,7 @@ impl Worker {
         if let Some(update) = update {
             self.emit_call(update);
         }
+        mine |= self.second_call_resolved(call_id, elsewhere);
         if let Some(index) = self.phone_only_call(call_id) {
             mine = true;
             if let Some(update) = self.phone_only_calls[index].resolved_elsewhere(elsewhere) {
@@ -1268,7 +1279,7 @@ impl Worker {
     }
 
     /// Files a call this worker took part in once it is over.
-    fn file_finished_call(&mut self, call: &Call, update: &CallUpdate) {
+    pub(super) fn file_finished_call(&mut self, call: &Call, update: &CallUpdate) {
         let Some(status) = update.outcome else {
             return;
         };

@@ -80,6 +80,7 @@ qt_add_qml_module(whatslight_ui
         app/core/emojimodel.cpp app/core/emojimodel.h
         app/core/whatslight_core.h
         app/core/rowmodel.cpp app/core/rowmodel.h
+        app/desktop/callsession.cpp app/desktop/callsession.h
         app/desktop/composerformat.cpp app/desktop/composerformat.h
         app/desktop/desktop.cpp app/desktop/desktop.h
         app/desktop/outbox.cpp app/desktop/outbox.h
@@ -125,6 +126,9 @@ if(WHATSLIGHT_DEVELOPMENT)
         app/demo/demoimages.cpp app/demo/demoimages.h
     )
     target_link_libraries(whatslight-benchmark PRIVATE whatslight_ui whatslight_uiplugin)
+    qt_add_executable(whatslight-desktop-test tests/desktop.cpp app/desktop/callsession.cpp app/desktop/callsession.h)
+    target_include_directories(whatslight-desktop-test PRIVATE app/desktop)
+    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Test)
 endif()
 
 install(TARGETS whatslight RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

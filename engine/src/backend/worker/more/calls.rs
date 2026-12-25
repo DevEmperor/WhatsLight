@@ -1,9 +1,11 @@
 //! What a running call can do beyond talking: raised hands, reactions, more people, and the waiting room of a call link.
 
 use serde_json::json;
+use whatsapp_rust::types::call::{CallAction, IncomingCall};
 use whatsapp_rust::voip::{CallEvent, CallHandle};
 
 use super::*;
+use crate::calls::{Call, CallOutcome, CallUpdate};
 
 impl Worker {
     fn running_call(&self) -> Option<Arc<CallHandle>> {
@@ -154,6 +156,92 @@ impl Worker {
             crate::screen::stop().await;
         }
         self.tell(Tell::Event("call_screen", json!({"person": "me", "on": on && done.is_ok()})));
+    }
+
+    /// Lets a call ring beside the running one. False if one does already.
+    pub(in crate::backend::worker) fn hold_second_call(&mut self, incoming: &IncomingCall, chat: ChatId) -> bool {
+        if self.more.second.is_some() {
+            return false;
+        }
+        let video = crate::calls::offer_is_video(&incoming.action);
+        let mut call = Call::ringing(chat, Box::new(incoming.clone()), video);
+        call.prefer_devices(&self.preferred_devices);
+        log::info!("[CALL] a second call rings call_id={}", call.call_id());
+        let update = self.canonical_call(call.update());
+        self.more.second = Some(call);
+        self.tell(Tell::SecondCall(Some(Box::new(update))));
+        true
+    }
+
+    /// Files the second call as soon as it is over.
+    fn second_call_changed(&mut self, update: Option<CallUpdate>) {
+        let Some(update) = update.filter(|update| !update.phase.is_live()) else { return };
+        if let Some(call) = self.more.second.take() {
+            let update = self.canonical_call(update);
+            self.file_finished_call(&call, &update);
+            self.tell(Tell::SecondCall(None));
+        }
+    }
+
+    /// Whether the second call is meant.
+    pub(in crate::backend::worker) fn second_call_signaling(&mut self, action: &CallAction) -> bool {
+        let Some(call) = self.more.second.as_mut().filter(|call| call.call_id() == action.call_id()) else {
+            return false;
+        };
+        let update = call.signaling(action);
+        self.second_call_changed(update);
+        true
+    }
+
+    /// Like `call_resolved` for the second call.
+    pub(in crate::backend::worker) fn second_call_resolved(
+        &mut self,
+        call_id: &str,
+        elsewhere: Option<CallOutcome>,
+    ) -> bool {
+        let Some(call) = self.more.second.as_mut().filter(|call| call.call_id() == call_id) else { return false };
+        let update = call.resolved_elsewhere(elsewhere);
+        self.second_call_changed(update);
+        true
+    }
+
+    pub(in crate::backend::worker) fn let_lapsed_second_call_go(&mut self) {
+        let now = std::time::Instant::now();
+        let update = self.more.second.as_mut().filter(|call| call.ring_lapsed(now)).and_then(Call::lapse_ring);
+        self.second_call_changed(update);
+    }
+
+    /// The running call is over, so the second one rings alone now.
+    pub(in crate::backend::worker) fn second_call_moves_up(&mut self) {
+        if let Some(call) = self.more.second.take() {
+            let update = call.update();
+            self.tell(Tell::SecondCall(None));
+            self.call = Some(super::super::calls::CallRuntime::new(call, None));
+            self.emit_call(update);
+        }
+    }
+
+    pub(in crate::backend::worker) async fn answer_second_call(&mut self, on: bool) {
+        if self.more.second.is_none() {
+            return;
+        }
+        if on {
+            // Ending the first one moves the second one up
+            self.hangup_call().await;
+            return self.answer_call().await;
+        }
+        let Some(client) = self.client.clone() else { return };
+        let Some(call) = self.more.second.as_mut() else { return };
+        match call.decline(&client).await {
+            Ok(()) => {
+                let update = call.update();
+                self.second_call_changed(Some(update));
+            }
+            Err(error) => {
+                log::error!("[CALL] could not decline the second call: {error}");
+                self.sorry("Could not decline the call", error);
+            }
+        }
     }
 
     /// Passes on what others do in the call.

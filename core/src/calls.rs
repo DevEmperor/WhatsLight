@@ -40,7 +40,7 @@ impl App {
         {
             self.out.event("call_answered", json!({ "chat": update.chat }));
         }
-        if update.phase == CallPhase::Incoming && !known {
+        if update.phase == CallPhase::Incoming && !known && !std::mem::take(&mut self.more.second_known) {
             self.announce_call(&update);
         }
         if update.phase.is_live() {
@@ -92,6 +92,22 @@ impl App {
                 self.call_slots.insert(slot.to_owned());
             }
         }
+    }
+
+    /// Somebody calls while a call is running, or stopped doing so.
+    pub(crate) fn second_call(&mut self, call: Option<CallUpdate>) {
+        match &call {
+            // The setting is about being called at all, so a stranger does not get through here either
+            Some(call) if self.call_is_quiet(&call.chat) => return,
+            Some(call) => {
+                self.want_picture(&call.chat);
+                self.announce_call(call);
+            }
+            None if !self.more.second_known => self.out.event("call_answered", Value::Null),
+            None => {}
+        }
+        self.more.second = call;
+        self.changes.side = true;
     }
 
     fn announce_call(&mut self, call: &CallUpdate) {
@@ -200,6 +216,16 @@ impl App {
         self.changes.side |= self.call.as_ref().is_some_and(|call| call.started.is_some());
     }
 
+    /// Calls ask the worker for their devices, voice messages open them on their own.
+    pub(crate) fn tell_devices(&mut self) {
+        let devices = self.settings.devices.clone();
+        engine::audio::set_preferred(engine::audio::Preferred {
+            microphone: devices.microphone.clone(),
+            speaker: devices.speaker.clone(),
+        });
+        self.send(Command::SetPreferredDevices(devices));
+    }
+
     pub(crate) fn choose_device(&mut self, kind: &str, id: Option<String>, name: Option<String>) {
         let id = id.filter(|id| !id.is_empty());
         let (kind, command) = match kind {
@@ -280,8 +306,15 @@ impl App {
         } else {
             self.title_of(&call.chat)
         };
+        let second = self.more.second.as_ref().map(|call| {
+            json!({
+                "chat": call.chat, "title": self.title_of(&call.chat), "text": self.incoming_text(call),
+                "group": call.group.is_some(), "video": call.video,
+            })
+        });
         json!({
-            "chat": call.chat, "title": title, "text": text, "tone": tone,
+            "second": second, "screen": self.more.call.screens.contains("me"),
+            "chat": call.chat, "title": title, "text": text, "tone": tone, "quiet": quiet,
             "phase": format!("{:?}", call.phase).to_lowercase(),
             "live": call.phase.is_live(), "active": call.phase == CallPhase::Active,
             "incoming": call.phase == CallPhase::Incoming, "video": call.video,

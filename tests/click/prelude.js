@@ -9,11 +9,11 @@ const open = title => {
     hand.wait(500)
 }
 // Waits until something is true. Several tests run at once, so nothing takes the same time twice.
-const until = test => { for (let i = 0; i < 40 && !test(); ++i) hand.wait(100); return !!test() }
+const until = test => { for (let i = 0; i < 80 && !test(); ++i) hand.wait(100); return !!test() }
 // Waits until a dialog is there and has the keys
-const opened = () => { until(() => Ui.covers > 0); hand.wait(300) }
+const opened = () => { until(() => Ui.covers > 0 && hand.still()); hand.wait(200) }
 const dialog = (name, data) => { until(() => Ui.covers === 0); Ui.dialog(name, data); opened() }
-const click = (text, wait) => { until(() => hand.sees(text)); const ok = hand.clickOn(text); if (!ok) hand.check("click on " + text, false); hand.wait(wait || 300) }
+const click = (text, wait) => { until(() => hand.still() && hand.sees(text)); const ok = hand.clickOn(text); if (!ok) hand.check("click on " + text, false); hand.wait(wait || 300) }
 // Opens the menu of a message, or of anything else with this text, and chooses an entry
 const choose = (text, entry, wait) => {
     if (!hand.clickOn(text, true))

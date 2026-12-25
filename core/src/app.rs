@@ -359,7 +359,8 @@ impl App {
             let _ = start.send(());
         }
         self.send(Command::SetDownloadFolder(self.settings.download_folder.clone().map(PathBuf::from)));
-        self.send(Command::SetPreferredDevices(self.settings.devices.clone()));
+        self.tell_devices();
+        engine::call_audio::echo::suppress_noise(self.settings.noise_suppression);
         self.send(Command::SetKeepChatsArchived(self.settings.keep_archived));
         if !self.settings.proxy.is_empty() {
             self.send(Command::SetProxy(self.settings.proxy.clone()));

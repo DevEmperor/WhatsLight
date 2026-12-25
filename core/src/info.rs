@@ -1,7 +1,7 @@
 //! Everything beside the two big lists: the header of the open chat, the drawer with details, people's status, the
 //! account and its settings.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use engine::backend::LinkStatus;
 use engine::model::{Chat, Content, Message, phone_of};
@@ -692,14 +692,24 @@ impl App {
             count: usize,
             incoming: bool,
             time: i64,
+            messages: Vec<String>,
         }
+        let (words, only_missed) = &self.more.calls_with;
+        let hidden: HashSet<&str> = self.settings.calls_hidden.iter().map(String::as_str).collect();
         let mut entries: Vec<Entry> = Vec::new();
         for message in &self.call_log {
             let Content::Call { video, status, duration, group, participants } = message.content else { continue };
-            if self.chat(&message.chat).is_some_and(|chat| chat.locked) {
+            if self.chat(&message.chat).is_some_and(|chat| chat.locked)
+                || message.timestamp <= self.settings.calls_cleared
+                || hidden.contains(message.id.as_str())
+                || !self.title_of(&message.chat).to_lowercase().contains(words.as_str())
+            {
                 continue;
             }
             let view = self.call_entry(message.from_me, video, status, duration, group, participants);
+            if *only_missed && view["missed"] != true {
+                continue;
+            }
             if let Some(last) = entries.last_mut()
                 && last.chat == message.chat
                 && last.incoming == !message.from_me
@@ -708,6 +718,7 @@ impl App {
                 && util::day_key(last.time) == util::day_key(message.timestamp)
             {
                 last.count += 1;
+                last.messages.push(message.id.clone());
                 continue;
             }
             entries.push(Entry {
@@ -717,9 +728,29 @@ impl App {
                 count: 1,
                 incoming: !message.from_me,
                 time: message.timestamp,
+                messages: vec![message.id.clone()],
             });
         }
-        entries
+        let mut rows = Vec::new();
+        if words.is_empty() && !only_missed {
+            let mut favorites: Vec<_> =
+                self.chats.iter().filter(|chat| chat.favorite && !chat.is_channel() && !chat.locked && !chat.left).collect();
+            favorites.sort_by_key(|chat| chat.favorite_position);
+            if !favorites.is_empty() {
+                rows.push(Line::new("favorites", &json!({ "kind": "heading", "title": "Favorites" })));
+                rows.extend(favorites.iter().map(|chat| {
+                    let row = json!({
+                        "kind": "favorite", "id": chat.id, "title": self.title(chat), "group": chat.is_group(),
+                        "colour": colour(&chat.id),
+                    });
+                    Line::new(format!("favorite {}", chat.id), &row)
+                }));
+                if !entries.is_empty() {
+                    rows.push(Line::new("recent", &json!({ "kind": "heading", "title": "Recent" })));
+                }
+            }
+        }
+        rows.extend(entries
             .iter()
             .map(|entry| {
                 let missed = entry.view["missed"].as_bool().unwrap_or_default();
@@ -729,13 +760,14 @@ impl App {
                     (false, _) => "Outgoing",
                 };
                 let row = json!({
-                    "id": entry.chat, "title": self.title_of(&entry.chat), "group": entry.view["group"],
+                    "kind": "call", "id": entry.chat, "title": self.title_of(&entry.chat), "group": entry.view["group"],
                     "count": entry.count, "text": direction, "detail": entry.view["text"],
                     "time": util::moment_stamp(LOCALE, entry.time), "video": entry.view["video"],
                     "missed": missed, "incoming": entry.incoming, "colour": colour(&entry.chat),
+                    "messages": entry.messages,
                 });
                 Line::new(entry.key.clone(), &row)
-            })
-            .collect()
+            }));
+        rows
     }
 }

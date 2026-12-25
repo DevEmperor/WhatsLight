@@ -317,6 +317,48 @@ fn viewers_and_reactions_of_our_own_status_are_kept() {
     assert_eq!((seen.len(), seen[0].person.as_str(), seen[0].reaction.as_str()), (1, PEER, "❤️"));
 }
 
+/// A worker in a call, with a group's call ringing beside it.
+async fn busy_worker() -> (Worker, std::sync::mpsc::Receiver<Event>) {
+    use crate::calls::{Call, test_offers::group_offer};
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(GROUP, "Book club").unwrap();
+    worker.me_lid = Some("200000000000009@lid".to_owned());
+    worker.call = Some(super::super::calls::CallRuntime::new(Call::test_answered(PEER), None));
+    worker.call_signaling(&group_offer(Vec::new())).await;
+    (worker, events)
+}
+
+#[tokio::test]
+async fn a_second_call_rings_beside_the_running_one() {
+    let _on = crate::calls::override_group_calls(true);
+    let (mut worker, events) = busy_worker().await;
+    let ringing = told(&events);
+    assert!(matches!(&ringing[..], [Tell::SecondCall(Some(call))] if call.chat == GROUP));
+    assert_eq!(worker.call.as_ref().unwrap().call.chat(), PEER);
+
+    // Whoever rang gave up
+    assert!(worker.call_resolved(crate::calls::test_offers::CALL_ID, None));
+    assert!(matches!(&told(&events)[..], [Tell::SecondCall(None)]));
+    assert!(worker.call.is_some() && worker.more.second.is_none());
+    let filed = worker.archive.call_log(10).unwrap();
+    assert!(matches!(filed[0].content, Content::Call { status: crate::calls::CallOutcome::Missed, .. }));
+}
+
+#[tokio::test]
+async fn the_second_call_stays_when_the_first_one_is_over() {
+    let _on = crate::calls::override_group_calls(true);
+    let (mut worker, events) = busy_worker().await;
+    worker.hangup_call().await;
+    let call = &worker.call.as_ref().unwrap().call;
+    assert_eq!((call.chat(), call.phase()), (GROUP, crate::calls::CallPhase::Incoming));
+    assert!(worker.more.second.is_none());
+    let calls: Vec<String> = events
+        .try_iter()
+        .filter_map(|event| if let Event::Call(update) = event { Some(update.chat) } else { None })
+        .collect();
+    assert_eq!(calls, [PEER, GROUP]);
+}
+
 #[test]
 fn commands_are_read_as_the_window_writes_them() {
     let ask = |text: &str| serde_json::from_str::<Ask>(text).unwrap();

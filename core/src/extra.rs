@@ -15,6 +15,9 @@ use crate::settings::KeptGif;
 /// Time to change one's mind before a message is gone.
 const WAY_BACK: Duration = Duration::from_secs(5);
 const MOST_KEPT_GIFS: usize = 120;
+const MOST_HIDDEN_CALLS: usize = 1000;
+/// Time between two looks at how loud the microphone is.
+const LEVEL: Duration = Duration::from_millis(120);
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
@@ -48,6 +51,19 @@ pub(crate) enum Extra {
 
     /// A video for the status, cut and converted by the window
     StatusFiles { files: Vec<ReadyFile>, #[serde(default)] caption: String },
+
+    // Calls
+    /// Ends the running call for the one that rings beside it, or turns that one away
+    SecondCall { on: bool },
+    /// Tells how loud the microphone of the call is, for as long as somebody looks
+    WatchLevel { on: bool },
+    /// Listens for a moment and plays it back
+    TestMicrophone,
+    TestSpeaker,
+    StopTest,
+    FindCalls { #[serde(default)] text: String, #[serde(default)] missed: bool },
+    /// Takes calls off the calls page, or all of them
+    ForgetCalls { #[serde(default)] messages: Vec<String> },
 }
 
 #[derive(Debug, Deserialize)]
@@ -173,6 +189,33 @@ impl App {
                     self.ask(engine::more::Ask::StatusVideo { attempt: 0, path: file.path, caption: caption.clone() });
                 }
             }
+            Extra::SecondCall { on } => {
+                // It was announced already when it began to ring
+                self.more.second_known = on && self.more.second.is_some();
+                self.ask(engine::more::Ask::AnswerSecond { on });
+            }
+            Extra::WatchLevel { on } => {
+                self.more.level_told = on.then(Instant::now);
+            }
+            Extra::TestMicrophone => self.test_sound(true),
+            Extra::TestSpeaker => self.test_sound(false),
+            Extra::StopTest => self.stop_test(),
+            Extra::FindCalls { text, missed } => {
+                self.more.calls_with = (text.trim().to_lowercase(), missed);
+                self.changes.chats = true;
+            }
+            Extra::ForgetCalls { messages } if messages.is_empty() => {
+                self.change_setting("calls_hidden", json!([]));
+                self.change_setting("calls_cleared", json!(engine::util::now()));
+                self.toast("Call history cleared");
+            }
+            Extra::ForgetCalls { messages } => {
+                let mut hidden = self.settings.calls_hidden.clone();
+                hidden.extend(messages);
+                // Older ones are not listed any more
+                hidden.drain(..hidden.len().saturating_sub(MOST_HIDDEN_CALLS));
+                self.change_setting("calls_hidden", json!(hidden));
+            }
             Extra::Export { chat, media } => {
                 let request = self.next_request();
                 self.exporting = Some((request, json!({ "id": chat, "files": 0, "messages": 0 })));
@@ -262,10 +305,20 @@ impl App {
         if self.deleting.as_ref().is_some_and(|deleting| Instant::now() >= deleting.until) {
             self.finish_deleting();
         }
+        if self.call.is_none() {
+            self.more.level_told = None;
+        } else if self.more.level_told.is_some_and(|told| told.elapsed() >= LEVEL) {
+            self.more.level_told = Some(Instant::now());
+            let level = if self.demo.is_some() { 0.6 } else { engine::call_audio::echo::loudness() };
+            self.out.event("call_level", json!(level));
+        }
     }
 
     pub(crate) fn pause_extra(&self) -> Option<Duration> {
-        self.deleting.as_ref().map(|deleting| deleting.until.saturating_duration_since(Instant::now()))
+        let deleting =
+            self.deleting.as_ref().map(|deleting| deleting.until.saturating_duration_since(Instant::now()));
+        let level = self.more.level_told.map(|told| LEVEL.saturating_sub(told.elapsed()));
+        deleting.into_iter().chain(level).min()
     }
 
     /// A short note with a way back.

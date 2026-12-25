@@ -8,6 +8,7 @@
 #include <QKeySequence>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QSignalSpy>
 #include <QTest>
 #include <QWheelEvent>
 #include <cstdio>
@@ -49,6 +50,7 @@ void Hand::run(QQmlEngine *engine, const QString &name)
     QFile file(name);
     if (!file.open(QIODevice::ReadOnly))
         return;
+    m_file = name;
     const QString code = u"(function(window, Core, Ui, Desktop, hand) {%1\n})"_s.arg(QString::fromUtf8(file.readAll()));
     QJSValue function = engine->evaluate(code, name);
     QJSEngine::setObjectOwnership(this, QJSEngine::CppOwnership);
@@ -105,10 +107,19 @@ void Hand::wait(int milliseconds)
     QTest::qWait(milliseconds);
 }
 
+void Hand::painted()
+{
+    QSignalSpy frames(shown(), &QQuickWindow::frameSwapped);
+    shown()->update();
+    if (frames.isEmpty() && !frames.wait(3000))
+        qWarning() << "script: the window was not painted for three seconds";
+}
+
 void Hand::move(qreal x, qreal y)
 {
     QTest::mouseMove(shown(), QPoint(int(x), int(y)));
     wait(60);
+    painted();
 }
 
 void Hand::click(qreal x, qreal y, bool right)
@@ -150,11 +161,13 @@ bool Hand::clickOn(const QString &text, bool right)
     }
     // A click on a list that still moves only stops it
     QPointF at = middle(item);
-    for (int i = 0; i < 30; ++i) {
-        wait(50);
+    for (int i = 0, same = 0; i < 40 && same < 2; ++i) {
+        wait(25);
+        painted();
         item = search(text);
-        if (!item || middle(item) == at)
+        if (!item)
             break;
+        same = middle(item) == at ? same + 1 : 0;
         at = middle(item);
     }
     click(at.x(), at.y(), right);
@@ -174,6 +187,14 @@ bool Hand::hoverOn(const QString &text)
 bool Hand::sees(const QString &text)
 {
     return search(text) != nullptr;
+}
+
+bool Hand::still() const
+{
+    const QList<QObject *> objects = m_window->findChildren<QObject *>();
+    return std::ranges::none_of(objects, [](const QObject *object) {
+        return object->inherits("QQuickPopup") && object->property("visible").toBool() != object->property("opened").toBool();
+    });
 }
 
 void Hand::type(const QString &text)
@@ -202,5 +223,5 @@ void Hand::check(const QString &name, bool passed)
     std::printf("%s  %s\n", passed ? "ok    " : "FAILED", qPrintable(name));
     std::fflush(stdout);
     if (!passed)
-        setProperty("failed", true);
+        picture(m_file + u"-failed-%1.png"_s.arg(++m_failed));
 }

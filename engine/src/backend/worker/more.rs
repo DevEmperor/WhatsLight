@@ -30,6 +30,8 @@ pub(super) struct State {
     pub(super) album: Option<sending::Album>,
     /// The camera and whether it was on, from before the screen took its place
     screen: Option<(Option<String>, bool)>,
+    /// A call that rings while another one is running
+    second: Option<crate::calls::Call>,
     /// Chats whose files go to a folder of their own
     folders: std::collections::BTreeMap<ChatId, PathBuf>,
     /// Rings when the next scheduled message is due
@@ -244,8 +246,8 @@ impl Worker {
             Ask::AdmitToCall { person, on } => self.admit_to_call(&person, on),
             Ask::CallApproval { on } => self.call_approval(on),
             Ask::ShareScreen { on } => self.share_screen(on),
-            // Answered in `handle_command`, it has to wait for the call
-            Ask::ScreenChosen { .. } => {}
+            // Answered in `handle_command`, they have to wait for the call
+            Ask::ScreenChosen { .. } | Ask::AnswerSecond { .. } => {}
 
             Ask::LoadFiles => self.load_files(),
             Ask::DeleteFiles { files } => self.delete_files(files),

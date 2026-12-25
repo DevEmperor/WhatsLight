@@ -17,7 +17,7 @@
 //! With headphones the microphone hears no echo: AEC3's transparent mode notices and stops
 //! suppressing, so nothing has to be switched off.
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use sonora::Config;
@@ -215,6 +215,29 @@ pub(crate) struct Canceller {
     dump: Option<super::dump::AudioDump>,
     /// Reference chunks fed since the last microphone chunk, for the dump's order.
     fed: u32,
+    /// Whether the chain suppresses noise, or `None` if it does not follow [`suppress_noise`].
+    noise: Option<bool>,
+}
+
+/// Whether calls suppress noise. A switch of the window, it also works while a call goes on.
+static SUPPRESS_NOISE: AtomicBool = AtomicBool::new(true);
+/// How loud the microphone of the call is, as the bits of a number from 0 to 1.
+static LOUDNESS: AtomicU32 = AtomicU32::new(0);
+
+pub fn suppress_noise(on: bool) {
+    SUPPRESS_NOISE.store(on, Ordering::Relaxed);
+}
+
+/// How loud the microphone of the call is, from 0 to 1. It falls slowly, so nobody misses a word between two looks.
+pub fn loudness() -> f32 {
+    f32::from_bits(LOUDNESS.load(Ordering::Relaxed))
+}
+
+fn louder(before: f32, chunk: &[f32]) -> f32 {
+    let mean = chunk.iter().map(|sample| sample * sample).sum::<f32>() / chunk.len().max(1) as f32;
+    // -60 dB and less is silence, full scale is 1
+    let level = (10.0 * mean.max(1e-9).log10() / 60.0 + 1.0).clamp(0.0, 1.0);
+    level.max(before * 0.95)
 }
 
 /// A signal's mean square over a stretch, as a level in dBFS.
@@ -269,6 +292,7 @@ impl Canceller {
                 Stages::EchoOnly => None,
             },
             fed: 0,
+            noise: (stages == Stages::All).then_some(true),
         }
     }
 
@@ -280,8 +304,15 @@ impl Canceller {
             dump.microphone(chunk, self.fed, delay_ms);
         }
         self.fed = 0;
+        let wanted = SUPPRESS_NOISE.load(Ordering::Relaxed);
+        if self.noise.is_some_and(|noise| noise != wanted) {
+            self.noise = Some(wanted);
+            self.chain.suppress_noise(wanted);
+            log::info!("[CALL] noise suppression is {}", if wanted { "on" } else { "off" });
+        }
         // The delay is only a hint, for where the canceller starts looking: it finds it itself.
         self.chain.capture(chunk, Some(delay_ms));
+        LOUDNESS.store(louder(loudness(), chunk).to_bits(), Ordering::Relaxed);
         if let Some(dump) = &mut self.dump {
             dump.output(chunk);
         }
@@ -837,6 +868,42 @@ mod tests {
                 "{stages:?}: our voice came out {kept:.1} dB quieter"
             );
         }
+    }
+
+    /// The switch in the window works while a call goes on: a fan is quieter with it and as loud as before without.
+    #[test]
+    fn noise_suppression_can_be_switched_during_a_call() {
+        let settings = ChainSettings { gain_control: false, ..ChainSettings::call() };
+        let mut chain = Chain::new(&settings);
+        let mut noise = Noise(11);
+        let mut ten_seconds = |chain: &mut Chain| {
+            let (mut before, mut after) = (0.0, 0.0);
+            for index in 0..1_000 {
+                let mut chunk: Vec<f32> = (0..CHUNK).map(|_| noise.next() * 0.01).collect();
+                let level = energy(&chunk);
+                chain.capture(&mut chunk, None);
+                if index >= 600 {
+                    before += level;
+                    after += energy(&chunk);
+                }
+            }
+            db(after / before)
+        };
+        let with = ten_seconds(&mut chain);
+        chain.suppress_noise(false);
+        let without = ten_seconds(&mut chain);
+        chain.suppress_noise(true);
+        let again = ten_seconds(&mut chain);
+        println!("steady noise: {with:.1} dB, {without:.1} dB without, {again:.1} dB again");
+        assert!(with < without - 6.0 && again < without - 6.0, "{with:.1} {without:.1} {again:.1}");
+    }
+
+    #[test]
+    fn loudness_rises_at_once_and_falls_slowly() {
+        let loud = louder(0.0, &[1.0; CHUNK]);
+        assert!(loud > 0.99);
+        assert!((0.5..loud).contains(&louder(loud, &[0.0; CHUNK])));
+        assert_eq!(louder(0.0, &[0.0; CHUNK]), 0.0);
     }
 
     /// A low-pass filter of the fourth order (two Butterworth biquads), to keep two signals in

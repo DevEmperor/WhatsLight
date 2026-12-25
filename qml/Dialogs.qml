@@ -26,7 +26,8 @@ Item {
         contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
-        speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person
+        speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
+        newCallLink: newCallLink, clearCalls: clearCalls
     })
 
     Component {
@@ -733,18 +734,59 @@ Item {
             onConfirmed: Core.send({ do: "join_call", token: given.token, video: given.video })
         }
     }
+    Component {
+        id: clearCalls
+        Dialog {
+            property var given: ({})
+            title: qsTr("Clear call history?")
+            text: qsTr("The list on this computer becomes empty. Your phone keeps its own.")
+            confirm: qsTr("Clear")
+            danger: true
+            onConfirmed: Core.send({ do: "forget_calls" })
+        }
+    }
+    Component {
+        id: newCallLink
+        Dialog {
+            id: linkDialog
+            property var given: ({})
+            property bool video: true
+            property string link
+            function create(film) {
+                video = film
+                link = ""
+                Core.send({ do: "create_call_link", video: film })
+            }
+            title: qsTr("New call link")
+            text: qsTr("Anybody with WhatsApp can use this link to join the call. Share it only with people you trust.")
+            cancel: qsTr("Close")
+            onOpened: create(true)
+            Connections { target: Core; function onHappened(name, data) { if (name === "own_call_link" && data.video === linkDialog.video) linkDialog.link = data.link } }
+            Row {
+                spacing: 8
+                FilterChip { text: qsTr("Video"); chosen: linkDialog.video; onClicked: if (!chosen) linkDialog.create(true) }
+                FilterChip { text: qsTr("Voice"); chosen: !linkDialog.video; onClicked: if (!chosen) linkDialog.create(false) }
+            }
+            Label { width: parent.width; topPadding: 10; bottomPadding: 6; text: linkDialog.link || qsTr("Creating the link…"); size: 15; color: linkDialog.link ? Theme.link : Theme.contentDimSolid; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
+            SettingRow { margin: -16; available: !!linkDialog.link; iconName: "forwarded"; title: qsTr("Send in a chat"); onClicked: { linkDialog.close(); Ui.dialog("sendTo", { title: qsTr("Send link to"), text: linkDialog.link }) } }
+            SettingRow { margin: -16; available: !!linkDialog.link; iconName: "copy"; title: qsTr("Copy link"); onClicked: { Desktop.copy(linkDialog.link); Ui.toast(qsTr("Link copied")) } }
+            SettingRow { margin: -16; available: !!linkDialog.link; iconName: linkDialog.video ? "video" : "call"; title: qsTr("Join the call"); onClicked: { linkDialog.close(); Core.send({ do: "open_link", link: linkDialog.link }) } }
+        }
+    }
     // Chooses one person from the address book
     Component {
         id: person
         Dialog {
             id: dialog
-            property var given: ({}) // {title, run}
+            property var given: ({}) // {title, chats, run}
             title: given.title
             cancel: qsTr("Cancel")
             PeopleList {
                 x: -20
                 width: parent.width + 40
                 height: 420
+                chats: !!dialog.given.chats
+                numbers: true
                 onPicked: person => { dialog.close(); dialog.given.run(person) }
             }
         }
@@ -760,11 +802,13 @@ Item {
                 x: -20
                 width: parent.width + 40
                 height: 420
+                chats: true
+                numbers: true
                 onPicked: person => {
                     dialog.close()
                     Ui.menu([
-                        { icon: "call", text: qsTr("Voice call"), run: () => Core.send({ do: "call", chat: person.id, video: false }) },
-                        { icon: "video", text: qsTr("Video call"), run: () => Core.send({ do: "call", chat: person.id, video: true }) }
+                        { icon: "call", text: qsTr("Voice call"), run: () => Ui.call(person.id, person.title, !!person.group, false) },
+                        { icon: "video", text: qsTr("Video call"), run: () => Ui.call(person.id, person.title, !!person.group, true) }
                     ], dialogs, dialogs.width / 2 - 100, dialogs.height / 2 - 40)
                 }
             }

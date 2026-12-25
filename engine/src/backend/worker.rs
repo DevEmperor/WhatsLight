@@ -8386,6 +8386,7 @@ impl Worker {
         }
         match command {
             Command::More(crate::more::Ask::ScreenChosen { on }) => self.screen_chosen(on).await,
+            Command::More(crate::more::Ask::AnswerSecond { on }) => self.answer_second_call(on).await,
             Command::More(ask) => self.handle_more(ask),
             Command::FetchBlocklist => self.fetch_blocklist(),
             Command::SetBlocked { chat, blocked } => self.set_blocked(chat, blocked),

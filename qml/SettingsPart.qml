@@ -166,31 +166,7 @@ Item {
     }
     Component {
         id: calls
-        Column {
-            id: callColumn
-            readonly property var devices: Core.state.devices || ({ microphones: [], speakers: [], cameras: [] })
-            readonly property var chosen: page.settings.devices || ({})
-            width: page.width
-            component Device: SettingRow {
-                id: device
-                property string kind
-                property var list: []
-                readonly property string current: callColumn.chosen[kind] || ""
-                text: current ? callColumn.chosen[kind + "_name"] || current : qsTr("System default")
-                arrow: true
-                onClicked: Ui.dialog("choose", {
-                    title: title, chosen: current,
-                    choices: [{ key: "", label: qsTr("System default") }].concat(list.map(entry => ({ key: entry.id, label: entry.name }))),
-                    run: key => {
-                        const entry = device.list.find(entry => entry.id === key)
-                        Core.send({ do: "call_device", kind: device.kind, id: entry ? entry.id : undefined, name: entry ? entry.name : undefined })
-                    }
-                })
-            }
-            Device { iconName: "mic"; title: qsTr("Microphone"); kind: "microphone"; list: callColumn.devices.microphones }
-            Device { iconName: "speaker"; title: qsTr("Speaker"); kind: "speaker"; list: callColumn.devices.speakers }
-            Device { iconName: "camera"; title: qsTr("Camera"); kind: "camera"; list: callColumn.devices.cameras }
-        }
+        CallSettings { width: page.width }
     }
     Component {
         id: storage

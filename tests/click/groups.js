@@ -15,7 +15,7 @@ hand.wait(300)
 info("Book club 📚")
 
 const asking = () => Core.state.info.requests.length
-hand.check("people are waiting", asking() > 0)
+holds("people are waiting", () => (asking() > 0))
 drawer("Requests to join", 400)
 picture("group-requests")
 click("Accept all", 500)
@@ -28,7 +28,8 @@ picture("group-invite-link")
 hand.press("Escape")
 hand.wait(300)
 drawer("Add member", 400)
-click("Noah Bennett", 200)
+hand.check("only people who are not in it", !hand.sees("~Grandma"))
+click("Liam O'Brien", 200)
 click("Send them the latest messages of the group", 200)
 picture("group-add-member")
 const before = Core.state.info.count

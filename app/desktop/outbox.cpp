@@ -1,5 +1,6 @@
 #include "outbox.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFileInfo>
@@ -21,9 +22,15 @@ Q_LOGGING_CATEGORY(lcOutbox, "whatslight.outbox")
 constexpr int normalEdge = 1600;
 constexpr int hdEdge = 4096;
 
+QString allFolders()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/outbox"_s;
+}
+
+// Each running program has its own, a demo must not clean up behind the real one
 QString folder()
 {
-    const QString folder = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + u"/outbox"_s;
+    const QString folder = allFolders() + u'/' + QString::number(QCoreApplication::applicationPid());
     QDir().mkpath(folder);
     return folder;
 }
@@ -36,7 +43,16 @@ QString mimeOf(const QString &path)
 
 void Outbox::clear()
 {
-    QDir(folder()).removeRecursively();
+    const QFileInfoList left = QDir(allFolders()).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+    for (const QFileInfo &entry : left) {
+        const qint64 owner = entry.fileName().toLongLong();
+        if (owner > 0 && owner != QCoreApplication::applicationPid() && QFileInfo::exists(u"/proc/%1"_s.arg(owner)))
+            continue;
+        if (entry.isDir())
+            QDir(entry.filePath()).removeRecursively();
+        else
+            QFile::remove(entry.filePath());
+    }
 }
 
 QString Outbox::newFile(const QString &kind, const QString &ending)

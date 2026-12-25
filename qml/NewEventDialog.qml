@@ -1,12 +1,12 @@
 import QtQuick
 import WhatsLight
 
-// given: {start} when a date in a message was clicked, {name}
+// given: {start} when a date in a message was clicked, {name}, {call} is "video" or "voice" for a call at that time
 Dialog {
     id: dialog
 
     property var given: ({})
-    property string call: ""
+    property string call: given.call || ""
 
     title: qsTr("Create event")
     confirm: qsTr("Send")

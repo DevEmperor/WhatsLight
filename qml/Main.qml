@@ -52,8 +52,8 @@ Window {
         function onOpenChat(chat, message) { window.show(); window.raise(); window.requestActivate(); Ui.openChat(chat, message) }
         function onReply(chat, text) { Core.send({ do: "send_text", chat: chat, text: text }); Core.send({ do: "mark_read", chat: chat }) }
         function onMarkRead(chat) { Core.send({ do: "mark_read", chat: chat }) }
-        function onAnswerCall() { Core.send({ do: "answer_call" }) }
-        function onDeclineCall() { Core.send({ do: "decline_call" }) }
+        function onAnswerCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: true } : { do: "answer_call" }) }
+        function onDeclineCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: false } : { do: "decline_call" }) }
         function onQuitRequested() { Qt.quit() }
         function onNotPrepared(error) { toasts.show(error, true) }
         function onToggleRequested() { window.visible && window.active ? window.hide() : Desktop.raise() }
@@ -192,6 +192,15 @@ Window {
     PopupMenu { id: menu }
     Dialogs { id: dialogs; anchors.fill: parent; property bool inviting: false }
     CallWindow { transientParent: null }
+    IncomingCall { transientParent: null }
+    // The computer stays awake while a call rings or goes on, and tones belong to no window
+    readonly property var call: Core.state.call || null
+    readonly property string callTone: call && call.tone || ""
+    readonly property bool calling: !!call && call.live && !(call.incoming && call.quiet)
+    readonly property bool callSeen: calling && (call.camera || call.remoteVideo || call.people.some(person => person.video))
+    onCallToneChanged: Desktop.setTone(callTone)
+    onCallingChanged: Desktop.callRunning(calling, callSeen, !!settings.pause_media)
+    onCallSeenChanged: if (calling) Desktop.callRunning(true, callSeen, !!settings.pause_media)
 
     // Shortcuts of WhatsApp Web, without its Alt key that a browser needs
     component Keys_: Shortcut { enabled: window.linked && !viewer.visible }

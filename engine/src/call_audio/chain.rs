@@ -232,10 +232,40 @@ pub struct Chain {
     half: Vec<Vec<Vec<f32>>>,
     /// Noise suppression and level control, when either is on.
     post: Option<AudioProcessing>,
+    gain_control: bool,
     scratch: Vec<f32>,
 }
 
+/// The part after the echo canceller.
+fn post_config(noise_suppression: bool, gain_control: bool) -> Config {
+    Config {
+        // Moderate is WebRTC's own default, about 12 dB off steady noise: a fan or
+        // a hum, not a voice.
+        noise_suppression: noise_suppression.then(NoiseSuppression::default),
+        // The digital gain only. The input volume controller would move the
+        // system's microphone volume, which is the person's to set. It starts from
+        // no gain at all and rises only as far as a voice message's normalization.
+        gain_controller2: gain_control.then(|| GainController2 {
+            input_volume_controller: false,
+            adaptive_digital: Some(AdaptiveDigital {
+                max_gain_db: MAX_GAIN_DB,
+                initial_gain_db: 0.0,
+                ..AdaptiveDigital::default()
+            }),
+            ..GainController2::default()
+        }),
+        ..Config::default()
+    }
+}
+
 impl Chain {
+    /// Turns the noise suppression on or off while the call goes on.
+    pub fn suppress_noise(&mut self, on: bool) {
+        if let Some(post) = &mut self.post {
+            post.apply_config(post_config(on, self.gain_control));
+        }
+    }
+
     pub fn new(settings: &ChainSettings) -> Self {
         let mut aec3 = settings.aec3.clone();
         if !aec3.validate() {
@@ -244,24 +274,7 @@ impl Chain {
         let post = (settings.noise_suppression || settings.gain_control).then(|| {
             let stream = StreamConfig::new(RATE, 1);
             AudioProcessing::builder()
-                .config(Config {
-                    // Moderate is WebRTC's own default, about 12 dB off steady noise: a fan or
-                    // a hum, not a voice.
-                    noise_suppression: settings.noise_suppression.then(NoiseSuppression::default),
-                    // The digital gain only. The input volume controller would move the
-                    // system's microphone volume, which is the person's to set. It starts from
-                    // no gain at all and rises only as far as a voice message's normalization.
-                    gain_controller2: settings.gain_control.then(|| GainController2 {
-                        input_volume_controller: false,
-                        adaptive_digital: Some(AdaptiveDigital {
-                            max_gain_db: MAX_GAIN_DB,
-                            initial_gain_db: 0.0,
-                            ..AdaptiveDigital::default()
-                        }),
-                        ..GainController2::default()
-                    }),
-                    ..Config::default()
-                })
+                .config(post_config(settings.noise_suppression, settings.gain_control))
                 .capture_config(stream)
                 .render_config(stream)
                 .build()
@@ -276,6 +289,7 @@ impl Chain {
             capture: vec![vec![0.0; CHUNK]],
             half: vec![vec![vec![0.0; HALF]]],
             post,
+            gain_control: settings.gain_control,
             scratch: vec![0.0; CHUNK],
         }
     }

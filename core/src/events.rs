@@ -509,7 +509,9 @@ impl App {
                     self.index_chats();
                 }
                 self.out.event("contact", json!({ "chat": id }));
-                self.open_chat(id, None);
+                if !std::mem::take(&mut self.more.stay) {
+                    self.open_chat(id, None);
+                }
                 if let Some(words) = self.more.words.take() {
                     self.out.event("insert", json!({ "text": words }));
                 }

@@ -22,6 +22,41 @@ const BARS: usize = 120;
 /// The player knows what is recorded so far under this name.
 const DRAFT: &str = "recording";
 
+/// The same for the test of microphone and speaker.
+const TEST: &str = "test";
+/// So long the test listens before it plays back what it heard.
+const TEST_TIME: Duration = Duration::from_secs(4);
+
+/// Somebody tries the microphone or the speaker in the settings.
+struct Test {
+    microphone: bool,
+    /// Gone as soon as the test plays
+    recorder: Option<Recorder>,
+    file: Option<PathBuf>,
+}
+
+impl Drop for Test {
+    fn drop(&mut self) {
+        if let Some(file) = &self.file {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+/// Three rising notes that fade out.
+fn chime() -> Vec<f32> {
+    let rate = engine::voice::RATE as f32;
+    let mut samples = Vec::new();
+    for pitch in [523.25_f32, 659.25, 783.99] {
+        samples.extend((0..(rate * 0.35) as u32).map(|n| {
+            let t = n as f32 / rate;
+            0.25 * (t * pitch * std::f32::consts::TAU).sin() * (t * 60.0).min(1.0) * (-t * 7.0).exp()
+        }));
+    }
+    samples.extend(std::iter::repeat_n(0.0, (rate * 0.2) as usize));
+    samples
+}
+
 /// A voice message in the making. While it is paused there is no recorder, and it can be listened to.
 struct Take {
     chat: String,
@@ -69,13 +104,14 @@ pub(crate) struct Voice {
     take: Option<Take>,
     /// A recording that could not be sent
     kept: Option<Vec<f32>>,
+    test: Option<Test>,
 }
 
 impl Voice {
     pub fn new(waker: Waker, speed: f32) -> Self {
         let mut player = Player::new(waker.clone());
         let speed = player.set_speed(speed);
-        Self { player, waker, speed, current: None, wanted: None, told: HashSet::new(), take: None, kept: None }
+        Self { player, waker, speed, current: None, wanted: None, told: HashSet::new(), take: None, kept: None, test: None }
     }
 
     pub fn speed(&self) -> f32 {
@@ -97,7 +133,8 @@ impl Voice {
     }
 
     pub fn pause(&self) -> Option<Duration> {
-        (self.take.as_ref().is_some_and(|take| take.recorder.is_some()) || self.player.is_playing()).then_some(BEAT)
+        let recording = self.take.as_ref().is_some_and(|take| take.recorder.is_some());
+        (recording || self.test.is_some() || self.player.is_playing()).then_some(BEAT)
     }
 }
 
@@ -195,7 +232,11 @@ impl App {
             self.changes.side = true;
             self.fail(error);
         }
+        self.tick_test();
         if let Some(finished) = self.voice.player.take_finished() {
+            if finished == TEST {
+                self.voice.test = None;
+            }
             self.voice.current = None;
             self.changes.side = true;
             if let Some(next) = self.next_voice(&finished) {
@@ -216,8 +257,78 @@ impl App {
         self.changes.side |= self.voice.pause().is_some();
     }
 
+    /// Listens for a moment and plays back what it heard, or only plays some notes.
+    pub(crate) fn test_sound(&mut self, microphone: bool) {
+        if self.voice.take.is_some() {
+            return self.toast("Finish your recording first");
+        }
+        if self.call.is_some() {
+            return self.toast("Not possible during a call");
+        }
+        self.voice.stop();
+        self.changes.side = true;
+        let recorder = microphone.then(|| self.recorder());
+        self.voice.test = Some(Test { microphone, recorder, file: None });
+        if !microphone {
+            self.play_test(&chime());
+        }
+    }
+
+    pub(crate) fn stop_test(&mut self) {
+        if self.voice.test.take().is_some() {
+            self.voice.player.stop();
+            self.changes.side = true;
+        }
+    }
+
+    fn play_test(&mut self, samples: &[f32]) {
+        let folder = self.dirs.media_cache_dir();
+        let file = folder.join(format!("test-{}.ogg", std::process::id()));
+        let written = engine::voice::encode(samples).and_then(|sound| {
+            std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&file, sound)).map_err(|error| error.to_string())
+        });
+        let played = written.and_then(|()| {
+            if let Some(test) = &mut self.voice.test {
+                test.file = Some(file.clone());
+            }
+            self.voice.player.toggle(TEST, &file)
+        });
+        if let Err(error) = played {
+            self.voice.test = None;
+            self.fail(error);
+        }
+    }
+
+    fn tick_test(&mut self) {
+        let Some(test) = &self.voice.test else { return };
+        self.changes.side = true;
+        let Some(recorder) = &test.recorder else {
+            // Something else plays now
+            if matches!(self.voice.player.status(TEST).state, State::Idle) {
+                self.voice.test = None;
+            }
+            return;
+        };
+        if let Some(failure) = recorder.failure() {
+            self.voice.test = None;
+            return self.fail(failure);
+        }
+        if recorder.elapsed() < TEST_TIME {
+            return;
+        }
+        let Some(recorder) = self.voice.test.as_mut().and_then(|test| test.recorder.take()) else { return };
+        match recorder.finish() {
+            Ok(samples) => self.play_test(&samples),
+            Err(error) => {
+                self.voice.test = None;
+                self.fail(error);
+            }
+        }
+    }
+
     /// Records for a chat, or for a status update with "status".
     pub(crate) fn record(&mut self, chat: String) {
+        self.voice.test = None;
         self.voice.player.stop();
         self.voice.current = None;
         let recorder = Some(self.recorder());
@@ -366,6 +477,15 @@ impl App {
                 "heard": if paused && total > 0.0 { status.position.as_secs_f64() / total } else { 0.0 },
             })
         });
-        json!({ "speed": voice.speed, "playing": playing, "recording": recording, "kept": voice.kept.is_some() })
+        let test = voice.test.as_ref().map(|test| {
+            let level = test.recorder.as_ref().and_then(|recorder| recorder.levels().last().copied());
+            json!({
+                "microphone": test.microphone, "listening": test.recorder.is_some(),
+                "level": level.unwrap_or_default().clamp(0.0, 1.0),
+            })
+        });
+        json!({
+            "speed": voice.speed, "playing": playing, "recording": recording, "kept": voice.kept.is_some(), "test": test,
+        })
     }
 }

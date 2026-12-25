@@ -16,6 +16,7 @@ public:
 
     // Runs a file with JavaScript that knows window, Core, Ui, Desktop and hand
     void run(QQmlEngine *engine, const QString &file);
+    bool failed() const { return m_failed > 0; }
 
     Q_INVOKABLE void wait(int milliseconds);
     Q_INVOKABLE void move(qreal x, qreal y);
@@ -26,16 +27,23 @@ public:
     Q_INVOKABLE bool clickOn(const QString &text, bool right = false);
     Q_INVOKABLE bool hoverOn(const QString &text);
     Q_INVOKABLE bool sees(const QString &text);
+    // Whether no dialog or menu is on its way in or out
+    Q_INVOKABLE bool still() const;
     Q_INVOKABLE void type(const QString &text);
     // Like "Ctrl+F" or "Return"
     Q_INVOKABLE void press(const QString &keys);
     Q_INVOKABLE void picture(const QString &file);
+    // What fails is saved as a picture beside the script
     Q_INVOKABLE void check(const QString &name, bool passed);
 
 private:
+    // Waits until the window was painted, which takes longer while the computer is busy
+    void painted();
     QQuickWindow *shown() const;
     QQuickItem *search(const QString &text) const;
     QPointF middle(QQuickItem *item) const;
 
     QQuickWindow *m_window;
+    QString m_file;
+    int m_failed = 0;
 };

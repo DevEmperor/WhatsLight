@@ -1,5 +1,6 @@
 #include "desktop.h"
 
+#include "callsession.h"
 #include "core.h"
 #include "messagetext.h"
 #include "outbox.h"
@@ -237,6 +238,23 @@ void Desktop::closeCall()
 {
     if (m_call)
         m_call->close();
+}
+
+void Desktop::callRunning(bool running, bool screenOn, bool pauseMusic)
+{
+    if (!m_outside)
+        return;
+    if (!m_session)
+        m_session = new CallSession(this);
+    if (running)
+        m_session->start(screenOn, pauseMusic);
+    else
+        m_session->end();
+}
+
+void Desktop::keepAbove(QWindow *window, bool on)
+{
+    CallSession::keepAbove(window, on);
 }
 
 void Desktop::play(const QString &sound)

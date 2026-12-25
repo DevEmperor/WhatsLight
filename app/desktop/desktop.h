@@ -4,16 +4,17 @@
 #include <QObject>
 #include <QPointer>
 #include <QVariantMap>
+#include <QWindow>
 #include <memory>
 #include <qqmlregistration.h>
 
+class CallSession;
 class KNotification;
 class KStatusNotifierItem;
 class QMenu;
 class QQmlEngine;
 class QJSEngine;
 class QSoundEffect;
-class QWindow;
 
 // Everything outside the window: tray, notifications, tones, clipboard, files and the start with the desktop
 class Desktop : public QObject
@@ -54,6 +55,9 @@ public:
     // data as in the core's event "call"
     Q_INVOKABLE void announceCall(const QVariantMap &data);
     Q_INVOKABLE void closeCall();
+    // The computer stays awake during a call, with the screen on if there is something to see. Music pauses if wanted.
+    Q_INVOKABLE void callRunning(bool running, bool screenOn, bool pauseMusic);
+    Q_INVOKABLE void keepAbove(QWindow *window, bool on);
 
     // "message", "sent"
     Q_INVOKABLE void play(const QString &sound);
@@ -108,6 +112,7 @@ private:
     KStatusNotifierItem *m_tray = nullptr;
     QHash<QString, QPointer<KNotification>> m_notifications;
     QPointer<KNotification> m_call;
+    CallSession *m_session = nullptr;
     QHash<QString, QSoundEffect *> m_sounds;
     QString m_tone;
 };

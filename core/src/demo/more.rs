@@ -762,8 +762,10 @@ impl Demo {
                 let people = if on { vec![STRANGER] } else { Vec::new() };
                 self.tell(50, Tell::Event("call_waiting", json!({ "on": on, "admin": true, "people": people })));
             }
+            Ask::AnswerSecond { on } => self.answer_second(on),
             Ask::ShareScreen { on } => {
                 self.change_call(|call| call.camera_on = on);
+                self.call_pictures(40);
                 self.tell(300, Tell::Event("call_screen", json!({ "person": "me", "on": on })));
             }
             _ => {}

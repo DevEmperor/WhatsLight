@@ -39,7 +39,7 @@ hand.press("Return")
 holds("the right code", () => listed("Noah Bennett"))
 picture("locks-open")
 open("Noah Bennett")
-hand.check("it opens", !!Ui.chat)
+holds("it opens", () => (!!Ui.chat))
 Ui.pop()
 holds("leaving closes it", () => !Ui.chat && !listed("Noah Bennett"))
 

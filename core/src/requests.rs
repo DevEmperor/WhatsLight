@@ -167,7 +167,16 @@ pub(crate) enum Request {
     Info { chat: String },
     CloseInfo,
     SaveContact { id: String, name: String, #[serde(default)] phone: bool },
-    NewContact { phone: String, #[serde(default)] name: String, #[serde(default)] to_phone: bool },
+    NewContact {
+        phone: String,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        to_phone: bool,
+        /// Only finds out who it is and does not open the chat
+        #[serde(default)]
+        stay: bool,
+    },
     CreateGroup { name: String, members: Vec<String>, #[serde(default)] picture: Option<PathBuf> },
     GroupName { chat: String, name: String },
     GroupDescription { chat: String, text: String },
@@ -756,7 +765,8 @@ impl App {
                 let first_name = name.split_whitespace().next().map(str::to_owned);
                 self.send(Command::SaveContact { id, full_name: name.trim().to_owned(), first_name, to_phone: phone });
             }
-            Request::NewContact { phone, name, to_phone } => {
+            Request::NewContact { phone, name, to_phone, stay } => {
+                self.more.stay = stay;
                 let home = self.me.as_deref().and_then(engine::model::phone_of).and_then(util::home_region);
                 let Some(phone) = util::international_phone_with_default(&phone, home) else {
                     return self.out.event("contact", json!({ "error": "Enter a phone number with its country code" }));
@@ -973,10 +983,12 @@ impl App {
             }
             "keep_archived" => self.send(Command::SetKeepChatsArchived(self.settings.keep_archived)),
             "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
-            "devices" => self.send(Command::SetPreferredDevices(self.settings.devices.clone())),
+            "devices" => self.tell_devices(),
             "speech_model" => self.continue_speech(),
             "folders" => self.tell_folders(),
             "storage_limit" => self.trim_files(true),
+            "noise_suppression" => engine::call_audio::echo::suppress_noise(self.settings.noise_suppression),
+            "calls_cleared" | "calls_hidden" => self.changes.chats = true,
             _ => {}
         }
         if self.demo.is_none() {

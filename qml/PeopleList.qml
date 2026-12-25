@@ -7,6 +7,7 @@ Item {
 
     property bool choosing: false
     property bool chats: false      // also groups and chats, for forwarding
+    property bool numbers: false    // with chats also numbers that are in neither
     property int most: 0            // how many can be chosen, 0 for any number
     property var chosen: ({})
     property var without: ({})      // people who are in the group already
@@ -62,7 +63,41 @@ Item {
         }
         if (chats && contacts.length)
             rows.push({ kind: "heading", title: qsTr("Contacts") })
+        // Somebody who is not in the address book
+        const number = field.text.trim()
+        if ((!chats || numbers) && !rows.length && !contacts.length && /^[+\d][\d\s()\/.-]{5,}$/.test(number))
+            contacts.push({ kind: "number", title: number, text: looking ? qsTr("Looking for the number…") : wrongNumber || qsTr("Not in your contacts") })
         list.model = rows.concat(contacts)
+    }
+    // WhatsApp gets asked who uses the number
+    property bool looking: false
+    property string lookedFor
+    property string wrongNumber
+    function look(number) {
+        if (looking)
+            return
+        looking = true
+        lookedFor = number
+        refresh()
+        Core.send({ do: "new_contact", phone: number, stay: true })
+    }
+    Connections {
+        target: Core
+        enabled: people.looking
+        function onHappened(name, data) {
+            if (name !== "contact")
+                return
+            people.looking = false
+            people.wrongNumber = data.error || ""
+            const person = { id: data.chat, title: people.lookedFor }
+            people.refresh()
+            if (data.error)
+                return
+            if (people.choosing)
+                people.toggle(person)
+            else
+                people.picked(person)
+        }
     }
     function focusSearch() { field.forceActiveFocus() }
 
@@ -74,12 +109,14 @@ Item {
         id: field
         anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
         placeholderText: qsTr("Search name or number")
-        onTextChanged: people.refresh()
+        onTextChanged: { people.wrongNumber = ""; people.refresh() }
         Keys.onReturnPressed: {
-            const first = list.model.find(row => row.kind === "person")
+            const first = list.model.find(row => row.kind !== "heading")
             if (!first)
                 return
-            if (people.choosing)
+            if (first.kind === "number")
+                people.look(first.title)
+            else if (people.choosing)
                 people.toggle(first)
             else
                 people.picked(first)
@@ -138,9 +175,10 @@ Item {
                     title: entry.modelData.title
                     text: entry.modelData.text || ""
                     group: !!entry.modelData.group
-                    choosing: people.choosing
+                    iconName: entry.modelData.kind === "number" ? "person-add" : ""
+                    choosing: people.choosing && !iconName
                     checked: !!people.chosen[entry.modelData.id]
-                    onClicked: people.choosing ? people.toggle(entry.modelData) : people.picked(entry.modelData)
+                    onClicked: iconName ? people.look(entry.modelData.title) : people.choosing ? people.toggle(entry.modelData) : people.picked(entry.modelData)
                 }
             }
         }

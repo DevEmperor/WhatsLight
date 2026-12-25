@@ -58,6 +58,7 @@ pub(crate) struct Demo {
     /// Of the next message that is sent
     mentions: Vec<engine::model::MentionRef>,
     running: Option<CallUpdate>,
+    second: Option<CallUpdate>,
     unlinked: bool,
     extra: more::Extra,
     shelf: stickers::Shelf,
@@ -186,6 +187,7 @@ impl Demo {
             count: 0,
             mentions: Vec::new(),
             running: None,
+            second: None,
             unlinked,
             extra: more::Extra::default(),
             shelf: stickers::Shelf::default(),
@@ -570,6 +572,14 @@ impl Demo {
         if let Some(message) = self.message_mut(chat, id) {
             change(message);
             let message = Box::new(message.clone());
+            // The list of chats shows the last one
+            if self.messages.get(chat).and_then(|known| known.last()).is_some_and(|last| last.id == id)
+                && let Some(known) = self.chat_mut(chat)
+            {
+                known.last = Some(last_of(&message));
+                let known = Box::new(known.clone());
+                self.later(after, Event::ChatUpdated(known));
+            }
             self.later(after, Event::MessageUpdated(message));
         }
     }
@@ -664,15 +674,70 @@ impl Demo {
                 // One after the other picks up, the last one never does
                 let joined = if phase == CallPhase::Active { people.len() - 1 } else { 0 };
                 let participants = people.iter().enumerate()
-                    .map(|(at, id)| Participant { id: id.clone(), joined: at < joined, video: false }).collect();
+                    .map(|(at, id)| Participant { id: id.clone(), joined: at < joined, video: video && at < joined && at < 2 })
+                    .collect();
                 update.group = Some(GroupCall { participants, ..GroupCall::default() });
             }
             if phase == CallPhase::Active {
                 update.started = Some(Instant::now() + Duration::from_millis(after));
+                update.remote_video = video && people.is_empty();
             }
             self.later(after, Event::Call(Box::new(update.clone())));
         }
         self.running = Some(update);
+        self.call_pictures(4300);
+    }
+
+    /// What the cameras of the call see: somebody in front of a wall, in another colour for everybody.
+    fn call_pictures(&mut self, after: u64) {
+        let Some(call) = &self.running else { return };
+        let seen = |seed: usize| {
+            let (width, height) = (640_usize, 360_usize);
+            let wall = [[52, 86, 104], [122, 84, 60], [74, 96, 68], [98, 70, 110]][seed % 4];
+            let mut pixels = Vec::with_capacity(width * height * 4);
+            for y in 0..height {
+                for x in 0..width {
+                    let (from_middle, down) = (x as f32 - 320.0, y as f32);
+                    let head = from_middle.powi(2) + (down - 150.0).powi(2) < 62.0_f32.powi(2);
+                    let body = (from_middle / 1.25).powi(2) + (down - 372.0).powi(2) < 140.0_f32.powi(2);
+                    let light = 1.25 - down / 720.0;
+                    let point = if head { [224, 178, 148] } else if body { [40, 60, 90 + 30 * (seed % 4) as u8] } else { wall };
+                    pixels.extend(point.map(|part: u8| (f32::from(part) * light).min(255.0) as u8));
+                    pixels.push(255);
+                }
+            }
+            std::sync::Arc::new(egui::ColorImage::from_rgba_unmultiplied([width, height], &pixels))
+        };
+        let mut pictures = Vec::new();
+        if call.camera_on {
+            pictures.push((Some(seen(0)), None, None));
+        }
+        if call.remote_video {
+            pictures.push((None, Some(seen(1)), None));
+        }
+        for (at, person) in call.group.iter().flat_map(|group| &group.participants).enumerate() {
+            if person.video {
+                pictures.push((None, Some(seen(at + 1)), Some(person.id.clone())));
+            }
+        }
+        for (local, remote, from) in pictures {
+            self.later(after, Event::CallVideo { local, remote, from });
+        }
+    }
+
+    /// The call beside the running one takes its place, or goes away.
+    fn answer_second(&mut self, on: bool) {
+        self.later(50, Event::More(engine::more::Tell::SecondCall(None)));
+        let Some(mut second) = self.second.take().filter(|_| on) else { return };
+        if let Some(mut first) = self.running.take() {
+            first.phase = CallPhase::Ended;
+            self.later(60, Event::Call(Box::new(first)));
+        }
+        self.later(70, Event::Call(Box::new(second.clone())));
+        second.phase = CallPhase::Active;
+        second.started = Some(Instant::now() + Duration::from_millis(300));
+        self.later(300, Event::Call(Box::new(second.clone())));
+        self.running = Some(second);
     }
 
     fn change_call(&mut self, change: impl FnOnce(&mut CallUpdate)) {
@@ -922,7 +987,20 @@ impl Demo {
             }
             Command::HangupCall | Command::DeclineCall => {
                 self.waiting.retain(|(_, event)| !matches!(event, Event::Call(_)));
-                self.running = None;
+                self.running = self.second.take();
+                if let Some(second) = self.running.clone() {
+                    self.later(50, Event::More(engine::more::Tell::SecondCall(None)));
+                    self.later(60, Event::Call(Box::new(second)));
+                }
+            }
+            Command::RefreshCallDevices => {
+                let sound = |id: &str, label: &str| engine::calls::AudioDevice { id: id.into(), label: label.into() };
+                let devices = engine::calls::DeviceList {
+                    microphones: vec![sound("laptop", "Built-in microphone"), sound("headset", "Headset")],
+                    speakers: vec![sound("laptop", "Built-in speakers"), sound("headset", "Headset")],
+                    cameras: vec![engine::calls::CameraDevice { id: "laptop".into(), label: "Built-in camera".into() }],
+                };
+                self.later(20, Event::CallDevices(Box::new(devices)));
             }
             Command::AnswerCall => {
                 if let Some(mut update) = self.running.take() {
@@ -930,13 +1008,22 @@ impl Demo {
                     self.later(50, Event::Call(Box::new(update.clone())));
                     update.phase = CallPhase::Active;
                     update.started = Some(Instant::now());
+                    update.remote_video = update.video;
+                    update.camera_on = update.video;
                     self.later(600, Event::Call(Box::new(update.clone())));
                     self.running = Some(update);
+                    self.call_pictures(620);
                 }
             }
             Command::SetCallMuted(on) => self.change_call(|call| call.muted = on),
             Command::SetCallSpeakerMuted(on) => self.change_call(|call| call.speaker_muted = on),
-            Command::SetCallCamera(on) => self.change_call(|call| call.camera_on = on),
+            Command::SetCallCamera(on) => {
+                self.change_call(|call| call.camera_on = on);
+                self.call_pictures(40);
+            }
+            Command::SetCallMicrophone(id) => self.change_call(|call| call.microphone = id),
+            Command::SetCallSpeaker(id) => self.change_call(|call| call.speaker = id),
+            Command::SetCallCameraDevice(id) => self.change_call(|call| call.camera = id),
             Command::Forward { from_chat, messages, to_chats } => {
                 let contents: Vec<Content> = messages
                     .iter()
@@ -1011,6 +1098,13 @@ impl Demo {
 
     /// A friend calls, for pictures of the call window.
     pub fn ring(&mut self) {
+        if self.running.is_some() {
+            let mut second = CallUpdate::placing(engine::calls::next_generation(), NOAH.into(), false);
+            second.direction = CallDirection::Incoming;
+            second.phase = CallPhase::Incoming;
+            self.second = Some(second.clone());
+            return self.later(100, Event::More(engine::more::Tell::SecondCall(Some(Box::new(second)))));
+        }
         let mut update = CallUpdate::placing(engine::calls::next_generation(), EMMA.into(), true);
         update.direction = CallDirection::Incoming;
         update.phase = CallPhase::Incoming;

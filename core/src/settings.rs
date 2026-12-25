@@ -98,6 +98,16 @@ pub(crate) struct Settings {
     pub notify_calls: bool,
     /// Calls of people who are not in the contacts do not ring
     pub silence_unknown: bool,
+    /// Calls filter out steady noise around the microphone
+    pub noise_suppression: bool,
+    /// Music and videos of other programs stop while a call goes on
+    pub pause_media: bool,
+    /// The window of a call stays in front of all others
+    pub call_on_top: bool,
+    /// The calls page shows nothing from before this moment
+    pub calls_cleared: i64,
+    /// Calls somebody took off the calls page, by the ids of their messages
+    pub calls_hidden: Vec<String>,
     /// Name of a sound or path of a file, empty is the usual one. "none" is silent
     pub message_tone: String,
     pub group_tone: String,
@@ -179,6 +189,11 @@ impl Default for Settings {
             notify_reactions: true,
             notify_calls: true,
             silence_unknown: false,
+            noise_suppression: true,
+            pause_media: true,
+            call_on_top: false,
+            calls_cleared: 0,
+            calls_hidden: Vec::new(),
             message_tone: String::new(),
             group_tone: String::new(),
             tones: BTreeMap::new(),

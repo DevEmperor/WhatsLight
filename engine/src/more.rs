@@ -278,6 +278,8 @@ pub enum Ask {
     /// The desktop has a picture for us, or ended it
     #[serde(skip)]
     ScreenChosen { on: bool },
+    /// Ends the running call for the one that is ringing beside it, or turns that one away
+    AnswerSecond { on: bool },
 
     /// Files on this computer, by chat and kind
     LoadFiles,
@@ -425,6 +427,8 @@ pub enum Tell {
     FilesDeleted(Vec<(ChatId, String)>),
     /// Opens a chat, for example a group just joined
     Open(ChatId),
+    /// The call that rings beside the running one, or that it stopped
+    SecondCall(Option<Box<crate::calls::CallUpdate>>),
     /// A short word about something that worked
     Done(String),
     /// Anything the window shows as it comes
