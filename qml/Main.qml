@@ -64,6 +64,8 @@ Window {
             switch (name) {
             case "toast": toasts.show(data.text, data.error, data.undo); break
             case "insert": Ui.insertRequested(data.text); break
+            case "exported": toasts.show(qsTr("Chat exported"), false, () => Desktop.showFile(data.path), qsTr("Show in folder")); break
+            case "channel_found": dialogs.show("channel", data); break
             case "clipboard": Desktop.copy(data.text); break
             case "browse": Desktop.openUrl(data.url); break
             case "show": pane.show(data.message); break

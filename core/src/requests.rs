@@ -131,10 +131,20 @@ pub(crate) enum Request {
     DeleteModel { model: String },
     ForgetTranscripts,
     Record,
+    /// Records a status update. It goes out with "send_recording" like a voice message
+    RecordStatus,
     PauseRecording,
     HearRecording { #[serde(default)] to: Option<f32> },
     CancelRecording,
-    SendRecording { #[serde(default)] reply: Option<Reply>, #[serde(default)] once: bool },
+    SendRecording {
+        #[serde(default)]
+        reply: Option<Reply>,
+        #[serde(default)]
+        once: bool,
+        /// Colour behind a status update
+        #[serde(default)]
+        background: u32,
+    },
 
     // Chats
     MarkRead { chat: String },
@@ -161,7 +171,13 @@ pub(crate) enum Request {
     GroupDescription { chat: String, text: String },
     GroupPicture { chat: String, #[serde(default)] remove: bool },
     PickGroupPicture,
-    AddMembers { chat: String, members: Vec<String> },
+    AddMembers {
+        chat: String,
+        members: Vec<String>,
+        /// Sends them the last messages of the group once they are in
+        #[serde(default)]
+        history: bool,
+    },
     Member { chat: String, member: String, change: String },
     GroupPermission { chat: String, permission: String, members: bool },
     InviteLink { chat: String, #[serde(default)] reset: bool },
@@ -381,6 +397,9 @@ impl App {
                     message.mentions = references(&ids);
                 }
                 self.timeline_changed = true;
+                if chat.ends_with("@newsletter") {
+                    return self.ask(Ask::EditPost { chat, id: message, text });
+                }
                 self.send(if words {
                     Command::EditText { chat, id: message, text, mentions: ids }
                 } else {
@@ -436,6 +455,15 @@ impl App {
             }
             Request::Vote { message, choices } => {
                 let Some(chat) = self.open() else { return };
+                if chat.ends_with("@newsletter") {
+                    let options = match self.find(&message).map(|found| &found.content) {
+                        Some(Content::Poll { options, .. }) => {
+                            choices.iter().filter_map(|index| options.get(*index).cloned()).collect()
+                        }
+                        _ => return,
+                    };
+                    return self.ask(Ask::ChannelVote { chat, id: message, options });
+                }
                 self.poll_voting.insert(message.clone());
                 self.timeline_changed = true;
                 self.send(Command::VotePoll { chat, message, choices });
@@ -456,12 +484,20 @@ impl App {
             Request::React { message, emoji } => {
                 let Some(found) = self.find(&message) else { return };
                 let chat = found.chat.clone();
-                let mine = found.reactions.iter().any(|reaction| reaction.from_me && reaction.emoji == emoji);
+                let channel = chat.ends_with("@newsletter");
+                let mine = if channel {
+                    self.more.details.get(&message).is_some_and(|details| details["mine"] == emoji.as_str())
+                } else {
+                    found.reactions.iter().any(|reaction| reaction.from_me && reaction.emoji == emoji)
+                };
                 if !mine && !emoji.is_empty() {
                     self.remember_emoji(&emoji);
                 }
                 // The same emoji again takes the reaction back
                 let emoji = if mine { String::new() } else { emoji };
+                if channel {
+                    return self.ask(Ask::ChannelReact { chat, id: message, emoji });
+                }
                 self.send(Command::React { chat, message, emoji });
             }
             Request::Star { messages, on } => {
@@ -482,7 +518,9 @@ impl App {
                     let Some((chat, ours)) = self.find(&id).map(|found| (found.chat.clone(), found.from_me)) else {
                         continue;
                     };
-                    self.send(if ours {
+                    self.send(if chat.ends_with("@newsletter") {
+                        Command::More(Ask::DeletePost { chat, id })
+                    } else if ours {
                         Command::Revoke { chat, id }
                     } else {
                         Command::More(Ask::RevokeAsAdmin { chat, id })
@@ -620,11 +658,16 @@ impl App {
                 self.timeline_changed = true;
                 self.changes.side = true;
             }
-            Request::Record => self.record(),
+            Request::Record => {
+                if let Some(chat) = self.open() {
+                    self.record(chat);
+                }
+            }
+            Request::RecordStatus => self.record("status".into()),
             Request::PauseRecording => self.pause_recording(),
             Request::HearRecording { to } => self.hear_recording(to),
             Request::CancelRecording => self.cancel_recording(),
-            Request::SendRecording { reply, once } => self.send_recording(reply, once),
+            Request::SendRecording { reply, once, background } => self.send_recording(reply, once, background),
 
             Request::MarkRead { chat } => self.mark_read(&chat),
             Request::MarkUnread { chat } => {
@@ -689,7 +732,9 @@ impl App {
                 if known.is_some_and(engine::model::Chat::is_channel) {
                     self.ask(Ask::LoadChannel { chat });
                 } else if known.is_some_and(engine::model::Chat::is_group) {
-                    if known.is_some_and(engine::model::Chat::can_manage_group) {
+                    let admin = known.is_some_and(engine::model::Chat::can_manage_group);
+                    self.ask(Ask::LoadTags { chat: chat.clone() });
+                    if admin {
                         self.ask(Ask::LoadJoinRequests { chat });
                     }
                 } else if !self.is_me(&chat) {
@@ -734,7 +779,12 @@ impl App {
                 Command::PickGroupPicture(chat)
             }),
             Request::PickGroupPicture => self.send(Command::PickNewGroupPicture),
-            Request::AddMembers { chat, members } => self.send(Command::AddGroupMembers { chat, members }),
+            Request::AddMembers { chat, members, history } => {
+                if history {
+                    self.more.share_with_new.insert(chat.clone());
+                }
+                self.send(Command::AddGroupMembers { chat, members });
+            }
             Request::Member { chat, member, change } => {
                 let change = match change.as_str() {
                     "promote" => MemberChange::Promote,
@@ -971,6 +1021,11 @@ impl App {
             self.send(Command::LoadPins(chat.clone()));
             if chat.ends_with("@newsletter") {
                 self.ask(Ask::LoadChannelPosts { chat: chat.clone(), older: false });
+                if !self.more.channels.contains_key(&chat) {
+                    self.ask(Ask::LoadChannel { chat: chat.clone() });
+                }
+            } else if chat.ends_with("@g.us") {
+                self.ask(Ask::LoadTags { chat: chat.clone() });
             }
             self.want_picture(&chat);
             let draft = self.drafts.get(&chat).cloned().unwrap_or_default();
@@ -1089,6 +1144,9 @@ impl App {
         self.sent(&chat);
         self.changes.side = true;
         self.send(Command::SaveDraft { chat: chat.clone(), text: String::new() });
+        if chat.ends_with("@newsletter") {
+            return self.ask(Ask::PostToChannel { chat, text });
+        }
         self.send(Command::SendText { quoting: target(reply, &chat), chat, text, mentions, preview });
     }
 

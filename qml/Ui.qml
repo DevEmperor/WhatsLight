@@ -244,6 +244,16 @@ QtObject {
         selected = ({})
     }
 
+    // WhatsApp numbers the fonts of a text status. These come close and are on every computer
+    function statusFont(number) {
+        switch (number) {
+        case 2: return { family: "cursive", bold: false }
+        case 6: case 9: return { family: Qt.application.font.family, bold: true }
+        case 7: case 8: return { family: "serif", bold: false }
+        case 10: return { family: "monospace", bold: true }
+        }
+        return { family: Qt.application.font.family, bold: false }
+    }
     function clock(seconds) {
         const hours = Math.floor(seconds / 3600)
         const minutes = Math.floor(seconds / 60) % 60
@@ -270,7 +280,7 @@ QtObject {
         const send = request => () => Core.send(Object.assign({ chat: id }, request))
         const entries = []
         if (open) {
-            entries.push({ icon: "info", text: row.group ? qsTr("Group info") : qsTr("Contact info"), run: () => showInfo(id) })
+            entries.push({ icon: "info", text: row.group ? qsTr("Group info") : row.channel ? qsTr("Channel info") : qsTr("Contact info"), run: () => showInfo(id) })
             entries.push({ icon: "search", text: qsTr("Search"), run: () => { drawer = "search" } })
             entries.push({ icon: "select", text: qsTr("Select messages"), run: () => { selecting = true } })
         } else {
@@ -306,7 +316,9 @@ QtObject {
             entries.push(row.blocked ? { icon: "block", text: qsTr("Unblock"), run: send({ do: "block", on: false }) }
                                      : { icon: "block", text: qsTr("Block"), run: () => dialog("block", { chat: id, title: row.title }) })
         entries.push({ icon: "clear-chat", text: qsTr("Clear chat"), run: () => dialog("clear", { chat: id, title: row.title, group: row.group }) })
-        if (row.leavable)
+        if (row.runs)
+            entries.push({ icon: "delete", text: qsTr("Delete channel"), danger: true, run: () => dialog("deleteChannel", { chat: id, title: row.title }) })
+        else if (row.leavable)
             entries.push({ icon: "logout", text: row.channel ? qsTr("Unfollow") : qsTr("Exit group"), danger: true, run: () => dialog("leave", { chat: id, title: row.title, channel: row.channel }) })
         else
             entries.push({ icon: "delete", text: row.group ? qsTr("Delete group") : qsTr("Delete chat"), danger: true, run: () => dialog("deleteChat", { chat: id, title: row.title, group: row.group }) })

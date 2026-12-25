@@ -26,6 +26,14 @@ impl Worker {
             found.insert("views".into(), json!(post.views));
             found.insert("reactions".into(), json!(post.reactions));
             found.insert("mine".into(), json!(post.mine));
+            if let Content::Poll { options, .. } = &message.content {
+                let count = |option: &String| {
+                    let hash = channels::hexed(&whatsapp_rust::wacore::poll::compute_option_hash(option));
+                    post.votes.iter().find(|(known, _)| *known == hash).map_or(0, |(_, count)| *count)
+                };
+                found.insert("votes".into(), json!(options.iter().map(count).collect::<Vec<_>>()));
+                found.insert("vote".into(), json!(post.vote));
+            }
         }
         let raw = self.archive.raw(&message.chat, &message.id).ok().flatten();
         if let Some(whole) = raw.and_then(|raw| wa::Message::decode_from_slice(&raw).ok()) {

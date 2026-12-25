@@ -34,11 +34,9 @@ Item {
 
     PageHeader { id: header; title: page.titles[page.name] || ""; back: true; onBackClicked: Ui.pop() }
 
-    Flickable {
+    SmoothPage {
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
         contentHeight: loader.height + 24
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
         Loader {
             id: loader
             width: parent.width

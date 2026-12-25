@@ -38,7 +38,12 @@ fn post_of(message: &NewsletterMessage) -> Option<Post> {
         raw: message.message.as_ref().map(|message| message.encode_to_vec()).unwrap_or_default(),
         reactions: message.reactions.iter().map(|reaction| (reaction.code.clone(), reaction.count)).collect(),
         views: message.views_count,
+        votes: message.votes.iter().map(|vote| (hexed(&vote.option_hash), vote.count)).collect(),
     })
+}
+
+pub(super) fn hexed(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The code at the end of a channel's link.
@@ -134,7 +139,8 @@ impl Worker {
                 server: post.server,
                 views: post.views,
                 reactions: post.reactions,
-                mine: String::new(),
+                votes: post.votes,
+                ..ChannelPost::default()
             };
             let known = self.archive.message(&chat, &post.id).ok().flatten();
             if known.is_none() {
@@ -225,7 +231,8 @@ impl Worker {
                 server: message.server_id,
                 views: None,
                 reactions: message.reactions.iter().map(|reaction| (reaction.code.clone(), reaction.count)).collect(),
-                mine: String::new(),
+                votes: message.votes.iter().map(|vote| (hexed(&vote.option_hash), vote.count)).collect(),
+                ..ChannelPost::default()
             };
             let _ = self.archive.put_channel_post(&chat, &id, &post);
             self.emit_message(&chat, &id);
@@ -283,6 +290,104 @@ impl Worker {
             client.send_message(jid, wa::Message::text(&text)).await?;
             voice.ask(Ask::LoadChannelPosts { chat, older: false });
             Ok::<_, whatsapp_rust::SendError>(())
+        });
+    }
+
+    /// Votes in a poll of a channel. No answers take the vote back.
+    pub(super) fn channel_vote(&mut self, chat: &str, id: &str, options: &[String]) {
+        let Some((client, jid)) = self.line_to(chat) else { return };
+        let Some(post) = self.archive.channel_post(chat, id).ok().flatten() else {
+            return self.sorry("Could not vote", "This post is not known yet");
+        };
+        let hashes: Vec<[u8; 32]> =
+            options.iter().map(|option| whatsapp_rust::wacore::poll::compute_option_hash(option)).collect();
+        // Counted at once, the channel's next numbers correct it
+        let count = |votes: &mut Vec<(String, u64)>, options: &[String], up: bool| {
+            for option in options {
+                let hash = hexed(&whatsapp_rust::wacore::poll::compute_option_hash(option));
+                match votes.iter_mut().find(|(known, _)| *known == hash) {
+                    Some((_, count)) if up => *count += 1,
+                    Some((_, count)) => *count = count.saturating_sub(1),
+                    None if up => votes.push((hash, 1)),
+                    None => {}
+                }
+            }
+        };
+        let mut counted = post.clone();
+        count(&mut counted.votes, &post.vote, false);
+        count(&mut counted.votes, options, true);
+        let _ = self.archive.put_channel_post(chat, id, &counted);
+        let _ = self.archive.vote_channel_post(chat, id, options);
+        self.emit_message(chat, id);
+        let voice = self.voice();
+        let (chat, id) = (chat.to_owned(), id.to_owned());
+        self.in_background("Could not vote", async move {
+            let sent = client.newsletter().send_poll_vote_raw(&jid, post.server, &hashes).await;
+            if sent.is_err() {
+                voice.ask(Ask::VoteFailed { chat, id, votes: post.votes, vote: post.vote });
+            }
+            sent.map(|_| ())
+        });
+    }
+
+    pub(super) fn vote_failed(&mut self, chat: &str, id: &str, votes: Vec<(String, u64)>, vote: &[String]) {
+        let Some(mut post) = self.archive.channel_post(chat, id).ok().flatten() else { return };
+        post.votes = votes;
+        let _ = self.archive.put_channel_post(chat, id, &post);
+        let _ = self.archive.vote_channel_post(chat, id, vote);
+        self.emit_message(chat, id);
+    }
+
+    pub(super) fn edit_post(&mut self, chat: ChatId, id: String, text: String) {
+        let Some((client, jid)) = self.line_to(&chat) else { return };
+        let voice = self.voice();
+        self.in_background("Could not change the post", async move {
+            client.newsletter().edit_message_raw(&jid, id.as_str(), wa::Message::text(&text)).await?;
+            voice.ask(Ask::PostChanged { chat, id, text: Some(text) });
+            Ok::<_, whatsapp_rust::NewsletterError>(())
+        });
+    }
+
+    pub(super) fn delete_post(&mut self, chat: ChatId, id: String) {
+        let Some((client, jid)) = self.line_to(&chat) else { return };
+        let voice = self.voice();
+        self.in_background("Could not delete the post", async move {
+            client.newsletter().revoke_message_raw(&jid, id.as_str()).await?;
+            voice.ask(Ask::PostChanged { chat, id, text: None });
+            Ok::<_, whatsapp_rust::NewsletterError>(())
+        });
+    }
+
+    pub(super) fn post_changed(&mut self, chat: &str, id: &str, text: Option<String>) {
+        let (content, edited) = match text {
+            Some(text) => (Content::text(text), true),
+            None => (Content::Revoked, false),
+        };
+        if let Err(error) = self.archive.set_content(chat, id, &content, edited) {
+            log::warn!("could not store a changed post: {error}");
+        }
+        self.emit_message(chat, id);
+        self.emit_chat(chat);
+    }
+
+    /// Changes the picture of a channel of ours, or takes it away.
+    pub(super) fn channel_picture(&mut self, chat: ChatId, path: Option<PathBuf>) {
+        let Some((client, jid)) = self.line_to(&chat) else { return };
+        let voice = self.voice();
+        self.in_background("Could not change the picture", async move {
+            let channel = match path {
+                Some(path) => {
+                    let jpeg = tokio::task::spawn_blocking(move || profile_picture_jpeg(&path))
+                        .await
+                        .map_err(|error| error.to_string())??;
+                    client.newsletter().set_picture(&jid, &jpeg).await
+                }
+                None => client.newsletter().remove_picture(&jid).await,
+            };
+            channel.map_err(|error| error.to_string())?;
+            voice.done("The picture was changed");
+            voice.ask(Ask::LoadChannel { chat });
+            Ok::<_, String>(())
         });
     }
 }

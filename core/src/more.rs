@@ -50,6 +50,10 @@ pub(crate) struct More {
     pub status_details: Value,
     pub audience: Value,
     pub join_requests: HashMap<String, Vec<(String, i64)>>,
+    /// Groups whose new members get the last messages as soon as they are in
+    pub share_with_new: HashSet<String>,
+    /// Tags people gave themselves, by group: {person: tag}
+    pub tags: HashMap<String, Value>,
     pub people: HashMap<String, Value>,
     pub channels: HashMap<String, Value>,
     pub account: Value,
@@ -184,6 +188,12 @@ impl App {
                     self.more.channels.insert(id.to_owned(), value);
                 }
             }
+            "tags" => {
+                if let Some(chat) = value["chat"].as_str() {
+                    self.more.tags.insert(chat.to_owned(), value["tags"].clone());
+                    self.timeline_changed = true;
+                }
+            }
             "account" => self.more.account = value,
             "own_username" => self.more.username = value,
             "limits" => self.more.limits = value,
@@ -211,6 +221,10 @@ impl App {
                 let id = value["id"].as_str().unwrap_or_default();
                 value["name"] = json!(self.person(id, None).trim_start_matches('~'));
                 self.out.event("security_code", value);
+            }
+            "channel_found" => {
+                value["count"] = json!(crate::timeline::short_number(value["followers"].as_u64().unwrap_or_default()));
+                self.out.event("channel_found", value);
             }
             "username_found" => {
                 if let Some(id) = value["id"].as_str() {
@@ -288,7 +302,21 @@ impl App {
             "pinLimit": self.more.pin_limit.max(3),
             "locked": self.locks.app, "lockedOpen": self.locks.chats_open,
             "exporting": self.exporting.as_ref().map(|(_, view)| view),
+            "ownGroups": self.own_groups(),
         })
+    }
+
+    /// Groups we can put into a community: we run them, and they are in none yet.
+    fn own_groups(&self) -> Vec<Value> {
+        let mut groups: Vec<Value> = self
+            .chats
+            .iter()
+            .filter(|chat| chat.is_group() && chat.admin && !chat.left && !chat.is_parent_group)
+            .filter(|chat| chat.parent_group_jid.is_none())
+            .map(|chat| json!({ "id": chat.id, "name": self.title(chat), "count": chat.participants.len() }))
+            .collect();
+        groups.sort_by_cached_key(|group| group["name"].as_str().unwrap_or_default().to_lowercase());
+        groups
     }
 
     /// Names in the middle of a sentence: "Anna, Ben and you".
@@ -356,6 +384,14 @@ impl App {
             self.more.chat_hunt = hunt.clone();
         }
         self.send(Command::More(Ask::Hunt(hunt)));
+    }
+
+    /// Whether we may post to a channel.
+    pub(crate) fn runs_channel(&self, chat: &str) -> bool {
+        self.more
+            .channels
+            .get(chat)
+            .is_some_and(|channel| matches!(channel["role"].as_str(), Some("owner" | "admin")))
     }
 
     /// What the menu of a message offers beyond the usual.

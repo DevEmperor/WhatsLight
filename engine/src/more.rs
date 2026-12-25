@@ -162,6 +162,7 @@ pub enum Ask {
     LoadJoinRequests { chat: ChatId },
     AnswerJoinRequest { chat: ChatId, people: Vec<ChatId>, accept: bool },
     MemberTag { chat: ChatId, text: String },
+    LoadTags { chat: ChatId },
     /// Whether everybody may share the invite link ("link") or send old messages to new members ("history")
     MemberRight { chat: ChatId, right: String, members: bool },
     /// Keeps others from exporting the chat and from saving its media on their own
@@ -227,6 +228,12 @@ pub enum Ask {
     DeleteChannel { chat: ChatId },
     PostToChannel { chat: ChatId, text: String },
     LoadChannel { chat: ChatId },
+    /// Votes in a poll of a channel, by the text of the answers
+    ChannelVote { chat: ChatId, id: String, options: Vec<String> },
+    EditPost { chat: ChatId, id: String, text: String },
+    DeletePost { chat: ChatId, id: String },
+    /// Without a path the picture is removed
+    ChannelPicture { chat: ChatId, #[serde(default)] path: Option<PathBuf> },
 
     // Calls
     CreateCallLink { video: bool },
@@ -278,6 +285,14 @@ pub enum Ask {
     #[serde(skip)]
     ChannelReacted { chat: ChatId, id: String, emoji: String },
     #[serde(skip)]
+    TagHere { chat: ChatId, text: String },
+    /// Our vote did not reach the channel, so the numbers before it count again
+    #[serde(skip)]
+    VoteFailed { chat: ChatId, id: String, votes: Vec<(String, u64)>, vote: Vec<String> },
+    /// A post of our own has a new text, or is gone without one
+    #[serde(skip)]
+    PostChanged { chat: ChatId, id: String, text: Option<String> },
+    #[serde(skip)]
     ChannelRenamed { chat: ChatId, name: String },
     #[serde(skip)]
     ChannelDeleted { chat: ChatId },
@@ -311,6 +326,8 @@ pub struct Post {
     pub raw: Vec<u8>,
     pub reactions: Vec<(String, u64)>,
     pub views: Option<u64>,
+    /// How often each answer of a poll was chosen, by the hash of its text
+    pub votes: Vec<(String, u64)>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]

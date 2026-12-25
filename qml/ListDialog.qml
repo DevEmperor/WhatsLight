@@ -30,5 +30,5 @@ Dialog {
     }
 
     LineField { id: name; width: parent.width; placeholderText: qsTr("List name, for example Work or Friends"); maximumLength: 100 }
-    PeopleList { id: people; width: parent.width; height: 340; choosing: true; chats: true }
+    PeopleList { id: people; x: -20; width: parent.width + 40; height: 340; choosing: true; chats: true }
 }

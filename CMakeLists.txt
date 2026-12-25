@@ -15,7 +15,7 @@ set(WHATSLIGHT_CARGO_DIR "${CMAKE_BINARY_DIR}/cargo" CACHE PATH "Where cargo put
 set(WHATSLIGHT_CARGO_PROFILE "release" CACHE STRING "dev builds faster, release runs faster")
 
 include(GNUInstallDirs)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Quick QuickControls2 Svg Multimedia)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Widgets Quick QuickControls2 Svg Multimedia)
 find_package(KF6Notifications REQUIRED)
 find_package(KF6StatusNotifierItem REQUIRED)
 find_package(KF6WindowSystem REQUIRED)
@@ -100,7 +100,7 @@ qt_add_qml_module(whatslight_ui
 )
 target_include_directories(whatslight_ui PUBLIC app app/core app/desktop app/pictures app/timeline)
 target_link_libraries(whatslight_ui PUBLIC
-    Qt6::Core Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Multimedia
+    Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Multimedia
     KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::SonnetCore
     whatslight_core
 )

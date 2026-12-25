@@ -26,6 +26,16 @@ void collect(QQuickItem *item, QList<QQuickItem *> &found)
     for (QQuickItem *child : std::as_const(children))
         collect(child, found);
 }
+
+// Whether a list that cuts off its content hides this point of the item
+bool cut(const QQuickItem *item, const QPointF &scene)
+{
+    for (const QQuickItem *parent = item->parentItem(); parent; parent = parent->parentItem()) {
+        if (parent->clip() && !parent->contains(parent->mapFromScene(scene)))
+            return true;
+    }
+    return false;
+}
 } // namespace
 
 Hand::Hand(QQuickWindow *window, QObject *parent)
@@ -77,7 +87,7 @@ QQuickItem *Hand::search(const QString &text) const
                 if (known.isEmpty() || (whole ? known != text : !known.contains(text)))
                     continue;
                 const QPointF at = middle(*it);
-                if (QRectF(QPointF(), shown()->size()).contains(at))
+                if (QRectF(QPointF(), shown()->size()).contains(at) && !cut(*it, at))
                     return *it;
             }
         }
@@ -138,7 +148,15 @@ bool Hand::clickOn(const QString &text, bool right)
         qWarning().noquote() << "script: nothing to click with" << text;
         return false;
     }
-    const QPointF at = middle(item);
+    // A click on a list that still moves only stops it
+    QPointF at = middle(item);
+    for (int i = 0; i < 30; ++i) {
+        wait(50);
+        item = search(text);
+        if (!item || middle(item) == at)
+            break;
+        at = middle(item);
+    }
     click(at.x(), at.y(), right);
     return true;
 }

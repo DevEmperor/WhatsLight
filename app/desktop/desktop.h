@@ -80,6 +80,8 @@ public:
     int preparing() const { return m_preparing; }
 
     Q_INVOKABLE void openUrl(const QString &url);
+    // Opens the folder of a file with the file selected
+    Q_INVOKABLE void showFile(const QString &path);
     Q_INVOKABLE void raise();
     Q_INVOKABLE static QString formatSize(qint64 bytes);
 

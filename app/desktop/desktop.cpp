@@ -11,6 +11,9 @@
 #include <QAction>
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -394,6 +397,22 @@ void Desktop::openUrl(const QString &url)
 {
     if (m_outside)
         QDesktopServices::openUrl(QUrl(url));
+}
+
+void Desktop::showFile(const QString &path)
+{
+    if (!m_outside)
+        return;
+    QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.FileManager1"_s, u"/org/freedesktop/FileManager1"_s,
+                                                       u"org.freedesktop.FileManager1"_s, u"ShowItems"_s);
+    call << QStringList{QUrl::fromLocalFile(path).toString(QUrl::FullyEncoded)} << QString();
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [path, watcher] {
+        // Not every file manager can point at a file
+        if (watcher->isError())
+            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+        watcher->deleteLater();
+    });
 }
 
 void Desktop::raise()

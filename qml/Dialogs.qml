@@ -23,8 +23,9 @@ Item {
         mute: mute, disappearing: disappearing, block: block, clear: clear, leave: leave, deleteChat: deleteChat,
         deleteChats: deleteChats, deleteList: deleteList, forgetContact: forgetContact,
         markAllRead: markAllRead, unlink: unlink, reaction: reaction, forward: forward, deleteMessages: deleteMessages,
-        contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
-        about: about, textStatus: textStatus, photoStatus: photoStatus, addMembers: addMembers, inviteLink: inviteLink,
+        contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
+        about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
+        unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
         speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink
     })
 
@@ -257,7 +258,7 @@ Item {
                 Ui.stopSelecting()
             }
             Connections { target: Core; function onHappened(name, data) { if (name === "forward_limit") dialog.most = data.limit } }
-            PeopleList { id: people; width: parent.width; height: 380; choosing: true; chats: true; most: dialog.most }
+            PeopleList { id: people; x: -20; width: parent.width + 40; height: 380; choosing: true; chats: true; most: dialog.most }
             LineField { id: words; width: parent.width; visible: dialog.ready; placeholderText: qsTr("Add a message (optional)") }
         }
     }
@@ -363,11 +364,108 @@ Item {
         Dialog {
             property var given: ({})
             title: given.title
+            text: given.note || ""
             confirm: qsTr("Save")
             ready: !!given.empty || field.text.trim() !== ""
             onOpened: { field.text = given.text || ""; field.forceActiveFocus() }
             onConfirmed: given.run(field.text)
-            LineField { id: field; width: parent.width; placeholderText: given.hint || "" }
+            LineField { id: field; width: parent.width; maximumLength: given.most || 32767; placeholderText: given.hint || "" }
+        }
+    }
+    Component {
+        id: sendTo
+        Dialog {
+            property var given: ({}) // {title, text}
+            title: given.title
+            confirm: qsTr("Send")
+            ready: receivers.chosenIds.length > 0
+            onConfirmed: {
+                for (const chat of receivers.chosenIds)
+                    Core.send({ do: "send_text", chat: chat, text: given.text })
+                Ui.toast(receivers.chosenIds.length === 1 ? qsTr("Sent to 1 chat") : qsTr("Sent to %1 chats").arg(receivers.chosenIds.length))
+            }
+            PeopleList { id: receivers; x: -20; width: parent.width + 40; height: 380; choosing: true; chats: true; most: 5 }
+        }
+    }
+    Component {
+        id: muteStatus
+        Dialog {
+            property var given: ({}) // {id, name}
+            title: qsTr("Mute the status of %1?").arg(given.name.replace(/^~/, ""))
+            text: qsTr("New status updates of this person move to the muted ones at the bottom of the list.")
+            confirm: qsTr("Mute")
+            onConfirmed: Core.send({ do: "mute_status", person: given.id, on: true })
+        }
+    }
+    Component {
+        id: deleteStatus
+        Dialog {
+            property var given: ({}) // {id}
+            title: qsTr("Delete this status update?")
+            text: qsTr("It is also deleted for everyone who received it.")
+            confirm: qsTr("Delete")
+            danger: true
+            onConfirmed: Core.send({ do: "delete_status", id: given.id })
+        }
+    }
+    Component {
+        id: unlinkGroup
+        Dialog {
+            property var given: ({}) // {community, group, title, name}
+            title: qsTr("Remove \"%1\" from %2?").arg(given.title).arg(given.name)
+            text: qsTr("The group goes on by itself, with its members and messages.")
+            confirm: qsTr("Remove")
+            danger: true
+            onConfirmed: Core.send({ do: "unlink_group", community: given.community, group: given.group })
+        }
+    }
+    Component {
+        id: deactivateCommunity
+        Dialog {
+            property var given: ({}) // {community, title}
+            title: qsTr("Deactivate %1?").arg(given.title)
+            text: qsTr("The community and its announcements are closed for everybody. Its groups go on by themselves. This can't be undone.")
+            confirm: qsTr("Deactivate")
+            danger: true
+            onConfirmed: Core.send({ do: "deactivate_community", community: given.community })
+        }
+    }
+    Component {
+        id: findChannel
+        Dialog {
+            property var given: ({})
+            title: qsTr("Find a channel")
+            text: qsTr("Paste the link of a channel to see it and to follow it.")
+            confirm: qsTr("Find")
+            ready: channelLink.text.trim() !== ""
+            onOpened: channelLink.forceActiveFocus()
+            onConfirmed: Core.send({ do: "find_channel", link: channelLink.text.trim() })
+            LineField { id: channelLink; width: parent.width; placeholderText: "https://whatsapp.com/channel/…" }
+        }
+    }
+    Component {
+        id: newChannel
+        Dialog {
+            property var given: ({})
+            title: qsTr("New channel")
+            text: qsTr("Everybody can find and follow a channel. Followers see neither your phone number nor each other.")
+            confirm: qsTr("Create channel")
+            ready: channelName.text.trim() !== ""
+            onOpened: channelName.forceActiveFocus()
+            onConfirmed: Core.send({ do: "create_channel", name: channelName.text.trim(), text: channelText.text.trim() })
+            LineField { id: channelName; width: parent.width; maximumLength: 100; placeholderText: qsTr("Channel name") }
+            LineField { id: channelText; width: parent.width; maximumLength: 2048; placeholderText: qsTr("Description (optional)") }
+        }
+    }
+    Component {
+        id: deleteChannel
+        Dialog {
+            property var given: ({}) // {chat, title}
+            title: qsTr("Delete %1?").arg(given.title)
+            text: qsTr("The channel disappears for all of its followers. This can't be undone.")
+            confirm: qsTr("Delete channel")
+            danger: true
+            onConfirmed: { Core.send({ do: "delete_channel", chat: given.chat }); if (Ui.drawer) Ui.closeDrawer() }
         }
     }
     Component {
@@ -472,53 +570,6 @@ Item {
         }
     }
     Component {
-        id: textStatus
-        Dialog {
-            id: dialog
-            property var given: ({})
-            readonly property var colours: ["#1f7a5c", "#54656f", "#7a4fb5", "#b5476b", "#c2622d", "#2d72c2", "#8a7a1f", "#3f3f46"]
-            property int chosen: 0
-            title: qsTr("Text status")
-            confirm: qsTr("Post")
-            ready: words.text.trim() !== ""
-            onOpened: words.forceActiveFocus()
-            onConfirmed: Core.send({ do: "send_status", text: words.text.trim(), background: parseInt("ff" + colours[chosen].slice(1), 16) })
-            Rectangle {
-                width: parent.width
-                height: 240
-                radius: 16
-                color: dialog.colours[dialog.chosen]
-                TextEdit {
-                    id: words
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 24 }
-                    horizontalAlignment: TextEdit.AlignHCenter
-                    wrapMode: TextEdit.Wrap
-                    color: "white"
-                    font.pointSize: Theme.points(text.length > 120 ? 20 : 28)
-                    Label { anchors.centerIn: parent; visible: !words.text; text: qsTr("Type a status"); size: 28; color: Qt.rgba(1, 1, 1, 0.6) }
-                }
-            }
-            Row {
-                anchors.horizontalCenter: parent.horizontalCenter
-                topPadding: 6
-                spacing: 10
-                Repeater {
-                    model: dialog.colours
-                    Rectangle {
-                        required property string modelData
-                        required property int index
-                        width: 28
-                        height: 28
-                        radius: 14
-                        color: modelData
-                        border { width: dialog.chosen === index ? 3 : 0; color: Theme.content }
-                        TapHandler { onTapped: dialog.chosen = parent.index }
-                    }
-                }
-            }
-        }
-    }
-    Component {
         id: photoStatus
         Dialog {
             property var given: ({})
@@ -527,6 +578,7 @@ Item {
             onConfirmed: Core.send({ do: "send_status", text: captionField.text.trim(), path: given.path })
             Image { width: parent.width; height: 320; source: Pictures.whole(given.path); sourceSize: Qt.size(width * Screen.devicePixelRatio, 320 * Screen.devicePixelRatio); fillMode: Image.PreserveAspectFit }
             LineField { id: captionField; width: parent.width; placeholderText: qsTr("Add a caption") }
+            AudienceNote { topPadding: 8 }
         }
     }
     Component {
@@ -536,8 +588,9 @@ Item {
             title: qsTr("Add member")
             confirm: qsTr("Add")
             ready: memberList.chosenIds.length > 0
-            onConfirmed: Core.send({ do: "add_members", chat: given.chat, members: memberList.chosenIds })
-            PeopleList { id: memberList; width: parent.width; height: 420; choosing: true; without: Object.fromEntries((given.members || []).map(id => [id, true])) }
+            onConfirmed: Core.send({ do: "add_members", chat: given.chat, members: memberList.chosenIds, history: history.checked })
+            PeopleList { id: memberList; x: -20; width: parent.width + 40; height: 380; choosing: true; without: (given.members || []).reduce((all, id) => { all[id] = true; return all }, {}) }
+            Choice { id: history; visible: !!given.history; box: true; text: qsTr("Send them the latest messages of the group"); onClicked: checked = !checked }
         }
     }
     Component {
@@ -546,10 +599,27 @@ Item {
             id: dialog
             property var given: ({})
             readonly property string link: Core.state.info ? Core.state.info.inviteLink || "" : ""
+            readonly property var code: Core.state.info && Core.state.info.inviteCode || ({ size: 0, bits: "" })
             title: qsTr("Invite to group via link")
             text: qsTr("Anyone with WhatsApp can use this link to join the group. Only share it with people you trust.")
             cancel: qsTr("Close")
-            Label { width: parent.width; text: dialog.link || qsTr("Loading"); size: 15; color: Theme.link; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 220
+                height: 220
+                radius: 16
+                color: "white"
+                border { width: 1; color: Theme.divider }
+                Image {
+                    anchors.centerIn: parent
+                    width: dialog.code.size ? Math.floor(188 / dialog.code.size) * dialog.code.size : 0
+                    height: width
+                    smooth: false
+                    source: dialog.code.bits ? Pictures.qr(dialog.code.bits, "#122e31") : ""
+                }
+            }
+            Label { width: parent.width; topPadding: 8; horizontalAlignment: Text.AlignHCenter; text: dialog.link || qsTr("Loading"); size: 15; color: Theme.link; wrapMode: Text.WrapAnywhere; elide: Text.ElideNone }
+            SettingRow { margin: -10; iconName: "send"; title: qsTr("Send link via WhatsApp"); available: !!dialog.link; onClicked: { const link = dialog.link; Ui.dialog("sendTo", { title: qsTr("Send link to"), text: link }) } }
             SettingRow { margin: -10; iconName: "copy"; title: qsTr("Copy link"); available: !!dialog.link; onClicked: { Desktop.copy(dialog.link); Ui.toast(qsTr("Link copied")) } }
             SettingRow { margin: -10; iconName: "refresh"; title: qsTr("Reset link"); danger: true; available: !!dialog.link; onClicked: Core.send({ do: "invite_link", chat: dialog.given.chat, reset: true }) }
         }
@@ -601,11 +671,10 @@ Item {
             property var given: ({})
             title: given.question
             cancel: qsTr("Close")
-            Flickable {
+            SmoothPage {
                 width: parent.width
                 height: Math.min(420, voteColumn.height)
                 contentHeight: voteColumn.height
-                clip: true
                 Column {
                     id: voteColumn
                     width: parent.width

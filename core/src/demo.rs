@@ -2,6 +2,7 @@
 //! the commands the engine would get, a little later, the way a phone and a friend would.
 
 mod more;
+mod people;
 mod stickers;
 
 use std::collections::{HashMap, HashSet};
@@ -59,6 +60,7 @@ pub(crate) struct Demo {
     unlinked: bool,
     extra: more::Extra,
     shelf: stickers::Shelf,
+    people: people::People,
 }
 
 pub(crate) fn text(id: &str, chat: &str, sender: &str, at: i64, text: &str) -> Message {
@@ -186,6 +188,7 @@ impl Demo {
             unlinked,
             extra: more::Extra::default(),
             shelf: stickers::Shelf::default(),
+            people: people::People::default(),
         };
         demo.write_chats();
         demo.write_more();
@@ -291,6 +294,7 @@ impl Demo {
                     members_share_link: true,
                     admins: vec![EMMA.into(), ME.into()],
                     super_admins: vec![EMMA.into()],
+                    ..GroupSettings::default()
                 });
             },
         );
@@ -417,8 +421,20 @@ impl Demo {
                 s.say((6 + index as i64) * 1440, id, "Thanks, talk to you soon");
             }, |chat| chat.archived = *id == SAM);
         }
+        self.add("120363000000000011@g.us", "Riverside neighbours", |s| {
+            s.say(9 * 1440, GRACE, "The bridge is closed on Sunday morning because of the run");
+        }, |chat| {
+            chat.parent_group_jid = Some(VILLAGE.into());
+            chat.participants = [GRACE, ME, NOAH].map(str::to_owned).to_vec();
+            chat.admin = true;
+        });
         self.add(NEWS, "Mountain weather", |s| {
             s.say(200, NEWS, "*Weekend outlook*\n\nHigh pressure brings two sunny days. Take enough water with you");
+            s.show(150, NEWS, Content::Poll {
+                question: "When do you start walking?".into(),
+                options: vec!["Before seven".into(), "After breakfast".into(), "Whenever the coffee is done".into()],
+                state: PollState { selectable: 1, history_complete: true, ..PollState::default() },
+            });
         }, |chat| {
             chat.unread = 1;
             chat.read_only = false;
@@ -894,6 +910,9 @@ impl Demo {
                 self.add(&id, &subject, |_| {}, |chat| {
                     chat.last_activity = util::now();
                     chat.participants = members.into_iter().chain([ME.to_owned()]).collect();
+                    chat.admin = true;
+                    let settings = GroupSettings { super_admins: vec![ME.into()], members_add: true, ..GroupSettings::default() };
+                    chat.group_settings = Some(settings);
                 });
                 let chat = self.chats.last().expect("just added").clone();
                 self.later(300, Event::ChatUpdated(Box::new(chat)));
@@ -960,7 +979,7 @@ impl Demo {
                 });
                 self.later(200, Event::InvitePreview { code, result });
             }
-            command => self.answer_sticker(command),
+            command => self.answer_people(command),
         }
     }
 

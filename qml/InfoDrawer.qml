@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls.Basic as Controls
+import QtQuick.Dialogs
 import WhatsLight
 
 // Contact info or group info
@@ -7,13 +8,40 @@ Item {
     id: drawer
 
     readonly property var info: Core.state.info || ({ id: "", title: "", members: [], common: [], media: [], docs: [], links: [] })
-    property string page: "" // "", "media", "permissions" or "members"
+    property string page: "" // "", "media", "permissions", "members", "past" or "requests"
     readonly property bool isPerson: !info.group && !info.channel
+    readonly property bool known: Core.chats.find(info.id) >= 0 || (!!Ui.chat && Ui.chat.id === info.id)
+    readonly property var channel: info.channel ? info.channelInfo || null : null
+    readonly property bool runs: !!channel && (channel.role === "owner" || channel.role === "admin")
+    readonly property var exporting: Ui.more.exporting && Ui.more.exporting.id === info.id ? Ui.more.exporting : null
+
+    FileDialog {
+        id: channelPicture
+        title: qsTr("Channel photo")
+        nameFilters: [qsTr("Photos (%1)").arg("*.jpg *.jpeg *.png *.webp *.bmp")]
+        onAccepted: Core.send({ do: "channel_picture", chat: drawer.info.id, path: Desktop.localFiles([selectedFile])[0] })
+    }
+
+    // The page belongs to the person or group it was opened for
+    readonly property string shownId: info.id || ""
+    onShownIdChanged: { page = ""; scroller.contentY = 0 }
 
     component Gap: Rectangle { width: parent ? parent.width : 0; height: 10; color: Theme.dark ? "#101111" : Theme.surfaceEmphasized }
 
+    // Tag and number of a member in one line
+    function memberText(member) { return [member.tag, member.text].filter(part => part).join(" · ") }
+    function editTag() {
+        const chat = info.id
+        Ui.dialog("input", {
+            title: qsTr("Member tag"), text: info.myTag || "", hint: qsTr("For example Goalkeeper or Anna's father"), empty: true, most: 30,
+            note: qsTr("Everyone in this group sees your tag next to your name."),
+            run: text => Core.send({ do: "member_tag", chat: chat, text: text.trim() })
+        })
+    }
     function memberMenu(member, x, y, from) {
         const chat = info.id
+        if (member.me)
+            return Ui.menu([{ icon: "tag", text: member.tag ? qsTr("Change member tag") : qsTr("Add member tag"), run: editTag }], from, x, y)
         const change = kind => () => Core.send({ do: "member", chat: chat, member: member.id, change: kind })
         const entries = [{ icon: "chats", text: qsTr("Message %1").arg(member.name.replace(/^~/, "")), run: () => Ui.openChat(member.id) },
                          { icon: "info", text: qsTr("View contact"), run: () => Ui.showInfo(member.id) }]
@@ -23,14 +51,23 @@ Item {
             entries.push({ icon: "shield", text: qsTr("Dismiss as admin"), run: change("demote") })
         if (member.changes.includes("remove"))
             entries.push({ icon: "person-remove", text: qsTr("Remove"), danger: true, run: () => Ui.dialog("removeMember", { chat: chat, member: member.id, name: member.name, title: info.title }) })
-        if (!member.me)
-            Ui.menu(entries, from, x, y)
+        Ui.menu(entries, from, x, y)
+    }
+    function addMembers() {
+        const rights = info.permissions || {}
+        Ui.dialog("addMembers", { chat: info.id, members: info.members.map(member => member.id), history: info.admin || !!rights.history })
+    }
+    function answerRequest(people, accept) {
+        Core.send({ do: "answer_join_request", chat: info.id, people: people, accept: accept })
+        if (people.length === info.requests.length)
+            page = ""
     }
 
     DrawerHeader {
         id: header
         title: drawer.page === "media" ? qsTr("Media, links and docs") : drawer.page === "permissions" ? qsTr("Group permissions")
-               : drawer.page === "members" ? qsTr("Members") : drawer.info.group ? qsTr("Group info") : drawer.info.channel ? qsTr("Channel info") : qsTr("Contact info")
+               : drawer.page === "members" ? qsTr("Members") : drawer.page === "past" ? qsTr("Past members") : drawer.page === "requests" ? qsTr("Requests to join")
+               : drawer.info.group ? qsTr("Group info") : drawer.info.channel ? qsTr("Channel info") : qsTr("Contact info")
         back: drawer.page !== ""
         onClosed: drawer.page ? drawer.page = "" : Ui.closeDrawer()
     }
@@ -50,6 +87,8 @@ Item {
         SettingRow { title: qsTr("Edit group settings"); text: qsTr("Name, icon, description, disappearing messages and pinned messages"); toggles: true; on: !!parent.rights.info; onClicked: parent.set("info", !on) }
         SettingRow { title: qsTr("Send new messages"); toggles: true; on: !!parent.rights.send; onClicked: parent.set("send", !on) }
         SettingRow { title: qsTr("Add other members"); toggles: true; on: !!parent.rights.add; onClicked: parent.set("add", !on) }
+        SettingRow { title: qsTr("Invite via link"); text: qsTr("Members can see and share the invite link"); toggles: true; on: !!parent.rights.link; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "link", members: !on }) }
+        SettingRow { title: qsTr("Send message history to new members"); toggles: true; on: !!parent.rights.history; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "history", members: !on }) }
         Label { x: 26; topPadding: 16; bottomPadding: 6; text: qsTr("Admins can"); size: 14; strong: true; color: Theme.link }
         SettingRow { title: qsTr("Approve new members"); text: qsTr("Admins have to approve everyone who wants to join"); toggles: true; on: !!parent.rights.approve; onClicked: parent.set("approve", !on) }
     }
@@ -66,7 +105,7 @@ Item {
                 width: ListView.view.width
                 person: modelData.id
                 title: modelData.name
-                text: modelData.text || ""
+                text: drawer.memberText(modelData)
                 note: modelData.admin ? qsTr("Group admin") : ""
                 onClicked: drawer.memberMenu(modelData, 120, 40, this)
                 onMenuWanted: (x, y, from) => drawer.memberMenu(modelData, x, y, from)
@@ -74,13 +113,63 @@ Item {
         }
     }
 
-    Flickable {
+    Item {
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: drawer.page === "past"
+        Label { id: pastNote; x: 26; width: parent.width - 52; topPadding: 12; bottomPadding: 10; text: qsTr("People who left or were removed in the last 60 days"); size: 14; dim: true; wrapMode: Text.Wrap }
+        SmoothList {
+            anchors { top: pastNote.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+            model: drawer.page === "past" ? drawer.info.past : []
+            delegate: PersonRow {
+                required property var modelData
+                width: ListView.view.width
+                person: modelData.id
+                title: modelData.name
+                text: modelData.text
+                onClicked: Ui.showInfo(modelData.id)
+            }
+        }
+    }
+
+    Item {
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: drawer.page === "requests"
+        SmoothList {
+            anchors { top: parent.top; left: parent.left; right: parent.right; bottom: allRow.top }
+            model: drawer.page === "requests" ? drawer.info.requests : []
+            delegate: PersonRow {
+                id: asking
+                required property var modelData
+                width: ListView.view.width
+                person: modelData.id
+                title: modelData.name
+                text: modelData.text
+                onClicked: Ui.showInfo(modelData.id)
+                Row {
+                    anchors { right: parent.right; rightMargin: 20; verticalCenter: parent.verticalCenter }
+                    spacing: 6
+                    IconButton { iconName: "close"; tint: Theme.negative; hint: qsTr("Reject %1").arg(asking.title); onClicked: drawer.answerRequest([asking.modelData.id], false) }
+                    IconButton { iconName: "check"; tint: Theme.link; hint: qsTr("Accept %1").arg(asking.title); onClicked: drawer.answerRequest([asking.modelData.id], true) }
+                }
+            }
+        }
+        Row {
+            id: allRow
+            readonly property var everyone: (drawer.info.requests || []).map(person => person.id)
+            anchors { bottom: parent.bottom; bottomMargin: 20; horizontalCenter: parent.horizontalCenter }
+            height: visible ? 44 : 0
+            visible: everyone.length > 1
+            spacing: 10
+            PushButton { outlined: true; danger: true; text: qsTr("Reject all"); onClicked: drawer.answerRequest(allRow.everyone, false) }
+            PushButton { text: qsTr("Accept all"); onClicked: drawer.answerRequest(allRow.everyone, true) }
+        }
+    }
+
+    SmoothPage {
+        id: scroller
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
         visible: !drawer.page
         contentHeight: column.height + 30
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        Controls.ScrollBar.vertical: ThinScrollBar {}
 
         Column {
             id: column
@@ -100,25 +189,40 @@ Item {
                         onTapped: {
                             const id = drawer.info.id
                             const view = () => { Ui.personRequested(id, drawer.info.title) }
-                            if (!drawer.info.group || !drawer.info.canEdit)
+                            const own = drawer.runs
+                            if (!own && (!drawer.info.group || !drawer.info.canEdit))
                                 return view()
                             Ui.menu([
                                 { icon: "eye", text: qsTr("View photo"), run: view },
-                                { icon: "image", text: qsTr("Change photo"), run: () => Core.send({ do: "group_picture", chat: id }) },
-                                { icon: "delete", text: qsTr("Remove photo"), danger: true, run: () => Core.send({ do: "group_picture", chat: id, remove: true }) }
+                                { icon: "image", text: qsTr("Change photo"), run: () => own ? channelPicture.open() : Core.send({ do: "group_picture", chat: id }) },
+                                { icon: "delete", text: qsTr("Remove photo"), danger: true, run: () => Core.send(own ? { do: "channel_picture", chat: id } : { do: "group_picture", chat: id, remove: true }) }
                             ], parent, 100, 100)
                         }
                     }
                 }
-                Label { anchors.horizontalCenter: parent.horizontalCenter; y: 160; width: Math.min(implicitWidth, parent.width - 40); text: drawer.info.title || ""; size: 22 }
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 160
+                    spacing: 6
+                    Label { width: Math.min(implicitWidth, drawer.width - 70); text: drawer.info.title || ""; size: 22 }
+                    Icon { anchors.verticalCenter: parent.verticalCenter; visible: !!drawer.channel && !!drawer.channel.verified; iconName: "verified"; size: 19; color: Theme.accent }
+                }
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 192
-                    text: drawer.info.group ? qsTr("Group · %1 members").arg(drawer.info.count || 0) : drawer.info.phone || ""
+                    text: drawer.info.group ? (drawer.info.community ? qsTr("Group in %1 · %2 members").arg(drawer.info.community) : qsTr("Group · %1 members")).arg(drawer.info.count || 0)
+                          : drawer.info.channel ? (!drawer.channel ? qsTr("Channel") : drawer.channel.count === "1" ? qsTr("Channel · 1 follower") : qsTr("Channel · %1 followers").arg(drawer.channel.count)) : drawer.info.phone || ""
                     size: 15
                     dim: true
                 }
-                Label { anchors.horizontalCenter: parent.horizontalCenter; y: 216; visible: !!drawer.info.pushName && drawer.info.pushName !== drawer.info.title; text: "~" + (drawer.info.pushName || ""); size: 14; dim: true }
+                Label {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 216
+                    text: [drawer.info.username ? "@" + drawer.info.username : "",
+                           drawer.isPerson && drawer.info.pushName && drawer.info.pushName !== drawer.info.title ? "~" + drawer.info.pushName : ""].filter(part => part).join(" · ")
+                    size: 14
+                    dim: true
+                }
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -141,7 +245,7 @@ Item {
                 }
                 Action { visible: drawer.isPerson && !drawer.info.me; iconName: "call"; text: qsTr("Voice"); onClicked: Core.send({ do: "call", chat: drawer.info.id, video: false }) }
                 Action { visible: drawer.isPerson && !drawer.info.me; iconName: "video"; text: qsTr("Video"); onClicked: Core.send({ do: "call", chat: drawer.info.id, video: true }) }
-                Action { visible: !!drawer.info.canAdd; iconName: "person-add"; text: qsTr("Add"); onClicked: Ui.dialog("addMembers", { chat: drawer.info.id, members: drawer.info.members.map(member => member.id) }) }
+                Action { visible: !!drawer.info.canAdd; iconName: "person-add"; text: qsTr("Add"); onClicked: drawer.addMembers() }
                 Action {
                     iconName: Ui.chat && Ui.chat.id === drawer.info.id ? "search" : "chats"
                     text: Ui.chat && Ui.chat.id === drawer.info.id ? qsTr("Search") : qsTr("Message")
@@ -149,7 +253,34 @@ Item {
                 }
             }
 
-            Gap { visible: about.visible || editName.visible }
+            BusinessInfo { width: parent.width; business: drawer.info.business || null }
+
+            Gap { visible: !!drawer.info.about }
+            Item {
+                width: parent.width
+                height: aboutText.implicitHeight + 44
+                visible: !!drawer.info.about
+                Label { x: 26; y: 12; text: qsTr("About"); size: 13; dim: true }
+                Label { id: aboutText; x: 26; y: 32; width: parent.width - 52; text: drawer.info.about || ""; size: 15.5; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            }
+
+            Gap { visible: about.visible || editName.visible || !!drawer.channel }
+            EditableLine { visible: drawer.runs; title: qsTr("Channel name"); text: drawer.info.title || ""; onSaved: text => Core.send({ do: "edit_channel", chat: drawer.info.id, name: text, text: drawer.channel.text || "" }) }
+            EditableLine {
+                visible: !!drawer.channel && (drawer.runs || !!drawer.channel.text)
+                title: qsTr("Description")
+                text: drawer.channel ? drawer.channel.text || "" : ""
+                most: 2048
+                editable: drawer.runs
+                onSaved: text => Core.send({ do: "edit_channel", chat: drawer.info.id, name: drawer.info.title, text: text })
+            }
+            SettingRow {
+                visible: !!drawer.channel && !!drawer.channel.link
+                iconName: "link"
+                title: qsTr("Copy channel link")
+                text: drawer.channel ? drawer.channel.link || "" : ""
+                onClicked: { Desktop.copy(drawer.channel.link); Ui.toast(qsTr("Link copied")) }
+            }
             EditableLine { id: editName; visible: !!drawer.info.group && !!drawer.info.canEdit; title: qsTr("Group subject"); text: drawer.info.title || ""; onSaved: text => Core.send({ do: "group_name", chat: drawer.info.id, name: text }) }
             EditableLine {
                 id: about
@@ -160,6 +291,7 @@ Item {
                 editable: !!drawer.info.canEdit
                 onSaved: text => Core.send({ do: "group_description", chat: drawer.info.id, text: text })
             }
+            Label { x: 26; bottomPadding: 14; visible: text; text: drawer.info.created || (drawer.channel && drawer.channel.created ? qsTr("Created on %1").arg(drawer.channel.created) : ""); size: 13; dim: true }
 
             Gap {}
             SettingRow {
@@ -198,7 +330,24 @@ Item {
                 onClicked: Ui.dialog("disappearing", { chat: drawer.info.id, seconds: drawer.info.disappearingSeconds || 0 })
             }
             SettingRow { visible: !!drawer.info.group && !!drawer.info.admin; iconName: "settings"; title: qsTr("Group permissions"); arrow: true; onClicked: drawer.page = "permissions" }
-            SettingRow { iconName: "lock"; title: qsTr("Encryption"); text: qsTr("Messages and calls are end-to-end encrypted"); available: true }
+            SettingRow {
+                visible: !!drawer.info.group
+                iconName: "shield"
+                title: qsTr("Advanced chat privacy")
+                text: qsTr("Keeps others from exporting this chat and from saving its media automatically")
+                toggles: true
+                on: !!drawer.info.private
+                available: !!drawer.info.canEdit
+                onClicked: Core.send({ do: "chat_privacy", chat: drawer.info.id, on: !on })
+            }
+            SettingRow {
+                visible: !drawer.info.channel
+                iconName: "lock"
+                title: qsTr("Encryption")
+                text: drawer.isPerson && !drawer.info.me ? qsTr("Messages and calls are end-to-end encrypted. Click to verify") : qsTr("Messages and calls are end-to-end encrypted")
+                arrow: drawer.isPerson && !drawer.info.me
+                onClicked: if (arrow) Ui.dialog("securityCode", { id: drawer.info.id, title: drawer.info.title })
+            }
 
             Gap { visible: drawer.info.common.length > 0 }
             Label { x: 26; topPadding: 14; bottomPadding: 4; visible: drawer.info.common.length > 0; text: drawer.info.common.length === 1 ? qsTr("1 group in common") : qsTr("%1 groups in common").arg(drawer.info.common.length); size: 14; dim: true }
@@ -215,7 +364,16 @@ Item {
                 Label { x: 26; anchors.verticalCenter: parent.verticalCenter; text: qsTr("%1 members").arg(drawer.info.count || 0); size: 14; dim: true }
                 IconButton { anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } iconName: "search"; iconSize: 20; tint: Theme.contentDim; hint: qsTr("Search members"); onClicked: drawer.page = "members" }
             }
-            PersonRow { visible: !!drawer.info.canAdd; width: parent.width; iconName: "person-add"; title: qsTr("Add member"); onClicked: Ui.dialog("addMembers", { chat: drawer.info.id, members: drawer.info.members.map(member => member.id) }) }
+            PersonRow {
+                visible: !!drawer.info.group && (drawer.info.requests || []).length > 0
+                width: parent.width
+                iconName: "hand"
+                title: qsTr("Requests to join")
+                text: (drawer.info.requests || []).map(person => person.name.replace(/^~/, "")).join(", ")
+                note: visible ? drawer.info.requests.length : ""
+                onClicked: drawer.page = "requests"
+            }
+            PersonRow { visible: !!drawer.info.canAdd; width: parent.width; iconName: "person-add"; title: qsTr("Add member"); onClicked: drawer.addMembers() }
             PersonRow { visible: !!drawer.info.canShare; width: parent.width; iconName: "link"; title: qsTr("Invite to group via link"); onClicked: { Core.send({ do: "invite_link", chat: drawer.info.id }); Ui.dialog("inviteLink", { chat: drawer.info.id }) } }
             Repeater {
                 model: drawer.info.members.slice(0, 10)
@@ -224,15 +382,24 @@ Item {
                     width: column.width
                     person: modelData.id
                     title: modelData.name
-                    text: modelData.text || ""
+                    text: drawer.memberText(modelData)
                     note: modelData.admin ? qsTr("Group admin") : ""
                     onClicked: drawer.memberMenu(modelData, 120, 40, this)
                     onMenuWanted: (x, y, from) => drawer.memberMenu(modelData, x, y, from)
                 }
             }
             PushButton { x: 12; visible: drawer.info.members.length > 10; flat: true; text: qsTr("View all (%1 more)").arg(drawer.info.members.length - 10); onClicked: drawer.page = "members" }
+            SettingRow { visible: !!drawer.info.group && (drawer.info.past || []).length > 0; iconName: "history"; title: qsTr("View past members"); arrow: true; onClicked: drawer.page = "past" }
 
             Gap {}
+            SettingRow {
+                visible: !drawer.info.channel && drawer.known
+                iconName: "list"
+                title: qsTr("Lists")
+                text: Ui.more.lists.filter(list => (drawer.info.lists || []).includes(list.id)).map(list => list.name).join(", ")
+                arrow: true
+                onClicked: Ui.dialog("lists", { chats: [drawer.info.id], title: drawer.info.title })
+            }
             SettingRow {
                 visible: !drawer.info.channel
                 iconName: drawer.info.favorite ? "heart-filled" : "heart"
@@ -251,6 +418,13 @@ Item {
                 title: qsTr("Delete contact")
                 onClicked: Ui.dialog("forgetContact", { id: drawer.info.id, title: drawer.info.title })
             }
+            SettingRow {
+                visible: !drawer.info.channel
+                iconName: "save"
+                title: drawer.exporting ? qsTr("Stop the export") : qsTr("Export chat")
+                text: !drawer.exporting ? "" : drawer.exporting.files ? qsTr("%1 messages, %2 files so far").arg(drawer.exporting.messages).arg(drawer.exporting.files) : qsTr("%1 messages so far").arg(drawer.exporting.messages)
+                onClicked: drawer.exporting ? Core.send({ do: "cancel_export" }) : Ui.dialog("exportChat", { chat: drawer.info.id, title: drawer.info.title })
+            }
             SettingRow { iconName: "clear-chat"; title: qsTr("Clear chat"); danger: true; onClicked: Ui.dialog("clear", { chat: drawer.info.id, title: drawer.info.title, group: drawer.info.group }) }
             SettingRow {
                 visible: drawer.isPerson && !drawer.info.me
@@ -259,8 +433,16 @@ Item {
                 title: drawer.info.blocked ? qsTr("Unblock %1").arg(drawer.info.title) : qsTr("Block %1").arg(drawer.info.title)
                 onClicked: drawer.info.blocked ? Core.send({ do: "block", chat: drawer.info.id, on: false }) : Ui.dialog("block", { chat: drawer.info.id, title: drawer.info.title })
             }
-            SettingRow { visible: !!drawer.info.leavable; iconName: "logout"; danger: true; title: drawer.info.channel ? qsTr("Unfollow") : qsTr("Exit group"); onClicked: Ui.dialog("leave", { chat: drawer.info.id, title: drawer.info.title, channel: drawer.info.channel }) }
-            SettingRow { visible: !drawer.info.leavable; iconName: "delete"; danger: true; title: drawer.info.group ? qsTr("Delete group") : qsTr("Delete chat"); onClicked: Ui.dialog("deleteChat", { chat: drawer.info.id, title: drawer.info.title, group: drawer.info.group }) }
+            SettingRow {
+                visible: !drawer.info.me && !drawer.info.channel
+                iconName: "report"
+                danger: true
+                title: drawer.info.group ? qsTr("Report group") : qsTr("Report %1").arg(drawer.info.title)
+                onClicked: Ui.dialog("report", { chat: drawer.info.id, title: drawer.info.title, group: drawer.info.group })
+            }
+            SettingRow { visible: drawer.runs && drawer.channel.role === "owner"; iconName: "delete"; danger: true; title: qsTr("Delete channel"); onClicked: Ui.dialog("deleteChannel", { chat: drawer.info.id, title: drawer.info.title }) }
+            SettingRow { visible: !!drawer.info.leavable && !drawer.runs; iconName: "logout"; danger: true; title: drawer.info.channel ? qsTr("Unfollow") : qsTr("Exit group"); onClicked: Ui.dialog("leave", { chat: drawer.info.id, title: drawer.info.title, channel: drawer.info.channel }) }
+            SettingRow { visible: !drawer.info.leavable && !drawer.info.channel; iconName: "delete"; danger: true; title: drawer.info.group ? qsTr("Delete group") : qsTr("Delete chat"); onClicked: Ui.dialog("deleteChat", { chat: drawer.info.id, title: drawer.info.title, group: drawer.info.group }) }
         }
     }
 }

@@ -4,11 +4,9 @@ import WhatsLight
 Item {
     PageHeader { id: header; title: qsTr("Settings") }
 
-    Flickable {
+    SmoothPage {
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
         contentHeight: column.height + 20
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
         Column {
             id: column
             width: parent.width

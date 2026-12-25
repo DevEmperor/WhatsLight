@@ -7,11 +7,13 @@ Column {
 
     property string text
     property bool error: false
-    property var undo: null // the request that takes back what the notice is about
+    property var undo: null // the request that takes back what the notice is about, or a function for another button
+    property string label
     readonly property var uploads: Core.state.uploads || []
 
-    function show(message, bad, back) {
+    function show(message, bad, back, name) {
         text = message
+        label = name || qsTr("Undo")
         error = bad
         undo = back || null
         timer.interval = Math.max(undo ? 5000 : 3000, message.length * 60)
@@ -112,8 +114,8 @@ Column {
             visible: toasts.undo !== null
             flat: true
             ink: Theme.linkInverse
-            text: qsTr("Undo")
-            onClicked: { Core.send(toasts.undo); timer.stop() }
+            text: toasts.label
+            onClicked: { typeof toasts.undo === "function" ? toasts.undo() : Core.send(toasts.undo); timer.stop() }
         }
     }
 }

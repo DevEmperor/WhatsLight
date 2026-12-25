@@ -10,6 +10,9 @@ const open = title => {
 }
 // Waits until something is true. Several tests run at once, so nothing takes the same time twice.
 const until = test => { for (let i = 0; i < 40 && !test(); ++i) hand.wait(100); return !!test() }
+// Waits until a dialog is there and has the keys
+const opened = () => { until(() => Ui.covers > 0); hand.wait(300) }
+const dialog = (name, data) => { until(() => Ui.covers === 0); Ui.dialog(name, data); opened() }
 const click = (text, wait) => { until(() => hand.sees(text)); const ok = hand.clickOn(text); if (!ok) hand.check("click on " + text, false); hand.wait(wait || 300) }
 // Opens the menu of a message, or of anything else with this text, and chooses an entry
 const choose = (text, entry, wait) => {
@@ -22,6 +25,19 @@ const choose = (text, entry, wait) => {
 const sees = (what, text) => hand.check(what, until(() => hand.sees(text || what)))
 const gone = (what, text) => hand.check(what, until(() => !hand.sees(text || what)))
 const holds = (what, test) => hand.check(what, until(test))
+// Scrolls at a place of the window until the text comes up there
+const reach = (text, x, y) => {
+    for (let i = 0; i < 40 && !hand.sees(text); ++i) {
+        hand.wheel(x, y, -2)
+        hand.wait(80)
+    }
+    // A click while the page still rolls only stops it
+    hand.wait(400)
+    hand.check("reaches " + text, hand.sees(text))
+}
+// The same in the drawer on the right, and clicks it
+const drawer = (text, wait) => { reach(text, window.width - 200, 600); click(text, wait) }
+const info = title => { open(title); Ui.showInfo(Ui.chat.id); hand.wait(500) }
 const row = id => { const at = Core.timeline.rowOf(id); return at < 0 ? null : pane.view.itemAtRow(at) }
 // The last own message. Made-up people answer after a moment, so it need not be the last one.
 const last = () => {

@@ -686,6 +686,12 @@ impl App {
         if self.more.kept.get(&message.chat).is_some_and(|kept| kept.contains(&message.id)) {
             put(&mut row.extra, "kept", json!(true));
         }
+        if group
+            && !message.from_me
+            && let Some(tag) = self.more.tags.get(&message.chat).and_then(|tags| tags[&message.sender].as_str())
+        {
+            put(&mut row.extra, "tag", json!(tag));
+        }
         row.can = self.actions(chat, message);
         row
     }
@@ -705,6 +711,17 @@ impl App {
         }
         if let Some(views) = details["views"].as_u64() {
             put(&mut row.extra, "views", json!(short_number(views)));
+        }
+        // A channel counts the votes and says nothing about who gave them
+        if let Some(votes) = details["votes"].as_array().filter(|_| matches!(message.content, Content::Poll { .. })) {
+            let count = |index: usize| votes.get(index).and_then(Value::as_u64).unwrap_or_default();
+            let most = (0..votes.len()).map(count).max().unwrap_or_default().max(1);
+            put(&mut row.extra, "open", json!(true));
+            for (index, option) in row.extra["options"].as_array_mut().into_iter().flatten().enumerate() {
+                option["mine"] = json!(details["vote"].as_array().is_some_and(|mine| mine.contains(&option["text"])));
+                option["votes"] = json!(count(index));
+                option["share"] = json!(count(index) as f64 / most as f64);
+            }
         }
         let now = util::now();
         if let Some(rules) = details["rules"].as_object() {
@@ -862,7 +879,15 @@ impl App {
             message.content,
             Content::Revoked | Content::Call { .. } | Content::DisappearingTimer { .. } | Content::Unsupported { .. }
         );
-        if real && known {
+        if real && chat.is_channel() {
+            can.extend(["react", "forward"]);
+            if self.runs_channel(&chat.id) {
+                if matches!(message.content, Content::Text { .. }) {
+                    can.push("edit");
+                }
+                can.push("revoke");
+            }
+        } else if real && known {
             if chat.can_send() {
                 can.push("reply");
                 can.push("react");
@@ -886,7 +911,7 @@ impl App {
                 if age < 15 * 60 && words && chat.can_send() {
                     can.push("edit");
                 }
-                if age < 48 * 3600 + 720 && !chat.is_channel() {
+                if age < 48 * 3600 + 720 {
                     can.push("revoke");
                 }
             }

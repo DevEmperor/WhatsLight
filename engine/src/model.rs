@@ -373,6 +373,10 @@ pub struct GroupSettings {
     pub approval: bool,
     /// Every member may see and share the invite link, not only admins.
     pub members_share_link: bool,
+    /// Every member may send old messages to somebody new, not only admins.
+    pub members_share_history: bool,
+    /// Advanced chat privacy: nobody may export the chat or save its media without a look.
+    pub private: bool,
     /// The admins under canonical chat ids, the creator included.
     pub admins: Vec<String>,
     /// The creator (WhatsApp's super admin), under canonical chat ids.

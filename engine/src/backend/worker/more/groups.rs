@@ -52,11 +52,34 @@ impl Worker {
     pub(super) fn member_tag(&mut self, chat: &str, text: String) {
         let Some((client, jid)) = self.line_to(chat) else { return };
         let voice = self.voice();
+        let chat = chat.to_owned();
         self.in_background("Could not change your tag", async move {
-            client.groups().update_member_label(jid, text.trim()).await?;
+            let text = text.trim().to_owned();
+            client.groups().update_member_label(jid, text.as_str()).await?;
+            voice.ask(Ask::TagHere { chat, text });
             voice.done("Your tag was changed");
             Ok::<_, whatsapp_rust::GroupError>(())
         });
+    }
+
+    /// Keeps the tag somebody gave themselves in a group. An empty one takes it away.
+    pub(super) fn tag_here(&mut self, chat: &str, person: Option<&str>, text: &str) {
+        let person = person.map_or_else(|| self.me(), str::to_owned);
+        if let Err(error) = self.archive.put_member_tag(chat, &person, text) {
+            log::warn!("could not store a tag: {error}");
+        }
+        self.emit_tags(chat);
+    }
+
+    pub(super) fn emit_tags(&self, chat: &str) {
+        let tags: serde_json::Map<String, serde_json::Value> = self
+            .archive
+            .member_tags(chat)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(person, tag)| (person, tag.into()))
+            .collect();
+        self.tell(Tell::Event("tags", serde_json::json!({ "chat": chat, "tags": tags })));
     }
 
     pub(super) fn member_right(&mut self, chat: ChatId, right: &str, members: bool) {
@@ -81,8 +104,10 @@ impl Worker {
     pub(super) fn chat_privacy(&mut self, chat: &str, on: bool) {
         let Some((client, jid)) = self.line_to(chat) else { return };
         let voice = self.voice();
+        let chat = chat.to_owned();
         self.in_background("Could not change the chat's privacy", async move {
             client.groups().set_limit_sharing(&jid, on).await?;
+            voice.ask(Ask::RefreshGroup { chat });
             voice.done(if on { "Advanced chat privacy is on" } else { "Advanced chat privacy is off" });
             Ok::<_, whatsapp_rust::GroupError>(())
         });

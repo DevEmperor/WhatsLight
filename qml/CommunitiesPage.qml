@@ -6,13 +6,15 @@ Item {
 
     readonly property var communities: Core.state.communities || []
 
-    PageHeader { id: header; title: qsTr("Communities") }
+    PageHeader {
+        id: header
+        title: qsTr("Communities")
+        actions: IconButton { iconName: "add"; hint: qsTr("New community"); onClicked: Ui.push("newCommunity") }
+    }
 
-    Flickable {
+    SmoothPage {
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
         contentHeight: column.height + 20
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
 
         Column {
             id: column
@@ -29,7 +31,7 @@ Item {
                         group: true
                         title: community.modelData.name
                         text: community.modelData.text || ""
-                        onClicked: Ui.showInfo(community.modelData.id)
+                        onClicked: Ui.push("community", { id: community.modelData.id })
                     }
                     Repeater {
                         model: community.modelData.groups
@@ -70,6 +72,8 @@ Item {
                 size: 14.5
                 dim: true
             }
+            Item { width: 1; height: 16; visible: !page.communities.length }
+            PushButton { anchors.horizontalCenter: parent.horizontalCenter; visible: !page.communities.length; text: qsTr("New community"); onClicked: Ui.push("newCommunity") }
         }
     }
 }

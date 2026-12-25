@@ -7,6 +7,7 @@ Item {
 
     property var recording: null
     property bool once: false
+    property bool status: false // no view once there
     readonly property bool paused: !!recording && recording.paused
 
     height: 40
@@ -95,6 +96,7 @@ Item {
             onClicked: Core.send({ do: "pause_recording" })
         }
         IconButton {
+            visible: !bar.status
             iconName: "view-once"
             tint: bar.once ? Theme.accent : Theme.contentDim
             hint: bar.once ? qsTr("Can be played once") : qsTr("Play once")

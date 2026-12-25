@@ -59,7 +59,7 @@ Item {
 
     ChatHeader { id: header; width: parent.width }
     PinBar { id: pins; anchors.top: header.bottom; width: parent.width }
-    StrangerBar { id: stranger; anchors.top: pins.bottom; width: parent.width }
+    StrangerCard { id: stranger; anchors.top: pins.bottom; width: parent.width }
 
     Item {
         anchors { top: stranger.bottom; left: parent.left; right: parent.right; bottom: foot.top }
@@ -92,7 +92,7 @@ Item {
         DropArea {
             id: drop
             anchors.fill: parent
-            enabled: !!pane.chat && !pane.chat.closed
+            enabled: !!pane.chat && !pane.chat.closed && !pane.chat.channel
             onEntered: drag => drag.accepted = drag.hasUrls
             onDropped: event => Ui.filesRequested(Desktop.localFiles(event.urls), false)
             Rectangle {

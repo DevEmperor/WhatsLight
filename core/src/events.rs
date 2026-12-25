@@ -451,8 +451,11 @@ impl App {
                 }
                 Err(error) => self.fail(error.link_message(LOCALE)),
             },
-            Event::GroupMembersAdded { result, .. } => match result {
+            Event::GroupMembersAdded { chat, result } => match result {
                 Ok(added) => {
+                    if self.more.share_with_new.remove(&chat) && !added.added.is_empty() {
+                        self.ask(engine::more::Ask::ShareHistory { chat, people: added.added.clone() });
+                    }
                     let refused: Vec<_> =
                         added.refused.iter().map(|(id, why)| (self.person(id, None), *why)).collect();
                     for text in group_admin::refused_messages(LOCALE, &refused) {
@@ -462,7 +465,10 @@ impl App {
                         self.toast("Members added");
                     }
                 }
-                Err(error) => self.fail(error.message(LOCALE)),
+                Err(error) => {
+                    self.more.share_with_new.remove(&chat);
+                    self.fail(error.message(LOCALE));
+                }
             },
             Event::GroupPermissionSaved { result, .. } => {
                 if let Err(error) = result {
@@ -521,8 +527,9 @@ impl App {
 
             Event::More(tell) => self.told(tell),
             Event::ChatExportProgress { request, counts } => {
-                if let Some((known, view)) = self.exporting.as_mut().filter(|(known, _)| *known == request) {
-                    *view = json!({ "id": known, "messages": counts.messages, "files": counts.files });
+                if let Some((_, view)) = self.exporting.as_mut().filter(|(known, _)| *known == request) {
+                    view["messages"] = json!(counts.messages);
+                    view["files"] = json!(counts.files);
                     self.changes.side = true;
                 }
             }

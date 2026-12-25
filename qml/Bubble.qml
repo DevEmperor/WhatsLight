@@ -143,7 +143,7 @@ Item {
         x: row.message.outgoing ? row.width - row.side - width : row.side + row.shift
         width: Math.min(row.maximumBubbleWidth,
                         Math.max(row.contentWidth + row.paddingLeft + row.paddingRight,
-                                 author.visible ? author.implicitWidth + 18 : 0,
+                                 author.visible ? author.implicitWidth + 18 + (tag.visible ? tag.width + 8 : 0) : 0,
                                  forwarded.visible ? (row.message.extra.often ? 190 : 118) : 0,
                                  quote.visible && quote.item ? quote.item.naturalWidth + 8 : 0))
         height: contentTop + row.contentHeight + row.paddingBottom
@@ -181,7 +181,7 @@ Item {
             id: author
             x: 9
             y: row.paddingTop - 1
-            width: Math.min(implicitWidth, parent.width - 18)
+            width: Math.min(implicitWidth, parent.width - 18 - (tag.visible ? tag.width + 8 : 0))
             height: 22
             visible: row.message.showAuthor
             text: row.message.author
@@ -193,6 +193,17 @@ Item {
             renderType: Text.NativeRendering
             TapHandler { onTapped: Ui.personRequested(row.message.sender, row.message.author) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+
+        // What a member of a group calls themself there
+        Label {
+            id: tag
+            anchors { left: author.right; leftMargin: 8; verticalCenter: author.verticalCenter }
+            width: Math.min(implicitWidth, 160)
+            visible: author.visible && text !== ""
+            text: row.message.extra.tag || ""
+            size: 12
+            dim: true
         }
 
         Lazy {

@@ -96,6 +96,15 @@ Item {
                 ], this, width, height + 4)
             },
             IconButton {
+                visible: page.kind === "channels"
+                iconName: "add"
+                hint: qsTr("Add channel")
+                onClicked: Ui.menu([
+                    { icon: "search", text: qsTr("Find a channel by its link"), run: () => Ui.dialog("findChannel") },
+                    { icon: "add", text: qsTr("Create channel"), run: () => Ui.dialog("newChannel") }
+                ], this, width, height + 4)
+            },
+            IconButton {
                 visible: page.kind === "locked"
                 iconName: "more"
                 hint: qsTr("Menu")
@@ -279,7 +288,7 @@ Item {
                 text: search.text || page.searchKind ? qsTr("No chats, contacts or messages found")
                       : page.kind === "archived" ? qsTr("No archived chats")
                       : page.kind === "locked" ? qsTr("No locked chats")
-                      : page.kind === "channels" ? qsTr("Channels you follow on your phone appear here")
+                      : page.kind === "channels" ? qsTr("Channels you follow appear here")
                       : page.filter === "unread" ? qsTr("No unread chats")
                       : page.filter === "favorites" ? qsTr("Add people and groups to your favorites from their menu")
                       : page.filter === "groups" ? qsTr("No groups")

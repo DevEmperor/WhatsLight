@@ -194,7 +194,11 @@ impl App {
             return activity;
         }
         if chat.is_channel() {
-            return "Channel".into();
+            return match self.more.channels.get(&chat.id).and_then(|channel| channel["followers"].as_u64()) {
+                Some(1) => "1 follower".into(),
+                Some(count) => format!("{} followers", short_number(count)),
+                None => "Channel".into(),
+            };
         }
         if chat.is_group() {
             return self.members_line(chat);
@@ -209,6 +213,41 @@ impl App {
         }
     }
 
+    fn unknown(&self, id: &str) -> bool {
+        !self.is_me(id) && self.contacts.get(id).is_none_or(|contact| contact.full_name.is_none())
+    }
+
+    /// What to know before writing to somebody we have not saved, or to a group such a person put us into.
+    fn warning(&self, chat: &Chat) -> Value {
+        if chat.is_group() {
+            let wrote = self
+                .conversations
+                .get(&chat.id)
+                .is_some_and(|known| known.messages.iter().any(|message| message.from_me));
+            let added = self.more.notices.get(&chat.id).into_iter().flatten().rev().find(|notice| {
+                notice.kind == "add" && notice.whom.iter().any(|id| self.is_me(id))
+            });
+            return match added.filter(|notice| !wrote && self.unknown(&notice.who)) {
+                Some(notice) => json!({ "name": self.person(&notice.who, None), "phone": phone_of(&notice.who).map(util::phone) }),
+                None => Value::Null,
+            };
+        }
+        if chat.is_channel() || engine::model::is_bot(&chat.id) || !self.unknown(&chat.id) {
+            return Value::Null;
+        }
+        let common: Vec<String> = self
+            .chats
+            .iter()
+            .filter(|group| group.is_group() && !group.left && group.participants.contains(&chat.id))
+            .map(|group| self.title(group))
+            .collect();
+        json!({
+            "name": self.contacts.get(&chat.id).and_then(|contact| contact.push_name.as_ref()).map(|name| format!("~{name}")),
+            "phone": phone_of(&chat.id).map(util::phone),
+            "groups": common,
+        })
+    }
+
     fn header(&self) -> Value {
         let Some(chat) = self.open_chat.as_deref().and_then(|id| self.chat(id)) else { return Value::Null };
         let blocked = self.blocklist.contains(&chat.id);
@@ -217,7 +256,7 @@ impl App {
         } else if chat.left {
             "left"
         } else if chat.is_channel() {
-            "channel"
+            if self.runs_channel(&chat.id) { "" } else { "channel" }
         } else if !chat.can_send() {
             "admins"
         } else {
@@ -241,11 +280,14 @@ impl App {
             .map(|pin| json!({ "message": pin.id, "text": one_line(&self.name_tokens(&pin.text)), "me": pin.from_me }))
             .collect();
         json!({
+            "warning": self.warning(chat),
+            "verified": self.more.channels.get(&chat.id).is_some_and(|channel| channel["verified"] == true),
             "id": chat.id,
             "title": self.title(chat),
             "subtitle": self.subtitle(chat),
             "group": chat.is_group(),
             "channel": chat.is_channel(),
+            "runs": self.runs_channel(&chat.id),
             "me": self.is_me(&chat.id),
             "bot": engine::model::is_bot(&chat.id),
             "closed": closed,
@@ -274,6 +316,8 @@ impl App {
         let chat = self.chat(&info.chat).unwrap_or(&empty);
         let settings = chat.group_settings.as_ref();
         let mut members: Vec<Value> = Vec::new();
+        let tags = self.more.tags.get(&info.chat);
+        let tag = |id: &str| tags.map(|tags| tags[id].clone()).unwrap_or_default();
         if chat.is_group() {
             let mut ids: Vec<&String> = chat.participants.iter().collect();
             ids.sort_by_cached_key(|id| {
@@ -291,6 +335,7 @@ impl App {
                     },
                     "me": me,
                     "admin": chat.is_group_admin(id),
+                    "tag": tag(id),
                     "changes": engine::group_admin::member_changes(chat, id, &ours).iter().map(|change| change.kind()).collect::<Vec<_>>(),
                 }));
             }
@@ -377,6 +422,10 @@ impl App {
             "past": past,
             "created": created,
             "requests": requests,
+            "myTag": self.our_ids().into_iter().map(tag).find(|tag| !tag.is_null()),
+            "private": settings.is_some_and(|settings| settings.private),
+            "community": chat.parent_group_jid.as_ref()
+                .and_then(|id| self.communities.iter().find(|one| one.id == *id)).map(|one| one.name.clone()),
             "channelInfo": channel,
             "lists": chat.labels,
             "locked": chat.locked,
@@ -416,6 +465,7 @@ impl App {
             "permissions": settings.map(|settings| json!({
                 "info": chat.info_locked == Some(false), "send": !settings.announce,
                 "add": settings.members_add, "approve": settings.approval, "link": settings.members_share_link,
+                "history": settings.members_share_history,
             })),
             "inviteLink": info.invite_link,
             "inviteCode": Some(info.invite_link.as_str()).filter(|link| !link.is_empty()).map(qr),
@@ -610,7 +660,12 @@ impl App {
                         })
                     })
                     .collect();
-                json!({ "id": community.id, "name": community.name, "text": community.description, "groups": groups })
+                // Admins of the announcements are the admins of the community
+                let admin = community.announcements().and_then(|group| self.chat(&group.id)).is_some_and(|chat| chat.admin);
+                json!({
+                    "id": community.id, "name": community.name, "text": community.description, "groups": groups,
+                    "admin": admin, "members": community.participant_count,
+                })
             })
             .collect();
         json!(rows)

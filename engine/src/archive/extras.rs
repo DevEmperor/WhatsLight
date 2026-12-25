@@ -56,7 +56,15 @@ CREATE TABLE IF NOT EXISTS channel_posts (
     views INTEGER,
     reactions TEXT NOT NULL DEFAULT '[]',
     mine TEXT NOT NULL DEFAULT '',
+    votes TEXT NOT NULL DEFAULT '[]',
+    vote TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (chat, id)
+);
+CREATE TABLE IF NOT EXISTS member_tags (
+    chat TEXT NOT NULL,
+    person TEXT NOT NULL,
+    tag TEXT NOT NULL,
+    PRIMARY KEY (chat, person)
 );
 CREATE TRIGGER IF NOT EXISTS delete_extras AFTER DELETE ON messages BEGIN
     DELETE FROM event_creators WHERE chat = OLD.chat AND id = OLD.id;
@@ -74,7 +82,7 @@ END;
 pub(super) const CLEAR: &str = "
 DELETE FROM outbox; DELETE FROM kept_messages; DELETE FROM notices; DELETE FROM event_creators;
 DELETE FROM event_answers; DELETE FROM scheduled; DELETE FROM muted_status; DELETE FROM status_views;
-DELETE FROM channel_posts;
+DELETE FROM channel_posts; DELETE FROM member_tags;
 ";
 
 /// More than anybody scrolls through.
@@ -97,6 +105,10 @@ pub struct ChannelPost {
     pub reactions: Vec<(String, u64)>,
     /// Our own reaction
     pub mine: String,
+    /// How often each answer of a poll was chosen, by the hash of its text
+    pub votes: Vec<(String, u64)>,
+    /// The answers we chose
+    pub vote: Vec<String>,
 }
 
 fn answer(name: &str) -> Answer {
@@ -283,15 +295,17 @@ impl Archive {
     /// Keeps what a channel says about a post, but not our own reaction, which it does not name.
     pub fn put_channel_post(&self, chat: &str, id: &str, post: &ChannelPost) -> Result<()> {
         self.connection.execute(
-            "INSERT INTO channel_posts (chat, id, server, views, reactions) VALUES (?1, ?2, ?3, ?4, ?5)
+            "INSERT INTO channel_posts (chat, id, server, views, reactions, votes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
              ON CONFLICT (chat, id) DO UPDATE SET server = excluded.server,
-                views = coalesce(excluded.views, views), reactions = excluded.reactions",
+                views = coalesce(excluded.views, views), reactions = excluded.reactions,
+                votes = CASE excluded.votes WHEN '[]' THEN votes ELSE excluded.votes END",
             params![
                 chat,
                 id,
                 post.server as i64,
                 post.views.map(|views| views as i64),
-                serde_json::to_string(&post.reactions).unwrap_or_default()
+                serde_json::to_string(&post.reactions).unwrap_or_default(),
+                serde_json::to_string(&post.votes).unwrap_or_default()
             ],
         )?;
         Ok(())
@@ -303,14 +317,26 @@ impl Archive {
         Ok(())
     }
 
+    pub fn vote_channel_post(&self, chat: &str, id: &str, vote: &[String]) -> Result<()> {
+        self.connection.execute(
+            "UPDATE channel_posts SET vote = ?3 WHERE chat = ?1 AND id = ?2",
+            params![chat, id, serde_json::to_string(vote).unwrap_or_default()],
+        )?;
+        Ok(())
+    }
+
     pub fn channel_post(&self, chat: &str, id: &str) -> Result<Option<ChannelPost>> {
         self.connection
             .query_row(
-                "SELECT server, views, reactions, mine FROM channel_posts WHERE chat = ?1 AND id = ?2",
+                "SELECT server, views, reactions, mine, votes, vote FROM channel_posts WHERE chat = ?1 AND id = ?2",
                 params![chat, id],
                 |row| {
                     let reactions: String = row.get(2)?;
+                    let votes: String = row.get(4)?;
+                    let vote: String = row.get(5)?;
                     Ok(ChannelPost {
+                        votes: serde_json::from_str(&votes).unwrap_or_default(),
+                        vote: serde_json::from_str(&vote).unwrap_or_default(),
                         server: row.get::<_, i64>(0)? as u64,
                         views: row.get::<_, Option<i64>>(1)?.map(|views| views as u64),
                         reactions: serde_json::from_str(&reactions).unwrap_or_default(),
@@ -338,6 +364,27 @@ impl Archive {
             .query_row("SELECT min(server) FROM channel_posts WHERE chat = ?1", params![chat], |row| {
                 Ok(row.get::<_, Option<i64>>(0)?.map(|server| server as u64))
             })
+    }
+
+    /// The tag somebody has in a group, none if it is empty.
+    pub fn put_member_tag(&self, chat: &str, person: &str, tag: &str) -> Result<()> {
+        if tag.trim().is_empty() {
+            self.connection
+                .execute("DELETE FROM member_tags WHERE chat = ?1 AND person = ?2", params![chat, person])?;
+        } else {
+            self.connection.execute(
+                "INSERT INTO member_tags (chat, person, tag) VALUES (?1, ?2, ?3)
+                 ON CONFLICT (chat, person) DO UPDATE SET tag = excluded.tag",
+                params![chat, person, tag.trim()],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn member_tags(&self, chat: &str) -> Result<Vec<(String, String)>> {
+        let mut statement = self.connection.prepare("SELECT person, tag FROM member_tags WHERE chat = ?1")?;
+        let rows = statement.query_map([chat], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        rows.collect()
     }
 
     /// Adds or changes a list of chats under the id WhatsApp knows it by.
@@ -459,6 +506,17 @@ mod tests {
     }
 
     #[test]
+    fn a_member_has_one_tag_in_a_group() {
+        let archive = archive();
+        archive.put_member_tag(CHAT, "a@lid", "Tenor").unwrap();
+        archive.put_member_tag(CHAT, "a@lid", " Treasurer ").unwrap();
+        archive.put_member_tag("2@g.us", "a@lid", "Goalkeeper").unwrap();
+        assert_eq!(archive.member_tags(CHAT).unwrap(), [("a@lid".to_owned(), "Treasurer".to_owned())]);
+        archive.put_member_tag(CHAT, "a@lid", "").unwrap();
+        assert!(archive.member_tags(CHAT).unwrap().is_empty());
+    }
+
+    #[test]
     fn a_hunt_looks_at_kind_sender_and_time() {
         let archive = archive();
         let poll = Content::Poll { question: "Lunch?".into(), options: vec!["Yes".into()], state: Default::default() };
@@ -538,12 +596,20 @@ mod tests {
     #[test]
     fn a_channel_post_keeps_our_reaction() {
         let archive = archive();
-        let post = ChannelPost { server: 7, views: Some(10), reactions: vec![("👍".into(), 3)], mine: String::new() };
+        let post = ChannelPost {
+            server: 7,
+            views: Some(10),
+            reactions: vec![("👍".into(), 3)],
+            votes: vec![("ab".into(), 5)],
+            ..ChannelPost::default()
+        };
         archive.put_channel_post(CHAT, "p", &post).unwrap();
         archive.react_channel_post(CHAT, "p", "👍").unwrap();
-        archive.put_channel_post(CHAT, "p", &ChannelPost { views: None, ..post }).unwrap();
+        archive.vote_channel_post(CHAT, "p", &["Yes".into()]).unwrap();
+        archive.put_channel_post(CHAT, "p", &ChannelPost { views: None, votes: Vec::new(), ..post }).unwrap();
         let known = archive.channel_post(CHAT, "p").unwrap().unwrap();
         assert_eq!((known.views, known.mine.as_str()), (Some(10), "👍"));
+        assert_eq!((known.votes, known.vote), (vec![("ab".to_owned(), 5)], vec!["Yes".to_owned()]));
         assert_eq!(archive.channel_post_id(CHAT, 7).unwrap().as_deref(), Some("p"));
         assert_eq!(archive.oldest_channel_post(CHAT).unwrap(), Some(7));
     }

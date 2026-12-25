@@ -158,6 +158,8 @@ impl Worker {
             Ask::MemberTag { chat, text } => self.member_tag(&chat, text),
             Ask::MemberRight { chat, right, members } => self.member_right(chat, &right, members),
             Ask::RefreshGroup { chat } => self.request_group_info(&chat, true),
+            Ask::LoadTags { chat } => self.emit_tags(&chat),
+            Ask::TagHere { chat, text } => self.tag_here(&chat, None, &text),
             Ask::ChatPrivacy { chat, on } => self.chat_privacy(&chat, on),
             Ask::AcceptInvite { chat, code, expires, admin } => self.accept_invite(&chat, code, expires, &admin),
             Ask::Joined { chat } => self.joined(chat),
@@ -222,6 +224,12 @@ impl Worker {
             Ask::DeleteChannel { chat } => self.delete_channel(chat),
             Ask::ChannelDeleted { chat } => self.channel_deleted(&chat),
             Ask::PostToChannel { chat, text } => self.post_to_channel(chat, text),
+            Ask::ChannelVote { chat, id, options } => self.channel_vote(&chat, &id, &options),
+            Ask::VoteFailed { chat, id, votes, vote } => self.vote_failed(&chat, &id, votes, &vote),
+            Ask::EditPost { chat, id, text } => self.edit_post(chat, id, text),
+            Ask::DeletePost { chat, id } => self.delete_post(chat, id),
+            Ask::PostChanged { chat, id, text } => self.post_changed(&chat, &id, text),
+            Ask::ChannelPicture { chat, path } => self.channel_picture(chat, path),
             Ask::LoadChannel { chat } => self.load_channel(&chat),
 
             Ask::CreateCallLink { video } => self.create_call_link(video),
@@ -266,6 +274,10 @@ impl Worker {
             let _ = self.archive.put_event_creator(chat, &info.id, &creator);
         }
         let sender = if from_me { self.me() } else { sender.to_owned() };
+        if let Some(label) = base.protocol_message.as_option().and_then(|protocol| protocol.member_label.as_option()) {
+            self.tag_here(chat, Some(&sender), label.label.as_deref().unwrap_or_default());
+            return true;
+        }
         self.event_answer(chat, &sender, base, info)
     }
 

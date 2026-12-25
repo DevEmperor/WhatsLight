@@ -9,6 +9,8 @@ use super::*;
 
 pub(super) const BOOKS: &str = "120363000000000004@g.us";
 const NEWS_LINK: &str = "https://whatsapp.com/channel/0029VaDemoNews";
+/// How the ids of channels made in the demo begin
+const OWN_CHANNEL: &str = "12036300000000093";
 const HOUR: i64 = 3600;
 
 #[derive(Default)]
@@ -19,6 +21,7 @@ pub(super) struct Extra {
     scheduled: Vec<Scheduled>,
     lists: Vec<Label>,
     asking: Vec<(String, i64)>,
+    tags: HashMap<String, serde_json::Map<String, Value>>,
     pub(super) statuses: Vec<StatusUpdate>,
     muted_status: Vec<String>,
     audience: Value,
@@ -49,6 +52,14 @@ impl Demo {
             .collect();
         self.extra.audience = json!({ "mode": "contacts", "people": [] });
         self.extra.asking = vec![(STRANGER.into(), now - 4000), ("447700900198@s.whatsapp.net".into(), now - 90_000)];
+        self.extra.notices.insert(
+            CHOIR.into(),
+            vec![Notice {
+                id: "c1".into(), at: now - 9 * 86_400, kind: "add".into(), who: STRANGER.into(), whom: vec![ME.into()],
+                ..Notice::default()
+            }],
+        );
+        self.extra.tags.insert(HIKE.into(), [(EMMA.to_owned(), json!("Route planner"))].into_iter().collect());
         self.extra.notices.insert(
             HIKE.into(),
             vec![Notice {
@@ -82,7 +93,7 @@ impl Demo {
                 chat.labels = vec!["20".into()];
                 chat.group_settings = Some(GroupSettings {
                     announce: false, members_add: false, approval: true, members_share_link: false,
-                    admins: vec![OLIVIA.into(), ME.into()], super_admins: vec![OLIVIA.into()],
+                    admins: vec![OLIVIA.into(), ME.into()], super_admins: vec![OLIVIA.into()], ..GroupSettings::default()
                 });
             },
         );
@@ -110,6 +121,7 @@ impl Demo {
             } })),
             (id(5), json!({ "planned_call": { "at": start + 24 * HOUR, "video": true, "title": "Call with the author" } })),
             ("120363000000000020-0".to_owned(), json!({ "views": 18_420, "reactions": [["👍", 312], ["☀️", 95], ["❤️", 41]], "mine": "" })),
+            ("120363000000000020-1".to_owned(), json!({ "views": 12_100, "reactions": [], "mine": "", "votes": [210, 780, 455], "vote": [] })),
         ];
         self.extra.details = details.into_iter().collect();
         self.extra.kept.insert(BOOKS.into(), vec![id(6)]);
@@ -157,6 +169,14 @@ impl Demo {
 
     pub(super) fn statuses_changed(&mut self) {
         let statuses = self.extra.statuses.clone();
+        let details: serde_json::Map<String, Value> = statuses
+            .iter()
+            .map(|status| {
+                let views = if status.from_me { json!({ "views": 3, "reactions": 1 }) } else { json!({ "font": 8 }) };
+                (status.id.clone(), views)
+            })
+            .collect();
+        self.tell(20, Tell::Event("status_details", json!(details)));
         self.later(30, Event::Statuses(statuses));
         let mine: serde_json::Map<String, Value> = self
             .extra
@@ -220,10 +240,10 @@ impl Demo {
     }
 
     fn channel(&self, id: &str) -> Value {
-        let own = id != NEWS && self.chats.iter().any(|chat| chat.id == id && !chat.read_only);
+        let own = id.starts_with(OWN_CHANNEL);
         let name = self.chats.iter().find(|chat| chat.id == id).map_or("Mountain weather", |chat| chat.name.as_str());
         json!({
-            "id": id, "name": name, "text": "Forecasts for walkers, every morning and evening", "followers": if own { 1 } else { 48_210 },
+            "id": id, "name": name, "text": if own { "" } else { "Forecasts for walkers, every morning and evening" }, "followers": if own { 1 } else { 48_210 },
             "verified": !own, "role": if own { "owner" } else { "follower" }, "link": NEWS_LINK, "created": 1_700_000_000,
         })
     }
@@ -367,13 +387,28 @@ impl Demo {
                 }
                 self.answer_more(Ask::LoadJoinRequests { chat });
             }
-            Ask::MemberTag { .. } => self.done("Your tag was changed"),
+            Ask::MemberTag { chat, text } => {
+                let tags = self.extra.tags.entry(chat.clone()).or_default();
+                tags.remove(ME);
+                if !text.trim().is_empty() {
+                    tags.insert(ME.into(), json!(text.trim()));
+                }
+                self.answer_more(Ask::LoadTags { chat });
+                self.done("Your tag was changed");
+            }
+            Ask::LoadTags { chat } => {
+                let tags = self.extra.tags.get(&chat).cloned().unwrap_or_default();
+                self.tell(30, Tell::Event("tags", json!({ "chat": chat, "tags": tags })));
+            }
             Ask::MemberRight { chat, right, members } => self.change_chat(&chat, |chat| {
-                if let Some(settings) = chat.group_settings.as_mut().filter(|_| right == "link") {
-                    settings.members_share_link = members;
+                let settings = chat.group_settings.get_or_insert_default();
+                match right.as_str() {
+                    "link" => settings.members_share_link = members,
+                    _ => settings.members_share_history = members,
                 }
             }),
-            Ask::ChatPrivacy { on, .. } => {
+            Ask::ChatPrivacy { chat, on } => {
+                self.change_chat(&chat, |chat| chat.group_settings.get_or_insert_default().private = on);
                 self.done(if on { "Advanced chat privacy is on" } else { "Advanced chat privacy is off" });
             }
             Ask::AcceptInvite { chat, .. } => self.join(&chat, "Poetry nights"),
@@ -389,6 +424,14 @@ impl Demo {
                     is_general_chat: false,
                     is_hidden_group: false,
                 };
+                self.add(&main.id, &name, |_| {}, |chat| {
+                    chat.last_activity = util::now();
+                    chat.participants = vec![ME.into()];
+                    chat.parent_group_jid = Some(id.clone());
+                    chat.admin = true;
+                });
+                let chat = self.chats.last().expect("just added").clone();
+                self.later(50, Event::ChatUpdated(Box::new(chat)));
                 self.extra.communities.push(CommunityInfo {
                     id: id.clone(), name, description: Some(text), participant_count: Some(1), subgroups: vec![main],
                 });
@@ -487,6 +530,8 @@ impl Demo {
                     "address": "12 Quay Street", "categories": ["Café"], "zone": "Europe/London",
                     "hours": [
                         { "day": "mon", "mode": "specific_hours", "open": 540, "close": 1080 },
+                        { "day": "wed", "mode": "specific_hours", "open": 540, "close": 1080 },
+                        { "day": "fri", "mode": "open_24h" },
                         { "day": "sat", "mode": "specific_hours", "open": 600, "close": 960 },
                     ],
                 }));
@@ -577,7 +622,6 @@ impl Demo {
                 }, |chat| {
                     chat.kind = ChatKind::Broadcast;
                     chat.last_activity = now;
-                    chat.read_only = true;
                 });
                 let chat = self.chats.last().expect("just added").clone();
                 self.later(50, Event::ChatUpdated(Box::new(chat)));
@@ -585,8 +629,40 @@ impl Demo {
             }
             Ask::ChannelReact { id, emoji, .. } => {
                 let mut details = self.extra.details.get(&id).cloned().unwrap_or_else(|| json!({ "views": 10, "reactions": [], "mine": "" }));
-                details["mine"] = json!(emoji);
+                let mut counts: Vec<(String, u64)> = serde_json::from_value(details["reactions"].clone()).unwrap_or_default();
+                let before = details["mine"].as_str().unwrap_or_default().to_owned();
+                for (known, count) in &mut counts {
+                    *count = *count + u64::from(*known == emoji) - u64::from(*known == before);
+                }
+                if !emoji.is_empty() && !counts.iter().any(|(known, _)| *known == emoji) {
+                    counts.push((emoji.clone(), 1));
+                }
+                counts.retain(|(_, count)| *count > 0);
+                (details["mine"], details["reactions"]) = (json!(emoji), json!(counts));
                 self.put_details(id, details);
+            }
+            Ask::ChannelVote { chat, id, options } => {
+                let Some(mut details) = self.extra.details.get(&id).cloned() else { return };
+                let answers = match self.message_mut(&chat, &id).map(|message| message.content.clone()) {
+                    Some(Content::Poll { options, .. }) => options,
+                    _ => return,
+                };
+                for (index, answer) in answers.iter().enumerate() {
+                    let before = details["vote"].as_array().is_some_and(|vote| vote.contains(&json!(answer)));
+                    let count = details["votes"][index].as_u64().unwrap_or_default();
+                    details["votes"][index] = json!(count + u64::from(options.contains(answer)) - u64::from(before));
+                }
+                details["vote"] = json!(options);
+                self.put_details(id, details);
+            }
+            Ask::EditPost { chat, id, text } => self.change_message(&chat, &id, 80, |message| {
+                message.content = Content::text(text);
+                message.edited = true;
+            }),
+            Ask::DeletePost { chat, id } => self.change_message(&chat, &id, 80, |message| message.content = Content::Revoked),
+            Ask::ChannelPicture { chat, path } => {
+                self.later(100, Event::Avatar { id: chat, full: false, path, changed: true });
+                self.done("The picture was changed");
             }
             Ask::LoadChannelPosts { chat, older } => {
                 self.later(200, Event::Messages { chat, messages: Vec::new(), older, complete: older });
@@ -597,7 +673,7 @@ impl Demo {
             }
             Ask::CreateChannel { name, .. } => {
                 self.count += 1;
-                let id = format!("12036300000000093{}@newsletter", self.count);
+                let id = format!("{OWN_CHANNEL}{}@newsletter", self.count);
                 self.add(&id, &name, |_| {}, |chat| chat.last_activity = util::now());
                 let chat = self.chats.last().expect("just added").clone();
                 self.later(50, Event::ChatUpdated(Box::new(chat)));

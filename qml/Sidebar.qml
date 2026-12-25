@@ -54,6 +54,8 @@ Rectangle {
             case "newChat": return newChatPage
             case "newGroup": return newGroupPage
             case "newContact": return newContactPage
+            case "newCommunity": return newCommunityPage
+            case "community": return communityPage
             case "settings": return settingsPart
             }
             return null
@@ -81,4 +83,6 @@ Rectangle {
     Component { id: newChatPage; NewChatPage {} }
     Component { id: newGroupPage; NewGroupPage {} }
     Component { id: newContactPage; NewContactPage {} }
+    Component { id: newCommunityPage; NewCommunityPage {} }
+    Component { id: communityPage; CommunityPage { community: Ui.top ? Ui.top.id || "" : "" } }
 }

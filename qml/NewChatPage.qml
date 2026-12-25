@@ -9,7 +9,8 @@ Item {
         onPicked: person => { Ui.pop(); Ui.openChat(person.id) }
         header: [
             PersonRow { width: parent.width; iconName: "group-add"; title: qsTr("New group"); onClicked: Ui.push("newGroup") },
-            PersonRow { width: parent.width; iconName: "person-add"; title: qsTr("New contact"); onClicked: Ui.push("newContact") }
+            PersonRow { width: parent.width; iconName: "person-add"; title: qsTr("New contact"); onClicked: Ui.push("newContact") },
+            PersonRow { width: parent.width; iconName: "communities"; title: qsTr("New community"); onClicked: Ui.push("newCommunity") }
         ]
     }
 }

@@ -276,6 +276,7 @@ fn posts_of_a_channel_are_kept_with_their_numbers() {
         raw: wa::Message::text(id).encode_to_vec(),
         reactions: vec![("👍".into(), 3)],
         views: Some(9),
+        votes: Vec::new(),
     };
     worker.channel_posts(CHANNEL.into(), vec![post("new", 20)], false);
     worker.channel_posts(CHANNEL.into(), vec![post("old", 10)], true);

@@ -59,6 +59,9 @@ pub(crate) struct Row {
     pub leavable: bool,
     #[serde(skip_serializing_if = "no")]
     pub channel: bool,
+    /// A channel of our own
+    #[serde(skip_serializing_if = "no")]
+    pub runs: bool,
     #[serde(skip_serializing_if = "no")]
     pub locked: bool,
     #[serde(skip_serializing_if = "no")]
@@ -254,8 +257,9 @@ impl App {
             archived: chat.archived,
             favorite: chat.favorite,
             blocked: self.blocklist.contains(&chat.id),
-            leavable: chat.is_group() && chat.can_leave(&self.our_ids()),
+            leavable: chat.can_leave(&self.our_ids()),
             channel: chat.is_channel(),
+            runs: chat.is_channel() && self.runs_channel(&chat.id),
             locked: chat.locked,
             me: self.is_me(&chat.id),
             lists: chat.labels.clone(),

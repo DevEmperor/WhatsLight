@@ -437,6 +437,9 @@ pub(super) fn settings_of(
         members_add: metadata.member_add_mode == Some(MemberAddMode::AllMemberAdd),
         approval: metadata.membership_approval,
         members_share_link: metadata.member_link_mode == Some(MemberLinkMode::AllMemberLink),
+        members_share_history: metadata.member_share_history_mode
+            == Some(whatsapp_rust::MemberShareHistoryMode::AllMemberShare),
+        private: metadata.is_limit_sharing_enabled,
         ..GroupSettings::default()
     };
     for participant in &metadata.participants {
@@ -589,6 +592,8 @@ mod tests {
                 members_add: true,
                 approval: true,
                 members_share_link: false,
+                members_share_history: false,
+                private: false,
                 admins: vec!["15550000003@s.whatsapp.net".into(), ADA.into()],
                 super_admins: vec!["15550000003@s.whatsapp.net".into()],
             }

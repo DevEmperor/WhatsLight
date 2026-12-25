@@ -191,8 +191,8 @@ impl App {
         self.changes.side |= self.voice.pause().is_some();
     }
 
-    pub(crate) fn record(&mut self) {
-        let Some(chat) = self.open_chat.clone() else { return };
+    /// Records for a chat, or for a status update with "status".
+    pub(crate) fn record(&mut self, chat: String) {
         self.voice.player.stop();
         self.voice.current = None;
         let recorder = Some(self.recorder());
@@ -261,7 +261,7 @@ impl App {
         self.changes.side = true;
     }
 
-    pub(crate) fn send_recording(&mut self, reply: Option<Reply>, once: bool) {
+    pub(crate) fn send_recording(&mut self, reply: Option<Reply>, once: bool, background: u32) {
         self.changes.side = true;
         let (chat, samples) = match (self.voice.take.take(), self.voice.kept.take()) {
             (Some(mut take), _) => {
@@ -280,8 +280,24 @@ impl App {
         if samples.len() < SHORTEST {
             return self.toast("The recording is too short");
         }
+        if chat == "status" {
+            return self.send_spoken_status(&samples, background);
+        }
         let quoting = reply.map(|reply| ReplyTarget { id: reply.id, chat: reply.chat });
         self.send(Command::SendVoice { chat, samples, view_once: once, quoting });
+    }
+
+    /// The engine takes a status update from a file.
+    fn send_spoken_status(&mut self, samples: &[f32], background: u32) {
+        let folder = self.dirs.media_cache_dir();
+        let path = folder.join(format!("status-recording-{}.ogg", std::process::id()));
+        let written = engine::voice::encode(samples).and_then(|sound| {
+            std::fs::create_dir_all(&folder).and_then(|()| std::fs::write(&path, sound)).map_err(|error| error.to_string())
+        });
+        match written {
+            Ok(()) => self.ask(engine::more::Ask::StatusVoice { attempt: 0, path, background }),
+            Err(error) => self.fail(error),
+        }
     }
 
     pub(crate) fn voice_view(&self) -> Value {

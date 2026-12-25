@@ -45,6 +45,14 @@ pub(crate) enum Extra {
 
     Export { chat: String, #[serde(default)] media: bool },
     CancelExport,
+
+    /// A video for the status, cut and converted by the window
+    StatusFiles { files: Vec<ReadyFile>, #[serde(default)] caption: String },
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct ReadyFile {
+    path: PathBuf,
 }
 
 #[derive(Default)]
@@ -159,9 +167,14 @@ impl App {
                 }
             }
 
+            Extra::StatusFiles { files, caption } => {
+                for file in files {
+                    self.ask(engine::more::Ask::StatusVideo { attempt: 0, path: file.path, caption: caption.clone() });
+                }
+            }
             Extra::Export { chat, media } => {
                 let request = self.next_request();
-                self.exporting = Some((request, json!({ "files": 0, "messages": 0 })));
+                self.exporting = Some((request, json!({ "id": chat, "files": 0, "messages": 0 })));
                 self.changes.side = true;
                 self.send(Command::ExportChat { request, chat, include_media: media });
             }

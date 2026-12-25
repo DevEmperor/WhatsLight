@@ -23,7 +23,12 @@ Rectangle {
         }
         Column {
             anchors { left: avatar.right; leftMargin: 15; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-            Label { width: parent.width; text: header.chat.title || ""; size: 16; strong: true }
+            Row {
+                width: parent.width
+                spacing: 5
+                Label { width: Math.min(implicitWidth, parent.width - 24); text: header.chat.title || ""; size: 16; strong: true }
+                Icon { anchors.verticalCenter: parent.verticalCenter; visible: !!header.chat.verified; iconName: "verified"; size: 16; color: Theme.accent }
+            }
             Label {
                 width: parent.width
                 visible: text

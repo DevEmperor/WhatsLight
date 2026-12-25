@@ -325,7 +325,8 @@ Item {
                 id: plus
                 x: 6
                 anchors { bottom: parent.bottom; bottomMargin: 6 }
-                visible: !composer.recordingHere
+                // A channel of our own takes text only
+                visible: !composer.recordingHere && !(composer.chat && composer.chat.channel)
                 enabled: !Ui.editing
                 iconName: "add"
                 hint: qsTr("Attach")
@@ -337,7 +338,7 @@ Item {
             }
             IconButton {
                 id: emojiButton
-                x: 48
+                x: plus.visible ? 48 : 6
                 anchors { bottom: parent.bottom; bottomMargin: 6 }
                 visible: !composer.recordingHere
                 iconName: composer.panel ? "keyboard" : "emoji"
@@ -351,7 +352,7 @@ Item {
 
             Flickable {
                 id: scroll
-                x: 94
+                x: emojiButton.x + 46
                 anchors { bottom: parent.bottom; bottomMargin: 6 }
                 width: parent.width - x - 58
                 height: Math.min(field.implicitHeight, 160)
@@ -475,8 +476,10 @@ Item {
 
             IconButton {
                 id: action
-                readonly property bool sends: field.text.trim() !== "" || composer.recordingHere || Ui.editing !== ""
+                readonly property bool sends: field.text.trim() !== "" || composer.recordingHere || Ui.editing !== "" || !plus.visible
                 anchors { right: parent.right; bottom: parent.bottom; rightMargin: 6; bottomMargin: 6 }
+                // Channels take no voice messages, so there is nothing to do without words
+                enabled: plus.visible || field.text.trim() !== "" || composer.recordingHere || Ui.editing !== ""
                 fill: sends ? Theme.accent : "transparent"
                 tint: sends ? Theme.contentOnAccent : Theme.content
                 iconName: Ui.editing ? "check" : sends ? "send" : "mic"
