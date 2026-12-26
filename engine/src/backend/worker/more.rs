@@ -13,8 +13,10 @@ mod lists;
 mod messages;
 mod notices;
 mod outbox;
+mod passed;
 mod people;
 mod privacy;
+mod reports;
 mod sending;
 mod status;
 mod storage;
@@ -222,6 +224,12 @@ impl Worker {
             Ask::DefaultTimerSet { seconds } => self.default_timer_set(seconds),
             Ask::About { text, emoji, seconds } => self.about(text, emoji, seconds),
             Ask::LoadUsername => self.load_username(),
+            Ask::CheckUsername { name } => self.check_username(name),
+            Ask::SetUsername { name } => self.set_username(name),
+            Ask::SetUsernameKey { key } => self.set_username_key(key),
+            Ask::AccountReport { kind, action } => self.account_report(kind, &action),
+            Ask::SaveReport { kind } => self.save_report(&kind),
+            Ask::PassedOn { chat, until, messages } => self.file_passed_on(chat, until, messages),
             Ask::LinkPreviews { on } => self.link_previews(on),
             Ask::LoadExcept { kind } => self.load_except(kind),
             Ask::SaveExcept { kind, people } => self.save_except(kind, people),

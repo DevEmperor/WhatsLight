@@ -36,6 +36,10 @@ pub(super) struct Extra {
     dismissed: bool,
     /// Channels of others I run too
     runs: Vec<String>,
+    /// My username and its key, once they were changed
+    username: Option<(String, String)>,
+    /// What WhatsApp put together about me, by its kind
+    reports: Vec<(String, String)>,
     scheduled: Vec<Scheduled>,
     lists: Vec<Label>,
     asking: Vec<(String, i64)>,
@@ -74,6 +78,7 @@ impl Demo {
             .map(|(at, name)| Label { id: (at + 20).to_string(), name: (*name).into(), color_hex: "#1daa61".into(), created_at: at as i64 })
             .collect();
         self.extra.audience = json!({ "mode": "contacts", "people": [] });
+        self.extra.reports = vec![("channels".into(), "ready".into())];
         self.extra.asking = vec![(STRANGER.into(), now - 4000), ("447700900198@s.whatsapp.net".into(), now - 90_000)];
         self.extra.notices.insert(
             CHOIR.into(),
@@ -689,7 +694,46 @@ impl Demo {
                 self.tell(400, Tell::Event("proxy_tried", json!({ "address": address, "error": error })));
             }
             Ask::LoadUsername => {
-                self.tell(50, Tell::Event("own_username", json!({ "name": "robin.hale", "state": "active", "key": null })));
+                let (name, key) = self.extra.username.clone().unwrap_or_else(|| ("robin.hale".into(), String::new()));
+                let key = Some(key).filter(|key| !key.is_empty());
+                let own = if name.is_empty() { Value::Null } else { json!({ "name": name, "state": "ACTIVE", "key": key }) };
+                self.tell(50, Tell::Event("own_username", own));
+            }
+            // The one about the channels is ready, the other takes three days once it is asked for
+            Ask::AccountReport { kind, action } => {
+                let now = util::now();
+                if action == "request" {
+                    self.extra.reports = vec![(kind.clone(), "pending".into())];
+                    self.answer_more(Ask::AccountReport { kind: if kind == "account" { "channels" } else { "account" }.into(), action: "status".into() });
+                } else if action == "delete" {
+                    self.extra.reports.retain(|(known, _)| *known != kind);
+                }
+                let known = self.extra.reports.iter().find(|(known, _)| *known == kind);
+                let report = match known.map(|(_, state)| state.as_str()) {
+                    Some("pending") => json!({ "kind": kind, "state": "pending", "at": now + 3 * 86_400 }),
+                    Some(_) => json!({ "kind": kind, "state": "ready", "at": now + 20 * 86_400, "size": 48_000 }),
+                    None => json!({ "kind": kind, "state": "none" }),
+                };
+                self.tell(120, Tell::Event("report", report));
+            }
+            Ask::SaveReport { .. } => {
+                self.tell(300, Tell::Event("report_saved", json!({ "path": "/tmp/My channels activity.zip" })));
+            }
+            Ask::CheckUsername { name } => {
+                let free = !["emma.bakes", "secret"].contains(&name.as_str());
+                self.tell(200, Tell::Event("username_checked", json!({ "name": name, "free": free })));
+            }
+            Ask::SetUsername { name } => {
+                let key = self.extra.username.take().map(|(_, key)| key).filter(|_| !name.is_empty()).unwrap_or_default();
+                self.extra.username = Some((name.clone(), key));
+                self.tell(200, Tell::Event("username_saved", json!({ "name": name, "error": null })));
+                self.answer_more(Ask::LoadUsername);
+            }
+            Ask::SetUsernameKey { key } => {
+                let name = self.extra.username.take().map_or_else(|| "robin.hale".into(), |(name, _)| name);
+                self.extra.username = Some((name, key.clone()));
+                self.tell(200, Tell::Event("username_key_saved", json!({ "key": key, "error": null })));
+                self.answer_more(Ask::LoadUsername);
             }
 
             Ask::StatusVideo { attempt, path, caption } => {

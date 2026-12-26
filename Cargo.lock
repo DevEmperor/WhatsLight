@@ -6161,6 +6161,7 @@ dependencies = [
  "fastframe-i18n",
  "fastframe-log",
  "fastframe-shell",
+ "flate2",
  "gethostname",
  "getrandom 0.4.4",
  "hkdf",

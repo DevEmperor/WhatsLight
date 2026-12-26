@@ -5,11 +5,18 @@ const rowWith = text => { for (let i = pane.view.source.count - 1; i >= 0; --i) 
 const menuOf = (text, entry) => {
     until(() => rowWith(text) !== null)
     pane.view.showRow(Core.timeline.rowOf(rowWith(text).message.messageId))
-    hand.painted()
-    hand.wait(300)
-    const at = rowWith(text).mapToItem(null, 130, rowWith(text).height / 2)
+    // A reaction or the way to the message moves it, so it has to rest first. Rows get their place when they are painted
+    let at = null, rests = 0
+    until(() => {
+        hand.painted()
+        const row = rowWith(text), now = row && row.mapToItem(null, 130, row.height / 2)
+        rests = now && at && now.y === at.y ? rests + 1 : 0
+        at = now
+        return rests > 4
+    })
     hand.click(at.x, at.y, true)
-    hand.wait(300)
+    // The entry may stand below the bubble as well, so the menu has to be there first
+    until(() => Ui.covers > 0 && hand.still())
     if (entry && !hand.sees(entry))
         hand.press("End")
     if (entry)
@@ -27,6 +34,7 @@ hand.type("see you tomorrow")
 hand.press("Return")
 holds("a mention is sent", () => /^Hi @.+ ?see you tomorrow$/.test(last().text) && !last().text.includes("@4"))
 picture("messages-mentioned")
+answered()
 
 // React from the menu, look who reacted, take it back
 const settled = "Then it's settled"
@@ -66,6 +74,7 @@ hand.press("End")
 hand.type(" See you there")
 hand.press("Return")
 holds("the new text", () => last().text === "Great! See you there" && last().edited)
+answered()
 
 // Forward
 menuOf(settled, "Forward")

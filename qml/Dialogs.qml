@@ -30,7 +30,8 @@ Item {
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
         speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
-        newCallLink: newCallLink, clearCalls: clearCalls, inviteAdmins: inviteAdmins, acceptAdmin: acceptAdmin
+        newCallLink: newCallLink, clearCalls: clearCalls, inviteAdmins: inviteAdmins, acceptAdmin: acceptAdmin,
+        deleteUsername: deleteUsername, requestReport: requestReport
     })
 
     Component {
@@ -186,6 +187,50 @@ Item {
             confirm: qsTr("Delete list")
             danger: true
             onConfirmed: Core.send({ do: "delete_list", id: given.id })
+        }
+    }
+    Component {
+        id: requestReport
+        Dialog {
+            property var given: ({})
+            // WhatsApp makes only one at a time
+            readonly property bool replaces: Object.values(Ui.more.reports || {}).some(known => known.kind !== given.kind && known.state !== "none")
+            title: given.title || ""
+            text: (given.kind === "channels" ? qsTr("WhatsApp creates a report of updates and information from channels you interact with or manage.")
+                                             : qsTr("WhatsApp creates a report of your account information and settings. This report doesn't include your messages."))
+                  + " " + qsTr("It will be ready in about 3 days and stays available for a few weeks.")
+                  + (replaces ? "\n\n" + qsTr("Your other report is deleted, because WhatsApp makes only one at a time.") : "")
+            confirm: qsTr("Request report")
+            onConfirmed: Core.send({ do: "account_report", kind: given.kind, action: "request" })
+        }
+    }
+    Component {
+        id: deleteUsername
+        Dialog {
+            id: farewell
+            property var given: ({})
+            property bool busy: false
+            property string problem
+            title: qsTr("Delete your username?")
+            text: qsTr("If you continue, your phone number will show in existing chats and calls instead of your username. Deleted usernames may be available for others to use.")
+            confirm: qsTr("Delete")
+            danger: true
+            ready: !busy
+            function accept() { if (busy) return; busy = true; Core.send({ do: "set_username", name: "" }) }
+            Connections {
+                target: Core
+                function onHappened(event, data) {
+                    if (event !== "username_saved" || data.name)
+                        return
+                    farewell.busy = false
+                    farewell.problem = data.error || ""
+                    if (data.error)
+                        return
+                    Ui.toast(qsTr("Username deleted"))
+                    farewell.close()
+                }
+            }
+            Label { width: parent.width; visible: text; text: farewell.problem; size: 13.5; color: Theme.negative; wrapMode: Text.Wrap; elide: Text.ElideNone }
         }
     }
     Component {

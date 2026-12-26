@@ -98,4 +98,28 @@ Column {
 
     SettingTitle { text: qsTr("People") }
     SettingRow { title: qsTr("Blocked contacts"); value: (page.privacy.blocked || []).length || qsTr("None"); onClicked: Ui.push("settings", { name: "blocked" }) }
+
+    SettingTitle { text: qsTr("Reports from WhatsApp") }
+    Repeater {
+        model: [{ kind: "account", title: qsTr("Account information"), text: qsTr("Your account and its settings, without your messages") },
+                { kind: "channels", title: qsTr("Channels activity"), text: qsTr("Updates and information from the channels you follow or run") }]
+        SettingRow {
+            id: report
+            required property var modelData
+            readonly property var known: (Ui.more.reports || {})[modelData.kind] || ({})
+            title: modelData.title
+            text: known.state === "pending" ? qsTr("Request sent, ready by %1").arg(known.time || "")
+                                            : known.state === "ready" ? qsTr("Ready to download until %1").arg(known.time || "") : modelData.text
+            value: known.state === "ready" ? known.size || "" : ""
+            onClicked: known.state === "ready" || known.state === "pending" ? Ui.menu(entries(), report, 60, height - 8)
+                                                                            : Ui.dialog("requestReport", { kind: modelData.kind, title: modelData.title })
+            Component.onCompleted: Core.send({ do: "account_report", kind: modelData.kind, action: "status" })
+
+            function entries() {
+                const away = { icon: "delete", text: known.state === "ready" ? qsTr("Delete report") : qsTr("Cancel request"), danger: true,
+                               run: () => Core.send({ do: "account_report", kind: modelData.kind, action: "delete" }) }
+                return known.state === "ready" ? [{ icon: "download", text: qsTr("Download report"), run: () => Core.send({ do: "save_report", kind: modelData.kind }) }, away] : [away]
+            }
+        }
+    }
 }

@@ -5144,6 +5144,7 @@ impl Worker {
                         continue;
                     }
                     self.history_shared(&inbound.message, &inbound.info);
+                    self.history_passed_on(&inbound.message, &inbound.info);
                     self.ingest(&inbound.message, &inbound.info);
                 }
             }

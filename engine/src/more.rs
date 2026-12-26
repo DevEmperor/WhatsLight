@@ -246,6 +246,15 @@ pub enum Ask {
     DefaultTimer { seconds: u32 },
     About { text: String, #[serde(default)] emoji: String, #[serde(default)] seconds: u64 },
     LoadUsername,
+    /// Whether a username is still free
+    CheckUsername { name: String },
+    /// Sets our username, or gives it up when it is empty
+    SetUsername { name: String },
+    /// The digits strangers need beside the username, or none
+    SetUsernameKey { key: String },
+    /// The report about the "account" or its "channels": its "status", or to "request" or "delete" it
+    AccountReport { kind: String, action: String },
+    SaveReport { kind: String },
     LinkPreviews { on: bool },
     /// Who is left out of "My contacts except…" for "last", "profile", "status" or "groupadd"
     LoadExcept { kind: String },
@@ -304,6 +313,9 @@ pub enum Ask {
     AcceptChannelAdmin { chat: ChatId },
     /// Who follows a channel of ours, and who runs it
     LoadFollowers { chat: ChatId },
+    /// Messages from before we came into a group, which a member sent until then
+    #[serde(skip)]
+    PassedOn { chat: ChatId, until: i64, messages: Vec<whatsapp_rust::waproto::whatsapp::WebMessageInfo> },
     /// The request is known to WhatsApp and goes out as a message now
     #[serde(skip)]
     SendAdminInvite { chat: ChatId, name: String, person: ChatId, text: String, expires: i64 },

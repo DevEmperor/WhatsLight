@@ -1,0 +1,23 @@
+// The reports WhatsApp makes about the account and its channels
+const report = kind => (Ui.more.reports || {})[kind] || {}
+Ui.go("settings")
+Ui.push("settings", { name: "privacy" })
+hand.wait(500)
+reach("Channels activity", 300, 400)
+holds("one is ready", () => report("channels").state === "ready" && report("account").state === "none")
+sees("until when", "Ready to download until " + report("channels").time)
+click("Channels activity", 300)
+picture("reports-ready")
+click("Download report", 300)
+sees("it was saved", "Report saved")
+
+click("Account information", 300)
+opened()
+sees("the other one goes away", "Your other report is deleted, because WhatsApp makes only one at a time.")
+picture("reports-request")
+click("Request report", 300)
+holds("it was requested", () => report("account").state === "pending" && report("channels").state === "none")
+sees("when it is ready", "Request sent, ready by " + report("account").time)
+click("Account information", 300)
+click("Cancel request", 300)
+holds("and taken back", () => report("account").state === "none")

@@ -2,7 +2,8 @@
 // the keys in menus and lists
 const heard = (where, ...wanted) => {
     hand.wait(400)
-    const all = hand.spoken()
+    let all = []
+    until(() => { all = hand.spoken(); return wanted.every(words => all.some(line => line.includes(words))) })
     const nameless = all.filter(line => line.endsWith(": ?"))
     hand.check(where + ": everything has a name" + (nameless.length ? "\n" + nameless.join("\n") : ""), nameless.length === 0)
     for (const words of wanted)

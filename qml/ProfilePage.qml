@@ -6,6 +6,19 @@ Item {
 
     readonly property var me: Core.state.me || ({})
     readonly property var username: Ui.more.username || ({})
+    // It is kept for us, but nobody can use it yet
+    readonly property bool reserved: username.state === "RESERVED"
+
+    function usernameEntries() {
+        const copy = { icon: "copy", text: qsTr("Copy username"), run: () => { Desktop.copy(username.name); Ui.toast(qsTr("Username copied")) } }
+        if (reserved)
+            return [copy]
+        return [copy,
+                { icon: "edit", text: qsTr("Change username"), run: () => Ui.dialog("username", { name: username.name }) },
+                { icon: "key", text: qsTr("Username key"), run: () => Ui.dialog("usernameKey", { key: username.key || "" }) },
+                { separator: true },
+                { icon: "delete", text: qsTr("Delete username"), danger: true, run: () => Ui.dialog("deleteUsername") }]
+    }
 
     PageHeader { id: header; title: qsTr("Profile") }
 
@@ -55,18 +68,19 @@ Item {
                 onClicked: { Desktop.copy(page.me.phone); Ui.toast(qsTr("Phone number copied")) }
             }
             SettingRow {
-                visible: !!page.username.name
+                id: handle
                 iconName: "at"
-                title: qsTr("Username")
-                text: page.username.key ? qsTr("%1, with the key %2").arg(page.username.name).arg(page.username.key) : page.username.name || ""
-                onClicked: { Desktop.copy(page.username.name); Ui.toast(qsTr("Username copied")) }
+                title: page.reserved ? qsTr("Reserved username") : page.username.name ? qsTr("Username") : qsTr("Create username")
+                text: page.username.key ? qsTr("%1, with the key %2").arg(page.username.name).arg(page.username.key)
+                                        : page.username.name || qsTr("So people can write to you without your number")
+                onClicked: page.username.name ? Ui.menu(page.usernameEntries(), handle, 60, height - 8) : Ui.dialog("username")
             }
             SettingRow { iconName: "qr"; title: qsTr("Your QR code"); text: qsTr("For people who want to write to you"); onClicked: Ui.dialog("myCode") }
             Paragraph {
                 x: 26
                 width: parent.width - 52
                 topPadding: 14
-                text: qsTr("The username, two-step verification and the list of linked devices can only be changed on your phone.")
+                text: qsTr("Two-step verification and the list of linked devices can only be changed on your phone")
                 size: 13.5
                 dim: true
             }

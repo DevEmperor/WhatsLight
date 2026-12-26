@@ -64,6 +64,8 @@ pub(crate) struct More {
     pub announced: HashMap<String, i64>,
     pub account: Value,
     pub username: Value,
+    /// The reports WhatsApp makes about the "account" and its "channels"
+    pub reports: HashMap<String, Value>,
     pub limits: Value,
     pub pin_limit: usize,
     pub call: CallExtras,
@@ -240,6 +242,17 @@ impl App {
             }
             "account" => self.more.account = value,
             "own_username" => self.more.username = value,
+            "report" => {
+                if let Some(at) = value["at"].as_i64().filter(|at| *at > 0) {
+                    value["time"] = json!(util::moment_stamp(LOCALE, at));
+                }
+                if let Some(size) = value["size"].as_u64() {
+                    value["size"] = json!(util::bytes(size));
+                }
+                if let Some(kind) = value["kind"].as_str().map(str::to_owned) {
+                    self.more.reports.insert(kind, value);
+                }
+            }
             "limits" => self.more.limits = value,
             "status_details" => self.more.status_details = value,
             "status_audience" => self.more.audience = value,
@@ -356,7 +369,7 @@ impl App {
             "audience": { "mode": self.more.audience["mode"], "people": audience },
             "timer": self.more.account["timer"], "timerText":
                 util::disappearing_value(LOCALE, self.more.account["timer"].as_u64().unwrap_or(0) as u32),
-            "noPreviews": self.more.account["no_previews"], "username": self.more.username,
+            "noPreviews": self.more.account["no_previews"], "username": self.more.username, "reports": self.more.reports,
             "pinLimit": self.more.pin_limit.max(3),
             "locked": self.locks.app, "lockedOpen": self.locks.chats_open, "quiet": self.quiet_now(), "quietText": quiet,
             "exporting": self.exporting.as_ref().map(|(_, view)| view),

@@ -11,35 +11,35 @@ Sources, all read on 2026-12-24:
 - Issue trackers of both projects
 
 The list comes from reading source code, so "exists" means "the code is there", not "proven to work". What of it is
-built stands in [Version 0.1](#version-01).
+built stands in [Version 0.2](#version-02).
 
-## Version 0.1
+## Version 0.2
 
-The first version to try. It was developed with made-up chats and has not been used with a real account yet.
+All stages are built, except for what the table below names. Every feature was clicked through with made-up chats, in the
+light and the dark theme and in four window sizes. It has not been used with a real account yet, so everything that needs
+an answer from WhatsApp still has to prove itself.
 
-Built: stage 1, and from the later stages
+What does not work, or only in part:
 
-- voice messages with transcription, playing on in other chats, speed
-- stickers, GIFs with an own GIPHY key, polls, message info, stars, pinned messages, selecting several messages
-- creating and managing groups, invite links, communities, watching and posting status, followed channels
-- voice and video calls, starting and joining group calls, joining call links, calls page
-- privacy settings, blocked contacts, profile, storage
+| Feature | Now | Reason |
+|---|---|---|
+| Accounts that require a passkey | WhatsLight explains it, they cannot be linked | The confirmation belongs to web.whatsapp.com, a program on the computer cannot give it |
+| Group calls with more than four people | They can end by themselves | Known fault in the library, relay error 456 |
+| See who speaks in a group call | Missing | The library does not tell |
+| Move a call to another device | Missing | Not in the library |
+| Call several people without a group | Start with one, then add the others | WhatsApp gives linked devices no other way |
+| Sound of a shared screen | Only the picture is sent | The library sends one sound, the microphone |
+| Background blur and effects | Missing | Would need a model that runs during the call |
+| Questions for new group members | Missing | Not in the library, and WhatsApp Web has them switched off by default |
+| Disappear after reading | Missing | Not in the library, and WhatsApp Web has it switched off by default |
+| Restricted chats | Missing | They keep linked devices out on purpose, their messages can only be read on the phone |
+| Shared songs | Shown as an unknown message | No type of message for them in the library |
+| Strict account settings, two-step verification, list of linked devices | Explained | WhatsApp offers them on the phone only |
+| Encrypted media | The archive and the keys are encrypted, downloaded files are not | Other programs could not open them |
+| Notice of new versions | Missing | Makes sense as soon as WhatsLight is published |
 
-Still missing from stage 1:
-
-| Feature | Now |
-|---|---|
-| Fast full-text search | Every message is searched one by one |
-| Failed messages | Marked, but without "Try again" |
-| Writing without a connection | The text stays in the field with a hint, it is not sent later by itself |
-| Several captions | One caption for all files sent together |
-| Low memory in the background | The window is hidden, not unloaded |
-| Passkeys | Accounts that require one cannot be linked |
-| Unlocking locked chats | They stay hidden |
-
-Still missing from stage 2, in the order of the tables: several accounts, own lists, selecting several chats, reporting,
-search by kind and sender, picture editor, camera, quality choice, sending contact cards, quizzes, app lock, privacy
-screen, media keys.
+Later or only on request: chat in its own window, own colour themes from files, earlier versions of edited messages,
+search from the desktop, other package formats, other languages.
 
 ## How to read the tables
 
@@ -53,7 +53,7 @@ screen, media keys.
 | N | New, neither project has it |
 | Q | Comes with Qt or KDE, little work |
 
-**Stage** says when it is built:
+**Stage** says in which step it was planned:
 
 | Stage | Result |
 |---|---|
@@ -70,7 +70,7 @@ screen, media keys.
 |---|---|---|---|
 | Link with QR code | Code renews itself, steps next to it, as on WhatsApp Web | Z | 1 |
 | Link with phone number | Enter the number, type the 8 characters on the phone, copy button | Z | 1 |
-| Link accounts that require a passkey | WhatsApp demands it for some accounts. The library runs the protocol, the confirmation with phone or security key is missing | L + N | 1 if our account needs it, else 5 |
+| Link accounts that require a passkey | WhatsApp demands it for some accounts. WhatsLight explains why it cannot link them | L + N | 5 |
 | First sync | Progress in per cent, chats usable while it runs | Z | 1 |
 | Full history when linking | Ask the phone for more than the usual period | L | 2 |
 | Older messages | Scroll up: local archive first, then the phone | Z | 1 |
@@ -302,7 +302,7 @@ Transcribing never marks a message as played.
 | More contact fields | Birthday, address, mail, as on WhatsApp Web | N | 5 |
 | Unknown sender or group | Card with block, report, leave and add, shows common groups and who added me | N | 2 |
 | Disappearing messages | Off, 24 hours, 7 days, 90 days, default for new chats | Z+ | 2 |
-| Disappear after reading | Shown and respected; setting it depends on the library | N | 5 |
+| Disappear after reading | Waits for the library and for WhatsApp to switch it on | N | – |
 | Advanced chat privacy | Shown, set where the library allows it | L | 4 |
 | Security code | Compare with the contact, notice after a change | L | 4 |
 | Export chat | Text or ZIP with media | Z | 4 |
@@ -418,13 +418,14 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 |---|---|---|---|
 | Settings as on WhatsApp Web | Search, Account, Privacy, Chats, Notifications, Keyboard shortcuts, Help | Z+ | 1, complete 2 |
 | Profile | Name, picture, about with emoji and expiry. ZapFast uses an old way that current phones ignore | Z+ | 2 |
-| Username | Show it. Setting it is left to the phone, the library does not offer it | L | 4 |
+| Username | Set, change and delete it, with the key strangers need beside it | N | 4 |
 | Own QR code | To add me as a contact | N | 4 |
 | Voice and video | Devices, levels, test, noise suppression | Z+ | 3 |
 | Transcription | Download or delete the model, language, delete results | N | 2 |
 | Keyboard shortcuts | Those of the WhatsApp desktop app, overview in the app | Z+ | 1 onwards |
 | Languages | English first, every text goes through the translation layer | Q | 1, others – |
-| Two-step code, account report, linked devices | Only on the phone. The library has no function for them, the settings explain where to find them | – | 2 |
+| Reports from WhatsApp | Request, cancel, download and delete the report on the account or on channels | N | 4 |
+| Two-step code, linked devices | Only on the phone, the settings say so | – | 2 |
 
 ## 14. Quality goals
 

@@ -40,6 +40,7 @@ hand.wait(500)
 sees("Forwarded many times")
 
 pane.show(id(6))
+until(() => row(id(6)))
 hand.wait(300)
 const text = row(id(6))
 const words = find(text, "selectionColor")

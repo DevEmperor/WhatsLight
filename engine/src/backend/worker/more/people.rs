@@ -33,9 +33,60 @@ pub(in crate::backend::worker) fn ban_text(code: &TempBanReason, time: std::time
     format!("WhatsApp has blocked your account for {time} because {reason}")
 }
 
+const UNREACHABLE: &str = "Not connected to WhatsApp";
+
+/// WhatsApp wants an id for the steps from trying a name to saving it.
+fn session() -> String {
+    let id = u128::from_be_bytes(rand::random()) & !(0xf << 76) & !(0x3 << 62) | (4 << 76) | (2 << 62);
+    let id = format!("{id:032x}");
+    [&id[..8], &id[8..12], &id[12..16], &id[16..20], &id[20..]].join("-")
+}
+
+fn worked(data: Option<serde_json::Value>, part: &str) -> bool {
+    data.is_some_and(|data| data[part]["result"] == "SUCCESS")
+}
+
+fn username_trouble(error: &whatsapp_rust::MexError) -> &'static str {
+    match error {
+        whatsapp_rust::MexError::GraphQl { code: 40601, .. } => "This username is not available",
+        whatsapp_rust::MexError::GraphQl { code: 40602 | 40603 | 403 | 429, .. } => {
+            "You can't make changes to your username right now. Try again later."
+        }
+        error => {
+            log::warn!("the username was not accepted: {error}");
+            "Something went wrong. Please try again later."
+        }
+    }
+}
+
+fn username_error(answer: Result<bool, whatsapp_rust::MexError>) -> Option<&'static str> {
+    match answer {
+        Ok(true) => None,
+        Ok(false) => Some("We couldn't complete your request"),
+        Err(error) => Some(username_trouble(&error)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_session_is_a_random_uuid() {
+        let id = session();
+        assert_eq!(id.split('-').map(str::len).collect::<Vec<_>>(), [8, 4, 4, 4, 12]);
+        assert_eq!(&id[14..15], "4");
+        assert!("89ab".contains(&id[19..20]));
+        assert_ne!(id, session());
+    }
+
+    #[test]
+    fn only_a_success_counts() {
+        assert!(worked(Some(json!({"xwa2_username_set": {"result": "SUCCESS"}})), "xwa2_username_set"));
+        assert!(!worked(Some(json!({"xwa2_username_set": {"result": "TAKEN"}})), "xwa2_username_set"));
+        assert!(!worked(Some(json!({"xwa2_username_set": null})), "xwa2_username_set"));
+        assert!(!worked(None, "xwa2_username_set"));
+    }
 
     #[test]
     fn a_ban_names_its_time_and_its_reason() {
@@ -205,6 +256,66 @@ impl Worker {
                 }
                 Err(error) => log::debug!("own username not read: {error}"),
             }
+        });
+    }
+
+    pub(super) fn check_username(&mut self, name: String) {
+        let voice = self.voice();
+        let Some(client) = self.connected_client() else {
+            return voice.tell(Tell::Event("username_checked", json!({"name": name, "error": UNREACHABLE})));
+        };
+        tokio::spawn(async move {
+            let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::username_availability);
+            let question = json!({"input": name, "session_id": session(), "source": "USER_INPUT"});
+            let answer = client.mex().execute(ask.raw_request(question)).await;
+            let checked = match answer {
+                Ok(answer) => json!({"name": name, "free": worked(answer.data, "xwa2_username_check")}),
+                Err(error) => json!({"name": name, "error": username_trouble(&error)}),
+            };
+            voice.tell(Tell::Event("username_checked", checked));
+        });
+    }
+
+    pub(super) fn set_username(&mut self, name: String) {
+        let voice = self.voice();
+        let Some(client) = self.connected_client() else {
+            return voice.tell(Tell::Event("username_saved", json!({"name": name, "error": UNREACHABLE})));
+        };
+        tokio::spawn(async move {
+            use whatsapp_rust::wacore::iq::mex_operations as known;
+            let change = async {
+                let question = if name.is_empty() {
+                    // Without a name there is nothing left the key could belong to
+                    let ask = whatsapp_rust::mex_operation!(known::set_username_key);
+                    client.mex().execute(ask.raw_request(json!({}))).await?;
+                    json!({})
+                } else {
+                    let own = client.mex().get_username().await?;
+                    let reserved = own.and_then(|own| own.state).is_some_and(|state| state == "RESERVED");
+                    json!({"input": name, "reserved": reserved, "session_id": session(), "source": "USER_INPUT"})
+                };
+                let ask = whatsapp_rust::mex_operation!(known::set_username);
+                let answer = client.mex().execute(ask.raw_request(question)).await?;
+                Ok::<_, whatsapp_rust::MexError>(worked(answer.data, "xwa2_username_set"))
+            };
+            let error = username_error(change.await);
+            voice.tell(Tell::Event("username_saved", json!({"name": name, "error": error})));
+            voice.ask(Ask::LoadUsername);
+        });
+    }
+
+    pub(super) fn set_username_key(&mut self, key: String) {
+        let voice = self.voice();
+        let Some(client) = self.connected_client() else {
+            return voice.tell(Tell::Event("username_key_saved", json!({"key": key, "error": UNREACHABLE})));
+        };
+        tokio::spawn(async move {
+            let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::set_username_key);
+            let question = if key.is_empty() { json!({}) } else { json!({"pin": key}) };
+            let answer = client.mex().execute(ask.raw_request(question)).await;
+            let error = username_error(answer.map(|answer| worked(answer.data, "xwa2_username_pin_set")));
+            voice.tell(Tell::Event("username_key_saved", json!({"key": key, "error": error})));
+            voice.ask(Ask::LoadUsername);
         });
     }
 

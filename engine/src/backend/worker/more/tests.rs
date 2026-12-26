@@ -240,6 +240,57 @@ fn passed_on_messages_leave_a_notice() {
 }
 
 #[test]
+fn passed_on_messages_only_fill_the_time_before_us() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(GROUP, "Fixture").unwrap();
+    let me = "15550009999@s.whatsapp.net".to_owned();
+    worker.me_pn = Some(me.clone());
+    let joined = Notice { id: "j".into(), at: 1000, kind: "add".into(), who: PEER.into(), whom: vec![me.clone()], ..Notice::default() };
+    worker.archive.put_notice(GROUP, &joined).unwrap();
+    let mut known = message(GROUP, "known", false, Delivery::None, Content::text("What I read"));
+    known.timestamp = 500;
+    worker.archive.insert_message(&known, None).unwrap();
+
+    let passed = |group: &str, id: &str, author: &str, at: u64, message: wa::Message| {
+        let mut key = wa::MessageKey::default();
+        key.remote_jid = Some(group.into());
+        key.from_me = Some(true);
+        key.id = Some(id.into());
+        key.participant = Some(author.into());
+        let mut info = wa::WebMessageInfo::default();
+        info.key = MessageField::some(key);
+        info.message_timestamp = Some(at);
+        info.message = MessageField::some(message);
+        info
+    };
+    let mut revoke = wa::Message::default();
+    let mut target = wa::MessageKey::default();
+    target.id = Some("known".into());
+    let mut protocol = wa::message::ProtocolMessage::default();
+    protocol.r#type = Some(wa::message::protocol_message::Type::REVOKE);
+    protocol.key = MessageField::some(target);
+    revoke.protocol_message = MessageField::some(protocol);
+    worker.file_passed_on(
+        GROUP.into(),
+        2000,
+        vec![
+            passed(GROUP, "old", PEER, 900, wa::Message::text("Before you came")),
+            passed(GROUP, "known", PEER, 500, wa::Message::text("Something else")),
+            passed(GROUP, "later", PEER, 1500, wa::Message::text("Never written")),
+            passed(GROUP, "mine", &me, 900, wa::Message::text("Not mine")),
+            passed("120363000000000002@g.us", "other", PEER, 900, wa::Message::text("Another group")),
+            passed(GROUP, "gone", PEER, 900, revoke),
+        ],
+    );
+    let filed = worker.archive.messages(GROUP, None, 50).unwrap();
+    let filed: Vec<_> = filed.iter().map(|one| (one.id.as_str(), one.from_me, one.content.summary())).collect();
+    assert_eq!(filed, [("known", false, "What I read".into()), ("old", false, "Before you came".into())]);
+    let shown = events.try_iter().any(|event| matches!(event, Event::Messages { messages, older: false, .. } if messages.len() == 2));
+    assert!(shown, "an open chat shows them");
+}
+
+#[test]
 fn notices_come_with_the_chat() {
     let (mut worker, events, _inbox, _wa) = worker();
     worker.privacy_ready = true;

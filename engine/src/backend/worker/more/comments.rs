@@ -76,7 +76,7 @@ impl Worker {
         self.ingest(&Arc::new(message), &info);
     }
 
-    /// Somebody passed older messages of the group on to new members. Only their phones can open them.
+    /// Somebody passed older messages of the group on to new members, which everybody may know.
     pub(in crate::backend::worker) fn history_shared(&mut self, message: &wa::Message, info: &MessageInfo) {
         let base = message.base_message();
         let Some(facts) = base.message_history_notice.as_option().and_then(|notice| notice.message_history_metadata.as_option()) else {

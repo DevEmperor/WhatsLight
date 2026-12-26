@@ -161,6 +161,8 @@ void Hand::wheel(qreal x, qreal y, int notches)
         QCoreApplication::sendEvent(shown(), &event);
         wait(30);
     }
+    // The way there is an animation, which only goes on while the window is painted
+    painted();
     wait(200);
 }
 
@@ -282,6 +284,12 @@ void Hand::check(const QString &name, bool passed)
 {
     std::printf("%s  %s\n", passed ? "ok    " : "FAILED", qPrintable(name));
     std::fflush(stdout);
-    if (!passed)
-        picture(m_file + u"-failed-%1.png"_s.arg(++m_failed));
+    if (passed)
+        return;
+    // Without the keys of the desktop a window has no cursor either, which is not the fault of the program
+    const QObject *item = shown()->activeFocusItem();
+    std::printf("        the window is %s, the keys go to %s\n", shown()->isActive() ? "active" : "not active",
+                item ? item->metaObject()->className() : "nothing");
+    std::fflush(stdout);
+    picture(m_file + u"-failed-%1.png"_s.arg(++m_failed));
 }

@@ -48,6 +48,7 @@ hand.press("Return")
 holds("the chat opens", () => Ui.chat && Ui.chat.title !== "Weekend hike 🥾" && !Ui.top)
 
 Ui.showInfo(chats().find(row => row.title === "Emma Clarke").id)
+until(() => Core.state.info && Core.state.info.title === "Emma Clarke" && hand.still())
 hand.wait(500)
 reach("Delete contact", window.width - 200, 500)
 picture("search-info")

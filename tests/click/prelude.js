@@ -10,6 +10,8 @@ const open = title => {
 }
 // Waits until something is true. Several tests run at once, so nothing takes the same time twice.
 const until = test => { for (let i = 0; i < 80 && !test(); ++i) hand.wait(100); return !!test() }
+// Before that the keys go nowhere
+until(() => window.active)
 // With ALOUD=1: everything that can be used has a name for a screen reader
 const named = where => {
     const nameless = aloud ? hand.spoken().filter(line => line.endsWith(": ?")) : []
@@ -41,8 +43,12 @@ const reach = (text, x, y) => {
         hand.wheel(x, y, -2)
         hand.wait(80)
     }
-    // A click while the page still rolls only stops it
+    // A click while the page still rolls only stops it. In a low window it may roll too far
     hand.wait(400)
+    for (let i = 0; i < 6 && !hand.sees(text); ++i) {
+        hand.wheel(x, y, 1)
+        hand.wait(400)
+    }
     hand.check("reaches " + text, until(() => hand.sees(text)))
 }
 // No message lies on another one
@@ -62,8 +68,10 @@ const seek = text => {
     }
 }
 // The same in the drawer on the right, and clicks it
-const drawer = (text, wait) => { reach(text, window.width - 200, 600); click(text, wait) }
-const info = title => { open(title); Ui.showInfo(Ui.chat.id); hand.wait(500) }
+// When the details come, the page begins at its top again
+const informed = () => { until(() => Core.state.info && Core.state.info.id); hand.painted(); hand.wait(300) }
+const drawer = (text, wait) => { informed(); reach(text, window.width - 200, 600); click(text, wait) }
+const info = title => { open(title); Ui.showInfo(Ui.chat.id); informed() }
 const row = id => { const at = Core.timeline.rowOf(id); return at < 0 ? null : pane.view.itemAtRow(at) }
 // The last own message. Made-up people answer after a moment, so it need not be the last one.
 const last = () => {
@@ -73,4 +81,6 @@ const last = () => {
     }
     return { extra: {} }
 }
+// What they write moves the messages. Who types is a row of its own, which goes when the answer comes
+const answered = () => holds("somebody answers", () => Core.timeline.rowOf(last().messageId) < pane.view.source.count - 1 && Core.timeline.rowOf("typing") < 0)
 const picture = name => { named(name); if (shots) hand.picture(shots + name + ".png") }
