@@ -79,6 +79,9 @@ Bubble {
             height: 26
             radius: 13
             color: Theme.dark ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(0, 0, 0, 0.35)
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Speed")
+            Accessible.onPressAction: Core.send({ do: "speed" })
             Label {
                 anchors.centerIn: parent
                 text: (Core.state.voice ? Core.state.voice.speed : 1) + "×"
@@ -109,7 +112,11 @@ Bubble {
             visible: row.here
             iconName: row.running ? "pause" : "play"
             size: 34
-            TapHandler { onTapped: { row.jump = -1; Core.send({ do: "play", message: row.message.messageId }) } }
+            Accessible.role: Accessible.Button
+            Accessible.name: row.running ? qsTr("Pause") : qsTr("Play")
+            Accessible.onPressAction: play()
+            function play() { row.jump = -1; Core.send({ do: "play", message: row.message.messageId }) }
+            TapHandler { onTapped: parent.play() }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         TransferButton {

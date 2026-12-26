@@ -10,6 +10,7 @@ TextField {
     signal cleared()
 
     implicitHeight: 38
+    Accessible.name: placeholderText
     leftPadding: 44
     rightPadding: text ? 40 : 14
     verticalAlignment: TextInput.AlignVCenter

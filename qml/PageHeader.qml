@@ -26,6 +26,8 @@ Item {
         x: header.back ? 66 : 20
         width: row.x - x - 8
         anchors.verticalCenter: parent.verticalCenter
+        Accessible.role: Accessible.Heading
+        Accessible.name: text
         text: header.title
         size: header.back ? 16 : 22
         font.weight: header.back ? Font.Medium : Font.DemiBold

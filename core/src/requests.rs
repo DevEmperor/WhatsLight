@@ -971,8 +971,19 @@ impl App {
     }
 
     pub(crate) fn change_setting(&mut self, key: &str, value: Value) {
-        if !self.settings.change(key, value) {
+        if !self.apply_setting(key, value.clone()) {
             return;
+        }
+        self.changed_settings.push((key.to_owned(), value));
+        if self.demo.is_none() {
+            self.settings.save(&self.settings_file);
+        }
+    }
+
+    /// What a changed setting means for this account. Settings belong to all of them.
+    pub(crate) fn apply_setting(&mut self, key: &str, value: Value) -> bool {
+        if !self.settings.change(key, value) {
+            return false;
         }
         match key {
             "filter" => {
@@ -994,10 +1005,8 @@ impl App {
             "wallpaper" | "looks" => self.forget_wallpapers(),
             _ => {}
         }
-        if self.demo.is_none() {
-            self.settings.save(&self.settings_file);
-        }
         self.changes.side = true;
+        true
     }
 
     fn remember_emoji(&mut self, emoji: &str) {

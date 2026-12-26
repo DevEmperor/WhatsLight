@@ -32,6 +32,9 @@ public:
     Q_INVOKABLE void type(const QString &text);
     // Like "Ctrl+F" or "Return"
     Q_INVOKABLE void press(const QString &keys);
+    // Everything a screen reader finds in the window, as "Button: Attach". What can be used and has no name ends
+    // with ": ?" and says where it is.
+    Q_INVOKABLE QStringList spoken();
     Q_INVOKABLE void picture(const QString &file);
     // What fails is saved as a picture beside the script
     Q_INVOKABLE void check(const QString &name, bool passed);

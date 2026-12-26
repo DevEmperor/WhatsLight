@@ -5124,6 +5124,8 @@ impl Worker {
             E::TemporaryBan(ban) => {
                 self.set_status(LinkStatus::Failed(more::ban_text(&ban.code, ban.expire)));
             }
+            E::PairPasskeyRequest(_) => self.set_status(LinkStatus::Failed(more::PASSKEY_WANTED.into())),
+            E::ClientExpirationChanged(_) => self.load_limits(),
             E::ClientOutdated(_) => {
                 self.set_status(LinkStatus::Failed(
                     crate::i18n::gettext(

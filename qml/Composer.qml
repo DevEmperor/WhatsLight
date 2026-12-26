@@ -174,6 +174,7 @@ Item {
         const chat = chatId
         Ui.dialog("schedule", { chat: chat, text: field.text.trim(), done: () => { if (chat === composer.chatId) setText("") ; Core.send({ do: "compose", chat: chat, text: "" }) } })
     }
+    property alias attachments: attachments
     function attach(kind) { attachments.choose(kind) }
 
     onChatIdChanged: {
@@ -260,6 +261,9 @@ Item {
             width: parent.width
             height: 40
             radius: 20
+            Accessible.role: Accessible.Button
+            Accessible.name: count === 1 ? qsTr("1 scheduled message") : qsTr("%1 scheduled messages").arg(count)
+            Accessible.onPressAction: Ui.dialog("scheduled", { chat: composer.chatId })
             color: waitingHover.hovered ? Theme.surfaceHighlight : Theme.composer
             Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; iconName: "schedule"; size: 20 }
             Label { x: 48; width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter; text: waiting.count === 1 ? qsTr("1 scheduled message") : qsTr("%1 scheduled messages").arg(waiting.count); size: 14 }
@@ -338,9 +342,9 @@ Item {
                 rotation: attachments.visible ? 45 : 0
                 Behavior on rotation { NumberAnimation { duration: 120 } }
                 onClicked: attachments.visible ? attachments.close() : attachments.open()
-
-                AttachMenu { id: attachments; y: -height - 14; x: -6 }
             }
+            // Not inside the button, or it would turn away with it
+            AttachMenu { id: attachments; x: 0; y: plus.y - height - 14 }
             IconButton {
                 id: emojiButton
                 x: plus.visible ? 48 : 6
@@ -370,6 +374,7 @@ Item {
                 TextArea.flickable: TextArea {
                     id: field
                     objectName: "composer"
+                    Accessible.name: placeholderText
                     topPadding: 10
                     bottomPadding: 10
                     leftPadding: 0

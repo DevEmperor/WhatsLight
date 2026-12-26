@@ -59,12 +59,11 @@ Popup {
             spacing: 14
             Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(92, 92) }
             Label { anchors.horizontalCenter: parent.horizontalCenter; topPadding: 6; text: qsTr("WhatsLight is locked"); size: 24 }
-            Label {
+            Paragraph {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-                text: lock.leaving ? qsTr("Without the code you can only log out. The messages on this computer are deleted, and you link your phone again. Nothing changes on your phone.")
+                text: lock.leaving && Ui.accounts.length > 1 ? qsTr("Without the code you can only log out of all your accounts. The messages on this computer are deleted, and you link your phone again. Nothing changes on your phone.")
+                      : lock.leaving ? qsTr("Without the code you can only log out. The messages on this computer are deleted, and you link your phone again. Nothing changes on your phone.")
                                    : qsTr("Type your code to open it")
                 size: 14.5
                 dim: true
@@ -80,14 +79,14 @@ Popup {
                 onTextEdited: lock.error = ""
                 onAccepted: lock.unlock()
             }
-            Label {
+            Paragraph {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 visible: text && !lock.leaving
                 text: lock.error
                 size: 13.5
                 color: Theme.negative
-                wrapMode: Text.Wrap
+                onTextChanged: if (text) Accessible.announce(text)
             }
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter

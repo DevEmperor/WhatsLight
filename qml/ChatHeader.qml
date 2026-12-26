@@ -37,6 +37,10 @@ Rectangle {
                 dim: true
             }
         }
+        Accessible.role: Accessible.Button
+        Accessible.name: header.chat.title || ""
+        Accessible.description: header.chat.subtitle || ""
+        Accessible.onPressAction: Ui.showInfo(header.chat.id)
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: Ui.showInfo(header.chat.id) }
     }

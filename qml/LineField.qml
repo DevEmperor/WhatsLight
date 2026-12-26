@@ -9,6 +9,7 @@ TextField {
     property bool wrong: false
 
     implicitHeight: 40
+    Accessible.name: placeholderText
     leftPadding: 0
     rightPadding: 4
     verticalAlignment: TextInput.AlignVCenter

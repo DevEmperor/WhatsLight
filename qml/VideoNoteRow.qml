@@ -47,5 +47,12 @@ Bubble {
         onDownload: Core.send({ do: "download", message: row.message.messageId })
         onActivated: video.active = true
     }
-    TapHandler { enabled: video.active; onTapped: video.active = false }
+    Item {
+        anchors.fill: parent
+        visible: video.active
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Stop")
+        Accessible.onPressAction: video.active = false
+        TapHandler { onTapped: video.active = false }
+    }
 }

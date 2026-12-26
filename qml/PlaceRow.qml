@@ -53,9 +53,16 @@ Bubble {
         Label { width: parent.width; visible: text; text: row.place.name || ""; size: 14.2; color: Theme.chatLink }
         Label { width: parent.width; visible: text; text: row.place.address || ""; size: 13; dim: true; wrapMode: Text.Wrap; maximumLineCount: 2 }
     }
-    HoverHandler { cursorShape: Qt.PointingHandCursor }
-    TapHandler {
-        onTapped: Core.send({ do: "open_link", link: "https://www.openstreetmap.org/?mlat=" + row.place.latitude
-                              + "&mlon=" + row.place.longitude + "#map=16/" + row.place.latitude + "/" + row.place.longitude })
+    Item {
+        anchors.fill: parent
+        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        TapHandler { onTapped: row.openMap() }
+        Accessible.role: Accessible.Link
+        Accessible.name: qsTr("Show on the map")
+        Accessible.onPressAction: row.openMap()
+    }
+    function openMap() {
+        Core.send({ do: "open_link", link: "https://www.openstreetmap.org/?mlat=" + place.latitude + "&mlon=" + place.longitude
+                    + "#map=16/" + place.latitude + "/" + place.longitude })
     }
 }

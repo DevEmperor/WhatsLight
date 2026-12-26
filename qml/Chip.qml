@@ -13,6 +13,8 @@ Rectangle {
     height: label.height + 8
     radius: Theme.bubbleRadius
     color: Theme.bubbleSystem
+    Accessible.role: Accessible.StaticText
+    Accessible.name: text
 
     Rectangle {
         z: -1

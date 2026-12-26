@@ -12,6 +12,13 @@ Rectangle {
     height: pin ? 50 : 0
     visible: pin !== null
     color: Theme.surface
+    Accessible.role: Accessible.Button
+    Accessible.name: pin ? qsTr("Pinned: %1").arg(pin.text) : ""
+    Accessible.onPressAction: go()
+    function go() {
+        Core.send({ do: "go_to", message: pin.message })
+        current = (current + 1) % pins.length
+    }
 
     Rectangle { width: parent.width; height: 1; color: Theme.divider }
     Column {
@@ -55,10 +62,5 @@ Rectangle {
         }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    TapHandler {
-        onTapped: {
-            Core.send({ do: "go_to", message: bar.pin.message })
-            bar.current = (bar.current + 1) % bar.pins.length
-        }
-    }
+    TapHandler { onTapped: bar.go() }
 }

@@ -67,6 +67,10 @@ Item {
             readonly property bool favorite: row.kind === "favorite"
             width: ListView.view.width
             height: heading ? 40 : favorite ? 66 : 74
+            Accessible.role: heading ? Accessible.Heading : Accessible.ListItem
+            Accessible.name: row.title || ""
+            Accessible.description: heading || favorite ? "" : [row.missed ? qsTr("Missed") : row.incoming ? qsTr("Incoming") : qsTr("Outgoing"), row.text, row.time].filter(part => part).join(", ")
+            Accessible.onPressAction: if (!heading) Ui.openChat(row.id)
 
             Label { visible: item.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: item.row.title || ""; size: 14.5; strong: true; color: Theme.link }
             Rectangle {
@@ -112,12 +116,11 @@ Item {
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => page.callMenu(item.row, item, point.position.x + 10, point.position.y) }
             }
         }
-        Label {
+        Paragraph {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 }
             width: parent.width - 60
             visible: !Core.calls.count
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             text: page.searching ? qsTr("No calls found") : page.missed ? qsTr("No missed calls") : qsTr("Your calls appear here")
             size: 14.5
             dim: true

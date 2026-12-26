@@ -26,7 +26,7 @@ Item {
                         qsTr("Sent messages"), qsTr("Ringtone")],
         calls: [qsTr("Microphone"), qsTr("Speaker"), qsTr("Camera"), qsTr("Noise suppression"), qsTr("Pause other players"), qsTr("Always in front"), qsTr("Silence unknown callers")],
         speech: [],
-        storage: [qsTr("Photos"), qsTr("Audio"), qsTr("Videos"), qsTr("Documents"), qsTr("Folder for saved files"), qsTr("Downloaded files"), qsTr("Upper limit"), qsTr("Large files")]
+        storage: [qsTr("Photos"), qsTr("Audio"), qsTr("Videos"), qsTr("Documents"), qsTr("Folder for saved files"), qsTr("Downloaded files"), qsTr("Upper limit"), qsTr("Large files"), qsTr("Back up chats"), qsTr("Restore backup")]
     })
     // Other words people look for
     readonly property var words: ({
@@ -34,7 +34,8 @@ Item {
         [qsTr("Default chat theme")]: qsTr("wallpaper background color colour doodles"), [qsTr("Theme")]: qsTr("dark light mode"), [qsTr("Do not disturb")]: qsTr("mute quiet silent"),
         [qsTr("Tone for messages")]: qsTr("sound"), [qsTr("Tone for groups")]: qsTr("sound"), [qsTr("Send photos in HD")]: qsTr("quality resolution pictures"),
         [qsTr("Start with the desktop")]: qsTr("autostart login"), [qsTr("Privacy screen")]: qsTr("blur hide"), [qsTr("Microphone")]: qsTr("audio device input"),
-        [qsTr("Speaker")]: qsTr("audio device output"), [qsTr("Folder for saved files")]: qsTr("downloads"), [qsTr("Upper limit")]: qsTr("storage space cache delete")
+        [qsTr("Speaker")]: qsTr("audio device output"), [qsTr("Folder for saved files")]: qsTr("downloads"), [qsTr("Upper limit")]: qsTr("storage space cache delete"),
+        [qsTr("Back up chats")]: qsTr("backup export save"), [qsTr("Restore backup")]: qsTr("backup import")
     })
     readonly property var found: {
         const looked = search.text.trim().toLowerCase().split(/\s+/).filter(word => word)

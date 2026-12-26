@@ -230,12 +230,16 @@ Item {
         signal clicked()
         width: parent ? parent.width : 0
         height: 48
+        activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: text
+        Accessible.onPressAction: clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onSpacePressed: clicked()
         Rectangle {
             anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
             radius: 12
-            color: folderHover.hovered ? Theme.surfaceHighlight : "transparent"
+            color: folderHover.hovered || folder.activeFocus ? Theme.surfaceHighlight : "transparent"
         }
         Icon { x: 34; anchors.verticalCenter: parent.verticalCenter; iconName: folder.iconName; size: 21; color: Theme.link }
         Label { x: 83; anchors.verticalCenter: parent.verticalCenter; text: folder.text; size: 16 }
@@ -280,10 +284,9 @@ Item {
             width: parent.width - 60
             spacing: 8
             visible: !Core.chats.count
-            Label {
+            Paragraph {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
                 text: search.text || page.searchKind ? qsTr("No chats, contacts or messages found")
                       : page.kind === "archived" ? qsTr("No archived chats")
                       : page.kind === "locked" ? qsTr("No locked chats")

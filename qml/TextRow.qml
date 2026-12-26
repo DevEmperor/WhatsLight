@@ -40,6 +40,9 @@ Bubble {
             text: qsTr("Read more")
             size: 14.2
             color: Theme.chatLink
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: Core.send({ do: "unfold", message: row.message.messageId })
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: Core.send({ do: "unfold", message: row.message.messageId }) }
         }

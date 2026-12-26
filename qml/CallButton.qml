@@ -8,6 +8,7 @@ Item {
 
     property alias iconName: main.iconName
     property alias hint: main.hint
+    property string name: hint // if the words already stand beside it
     property bool strong: false
     property bool choices: false
     property bool small: false
@@ -39,6 +40,7 @@ Item {
         iconSize: button.small ? 22 : 25
         tint: button.strong ? "#0a0a0a" : "white"
         fill: button.ground
+        Accessible.name: button.name
         onClicked: button.clicked()
     }
     IconButton {

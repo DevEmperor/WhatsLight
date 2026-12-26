@@ -21,7 +21,7 @@ mod storage;
 mod tests;
 
 pub(super) use notices::stub as notice_from_history;
-pub(super) use people::ban_text;
+pub(super) use people::{PASSKEY_WANTED, ban_text};
 pub(super) use sending::{as_sent, join_album, large, make_note, prepare_large};
 
 /// What these commands remember between two events.
@@ -281,6 +281,8 @@ impl Worker {
             Ask::TrimFiles { limit } => self.trim_files(limit),
             Ask::FilesDeleted { files } => self.files_deleted(files),
             Ask::ChatFolders { folders } => self.more.folders = folders,
+            Ask::Backup { path, password } => self.back_up(path, password),
+            Ask::Restore { path, password } => self.restore(&path, &password),
         }
     }
 

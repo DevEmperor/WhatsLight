@@ -12,7 +12,9 @@ use crate::model::{
     Message, StatusUpdate,
 };
 
+pub(crate) mod backup;
 mod broadcast_lists;
+pub use backup::Added;
 pub use broadcast_lists::Adopted;
 mod calls;
 pub mod chat_export;

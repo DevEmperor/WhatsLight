@@ -51,6 +51,10 @@ QtObject {
     // Long transcripts that were unfolded, by message
     property var openTranscripts: ({})
 
+    // All accounts on this computer, and the others besides the one that is shown
+    readonly property var accounts: Core.state.accounts ? Core.state.accounts.list : []
+    readonly property var otherAccounts: accounts.filter(account => !account.shown)
+
     // Row of the message under the pointer
     property var pointed: null
     // What Commands.qml knows, for the command palette and the list of shortcuts
@@ -171,11 +175,46 @@ QtObject {
         composerFocusRequested()
     }
 
-    function openChat(id, message) {
+    // With an account it is a chat of that one, which is shown then
+    function openChat(id, message, account) {
         const request = { do: "open_chat", chat: id }
         if (message)
             request.message = message
+        if (account)
+            request.account = account
         Core.send(request)
+    }
+
+    // Another account is shown, so nothing of the one before may stay
+    function reset() {
+        page = "chats"
+        stack = []
+        drawer = ""
+        receipts = null
+        reply = null
+        editing = ""
+        stopSelecting()
+        stopPicking()
+        corner = null
+        openTranscripts = ({})
+        pointed = null
+        highlighted = ""
+        waiting = null
+        awaited = null
+        commands = []
+    }
+    function accountName(account) { return account.name || account.phone || qsTr("New account") }
+    function showAccount(id) { Core.send({ do: "show_account", account: id }) }
+    function accountEntries(account) {
+        const entries = []
+        if (!account.shown)
+            entries.push({ icon: "chats", text: qsTr("Open"), run: () => showAccount(account.id) })
+        entries.push({ icon: account.muted ? "notifications" : "mute", text: account.muted ? qsTr("Unmute account") : qsTr("Mute account"),
+                       run: () => Core.send({ do: "mute_account", account: account.id, on: !account.muted }) })
+        entries.push({ separator: true })
+        entries.push(account.linked ? { icon: "logout", text: qsTr("Log out"), danger: true, run: () => dialog("unlink", { account: account }) }
+                                    : { icon: "delete", text: qsTr("Remove"), danger: true, run: () => Core.send({ do: "remove_account", account: account.id }) })
+        return entries
     }
     function closeChat() {
         drawer = ""
@@ -227,8 +266,9 @@ QtObject {
         composerFocusRequested()
     }
     function describe(message) {
-        if (message.text)
-            return message.text
+        return message.text || kindName(message)
+    }
+    function kindName(message) {
         switch (message.kind) {
         case MessageKind.Image: return qsTr("Photo")
         case MessageKind.Album: return qsTr("Photos")
@@ -247,6 +287,25 @@ QtObject {
         case MessageKind.Offer: return message.extra.name || message.extra.title || qsTr("Product")
         default: return qsTr("Message")
         }
+    }
+
+    // A message the way a screen reader says it
+    function spoken(message) {
+        const parts = [message.outgoing ? qsTr("You") : message.author || (chat ? chat.title : "")]
+        if (message.quoteId)
+            parts.push(qsTr("in reply to %1").arg(message.quoteAuthor))
+        parts.push(describe(message))
+        if (message.duration)
+            parts.push(clock(message.duration))
+        parts.push(message.time)
+        if (message.edited)
+            parts.push(qsTr("Edited"))
+        if (message.outgoing)
+            parts.push({ [MessageStatus.Pending]: qsTr("Waiting"), [MessageStatus.Sent]: qsTr("Sent"), [MessageStatus.Delivered]: qsTr("Delivered"),
+                         [MessageStatus.Read]: qsTr("Read"), [MessageStatus.Failed]: qsTr("Not sent") }[message.status])
+        if (message.reactions)
+            parts.push(message.reactions)
+        return parts.filter(part => part).join(", ")
     }
 
     // A click on a link in a text. Numbers, mail addresses and dates offer a choice.

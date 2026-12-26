@@ -63,8 +63,39 @@ Column {
     Item { width: 1; height: 10 }
     PushButton { x: 26; outlined: true; text: qsTr("Delete downloaded files"); onClicked: Ui.dialog("clearCache") }
 
+    SettingTitle { text: qsTr("Backup") }
+    SettingRow {
+        title: qsTr("Back up chats")
+        text: Ui.more.backedUp ? qsTr("Last one: %1").arg(Ui.more.backedUp) : qsTr("In one file that only your password opens")
+        value: Ui.more.backup === "saving" ? qsTr("Saving") : ""
+        onClicked: if (!Ui.more.backup) Ui.dialog("backup", { run: password => { save.password = password; save.open() } })
+    }
+    SettingRow {
+        title: qsTr("Restore backup")
+        text: qsTr("Adds the messages that are missing here")
+        value: Ui.more.backup === "restoring" ? qsTr("Adding the messages") : ""
+        onClicked: if (!Ui.more.backup) open.open()
+    }
+
+    FileDialog {
+        id: save
+        property string password
+        title: qsTr("Back up chats")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "whatslight"
+        nameFilters: [qsTr("Backups of WhatsLight (%1)").arg("*.whatslight")]
+        currentFile: currentFolder + "/" + qsTr("Chats %1").arg(Qt.formatDate(new Date(), "yyyy-MM-dd")) + ".whatslight"
+        onAccepted: { Core.send({ do: "backup", path: Desktop.localPath(selectedFile), password: password }); password = "" }
+        onRejected: password = ""
+    }
+    FileDialog {
+        id: open
+        title: qsTr("Restore backup")
+        nameFilters: [qsTr("Backups of WhatsLight (%1)").arg("*.whatslight"), qsTr("All files (%1)").arg("*")]
+        onAccepted: Ui.dialog("backup", { path: Desktop.localFiles([selectedFile])[0] })
+    }
     FolderDialog {
         id: folder
-        onAccepted: Ui.set("download_folder", Desktop.localFiles([selectedFolder])[0] || null)
+        onAccepted: Ui.set("download_folder", Desktop.localPath(selectedFolder) || null)
     }
 }

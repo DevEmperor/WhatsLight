@@ -126,8 +126,25 @@ impl App {
         self.out.event("call", view);
     }
 
+    /// Whether somebody takes part in the running call.
+    pub(crate) fn is_calling(&self, id: &str) -> bool {
+        let people = self.call.iter().chain(&self.more.second).flat_map(|call| {
+            let group = call.group.iter().flat_map(|group| &group.participants).map(|person| person.id.as_str());
+            std::iter::once(call.chat.as_str()).chain(group)
+        });
+        people.chain(self.me.as_deref()).any(|known| known == id)
+    }
+
+    /// A call that nobody is told about.
+    pub(crate) fn rings_quietly(&self) -> bool {
+        self.call.as_ref().is_some_and(|call| call.phase == CallPhase::Incoming && self.call_is_quiet(&call.chat))
+    }
+
     /// Whether a call from here neither rings nor shows a notification.
     fn call_is_quiet(&self, chat: &str) -> bool {
+        if self.out.muted {
+            return true;
+        }
         let stranger = ChatKind::from_id(chat) == ChatKind::Direct
             && self.contacts.get(chat).is_none_or(|contact| contact.full_name.is_none());
         let hidden = self.chat(chat).is_some_and(|chat| chat.muted(util::now()) || chat.archived || chat.locked);
@@ -313,6 +330,7 @@ impl App {
             })
         });
         json!({
+            "account": self.out.account, "accountName": self.out.label, "me": self.me,
             "second": second, "screen": self.more.call.screens.contains("me"),
             "chat": call.chat, "title": title, "text": text, "tone": tone, "quiet": quiet,
             "phase": format!("{:?}", call.phase).to_lowercase(),

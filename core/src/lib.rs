@@ -4,6 +4,7 @@
 //! Everything here runs on its own thread. The window sends requests as JSON and gets back what changed, also as JSON,
 //! so a busy archive or a long list never holds up a frame.
 
+mod accounts;
 mod app;
 mod calls;
 mod chats;
@@ -33,7 +34,8 @@ use std::sync::mpsc::{Sender, channel};
 pub(crate) enum Input {
     Request(String),
     Wake,
-    Speech(speech::News),
+    /// With the account it belongs to
+    Speech(std::sync::Arc<str>, speech::News),
     Stop,
 }
 
@@ -114,7 +116,7 @@ pub extern "C" fn whatslight_start(
     let wake = inputs.clone();
     let thread = std::thread::Builder::new()
         .name("whatslight-core".into())
-        .spawn(move || app::run(options, window, wake, received))
+        .spawn(move || accounts::run(options, window, wake, received))
         .ok();
     Box::into_raw(Box::new(Core { inputs, thread }))
 }

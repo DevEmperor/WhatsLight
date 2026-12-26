@@ -72,7 +72,7 @@ Item {
                     return
                 rows.push({ title: title, pack: pack || null, list: [] })
                 for (let i = 0; i < found.length; i += columns)
-                    rows.push({ title: "", pack: null, list: found.slice(i, i + columns) })
+                    rows.push({ title: "", pack: null, list: found.slice(i, i + columns), from: i })
             }
             add(qsTr("Favorites"), page.stickers.favorites)
             add(qsTr("Recent"), page.stickers.recent)
@@ -105,8 +105,12 @@ Item {
                     Item {
                         id: sticker
                         required property string modelData
+                        required property int index
                         width: 92
                         height: 92
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Sticker %1").arg(line.modelData.from + index + 1)
+                        Accessible.onPressAction: page.chosen(modelData)
                         Rectangle { anchors { fill: parent; margins: 2 } radius: 10; color: Theme.surfaceHighlight; visible: hover.hovered }
                         AnimatedPicture { anchors { fill: parent; margins: 8 } path: sticker.modelData; playing: hover.hovered }
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

@@ -38,7 +38,16 @@ Item {
             required property var modelData
             width: ListView.view.width
             height: 72
-            Rectangle { anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 } radius: 12; color: hover.hovered ? Theme.surfaceHighlight : "transparent" }
+            activeFocusOnTab: true
+            Accessible.role: Accessible.CheckBox
+            Accessible.name: modelData.name || modelData.title
+            Accessible.description: [modelData.name ? modelData.title : "", modelData.time, modelData.size].filter(part => part).join(", ")
+            Accessible.checkable: true
+            Accessible.checked: !!page.chosen[modelData.message]
+            Accessible.onPressAction: page.toggle(modelData.message)
+            Accessible.onToggleAction: page.toggle(modelData.message)
+            Keys.onSpacePressed: page.toggle(modelData.message)
+            Rectangle { anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 } radius: 12; color: hover.hovered || item.activeFocus ? Theme.surfaceHighlight : "transparent" }
             CheckMark { x: 22; anchors.verticalCenter: parent.verticalCenter; checked: !!page.chosen[item.modelData.message] }
             Item {
                 x: 58

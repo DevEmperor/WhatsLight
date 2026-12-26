@@ -6,6 +6,19 @@ use super::*;
 use whatsapp_rust::types::events::TempBanReason;
 use whatsapp_rust::{SecurityCodeVersion, TextStatusExpiry, UsernameLookup};
 
+/// The passkey lies in the phone, and only a browser with Bluetooth can ask it for an answer. Without these words the
+/// page with the QR code would just stay.
+pub(in crate::backend::worker) const PASSKEY_WANTED: &str = "WhatsApp asks for the passkey of your account, which \
+    WhatsLight cannot use. Remove the passkey on your phone under Settings, Account, Passkeys, link this computer, and \
+    create the passkey again afterwards.";
+
+/// When WhatsApp stops accepting this version of its web client, as far as it has said so.
+fn expires(client: &Client) -> Option<i64> {
+    let device = client.persistence_manager().get_device_snapshot();
+    let version = (device.app_version_primary, device.app_version_secondary, device.app_version_tertiary);
+    device.server_client_expiration.as_ref().filter(|known| known.version == version).map(|known| known.expires_at)
+}
+
 /// Why and for how long WhatsApp keeps the account out.
 pub(in crate::backend::worker) fn ban_text(code: &TempBanReason, time: std::time::Duration) -> String {
     let hours = time.as_secs().div_ceil(3600);
@@ -217,8 +230,8 @@ impl Worker {
         });
     }
 
-    /// Whether WhatsApp keeps this account from writing to new people.
-    pub(super) fn load_limits(&mut self) {
+    /// Whether WhatsApp keeps this account from writing to new people, or this version from connecting.
+    pub(in crate::backend::worker) fn load_limits(&mut self) {
         let Some(client) = self.connected_client() else { return };
         let voice = self.voice();
         tokio::spawn(async move {
@@ -229,7 +242,10 @@ impl Worker {
                 .map(|lock| lock.time_enforcement_ends.and_then(|end| end.parse::<i64>().ok()).unwrap_or_default());
             let left = quota.as_ref().and_then(|quota| quota.remaining_quota());
             let again = quota.as_ref().and_then(|quota| quota.cycle_end_timestamp);
-            voice.tell(Tell::Event("limits", json!({"locked_until": until, "new_chats_left": left, "again": again})));
+            let limits = json!({
+                "locked_until": until, "new_chats_left": left, "again": again, "expires": expires(&client),
+            });
+            voice.tell(Tell::Event("limits", limits));
         });
     }
 }

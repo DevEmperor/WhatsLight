@@ -18,5 +18,5 @@ Item {
         hint: header.back ? qsTr("Back") : qsTr("Close")
         onClicked: header.closed()
     }
-    Label { x: 68; width: parent.width - x - 14; anchors.verticalCenter: parent.verticalCenter; text: header.title; size: 16; strong: true }
+    Label { x: 68; width: parent.width - x - 14; anchors.verticalCenter: parent.verticalCenter; text: header.title; size: 16; strong: true; Accessible.role: Accessible.Heading; Accessible.name: text }
 }

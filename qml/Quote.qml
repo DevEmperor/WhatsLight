@@ -79,12 +79,15 @@ Item {
         asynchronous: true
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }
-    TapHandler {
-        onTapped: {
-            if (quote.message.quoteChat)
-                Ui.openChat(quote.message.quoteChat, quote.message.quoteId)
-            else
-                Core.send({ do: "go_to", message: quote.message.quoteId })
-        }
+    TapHandler { onTapped: quote.go() }
+    Accessible.role: Accessible.Button
+    Accessible.name: qsTr("Reply to %1: %2").arg(message.quoteAuthor).arg(message.quoteText)
+    Accessible.onPressAction: go()
+
+    function go() {
+        if (message.quoteChat)
+            Ui.openChat(message.quoteChat, message.quoteId)
+        else
+            Core.send({ do: "go_to", message: message.quoteId })
     }
 }

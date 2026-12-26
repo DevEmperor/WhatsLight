@@ -28,8 +28,22 @@ Dialog {
             readonly property bool all: dialog.chats.length > 0 && dialog.chats.every(chat => modelData.chats.includes(chat))
             width: parent.width
             height: 54
+            activeFocusOnTab: true
+            Accessible.role: dialog.chats.length ? Accessible.CheckBox : Accessible.Button
+            Accessible.name: modelData.name
+            Accessible.checkable: dialog.chats.length > 0
+            Accessible.checked: all
+            Accessible.onPressAction: choose()
+            Accessible.onToggleAction: choose()
+            Keys.onSpacePressed: choose()
+            function choose() {
+                if (!dialog.chats.length)
+                    return Ui.dialog("list", modelData)
+                for (const chat of dialog.chats)
+                    Core.send({ do: "put_in_list", id: modelData.id, chat: chat, on: !all })
+            }
 
-            Rectangle { anchors { fill: parent; leftMargin: -10; rightMargin: -10 } radius: 12; color: hover.hovered ? Theme.surfaceHighlight : "transparent" }
+            Rectangle { anchors { fill: parent; leftMargin: -10; rightMargin: -10 } radius: 12; color: hover.hovered || entry.activeFocus ? Theme.surfaceHighlight : "transparent" }
             CheckMark { id: box; visible: dialog.chats.length > 0; anchors.verticalCenter: parent.verticalCenter; checked: entry.all }
             Icon { visible: !box.visible; anchors.verticalCenter: parent.verticalCenter; iconName: "list"; size: 22 }
             Column {
@@ -40,14 +54,7 @@ Dialog {
                 Label { text: entry.modelData.chats.length === 1 ? qsTr("1 chat") : qsTr("%1 chats").arg(entry.modelData.chats.length); size: 13; dim: true }
             }
             HoverHandler { id: hover }
-            TapHandler {
-                onTapped: {
-                    if (!dialog.chats.length)
-                        return Ui.dialog("list", entry.modelData)
-                    for (const chat of dialog.chats)
-                        Core.send({ do: "put_in_list", id: entry.modelData.id, chat: chat, on: !entry.all })
-                }
-            }
+            TapHandler { onTapped: entry.choose() }
             Row {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 visible: !dialog.chats.length

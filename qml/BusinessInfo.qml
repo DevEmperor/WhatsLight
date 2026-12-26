@@ -21,6 +21,11 @@ Column {
         width: parent ? parent.width : 0
         height: words.implicitHeight + 24
         visible: text !== ""
+        activeFocusOnTab: link
+        Accessible.role: link ? Accessible.Link : Accessible.StaticText
+        Accessible.name: text
+        Accessible.onPressAction: if (link) clicked()
+        Keys.onReturnPressed: clicked()
         Icon { x: 26; y: 12; iconName: line.iconName; size: 22 }
         Label { id: words; x: 70; y: 12; width: parent.width - x - 26; text: line.text; size: 15; color: line.link ? Theme.link : Theme.content; wrapMode: Text.Wrap; elide: Text.ElideNone }
         HoverHandler { enabled: line.link; cursorShape: Qt.PointingHandCursor }
@@ -42,6 +47,11 @@ Column {
         width: parent.width
         height: 46
         visible: info.hours.length > 0
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: info.hours.length ? qsTr("Today: %1").arg(info.hours[info.today].text) : ""
+        Accessible.onPressAction: info.open = !info.open
+        Keys.onReturnPressed: info.open = !info.open
         Icon { x: 26; anchors.verticalCenter: parent.verticalCenter; iconName: "schedule"; size: 22 }
         Label { x: 70; width: parent.width - x - 60; anchors.verticalCenter: parent.verticalCenter; text: info.hours.length ? qsTr("Today: %1").arg(info.hours[info.today].text) : ""; size: 15 }
         Icon { anchors { right: parent.right; rightMargin: 22; verticalCenter: parent.verticalCenter } iconName: "chevron-down"; size: 22; rotation: info.open ? 180 : 0 }

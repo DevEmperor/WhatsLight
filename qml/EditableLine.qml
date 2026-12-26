@@ -37,6 +37,7 @@ Item {
             height: 34
             visible: line.editing
             maximumLength: line.most
+            Accessible.name: line.title
             onAccepted: line.save()
             Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
             Keys.onEscapePressed: line.editing = false
@@ -49,6 +50,7 @@ Item {
         iconSize: 20
         tint: Theme.contentDim
         hint: line.editing ? qsTr("Save") : qsTr("Edit")
+        Accessible.name: line.editing ? qsTr("Save") : qsTr("Edit %1").arg(line.title)
         onClicked: {
             if (line.editing)
                 return line.save()

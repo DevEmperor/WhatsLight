@@ -41,6 +41,9 @@ Item {
             function keep() { Core.send({ do: "keep_gif", id: gif.modelData.id, on: !gif.favorite }) }
             width: grid.cellWidth
             height: 130
+            Accessible.role: Accessible.Button
+            Accessible.name: modelData.title || qsTr("GIF")
+            Accessible.onPressAction: page.chosen(modelData.id)
             Rectangle { anchors { fill: parent; rightMargin: 6; bottomMargin: 6 } radius: 8; color: Theme.bubbleOverlay }
             Image {
                 anchors { fill: parent; rightMargin: 6; bottomMargin: 6 }
@@ -69,11 +72,10 @@ Item {
             }
         }
         onAtYEndChanged: if (atYEnd && count && !page.onlyKept && page.gifs.more) Core.send({ do: "search_gifs", query: search.text, more: true })
-        Label {
+        Paragraph {
             anchors.centerIn: parent
             width: parent.width - 60
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             visible: !grid.count
             text: page.onlyKept ? qsTr("Star a GIF to find it here")
                 : page.gifs.waiting ? qsTr("Searching")

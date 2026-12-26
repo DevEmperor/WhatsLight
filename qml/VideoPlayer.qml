@@ -16,6 +16,9 @@ Item {
     signal fullRequested()
     signal cornerRequested()
 
+    Accessible.role: Accessible.Graphic
+    Accessible.name: qsTr("Video")
+
     function toggle() { player.playing ? player.pause() : player.play() }
     function jump(seconds) { player.position = Math.max(0, Math.min(player.duration, player.position + seconds * 1000)) }
     function louder(by) { Ui.volume = Math.max(0, Math.min(1, Ui.volume + by)) }
@@ -63,7 +66,7 @@ Item {
         color: Qt.rgba(0, 0, 0, 0.55)
         visible: hover.hovered && !(root.full && hover.resting) || !player.playing
 
-        IconButton { id: button; x: 4; width: parent.height - 6; height: width; anchors.verticalCenter: parent.verticalCenter; iconName: player.playing ? "pause" : "play"; tint: "white"; onClicked: root.toggle() }
+        IconButton { id: button; x: 4; width: parent.height - 6; height: width; anchors.verticalCenter: parent.verticalCenter; iconName: player.playing ? "pause" : "play"; tint: "white"; Accessible.name: player.playing ? qsTr("Pause") : qsTr("Play"); onClicked: root.toggle() }
         Label { id: time; x: button.width + 12; anchors.verticalCenter: parent.verticalCenter; text: Ui.clock(player.position / 1000) + (root.small ? "" : " / " + Ui.clock(player.duration / 1000)); size: 13; color: "white" }
         Item {
             id: track

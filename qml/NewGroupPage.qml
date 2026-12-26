@@ -88,6 +88,13 @@ Item {
                 width: 160
                 height: 160
                 radius: 80
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: page.picture ? qsTr("Change group icon") : qsTr("Add group icon")
+                Accessible.onPressAction: Core.send({ do: "pick_group_picture" })
+                Keys.onReturnPressed: Core.send({ do: "pick_group_picture" })
+                Keys.onSpacePressed: Core.send({ do: "pick_group_picture" })
+                border { width: activeFocus ? 2 : 0; color: Theme.accent }
                 color: Theme.surfaceEmphasized
                 Image {
                     anchors.fill: parent

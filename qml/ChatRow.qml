@@ -15,6 +15,14 @@ Item {
     readonly property bool heading: row.kind === "heading"
 
     height: heading ? 48 : 74
+    Accessible.role: heading ? Accessible.Heading : choosing ? Accessible.CheckBox : Accessible.ListItem
+    Accessible.name: row.title || ""
+    Accessible.description: [row.unread === 1 ? qsTr("1 unread message") : row.unread ? qsTr("%1 unread messages").arg(row.unread) : "", row.time,
+                             row.activity || [row.sender, row.text].filter(part => part).join(" "), row.muted ? qsTr("Muted") : "", row.pinned ? qsTr("Pinned") : ""].filter(part => part).join(", ")
+    Accessible.checkable: choosing
+    Accessible.checked: chosen
+    Accessible.selected: current
+    Accessible.onPressAction: if (!heading) clicked()
 
     Label {
         visible: item.heading
@@ -153,6 +161,9 @@ Item {
                     visible: hover.hovered && !item.plain && !item.choosing && item.row.kind === "chat"
                     iconName: "chevron-down"
                     size: 20
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Menu")
+                    Accessible.onPressAction: item.showMenu(0, height, this)
                     TapHandler { onTapped: (point) => item.showMenu(point.position.x, point.position.y, parent) }
                 }
             }

@@ -38,7 +38,14 @@ Item {
         signal clicked()
         width: page.width
         height: 74
-        Rectangle { anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 } radius: 12; color: hover.hovered ? Theme.surfaceHighlight : "transparent" }
+        activeFocusOnTab: true
+        Accessible.role: Accessible.Button
+        Accessible.name: title
+        Accessible.description: text
+        Accessible.onPressAction: clicked()
+        Keys.onReturnPressed: clicked()
+        Keys.onSpacePressed: clicked()
+        Rectangle { anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 } radius: 12; color: hover.hovered || row.activeFocus ? Theme.surfaceHighlight : "transparent" }
         StatusRing { x: 18; anchors.verticalCenter: parent.verticalCenter; parts: row.person ? row.person.items.length : 0; seen: row.person ? row.person.seen : 0 }
         Avatar { x: 22; anchors.verticalCenter: parent.verticalCenter; size: 42; person: row.person ? row.person.id : Core.state.me ? Core.state.me.id || "" : "" }
         Rectangle {

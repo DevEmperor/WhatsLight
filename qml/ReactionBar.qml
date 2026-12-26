@@ -27,6 +27,9 @@ Row {
             width: 38
             height: 38
             radius: 19
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("React with %1").arg(modelData)
+            Accessible.onPressAction: bar.react(modelData)
             color: modelData === bar.message.mine ? Theme.surfaceSelected : hover.hovered ? Theme.surfaceHighlight : "transparent"
             Text {
                 anchors.centerIn: parent

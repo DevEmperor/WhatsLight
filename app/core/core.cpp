@@ -14,7 +14,7 @@ Core *theCore = nullptr;
 // Values that were never set would make "undefined" out of every binding, and no binding would notice the first one
 constexpr const char *values[] = {"link", "me", "settings", "chat", "info", "statuses", "communities", "call", "voice",
                                   "devices", "speech", "invite", "preview", "uploads", "stickers", "gifs", "privacy", "storage",
-                                  "counts", "more", "library", "files"};
+                                  "counts", "more", "library", "files", "accounts"};
 constexpr const char *lists[] = {"chats", "contacts", "found", "starred", "calls"};
 } // namespace
 
@@ -150,6 +150,9 @@ void Core::apply(const QJsonArray &changes)
                 picture.version = data.value(u"version"_s).toInt();
                 Q_EMIT pictureChanged(id);
             } else {
+                // The same person may show another picture to another account, or none
+                if (name == "account_shown"_L1)
+                    m_pictures.clear();
                 Q_EMIT happened(name, data);
             }
         }

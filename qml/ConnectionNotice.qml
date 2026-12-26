@@ -11,9 +11,12 @@ Rectangle {
     // Set as long as WhatsApp keeps us from writing to new people
     readonly property string until: Ui.more.limits && Ui.more.limits.locked_until_time || ""
     readonly property bool restricted: connected && !syncing && until !== ""
+    // Set once WhatsApp has said when it stops accepting this version
+    readonly property string expires: Ui.more.limits && Ui.more.limits.expires_time || ""
+    readonly property bool outdated: connected && !syncing && !restricted && expires !== ""
     // Until then WhatsApp decides, connecting again does not help
     readonly property bool refused: link.state === "failed"
-    readonly property bool wanted: !!link.linked && (syncing || restricted || !connected && link.state !== "starting")
+    readonly property bool wanted: !!link.linked && (syncing || restricted || outdated || !connected && link.state !== "starting")
 
     visible: wanted
     implicitHeight: Math.max(64, words.implicitHeight + 24)
@@ -24,7 +27,7 @@ Rectangle {
         id: sign
         x: 16
         anchors.verticalCenter: parent.verticalCenter
-        iconName: notice.syncing ? "refresh" : notice.restricted || notice.refused ? "error" : "cloud-off"
+        iconName: notice.syncing ? "refresh" : notice.restricted || notice.outdated || notice.refused ? "error" : "cloud-off"
         color: notice.syncing ? Theme.accentEmphasized : Theme.contentDim
         RotationAnimation on rotation { running: notice.syncing; from: 0; to: 360; duration: 1400; loops: Animation.Infinite; onStopped: sign.rotation = 0 }
     }
@@ -36,19 +39,18 @@ Rectangle {
         Label {
             width: parent.width
             text: notice.syncing ? qsTr("Loading your messages") : notice.restricted ? qsTr("Your account is restricted")
-                  : notice.link.state === "connecting" ? qsTr("Connecting") : qsTr("Not connected")
+                  : notice.outdated ? qsTr("WhatsLight needs an update soon") : notice.link.state === "connecting" ? qsTr("Connecting") : qsTr("Not connected")
             size: 14.5
             strong: true
         }
-        Label {
+        Paragraph {
             width: parent.width
             text: notice.syncing ? qsTr("%1 % done, keep your phone online").arg(notice.link.percent || 0)
                   : notice.restricted ? qsTr("WhatsApp lets you write only to people you already have a chat with until %1").arg(notice.until)
+                  : notice.outdated ? qsTr("WhatsApp accepts this version until %1").arg(notice.expires)
                   : notice.link.state === "connecting" ? qsTr("This takes a moment") : notice.link.reason || qsTr("Check your internet connection")
             size: 13
             dim: true
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
         }
     }
     PushButton {

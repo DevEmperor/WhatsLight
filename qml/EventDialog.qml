@@ -22,6 +22,11 @@ Dialog {
         width: parent.width
         spacing: 14
         visible: text !== ""
+        activeFocusOnTab: link
+        Accessible.role: link ? Accessible.Link : Accessible.StaticText
+        Accessible.name: text
+        Accessible.onPressAction: if (link) clicked()
+        Keys.onReturnPressed: clicked()
         Icon { iconName: parent.iconName; size: 20; color: Theme.contentDim }
         Label { width: parent.width - 34; text: parent.text; size: 14.5; wrapMode: Text.Wrap; elide: Text.ElideNone; color: parent.link ? Theme.link : Theme.content }
         TapHandler { enabled: parent.link; onTapped: parent.clicked() }

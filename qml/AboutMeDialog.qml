@@ -29,7 +29,11 @@ Dialog {
             anchors.verticalCenter: parent.verticalCenter
             text: dialog.emoji
             size: 22
-            TapHandler { onTapped: { dialog.emoji = ""; dialog.picking = false } }
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Remove %1").arg(dialog.emoji)
+            Accessible.onPressAction: remove()
+            function remove() { dialog.emoji = ""; dialog.picking = false }
+            TapHandler { onTapped: parent.remove() }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
         LineField { id: field; x: 40; width: parent.width - x; maximumLength: 139; placeholderText: qsTr("What others can read about you"); onAccepted: dialog.accept() }

@@ -42,6 +42,8 @@ Bubble {
                 required property int index
                 width: row.contentWidth / actions.count
                 height: 39
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData
                 Rectangle { visible: action.index > 0; width: 1; height: parent.height; color: Theme.divider }
                 Label { anchors.centerIn: parent; text: action.modelData; size: 14; strong: true; color: Theme.chatLink }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }

@@ -61,11 +61,13 @@ Desktop::Desktop(QObject *parent)
 {
     theDesktop = this;
     connect(this, &Desktop::menuChanged, this, &Desktop::refreshMenu);
+    QAccessible::installActivationObserver(this);
     Outbox::clear();
 }
 
 Desktop::~Desktop()
 {
+    QAccessible::removeActivationObserver(this);
     if (m_call)
         m_call->close();
     theDesktop = nullptr;
@@ -164,10 +166,42 @@ void Desktop::setUnread(int chats, int messages)
 
 void Desktop::refreshMenu()
 {
-    if (m_quietAction)
-        m_quietAction->setChecked(m_quiet);
-    if (m_lockAction)
-        m_lockAction->setVisible(m_lockable);
+    if (!m_quietAction || !m_lockAction)
+        return;
+    m_quietAction->setChecked(m_quiet);
+    m_lockAction->setVisible(m_lockable);
+    for (const QPointer<QAction> &action : std::exchange(m_accountActions, {}))
+        delete action;
+    auto *menu = qobject_cast<QMenu *>(m_quietAction->parent());
+    if (!menu || m_accounts.size() < 2)
+        return;
+    const auto insert = [this, menu](QAction *action) {
+        menu->insertAction(m_quietAction, action);
+        m_accountActions += action;
+    };
+    const auto separator = [insert, menu] {
+        auto *line = new QAction(menu);
+        line->setSeparator(true);
+        insert(line);
+    };
+    separator();
+    for (const QVariant &entry : std::as_const(m_accounts)) {
+        const QVariantMap account = entry.toMap();
+        const QString phone = account.value(u"phone"_s).toString();
+        QString name = account.value(u"name"_s, phone).toString();
+        if (name.isEmpty())
+            name = phone.isEmpty() ? tr("New account") : phone;
+        // A single "&" would underline the next letter
+        name.replace(u'&', u"&&"_s);
+        const int messages = account.value(u"messages"_s).toInt();
+        auto *action = new QAction(messages > 0 ? tr("%1 (%2)").arg(name).arg(messages) : name, menu);
+        action->setCheckable(true);
+        action->setChecked(account.value(u"shown"_s).toBool());
+        connect(action, &QAction::triggered, this,
+                [this, id = account.value(u"id"_s).toString()] { Q_EMIT accountRequested(id); });
+        insert(action);
+    }
+    separator();
 }
 
 void Desktop::refreshTray()
@@ -198,16 +232,20 @@ void Desktop::notify(const QVariantMap &data)
 {
     if (!m_outside)
         return;
+    const QString account = data.value(u"account"_s).toString();
     const QString chat = data.value(u"chat"_s).toString();
     const QString message = data.value(u"message"_s).toString();
     // The newest message of a chat replaces the one before
-    KNotification *notification = m_notifications.value(chat);
+    KNotification *notification = m_notifications.value({account, chat});
     const bool known = notification;
     if (!known) {
         notification = new KNotification(u"message"_s, KNotification::CloseOnTimeout, this);
         notification->setComponentName(u"whatslight"_s);
-        m_notifications.insert(chat, notification);
+        m_notifications.insert({account, chat}, notification);
     }
+    // Plasma shows it beside the name of the app
+    if (const QString label = data.value(u"label"_s).toString(); !label.isEmpty())
+        notification->setHint(u"x-kde-origin-name"_s, label);
     notification->setTitle(data.value(u"title"_s).toString());
     notification->setText(data.value(u"body"_s).toString().toHtmlEscaped());
     notification->setIconName(u"net.devemperor.whatslight"_s);
@@ -219,14 +257,16 @@ void Desktop::notify(const QVariantMap &data)
     }
     notification->clearActions();
     connect(notification->addDefaultAction(tr("Open")), &KNotificationAction::activated, this,
-            [this, chat, message] { Q_EMIT openChat(chat, message); });
-    connect(notification->addAction(tr("Mark as read")), &KNotificationAction::activated, this,
-            [this, chat] { Q_EMIT markRead(chat); });
+            [this, account, chat, message] { Q_EMIT openChat(account, chat, message); });
+    if (!chat.isEmpty()) {
+        connect(notification->addAction(tr("Mark as read")), &KNotificationAction::activated, this,
+                [this, account, chat] { Q_EMIT markRead(account, chat); });
+    }
     if (data.value(u"reply"_s).toBool()) {
         auto answer = std::make_unique<KNotificationReplyAction>(tr("Reply"));
         answer->setPlaceholderText(tr("Type a message"));
         connect(answer.get(), &KNotificationReplyAction::replied, this,
-                [this, chat](const QString &text) { Q_EMIT reply(chat, text); });
+                [this, account, chat](const QString &text) { Q_EMIT reply(account, chat, text); });
         notification->setReplyAction(std::move(answer));
     }
     notification->sendEvent();
@@ -249,10 +289,19 @@ void Desktop::playUnlessQuiet(const QString &sound)
     });
 }
 
-void Desktop::closeNotification(const QString &chat)
+void Desktop::closeNotification(const QString &account, const QString &chat)
 {
-    if (const QPointer<KNotification> notification = m_notifications.take(chat))
-        notification->close();
+    const auto close = [this](const QPair<QString, QString> &key) {
+        if (const QPointer<KNotification> notification = m_notifications.take(key))
+            notification->close();
+    };
+    if (!chat.isEmpty())
+        return close({account, chat});
+    const auto keys = m_notifications.keys();
+    for (const auto &key : keys) {
+        if (key.first == account)
+            close(key);
+    }
 }
 
 void Desktop::announceCall(const QVariantMap &data)
@@ -266,6 +315,8 @@ void Desktop::announceCall(const QVariantMap &data)
     m_call->setText(data.value(u"body"_s).toString().toHtmlEscaped());
     m_call->setIconName(u"net.devemperor.whatslight"_s);
     m_call->setUrgency(KNotification::CriticalUrgency);
+    if (const QString label = data.value(u"label"_s).toString(); !label.isEmpty())
+        m_call->setHint(u"x-kde-origin-name"_s, label);
     if (const QString picture = data.value(u"picture"_s).toString(); !picture.isEmpty())
         m_call->setPixmap(QPixmap(picture));
     connect(m_call->addDefaultAction(tr("Open")), &KNotificationAction::activated, this, &Desktop::raise);

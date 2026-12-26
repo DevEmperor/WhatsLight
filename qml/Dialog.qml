@@ -46,6 +46,9 @@ Popup {
         implicitHeight: column.implicitHeight + 2 * dialog.margin
         // A menu above the dialog keeps the clicks, see Main.qml
         enabled: Ui.covers <= dialog.level
+        Accessible.role: Accessible.Dialog
+        Accessible.name: dialog.title
+        Accessible.description: dialog.text
         Keys.onReturnPressed: dialog.accept()
 
         Column {

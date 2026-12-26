@@ -61,13 +61,12 @@ Item {
                     Rectangle { x: 20; width: parent.width - 40; height: 1; color: Theme.divider }
                 }
             }
-            Label {
+            Paragraph {
                 x: 30
                 width: parent.width - 60
                 topPadding: 72
                 visible: !page.communities.length
                 horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap
                 text: qsTr("Communities bring groups together. The ones you are in appear here")
                 size: 14.5
                 dim: true

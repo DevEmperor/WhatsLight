@@ -10,4 +10,5 @@ Label {
     strong: true
     color: Theme.link
     Accessible.role: Accessible.Heading
+    Accessible.name: text
 }

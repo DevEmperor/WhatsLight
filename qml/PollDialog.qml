@@ -49,6 +49,10 @@ Dialog {
                         visible: dialog.quiz
                         round: true
                         checked: dialog.correct === option.index
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.name: qsTr("Option %1 is right").arg(option.index + 1)
+                        Accessible.checked: checked
+                        Accessible.onPressAction: dialog.correct = option.index
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { margin: 8; onTapped: dialog.correct = option.index }
                     }

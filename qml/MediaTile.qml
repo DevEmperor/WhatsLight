@@ -11,6 +11,12 @@ Item {
     signal toggled()
     signal menuWanted(real x, real y, var from)
 
+    Accessible.role: choosing ? Accessible.CheckBox : Accessible.Button
+    Accessible.name: item.video ? qsTr("Video") : qsTr("Photo")
+    Accessible.checkable: choosing
+    Accessible.checked: checked
+    Accessible.onPressAction: choosing ? toggled() : Ui.viewerRequested(item.message)
+
     // Scaled instead of resized, so the picture is not loaded again
     RoundedImage { anchors.fill: parent; scale: tile.checked ? 0.9 : 1; path: tile.item.video ? "" : tile.item.path || ""; preview: tile.item.thumbnail || ""; radius: 8; shade: !!tile.item.video }
     Row {

@@ -27,6 +27,18 @@ fn qr(text: &str) -> Value {
 }
 
 impl App {
+    /// The call and what it can use, also while another account is shown.
+    pub(crate) fn tell_call(&mut self) {
+        let call = self.call_view();
+        self.out.set("call", &call);
+        let devices = json!({
+            "microphones": self.devices.microphones.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
+            "speakers": self.devices.speakers.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
+            "cameras": self.devices.cameras.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
+        });
+        self.out.set("devices", &devices);
+    }
+
     pub(crate) fn tell_side(&mut self) {
         let link = self.link_view();
         self.out.set("link", &link);
@@ -60,18 +72,11 @@ impl App {
         self.out.set("statuses", &statuses);
         let communities = self.communities_view();
         self.out.set("communities", &communities);
-        let call = self.call_view();
-        self.out.set("call", &call);
+        self.tell_call();
         let voice = self.voice_view();
         self.out.set("voice", &voice);
         let speech = self.speech_view();
         self.out.set("speech", &speech);
-        let devices = json!({
-            "microphones": self.devices.microphones.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
-            "speakers": self.devices.speakers.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
-            "cameras": self.devices.cameras.iter().map(|d| json!({ "id": d.id, "name": d.label })).collect::<Vec<_>>(),
-        });
-        self.out.set("devices", &devices);
 
         let invite = self.invite.as_ref().map(|invite| {
             json!({
@@ -699,11 +704,12 @@ impl App {
         }
         let (words, only_missed) = &self.more.calls_with;
         let hidden: HashSet<&str> = self.settings.calls_hidden.iter().map(String::as_str).collect();
+        let cleared = self.settings.calls_cleared.get(&self.out.account).copied().unwrap_or_default();
         let mut entries: Vec<Entry> = Vec::new();
         for message in &self.call_log {
             let Content::Call { video, status, duration, group, participants } = message.content else { continue };
             if self.chat(&message.chat).is_some_and(|chat| chat.locked)
-                || message.timestamp <= self.settings.calls_cleared
+                || message.timestamp <= cleared
                 || hidden.contains(message.id.as_str())
                 || !self.title_of(&message.chat).to_lowercase().contains(words.as_str())
             {

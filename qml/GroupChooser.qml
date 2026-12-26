@@ -31,12 +31,11 @@ Item {
             checked: !!chooser.chosen[modelData.id]
             onClicked: chooser.toggle(modelData.id)
         }
-        Label {
+        Paragraph {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 40 }
             width: parent.width - 60
             visible: !list.count
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             text: qsTr("Only groups you are an admin of can be added, and only if they are in no other community")
             size: 14
             dim: true

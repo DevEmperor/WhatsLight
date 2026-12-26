@@ -184,6 +184,7 @@ Rectangle {
             padding: 0
             verticalAlignment: TextInput.AlignVCenter
             placeholderText: panel.files.length > 1 ? qsTr("Add a caption to this file") : qsTr("Add a caption")
+            Accessible.name: placeholderText
             placeholderTextColor: Theme.contentDim
             color: Theme.content
             selectionColor: Theme.selection
@@ -222,6 +223,10 @@ Rectangle {
                 width: 56
                 height: 56
                 radius: 10
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.name || modelData.path.replace(/^.*\//, "")
+                Accessible.selected: panel.current === index
+                Accessible.onPressAction: panel.open(index)
                 z: drag.active ? 1 : 0
                 color: Theme.bubbleOverlay
                 border { width: panel.current === index ? 3 : 0; color: Theme.accent }
@@ -234,7 +239,10 @@ Rectangle {
                     width: 18
                     height: 18
                     radius: 9
-                    visible: smallHover.hovered
+                    visible: smallHover.hovered || Desktop.readAloud
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Remove")
+                    Accessible.onPressAction: panel.remove(small.index)
                     color: Qt.rgba(0, 0, 0, 0.6)
                     Icon { anchors.centerIn: parent; iconName: "close"; size: 13; color: "white" }
                     TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: panel.remove(small.index) }

@@ -7,15 +7,13 @@ Column {
 
     readonly property var speech: Core.state.speech
 
-    Label {
+    Paragraph {
         x: 26
         width: parent.width - 52
         topPadding: 14
         text: qsTr("Move the pointer over a voice message and click the button beside it. The text is made on this computer and never sent anywhere.")
         size: 14
         dim: true
-        wrapMode: Text.Wrap
-        elide: Text.ElideNone
     }
     SettingTitle { text: qsTr("Speech model") }
     Repeater {

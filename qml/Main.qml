@@ -12,7 +12,8 @@ Window {
     readonly property bool linked: link !== null && link.linked
     readonly property bool starting: link === null || link.state === "starting" && !link.linked
     readonly property var chat: Core.state.chat || null
-    readonly property var counts: Core.state.counts || null
+    // Of all accounts together
+    readonly property var accounts: Core.state.accounts || null
 
     function applyTheme() {
         const name = themeName || (settings ? settings.theme : "system")
@@ -23,7 +24,7 @@ Window {
     height: 800
     minimumWidth: 748
     minimumHeight: 512
-    title: counts && counts.messages ? "(" + counts.messages + ") WhatsLight" : "WhatsLight"
+    title: accounts && accounts.messages ? "(" + accounts.messages + ") WhatsLight" : "WhatsLight"
     color: Theme.surface
 
     onSettingsChanged: {
@@ -36,7 +37,8 @@ Window {
     Binding { target: Theme; property: "chatWallpaper"; value: window.look.wallpaper }
     Binding { target: Desktop; property: "quiet"; value: !!Ui.more.quiet }
     Binding { target: Desktop; property: "lockable"; value: !!window.settings && window.settings.app_lock }
-    onCountsChanged: if (counts) Desktop.setUnread(counts.chats, counts.messages)
+    Binding { target: Desktop; property: "accounts"; value: window.accounts ? window.accounts.list : [] }
+    onAccountsChanged: if (accounts) Desktop.setUnread(accounts.chats, accounts.messages)
     onActiveChanged: Core.send({ do: "focus", on: active })
     Component.onCompleted: applyTheme()
     onClosing: close => {
@@ -69,12 +71,30 @@ Window {
             Desktop.tidy()
         }
     }
+    // Nothing of the account before stays in the window
+    function changeAccount() {
+        const open = inside.active
+        inside.active = false
+        Ui.reset()
+        // By then the state of the new one has arrived
+        if (open)
+            Qt.callLater(() => { inside.active = true })
+    }
 
     Connections {
         target: Desktop
-        function onOpenChat(chat, message) { window.show(); window.raise(); window.requestActivate(); Ui.openChat(chat, message) }
-        function onReply(chat, text) { Core.send({ do: "send_text", chat: chat, text: text }); Core.send({ do: "mark_read", chat: chat }) }
-        function onMarkRead(chat) { Core.send({ do: "mark_read", chat: chat }) }
+        function onOpenChat(account, chat, message) {
+            window.show()
+            window.raise()
+            window.requestActivate()
+            chat ? Ui.openChat(chat, message, account) : Ui.showAccount(account)
+        }
+        function onReply(account, chat, text) {
+            Core.send({ do: "send_text", chat: chat, text: text, account: account })
+            Core.send({ do: "mark_read", chat: chat, account: account })
+        }
+        function onMarkRead(account, chat) { Core.send({ do: "mark_read", chat: chat, account: account }) }
+        function onAccountRequested(account) { Desktop.raise(); Ui.showAccount(account) }
         function onAnswerCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: true } : { do: "answer_call" }) }
         function onDeclineCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: false } : { do: "decline_call" }) }
         function onQuitRequested() { Qt.quit() }
@@ -134,7 +154,13 @@ Window {
             case "clipboard": Desktop.copy(data.text); break
             case "browse": Desktop.openUrl(data.url); break
             case "notify": Desktop.notify(data); break
-            case "notify_close": Desktop.closeNotification(data.chat); break
+            case "notify_close": Desktop.closeNotification(data.account, data.chat); break
+            case "account_shown":
+                window.changeAccount()
+                if (data.text)
+                    window.whenOpen(() => Ui.toast(data.text))
+                break
+            case "restart": Desktop.restart(); break
             case "call": Desktop.announceCall(data); break
             case "call_answered": Desktop.closeCall(); break
             case "sent":

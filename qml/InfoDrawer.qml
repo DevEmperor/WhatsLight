@@ -24,7 +24,7 @@ Item {
 
     FolderDialog {
         id: chatFolder
-        onAccepted: drawer.setFor("folders", Desktop.localFiles([selectedFolder])[0] || null)
+        onAccepted: drawer.setFor("folders", Desktop.localPath(selectedFolder) || null)
     }
     // A setting of this chat alone, null follows the others again
     function setFor(key, value) { Core.send({ do: "set_for", key: key, chat: info.id, value: value }) }
@@ -192,19 +192,26 @@ Item {
                     height: 130
                     Avatar { size: 130; person: drawer.info.id || ""; group: !!drawer.info.group; symbol: drawer.info.channel ? "channels" : group ? "group-filled" : "person-filled" }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        onTapped: {
-                            const id = drawer.info.id
-                            const view = () => { Ui.personRequested(id, drawer.info.title) }
-                            const own = drawer.runs
-                            if (!own && (!drawer.info.group || !drawer.info.canEdit))
-                                return view()
-                            Ui.menu([
-                                { icon: "eye", text: qsTr("View photo"), run: view },
-                                { icon: "image", text: qsTr("Change photo"), run: () => own ? channelPicture.open() : Core.send({ do: "group_picture", chat: id }) },
-                                { icon: "delete", text: qsTr("Remove photo"), danger: true, run: () => Core.send(own ? { do: "channel_picture", chat: id } : { do: "group_picture", chat: id, remove: true }) }
-                            ], parent, 100, 100)
-                        }
+                    TapHandler { onTapped: parent.choose() }
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Photo")
+                    Accessible.onPressAction: choose()
+                    Keys.onReturnPressed: choose()
+                    Keys.onSpacePressed: choose()
+                    Rectangle { anchors { fill: parent; margins: -4 } radius: width / 2; color: "transparent"; border { width: parent.activeFocus ? 2 : 0; color: Theme.accent } }
+
+                    function choose() {
+                        const id = drawer.info.id
+                        const view = () => { Ui.personRequested(id, drawer.info.title) }
+                        const own = drawer.runs
+                        if (!own && (!drawer.info.group || !drawer.info.canEdit))
+                            return view()
+                        Ui.menu([
+                            { icon: "eye", text: qsTr("View photo"), run: view },
+                            { icon: "image", text: qsTr("Change photo"), run: () => own ? channelPicture.open() : Core.send({ do: "group_picture", chat: id }) },
+                            { icon: "delete", text: qsTr("Remove photo"), danger: true, run: () => Core.send(own ? { do: "channel_picture", chat: id } : { do: "group_picture", chat: id, remove: true }) }
+                        ], this, 100, 100)
                     }
                 }
                 Row {
@@ -243,7 +250,13 @@ Item {
                     width: 92
                     height: 62
                     radius: 14
-                    color: actionHover.hovered ? Theme.surfaceHighlight : "transparent"
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Button
+                    Accessible.name: text
+                    Accessible.onPressAction: clicked()
+                    Keys.onReturnPressed: clicked()
+                    Keys.onSpacePressed: clicked()
+                    color: actionHover.hovered || activeFocus ? Theme.surfaceHighlight : "transparent"
                     border { width: 1; color: Theme.divider }
                     Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 9; iconName: action.iconName; size: 23; color: Theme.link }
                     Label { anchors.horizontalCenter: parent.horizontalCenter; y: 36; text: action.text; size: 13 }
@@ -268,7 +281,7 @@ Item {
                 height: aboutText.implicitHeight + 44
                 visible: !!drawer.info.about
                 Label { x: 26; y: 12; text: qsTr("About"); size: 13; dim: true }
-                Label { id: aboutText; x: 26; y: 32; width: parent.width - 52; text: drawer.info.about || ""; size: 15.5; wrapMode: Text.Wrap; elide: Text.ElideNone }
+                Paragraph { id: aboutText; x: 26; y: 32; width: parent.width - 52; text: drawer.info.about || ""; size: 15.5 }
             }
 
             Gap { visible: about.visible || editName.visible || !!drawer.channel }

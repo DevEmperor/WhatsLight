@@ -3,6 +3,7 @@
 
 mod more;
 mod people;
+mod second;
 mod stickers;
 
 use std::collections::{HashMap, HashSet};
@@ -47,6 +48,16 @@ const PEOPLE: [(&str, &str, &str); 8] = [
     (HARBOUR, "Harbour Café", "Harbour Café"),
 ];
 
+/// Which account the demo plays.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Kind {
+    Usual,
+    /// Shows its code for ever
+    Unlinked,
+    /// Shows a code and is linked once a phone number was entered
+    Added,
+}
+
 pub(crate) struct Demo {
     folder: PathBuf,
     chats: Vec<Chat>,
@@ -59,7 +70,7 @@ pub(crate) struct Demo {
     mentions: Vec<engine::model::MentionRef>,
     running: Option<CallUpdate>,
     second: Option<CallUpdate>,
-    unlinked: bool,
+    kind: Kind,
     extra: more::Extra,
     shelf: stickers::Shelf,
     people: people::People,
@@ -176,7 +187,7 @@ impl Script<'_> {
 }
 
 impl Demo {
-    pub fn new(folder: &Path, unlinked: bool) -> Self {
+    pub fn new(folder: &Path, kind: Kind) -> Self {
         let mut demo = Self {
             folder: folder.join("pictures"),
             chats: Vec::new(),
@@ -188,14 +199,16 @@ impl Demo {
             mentions: Vec::new(),
             running: None,
             second: None,
-            unlinked,
+            kind,
             extra: more::Extra::default(),
             shelf: stickers::Shelf::default(),
             people: people::People::default(),
         };
-        demo.write_chats();
-        demo.write_more();
-        demo.write_stickers();
+        if kind != Kind::Added {
+            demo.write_chats();
+            demo.write_more();
+            demo.write_stickers();
+        }
         demo
     }
 
@@ -456,7 +469,7 @@ impl Demo {
     }
 
     pub fn beginning(&mut self) -> Vec<Event> {
-        if self.unlinked {
+        if self.kind != Kind::Usual {
             let qr = "2@Kd83hfLsnQ0vX7rTq1WmPz5bYcEo9uGaJk4iRtBvN6xMwDh2FyS8lCpUe3ZjAgTn,made/up+key==,for+the+demo==,only==";
             return vec![Event::Link(LinkStatus::Unlinked { qr: Some(qr.into()), pair_code: None, pairing_phone: None })];
         }
@@ -912,7 +925,7 @@ impl Demo {
             Command::FetchAvatar { id, full, .. } => {
                 let name = PEOPLE.iter().find(|(known, _, _)| *known == id).map(|(_, _, push)| push.to_lowercase());
                 let name = match id.as_str() {
-                    HIKE => Some("lake".into()),
+                    HIKE | second::WORK => Some("lake".into()),
                     ME => Some("street".into()),
                     FAMILY => Some("dinner".into()),
                     // Not everybody has a picture
@@ -1046,14 +1059,24 @@ impl Demo {
                 }
             }
             Command::MarkUnread(chat) => self.change_chat(&chat, |chat| chat.marked_unread = true),
-            Command::PairWithPhone(phone) => self.later(
-                300,
-                Event::Link(LinkStatus::Unlinked {
+            Command::PairWithPhone(phone) => {
+                let code = LinkStatus::Unlinked {
                     qr: None,
                     pair_code: Some("K7WX-3MPD".into()),
                     pairing_phone: Some(phone),
-                }),
-            ),
+                };
+                self.later(300, Event::Link(code));
+                if self.is_second() {
+                    self.link_second();
+                }
+            }
+            Command::Unlink => {
+                self.kind = Kind::Unlinked;
+                self.later(200, Event::Link(LinkStatus::LoggedOut));
+                for event in self.beginning() {
+                    self.later(600, event);
+                }
+            }
             Command::Download { chat, message, .. } => {
                 let path = self.extra.gone.remove(&message);
                 let known = self.messages.values_mut().flatten().find(|known| known.id == message);
@@ -1115,7 +1138,8 @@ impl Demo {
             self.second = Some(second.clone());
             return self.later(100, Event::More(engine::more::Tell::SecondCall(Some(Box::new(second)))));
         }
-        let mut update = CallUpdate::placing(engine::calls::next_generation(), EMMA.into(), true);
+        let caller = if self.is_second() { second::PRIYA } else { EMMA };
+        let mut update = CallUpdate::placing(engine::calls::next_generation(), caller.into(), true);
         update.direction = CallDirection::Incoming;
         update.phase = CallPhase::Incoming;
         self.later(400, Event::Call(Box::new(update.clone())));

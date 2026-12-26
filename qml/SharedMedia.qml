@@ -77,6 +77,10 @@ Item {
                 required property var modelData
                 width: tabs.width / 3
                 height: 46
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData.text
+                Accessible.selected: shared.tab === modelData.name
+                Accessible.onPressAction: shared.tab = modelData.name
                 Label { anchors.centerIn: parent; text: entry.modelData.text; size: 15; strong: true; color: shared.tab === entry.modelData.name ? Theme.content : Theme.contentDim }
                 Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 3; color: Theme.accent; visible: shared.tab === entry.modelData.name }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }

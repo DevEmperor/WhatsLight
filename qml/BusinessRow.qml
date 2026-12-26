@@ -43,6 +43,8 @@ Bubble {
                 required property int index
                 width: parent.width
                 height: 40
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.label
                 opacity: row.card.sending || !modelData.action ? 0.5 : 1
                 Rectangle { width: parent.width; height: 1; color: Theme.divider }
                 Row {

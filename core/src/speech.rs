@@ -182,10 +182,30 @@ struct Helper {
     set_up: (&'static str, &'static str),
 }
 
+/// What goes on for whichever account is shown.
+pub(crate) struct Passed {
+    download: Option<Download>,
+    pretended: Vec<&'static str>,
+}
+
+/// Where the threads of one account send their news.
+#[derive(Clone)]
+struct Teller {
+    account: Arc<str>,
+    inputs: Sender<Input>,
+}
+
+impl Teller {
+    /// Whether anybody still listens.
+    fn tell(&self, news: News) -> bool {
+        self.inputs.send(Input::Speech(self.account.clone(), news)).is_ok()
+    }
+}
+
 pub(crate) struct Speech {
     folder: PathBuf,
     program: Option<PathBuf>,
-    inputs: Sender<Input>,
+    teller: Teller,
     download: Option<Download>,
     helper: Option<Helper>,
     runs: u64,
@@ -199,11 +219,12 @@ pub(crate) struct Speech {
 }
 
 impl Speech {
-    pub fn new(state: &Path, inputs: Sender<Input>) -> Self {
+    /// `state` is the folder of all accounts, they share the models.
+    pub fn new(state: &Path, account: &str, inputs: Sender<Input>) -> Self {
         Self {
             folder: state.join("speech"),
             program: program(),
-            inputs,
+            teller: Teller { account: account.into(), inputs },
             download: None,
             helper: None,
             runs: 0,
@@ -212,6 +233,29 @@ impl Speech {
             idle: None,
             pretended: Vec::new(),
         }
+    }
+
+    /// Whether news belong here. `own` are those from the threads of this account.
+    pub fn is_for(&self, news: &News, own: bool) -> bool {
+        match news {
+            News::Loading { model, .. } | News::Loaded { model, .. } => {
+                self.download.as_ref().is_some_and(|download| download.model.id == *model)
+            }
+            News::Heard { .. } | News::Ended { .. } => own,
+        }
+    }
+
+    /// Leaves the running download to the account that is shown from now on.
+    pub fn pass_on(&mut self) -> Passed {
+        if self.download.is_some() {
+            self.waiting.clear();
+        }
+        Passed { download: self.download.take(), pretended: self.pretended.clone() }
+    }
+
+    pub fn take_over(&mut self, passed: Passed) {
+        self.download = passed.download;
+        self.pretended = passed.pretended;
     }
 
     fn has(&self, model: &Model) -> bool {
@@ -246,16 +290,16 @@ impl Speech {
         self.runs += 1;
         let run = self.runs;
         let (messages, received) = std::sync::mpsc::channel::<(String, PathBuf)>();
-        let news = self.inputs.clone();
+        let teller = self.teller.clone();
         std::thread::spawn(move || {
             for line in BufReader::new(output).lines().map_while(Result::ok) {
-                if news.send(Input::Speech(News::Heard { run, line })).is_err() {
+                if !teller.tell(News::Heard { run, line }) {
                     return;
                 }
             }
-            let _ = news.send(Input::Speech(News::Ended { run }));
+            teller.tell(News::Ended { run });
         });
-        let news = self.inputs.clone();
+        let teller = self.teller.clone();
         std::thread::spawn(move || {
             let mut input = input;
             for (id, path) in received {
@@ -267,7 +311,7 @@ impl Speech {
                     }
                     Err(error) => {
                         let line = json!({ "id": id, "error": error }).to_string();
-                        let _ = news.send(Input::Speech(News::Heard { run, line }));
+                        teller.tell(News::Heard { run, line });
                     }
                 }
             }
@@ -505,20 +549,20 @@ impl App {
         self.speech.download = Some(Download { model, bytes: 0, cancel: cancel.clone() });
         self.changes.side = true;
         let folder = self.speech.folder.join(model.id);
-        let news = self.speech.inputs.clone();
+        let teller = self.speech.teller.clone();
         let demo = self.demo.is_some();
         std::thread::spawn(move || {
             if demo {
-                return pretend(model, &cancel, &news);
+                return pretend(model, &cancel, &teller);
             }
             let mut told = Instant::now();
             let result = fetch(model, &folder, &cancel, |bytes| {
                 if told.elapsed() > Duration::from_millis(200) {
                     told = Instant::now();
-                    let _ = news.send(Input::Speech(News::Loading { model: model.id, bytes }));
+                    teller.tell(News::Loading { model: model.id, bytes });
                 }
             });
-            let _ = news.send(Input::Speech(News::Loaded { model: model.id, result }));
+            teller.tell(News::Loaded { model: model.id, result });
         });
     }
 
@@ -573,16 +617,16 @@ impl App {
 }
 
 /// The demo shows a download without one.
-fn pretend(model: &Model, cancel: &AtomicBool, news: &Sender<Input>) {
+fn pretend(model: &Model, cancel: &AtomicBool, teller: &Teller) {
     for step in 1..20 {
         std::thread::sleep(Duration::from_millis(100));
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        let _ = news.send(Input::Speech(News::Loading { model: model.id, bytes: model.size() * step / 20 }));
+        teller.tell(News::Loading { model: model.id, bytes: model.size() * step / 20 });
     }
     let result = if cancel.load(Ordering::Relaxed) { Err("cancelled".into()) } else { Ok(()) };
-    let _ = news.send(Input::Speech(News::Loaded { model: model.id, result }));
+    teller.tell(News::Loaded { model: model.id, result });
 }
 
 fn hand_over(input: &mut impl Write, id: &str, samples: &[f32]) -> std::io::Result<()> {
@@ -826,12 +870,12 @@ mod tests {
         std::fs::write(&sound, wav).unwrap();
 
         let (inputs, received) = std::sync::mpsc::channel();
-        let mut speech = Speech::new(folder.path(), inputs);
+        let mut speech = Speech::new(folder.path(), "1", inputs);
         speech.program = Some(program);
         speech.start(&MODELS[0], (MODELS[0].id, "de")).unwrap();
         speech.helper.as_ref().unwrap().messages.send(("one".into(), sound)).unwrap();
         let mut lines = Vec::new();
-        while let Ok(Input::Speech(news)) = received.recv_timeout(Duration::from_secs(10)) {
+        while let Ok(Input::Speech(_, news)) = received.recv_timeout(Duration::from_secs(10)) {
             match news {
                 News::Heard { run: 1, line } => lines.push(line),
                 News::Ended { run: 1 } => break,

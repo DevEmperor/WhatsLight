@@ -372,6 +372,22 @@ impl Demo {
                 files.sort_by_key(|file| std::cmp::Reverse(file.at));
                 self.tell(60, Tell::Files(files));
             }
+            // Only the password is in it
+            Ask::Backup { path, password } => {
+                let result = std::fs::write(&path, password.text()).map(|()| path).map_err(|error| error.to_string());
+                self.tell(700, Tell::BackedUp(result));
+            }
+            Ask::Restore { path, password } => {
+                let right = std::fs::read_to_string(path).is_ok_and(|text| text == password.text());
+                self.tell(
+                    700,
+                    Tell::Restored(if right {
+                        Ok(engine::archive::Added { chats: 2, messages: 1240 })
+                    } else {
+                        Err("The password is wrong, or this file is no backup".into())
+                    }),
+                );
+            }
             Ask::DeleteFiles { files } => {
                 for message in self.messages.values_mut().flatten() {
                     if files.iter().any(|(chat, id)| *chat == message.chat && *id == message.id)

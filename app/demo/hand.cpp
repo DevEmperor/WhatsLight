@@ -2,10 +2,12 @@
 
 #include "messagetext.h"
 
+#include <QAccessible>
 #include <QDateTime>
 #include <QFile>
 #include <QGuiApplication>
 #include <QKeySequence>
+#include <QMetaEnum>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QSignalSpy>
@@ -36,6 +38,14 @@ bool cut(const QQuickItem *item, const QPointF &scene)
             return true;
     }
     return false;
+}
+
+QString nameless(const QString &role, const QObject *object, const QPoint &at)
+{
+    QStringList path;
+    for (; object && path.size() < 5; object = object->parent())
+        path.append(QString::fromLatin1(object->metaObject()->className()).section(u"_QML"_s, 0, 0));
+    return u"%1 at %2,%3 in %4: ?"_s.arg(role).arg(at.x()).arg(at.y()).arg(path.join(u" < "_s));
 }
 } // namespace
 
@@ -210,6 +220,53 @@ void Hand::press(const QString &keys)
     for (int i = 0; i < sequence.count(); ++i)
         QTest::keyClick(shown(), sequence[i].key(), sequence[i].keyboardModifiers());
     wait(120);
+}
+
+QStringList Hand::spoken()
+{
+    if (!QAccessible::isActive()) {
+        QAccessible::setActive(true);
+        wait(200);
+    }
+    QStringList found;
+    const auto walk = [&found](auto &&walk, QAccessibleInterface *from) -> void {
+        if (!from || from->state().invisible)
+            return;
+        const QString role = QString::fromLatin1(QMetaEnum::fromType<QAccessible::Role>().valueToKey(from->role()));
+        const QString name = from->text(QAccessible::Name);
+        // Qt keeps the name of a password field to itself, its description is the placeholder
+        const QString more = from->text(QAccessible::Description);
+        const bool usable = from->actionInterface() && !from->actionInterface()->actionNames().isEmpty()
+            && from->role() != QAccessible::ScrollBar && from->role() != QAccessible::Separator && from->role() != QAccessible::StaticText;
+        if (!name.isEmpty() || from->state().passwordEdit && !more.isEmpty()) {
+            found.append(role + u": "_s + name + (more.isEmpty() ? QString() : u" ("_s + more + u')'));
+        } else if (usable) {
+            found.append(nameless(role, from->object(), from->rect().topLeft()));
+        }
+        for (int i = 0; i < from->childCount(); ++i)
+            walk(walk, from->child(i));
+    };
+    walk(walk, QAccessible::queryAccessibleInterface(shown()));
+
+    // What takes a click but says nothing about it is not in the tree at all
+    QList<QQuickItem *> items;
+    collect(shown()->contentItem(), items);
+    for (QQuickItem *item : std::as_const(items)) {
+        const bool clicked = std::ranges::any_of(item->children(), [](const QObject *child) {
+            return child->inherits("QQuickTapHandler") && child->property("enabled").toBool()
+                && child->property("acceptedButtons").value<Qt::MouseButtons>().testFlag(Qt::LeftButton);
+        });
+        if (!clicked)
+            continue;
+        // The item around it may speak for it, as in most rows
+        const auto speaks = [](QQuickItem *who) {
+            const QAccessibleInterface *from = who ? QAccessible::queryAccessibleInterface(who) : nullptr;
+            return from && from->role() != QAccessible::NoRole && from->role() != QAccessible::Client;
+        };
+        if (!speaks(item) && !speaks(item->parentItem()))
+            found.append(nameless(u"Silent"_s, item, item->mapToScene({}).toPoint()));
+    }
+    return found;
 }
 
 void Hand::picture(const QString &file)

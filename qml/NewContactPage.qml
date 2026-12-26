@@ -102,7 +102,7 @@ Item {
                 Label { text: qsTr("Sync contact to phone"); size: 15 }
                 Label { width: parent.width; wrapMode: Text.Wrap; text: qsTr("This contact is added to the address book of your phone"); size: 13; dim: true }
             }
-            Toggle { id: sync; anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
+            Toggle { id: sync; Accessible.name: qsTr("Sync contact to phone"); anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
         }
         Row {
             spacing: 10

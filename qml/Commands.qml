@@ -45,6 +45,10 @@ Item {
         Ui.offer(qsTr("Zoom %1 % from the next start").arg(Math.round(next * 100)), qsTr("Restart"), () => Desktop.restart())
     }
     function lock() { settings.app_lock ? Core.send({ do: "lock" }) : Ui.dialog("code", { kind: "app_lock" }) }
+    function nextAccount() {
+        const all = Ui.accounts
+        Ui.showAccount(all[(all.findIndex(account => account.shown) + 1) % all.length].id)
+    }
     function onChat(request) { Core.send(Object.assign({ chat: chat.id }, request)) }
 
     // {group, text, icon, keys, when(), run()}. Those with "elsewhere" are only listed: the field to write in and the
@@ -102,11 +106,13 @@ Item {
         { group: "app", text: qsTr("Profile"), icon: "person", keys: ["Ctrl+P"], run: () => Ui.go("profile") },
         { group: "app", text: qsTr("Settings"), icon: "settings", keys: ["Alt+S", "Ctrl+,"], run: () => Ui.go("settings") },
         { group: "app", text: qsTr("Lock WhatsLight"), icon: "lock", keys: ["Alt+L"], run: () => lock() },
+        { group: "app", text: qsTr("Next account"), keys: ["Ctrl+Alt+N"], when: () => Ui.accounts.length > 1, palette: false, run: () => nextAccount() },
         { group: "app", text: qsTr("Zoom in"), icon: "zoom-in", keys: ["Ctrl++", "Ctrl+="], run: () => zoom(1) },
         { group: "app", text: qsTr("Zoom out"), icon: "zoom-out", keys: ["Ctrl+-"], run: () => zoom(-1) },
         { group: "app", text: qsTr("Reset zoom"), icon: "zoom-out", keys: ["Ctrl+0"], run: () => zoom(0) },
         { group: "app", text: qsTr("Quit"), icon: "logout", keys: ["Ctrl+Q"], run: () => Qt.quit() },
 
+        { text: qsTr("Add account"), icon: "person-add", run: () => Core.send({ do: "add_account" }) },
         { text: qsTr("New contact"), icon: "person-add", run: () => { Ui.go("chats"); Ui.push("newContact") } },
         { text: qsTr("New community"), icon: "communities", run: () => { Ui.go("communities"); Ui.push("newCommunity") } },
         { text: qsTr("New call"), icon: "call-add", run: () => Ui.dialog("newCall") },
@@ -130,8 +136,9 @@ Item {
         { text: qsTr("Voice call"), icon: "call", when: () => !!chat && !chat.channel && !chat.me && !chat.closed, run: () => Ui.call(chat.id, chat.title, !!chat.group, false) },
         { text: qsTr("Video call"), icon: "video", when: () => !!chat && !chat.channel && !chat.me && !chat.closed, run: () => Ui.call(chat.id, chat.title, !!chat.group, true) }
     ]
-    Component.onCompleted: Ui.commands = list
-    onListChanged: Ui.commands = list
+    readonly property var all: list.concat(Ui.otherAccounts.map(account => ({ text: qsTr("Switch to %1").arg(Ui.accountName(account)), icon: "person", run: () => Ui.showAccount(account.id) })))
+    Component.onCompleted: Ui.commands = all
+    onAllChanged: Ui.commands = all
 
     // The number stays the same, whatever the list says about its words
     Instantiator {

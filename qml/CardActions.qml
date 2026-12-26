@@ -20,6 +20,9 @@ Item {
                 required property int index
                 width: actions.width / actions.entries.length
                 height: 38
+                Accessible.role: Accessible.Button
+                Accessible.name: modelData.text
+                Accessible.onPressAction: if (!modelData.off) modelData.run(action)
                 Rectangle { visible: action.index > 0; width: 1; height: parent.height; color: Theme.divider }
                 Label {
                     anchors.centerIn: parent

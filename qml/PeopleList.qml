@@ -148,6 +148,7 @@ Item {
                     iconName: "close"
                     iconSize: 15
                     tint: Theme.contentDim
+                    Accessible.name: qsTr("Remove %1").arg(name.text)
                     onClicked: people.toggle({ id: chip.modelData })
                 }
             }

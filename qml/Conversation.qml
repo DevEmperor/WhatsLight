@@ -47,6 +47,25 @@ Item {
         onScrolled: if (!atEnd) dayTimer.restart()
     }
 
+    // A screen reader says what comes in while the chat is open
+    property string said
+    property string saidIn
+    function say() {
+        const row = view.source ? view.itemAtRow(view.source.count - 1) : null
+        const message = row && row.message || null
+        if (!message || !message.messageId || !Ui.chat)
+            return
+        if (saidIn === Ui.chat.id && said !== message.messageId && !message.outgoing)
+            Accessible.announce(Ui.spoken(message))
+        saidIn = Ui.chat.id
+        said = message.messageId
+    }
+    Connections {
+        target: view.source
+        enabled: Desktop.readAloud
+        function onCountChanged() { Qt.callLater(root.say) }
+    }
+
     Chip {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 12
@@ -101,6 +120,10 @@ Item {
         color: Theme.composer
         scale: view.atEnd ? 0 : 1
         visible: scale > 0
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Newest messages")
+        Accessible.description: root.unread === 1 ? qsTr("1 unread message") : root.unread ? qsTr("%1 unread messages").arg(root.unread) : ""
+        Accessible.onPressAction: view.showEnd()
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
         Rectangle {

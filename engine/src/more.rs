@@ -15,6 +15,25 @@ use whatsapp_rust::waproto::whatsapp as wa;
 use crate::backend::Command;
 use crate::model::{ChatId, Content, Message};
 
+/// A password on its way, which no log ever shows.
+pub struct Secret(zeroize::Zeroizing<String>);
+
+impl Secret {
+    pub fn new(text: String) -> Self {
+        Self(text.into())
+    }
+
+    pub fn text(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("…")
+    }
+}
+
 /// How long a message stays pinned for everyone.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -296,6 +315,12 @@ pub enum Ask {
     TrimFiles { limit: u64 },
     /// New downloads of these chats go to a folder of their own
     ChatFolders { folders: BTreeMap<ChatId, PathBuf> },
+    /// All chats in one file with a password of its own
+    #[serde(skip)]
+    Backup { path: PathBuf, password: Secret },
+    /// Adds the messages of a backup that are missing here
+    #[serde(skip)]
+    Restore { path: PathBuf, password: Secret },
     #[serde(skip)]
     FilesDeleted { files: Vec<(ChatId, String)> },
 
@@ -432,6 +457,9 @@ pub enum Tell {
     Files(Vec<StoredFile>),
     /// These messages have no file any more
     FilesDeleted(Vec<(ChatId, String)>),
+    BackedUp(Result<PathBuf, String>),
+    /// The account has to start anew to show what was added
+    Restored(Result<crate::archive::Added, String>),
     /// Opens a chat, for example a group just joined
     Open(ChatId),
     /// The call that rings beside the running one, or that it stopped

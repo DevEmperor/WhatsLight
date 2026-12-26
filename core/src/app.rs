@@ -1,8 +1,8 @@
-//! Everything the app knows, and the loop that keeps the window up to date.
+//! Everything the app knows of one account, and how the window is kept up to date. The loop is in `accounts.rs`.
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use engine::archive::{Pinned, Starred};
@@ -14,7 +14,7 @@ use engine::model::{
     StatusUpdate, StickerPack, StorageStats, Upload,
 };
 use engine::more::{Ask, Spoken};
-use engine::paths::{AccountDirs, AppDirs};
+use engine::paths::AccountDirs;
 use engine::privacy::Snapshot;
 use serde_json::json;
 
@@ -28,16 +28,16 @@ use crate::settings::Settings;
 use crate::speech::Speech;
 use crate::timeline::{Conversation, Divider};
 use crate::voice::Voice;
-use crate::{Input, Options, Window};
+use crate::{Input, Window};
 
 /// Somebody's "typing…" goes away after this if nothing more comes.
 const TYPING_TIMEOUT: Duration = Duration::from_secs(12);
 /// Our own "typing…" ends this long after the last key.
 const COMPOSING_TIMEOUT: Duration = Duration::from_secs(5);
 /// Many events in a row, as in the first sync, update the window only this often.
-const PAUSE: Duration = Duration::from_millis(25);
+pub(crate) const PAUSE: Duration = Duration::from_millis(25);
 /// Times such as "Yesterday" and muted chats change without an event.
-const MINUTE: Duration = Duration::from_secs(60);
+pub(crate) const MINUTE: Duration = Duration::from_secs(60);
 
 pub(crate) struct Typing {
     pub sender: String,
@@ -98,8 +98,20 @@ pub(crate) struct App {
     pub backend: Backend,
     pub demo: Option<Demo>,
     pub dirs: AccountDirs,
+    /// The folder for what belongs to all accounts
+    pub shared: PathBuf,
     pub settings_file: PathBuf,
     pub settings: Settings,
+    /// The other accounts still have to hear of these
+    pub changed_settings: Vec<(String, serde_json::Value)>,
+    /// There is no other account
+    pub alone: bool,
+    /// The account is unlinked and its files can go
+    pub removed: bool,
+    /// The archive has more in it than we know, so the account starts anew and says this
+    pub anew: Option<String>,
+    /// Chats and messages
+    pub unread: (u64, u64),
     pub out: Output,
     pub changes: Changes,
     pub timeline_changed: bool,
@@ -192,93 +204,46 @@ pub(crate) struct App {
     pub exporting: Option<(u64, serde_json::Value)>,
 }
 
-pub(crate) fn run(options: Options, window: Window, wake: Sender<Input>, received: Receiver<Input>) {
-    let mut app = App::new(&options, window, wake);
-    app.begin();
-    app.refresh();
-    let mut told = Instant::now();
-    let mut minute = Instant::now();
-    loop {
-        // Requests of the user are answered at once, events may gather for a moment
-        let mut inputs = match app.pause() {
-            Some(pause) => match received.recv_timeout(pause) {
-                Ok(input) => vec![input],
-                Err(RecvTimeoutError::Timeout) => Vec::new(),
-                Err(RecvTimeoutError::Disconnected) => break,
-            },
-            None => match received.recv() {
-                Ok(input) => vec![input],
-                Err(_) => break,
-            },
-        };
-        inputs.extend(received.try_iter());
-        while inputs.iter().all(|input| matches!(input, Input::Wake)) && !inputs.is_empty() {
-            let Some(rest) = PAUSE.checked_sub(told.elapsed()).filter(|rest| !rest.is_zero()) else { break };
-            match received.recv_timeout(rest) {
-                Ok(input) => inputs.push(input),
-                Err(_) => break,
-            }
-        }
-        if inputs.iter().any(|input| matches!(input, Input::Stop)) {
-            break;
-        }
-        for input in inputs {
-            match input {
-                Input::Request(json) => app.request(&json),
-                Input::Speech(news) => app.speech_news(news),
-                Input::Wake | Input::Stop => {}
-            }
-        }
-        app.collect_events();
-        app.tick();
-        if minute.elapsed() > MINUTE {
-            minute = Instant::now();
-            app.changes = Changes { chats: true, side: true, contacts: false };
-            app.timeline_changed = true;
-        }
-        app.refresh();
-        told = Instant::now();
-    }
-    app.end();
+/// Where an account has its files, and what it begins with.
+pub(crate) struct Place {
+    pub dirs: AccountDirs,
+    /// The folder for what belongs to all accounts
+    pub shared: PathBuf,
+    pub settings_file: PathBuf,
+    pub settings: Settings,
+    pub demo: Option<Demo>,
 }
 
 impl App {
-    fn new(options: &Options, window: Window, wake: Sender<Input>) -> Self {
-        let app_dirs = match &options.folder {
-            Some(folder) => AppDirs::under(std::path::Path::new(folder)),
-            None => AppDirs::discover(),
-        };
-        let dirs = app_dirs.as_account();
-        if !options.demo
-            && let Err(error) = app_dirs.ensure()
-        {
-            log::error!("the folders could not be created: {error}");
-        }
-        crate::journal::start((!options.demo).then(|| app_dirs.log_file()).as_deref());
-        let settings_file = app_dirs.settings_file();
-        let settings = if options.demo { Settings::default() } else { Settings::load(&settings_file) };
-        let speech = Speech::new(&app_dirs.state, wake.clone());
+    pub(crate) fn new(account: &str, place: Place, window: Window, wake: Sender<Input>) -> Self {
+        let Place { dirs, shared, settings_file, settings, demo } = place;
+        let speech = Speech::new(&shared, account, wake.clone());
         let waker = Waker::default();
         waker.attach(&egui::Context::new(move |_| {
             let _ = wake.send(Input::Wake);
         }));
-        let (backend, demo) = if options.demo {
-            let (backend, _) = Backend::detached();
-            (backend, Some(Demo::new(&dirs.state, options.unlinked)))
+        let backend = if demo.is_some() {
+            Backend::detached().0
         } else {
-            (Backend::spawn(dirs.clone(), LOCALE, waker.clone()), None)
+            Backend::spawn(dirs.clone(), LOCALE, waker.clone())
         };
         let mut locks = Locks::default();
         locks.app = !settings.app_lock.is_empty();
         Self {
-            linked: dirs.session_db().exists() && dirs.archive_db().exists(),
+            linked: demo.is_none() && dirs.session_db().exists() && dirs.archive_db().exists(),
             voice: Voice::new(waker, settings.voice_speed),
             backend,
             demo,
             dirs,
+            shared,
             settings_file,
             settings,
-            out: Output::new(window),
+            changed_settings: Vec::new(),
+            alone: true,
+            removed: false,
+            anew: None,
+            unread: (0, 0),
+            out: Output::new(window, account),
             changes: Changes { chats: true, contacts: true, side: true },
             timeline_changed: true,
             link: LinkStatus::Starting,
@@ -354,7 +319,7 @@ impl App {
     }
 
     /// Lets the engine open its files and connect.
-    fn begin(&mut self) {
+    pub(crate) fn begin(&mut self) {
         if let Some(start) = self.backend.take_startup() {
             let _ = start.send(());
         }
@@ -379,13 +344,52 @@ impl App {
         }
     }
 
-    fn end(&mut self) {
+    /// Asks the engine to end. It still takes a moment until its files are closed.
+    pub(crate) fn say_goodbye(&mut self) {
         self.finish_deleting();
         self.stop_composing();
         self.voice.stop();
         self.end_speech();
         self.backend.request_shutdown();
-        self.backend.wait_for_shutdown(Instant::now() + Duration::from_secs(4));
+    }
+
+    /// Another account is shown from now on. The open chat stays open for later.
+    pub(crate) fn leave_window(&mut self) {
+        self.focused = false;
+        self.send(Command::SetOnline(false));
+        self.finish_deleting();
+        self.stop_composing();
+        self.voice.stop();
+        self.cancel_recording();
+        self.stop_test();
+        self.hide_locked();
+        if let Some(chat) = self.open_chat.clone() {
+            let text = self.drafts.get(&chat).cloned().unwrap_or_default();
+            self.send(Command::SaveDraft { chat, text });
+        }
+        self.search.clear();
+        self.search_kind.clear();
+        self.search_hits.clear();
+        self.search_hits_for.clear();
+        self.chat_search.clear();
+        self.chat_search_hits.clear();
+        self.preview = None;
+        self.info = None;
+        self.invite = None;
+        self.receipts = None;
+        self.page = "chats".into();
+        self.show_archived = false;
+        self.kept_unread.clear();
+    }
+
+    pub(crate) fn enter_window(&mut self, focused: bool) {
+        self.focused = focused;
+        self.send(Command::SetOnline(focused));
+        if focused && let Some(chat) = self.open_chat.clone() {
+            self.read_if_seen(&chat);
+        }
+        self.changes = Changes { chats: true, contacts: true, side: true };
+        self.timeline_changed = true;
     }
 
     pub(crate) fn send(&mut self, command: Command) {
@@ -395,7 +399,7 @@ impl App {
         }
     }
 
-    fn collect_events(&mut self) {
+    pub(crate) fn collect_events(&mut self) {
         for event in self.backend.poll() {
             self.event(event);
         }
@@ -405,7 +409,7 @@ impl App {
     }
 
     /// How long nothing can happen on its own.
-    fn pause(&self) -> Option<Duration> {
+    pub(crate) fn pause(&self) -> Duration {
         let mut pause = MINUTE;
         for typing in self.typing.values().flatten() {
             pause = pause.min(TYPING_TIMEOUT.saturating_sub(typing.since.elapsed()));
@@ -425,10 +429,10 @@ impl App {
         for own in [self.voice.pause(), self.speech.pause(), self.more.pause(), self.pause_extra()].into_iter().flatten() {
             pause = pause.min(own);
         }
-        Some(pause.max(Duration::from_millis(5)))
+        pause
     }
 
-    fn tick(&mut self) {
+    pub(crate) fn tick(&mut self) {
         let mut stopped = false;
         self.typing.retain(|_, typing| {
             let before = typing.len();
@@ -478,13 +482,26 @@ impl App {
     }
 
     /// Tells the window what is different now.
-    fn refresh(&mut self) {
+    pub(crate) fn refresh(&mut self) {
         let changes = std::mem::take(&mut self.changes);
+        if changes.chats {
+            let counters = self.counters();
+            let number = |key: &str| counters[key].as_u64().unwrap_or_default();
+            self.unread = (number("chats"), number("messages"));
+            self.out.set("counts", &counters);
+        }
+        if !self.out.shown() {
+            // Everything is told anew once somebody looks
+            if changes.side && self.out.calls() {
+                self.tell_call();
+            }
+            self.timeline_changed = false;
+            self.show_message = None;
+            return;
+        }
         if changes.chats {
             let (of, lines) = self.chat_rows();
             self.out.list("chats", &of, lines);
-            let counters = self.counters();
-            self.out.set("counts", &counters);
         }
         if changes.contacts {
             let lines = self.contact_rows();
@@ -502,6 +519,5 @@ impl App {
         if let Some(message) = self.show_message.take() {
             self.out.event("show", json!({ "message": message }));
         }
-        self.out.flush();
     }
 }

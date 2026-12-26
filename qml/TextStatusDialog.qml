@@ -23,6 +23,7 @@ Dialog {
         clip: true
         TextEdit {
             id: words
+            Accessible.name: qsTr("Type a status")
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 24 }
             horizontalAlignment: TextEdit.AlignHCenter
             wrapMode: TextEdit.Wrap

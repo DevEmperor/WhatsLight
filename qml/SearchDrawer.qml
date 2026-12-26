@@ -108,7 +108,13 @@ Item {
             required property var row
             width: ListView.view.width
             height: text.implicitHeight + 44
-            Rectangle { anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 } radius: 12; color: hover.hovered ? Theme.surfaceHighlight : "transparent" }
+            activeFocusOnTab: true
+            Accessible.role: Accessible.ListItem
+            Accessible.name: row.text || ""
+            Accessible.description: [row.title, row.time].filter(part => part).join(", ")
+            Accessible.onPressAction: Core.send({ do: "go_to", message: row.message })
+            Keys.onReturnPressed: Core.send({ do: "go_to", message: row.message })
+            Rectangle { anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 } radius: 12; color: hover.hovered || item.activeFocus ? Theme.surfaceHighlight : "transparent" }
             Label { x: 24; y: 10; width: parent.width - 48; text: (item.row.time || "") + (Ui.chat && Ui.chat.group && item.row.title ? "  •  " + item.row.title : ""); size: 12.5; dim: true }
             Label {
                 id: text
@@ -124,11 +130,10 @@ Item {
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: Core.send({ do: "go_to", message: item.row.message }) }
         }
-        Label {
+        Paragraph {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 60 }
             width: parent.width - 60
             horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
             visible: !drawer.wanted || !Core.found.count
             text: drawer.wanted ? qsTr("No messages found") : qsTr("Search for messages with %1").arg(Ui.chat ? Ui.chat.title : "")
             size: 14.5

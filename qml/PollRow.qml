@@ -51,6 +51,13 @@ Bubble {
                 readonly property var data_: row.options[index] || ({})
                 width: column.width
                 height: Math.max(20, name.implicitHeight) + 22
+                Accessible.role: row.poll.several ? Accessible.CheckBox : Accessible.RadioButton
+                Accessible.name: data_.text || ""
+                Accessible.description: data_.votes === 1 ? qsTr("1 vote") : qsTr("%1 votes").arg(data_.votes || 0)
+                Accessible.checkable: true
+                Accessible.checked: !!data_.mine
+                Accessible.onPressAction: row.vote(index)
+                Accessible.onToggleAction: row.vote(index)
 
                 // The right answer shows after voting, a wrong one of mine gets a cross
                 readonly property bool correct: row.answered && row.poll.correct === index
@@ -102,6 +109,9 @@ Bubble {
         y: parent.height - 38
         width: parent.width
         height: 38
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("View votes")
+        Accessible.onPressAction: if (row.poll.voters) Core.send({ do: "votes", message: row.message.messageId })
         Label { anchors.centerIn: parent; text: qsTr("View votes"); size: 14; strong: true; color: Theme.chatLink; opacity: row.poll.voters ? 1 : 0.5 }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: if (row.poll.voters) Core.send({ do: "votes", message: row.message.messageId }) }

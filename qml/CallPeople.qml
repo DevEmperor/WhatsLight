@@ -71,7 +71,7 @@ Rectangle {
 
             Heading { text: qsTr("In the call") }
             Repeater {
-                model: [{ id: Core.state.me ? Core.state.me.id : "", name: qsTr("You"), muted: panel.call.muted, hand: panel.call.hand, screen: panel.call.screen }].concat(panel.joined)
+                model: [{ id: panel.call.me || "", name: qsTr("You"), muted: panel.call.muted, hand: panel.call.hand, screen: panel.call.screen }].concat(panel.joined)
                 Item {
                     id: there
                     required property var modelData
@@ -117,7 +117,7 @@ Rectangle {
                 id: list
                 anchors { fill: parent; bottomMargin: 72 }
                 choosing: true
-                without: panel.call.people.reduce((all, person) => { all[person.id] = true; return all }, { [Core.state.me ? Core.state.me.id : ""]: true, [panel.call.group ? "" : panel.call.chat]: true })
+                without: panel.call.people.reduce((all, person) => { all[person.id] = true; return all }, { [panel.call.me || ""]: true, [panel.call.group ? "" : panel.call.chat]: true })
             }
             PushButton {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 16 }

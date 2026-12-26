@@ -255,6 +255,14 @@ fn keyed(path: &Path, key: &[u8; 32]) -> Result<Connection> {
     unlock(Connection::open(path)?, key)
 }
 
+/// A second connection to an archive that is open already.
+pub(super) fn unlocked(path: &Path, key: &[u8; 32]) -> Result<Connection> {
+    unlock(
+        Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE)?,
+        key,
+    )
+}
+
 /// Opens an existing archive for an export without migrating or creating any data.
 pub(super) fn read_only(path: &Path, key: &[u8; 32]) -> Result<Connection> {
     unlock(

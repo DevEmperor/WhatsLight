@@ -58,12 +58,21 @@ Popup {
                 readonly property bool current: model.month === grid.month
                 readonly property bool chosen: current && picker.same(day, picker.chosen)
                 enabled: current && picker.allowed(day)
+                visible: current
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: day.toLocaleDateString(Ui.locale, "dddd, d MMMM yyyy")
+                Accessible.selected: chosen
+                Accessible.onPressAction: choose()
+                Keys.onReturnPressed: choose()
+                Keys.onSpacePressed: choose()
+                function choose() { picker.chosen = day; picker.picked(day); picker.close() }
                 Rectangle {
                     anchors.centerIn: parent
                     width: 34
                     height: 34
                     radius: 17
-                    color: cell.chosen ? Theme.accent : cellHover.hovered ? Theme.surfaceHighlight : "transparent"
+                    color: cell.chosen ? Theme.accent : cellHover.hovered || cell.activeFocus ? Theme.surfaceHighlight : "transparent"
                 }
                 Label {
                     anchors.centerIn: parent
@@ -74,7 +83,7 @@ Popup {
                     color: cell.chosen ? Theme.contentOnAccent : !cell.enabled ? Theme.contentDisabled : cell.model.today ? Theme.link : Theme.content
                 }
                 HoverHandler { id: cellHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { picker.chosen = cell.day; picker.picked(cell.day); picker.close() } }
+                TapHandler { onTapped: cell.choose() }
             }
         }
     }

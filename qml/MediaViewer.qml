@@ -132,6 +132,8 @@ Rectangle {
             width: parent.width
             height: parent.height
             visible: !viewer.isVideo
+            Accessible.role: Accessible.Graphic
+            Accessible.name: qsTr("Photo")
             scale: zoom
             Behavior on scale { NumberAnimation { duration: 120 } }
             DragHandler { enabled: frame.zoom > 1 }
@@ -249,6 +251,9 @@ Rectangle {
                     width: 40
                     height: 40
                     radius: 20
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("React with %1").arg(modelData)
+                    Accessible.onPressAction: viewer.react(modelData)
                     color: viewer.item && modelData === viewer.item.reaction ? Theme.surfaceSelected : choiceHover.hovered ? Theme.surfaceHighlight : "transparent"
                     Text { anchors.centerIn: parent; text: choice.modelData; font.pointSize: Theme.points(23); renderType: Text.NativeRendering }
                     HoverHandler { id: choiceHover; cursorShape: Qt.PointingHandCursor }
@@ -281,6 +286,10 @@ Rectangle {
             readonly property var item: viewer.items[index] || ({})
             width: 72
             height: 72
+            Accessible.role: Accessible.PageTab
+            Accessible.name: (item.video ? qsTr("Video %1 of %2") : qsTr("Photo %1 of %2")).arg(index + 1).arg(viewer.items.length)
+            Accessible.selected: viewer.current === index
+            Accessible.onPressAction: viewer.step(index - viewer.current)
             opacity: viewer.current === index ? 1 : 0.55
             RoundedImage { anchors { fill: parent; margins: viewer.current === small.index ? 0 : 3 } path: small.item.video ? "" : small.item.path || ""; preview: small.item.thumbnail || ""; radius: 6 }
             Icon { anchors.centerIn: parent; visible: !!small.item.video; iconName: "play"; size: 26; color: "white" }

@@ -33,8 +33,11 @@ Popup {
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
     background: Card {}
+    onOpened: rows.itemAt(0).forceActiveFocus()
     contentItem: Column {
+        Accessible.role: Accessible.PopupMenu
         Repeater {
+            id: rows
             model: [
                 { kind: "document", icon: "document-filled", colour: "#7f66ff", text: qsTr("Document") },
                 { kind: "photos", icon: "images-filled", colour: "#007bfc", text: qsTr("Photos & videos") },
@@ -50,9 +53,22 @@ Popup {
             Item {
                 id: entry
                 required property var modelData
+                required property int index
+                property bool walked: false // shows where the keys are, but not before one was pressed
+                function walk(step) {
+                    const next = rows.itemAt((index + step + rows.count) % rows.count)
+                    next.walked = true
+                    next.forceActiveFocus()
+                }
                 width: 212
                 height: 40
-                Rectangle { anchors.fill: parent; radius: 8; color: Theme.surfaceHighlight; visible: hover.hovered }
+                Accessible.role: Accessible.MenuItem
+                Accessible.name: modelData.text
+                Accessible.onPressAction: menu.choose(modelData.kind)
+                Keys.onUpPressed: walk(walked ? -1 : 0)
+                Keys.onDownPressed: walk(walked ? 1 : 0)
+                Keys.onReturnPressed: menu.choose(modelData.kind)
+                Rectangle { anchors.fill: parent; radius: 8; color: Theme.surfaceHighlight; visible: hover.hovered || entry.activeFocus && entry.walked }
                 Icon { x: 12; anchors.verticalCenter: parent.verticalCenter; iconName: entry.modelData.icon; size: 22; color: entry.modelData.colour }
                 Label { x: 46; anchors.verticalCenter: parent.verticalCenter; text: entry.modelData.text; size: 14.5 }
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }

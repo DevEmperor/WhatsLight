@@ -26,7 +26,13 @@ Rectangle {
                         width: 92
                         height: 78
                         radius: 16
-                        color: hover.hovered ? Theme.surfaceSelected : Theme.dark ? Theme.surfaceElevated : Theme.surface
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: entry.modelData.text
+                        Accessible.onPressAction: Ui.push(entry.modelData.run)
+                        Keys.onReturnPressed: Ui.push(entry.modelData.run)
+                        Keys.onSpacePressed: Ui.push(entry.modelData.run)
+                        color: hover.hovered || activeFocus ? Theme.surfaceSelected : Theme.dark ? Theme.surfaceElevated : Theme.surface
                         Icon { anchors.centerIn: parent; iconName: entry.modelData.icon; size: 26 }
                         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: Ui.push(entry.modelData.run) }

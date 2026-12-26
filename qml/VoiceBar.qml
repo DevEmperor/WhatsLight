@@ -15,7 +15,7 @@ Rectangle {
     color: Theme.surfaceElevated
     border { width: 1; color: Theme.divider }
 
-    IconButton { x: 5; anchors.verticalCenter: parent.verticalCenter; iconName: bar.playing && bar.playing.state === "paused" ? "play" : "pause"; onClicked: Core.send({ do: "play", message: bar.playing.message }) }
+    IconButton { x: 5; anchors.verticalCenter: parent.verticalCenter; iconName: bar.playing && bar.playing.state === "paused" ? "play" : "pause"; hint: iconName === "play" ? qsTr("Play") : qsTr("Pause"); onClicked: Core.send({ do: "play", message: bar.playing.message }) }
     Column {
         x: 54
         width: parent.width - 108

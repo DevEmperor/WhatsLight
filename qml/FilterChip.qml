@@ -14,9 +14,17 @@ Rectangle {
     height: 32
     radius: 16
     color: chosen ? Theme.accentDim : hover.hovered ? Theme.surfaceHighlight : "transparent"
-    border { width: chosen ? 0 : 1; color: Theme.divider }
-    Accessible.role: Accessible.Button
+    border { width: activeFocus ? 2 : chosen ? 0 : 1; color: activeFocus ? Theme.accent : Theme.divider }
+    activeFocusOnTab: true
+    Accessible.role: Accessible.RadioButton
     Accessible.name: text
+    Accessible.checkable: true
+    Accessible.checked: chosen
+    Accessible.onPressAction: clicked()
+    Accessible.onToggleAction: clicked()
+    Keys.onReturnPressed: clicked()
+    Keys.onSpacePressed: clicked()
+    Keys.onMenuPressed: menuRequested(chip, width / 2, height)
 
     Label {
         id: name

@@ -71,6 +71,13 @@ Dialog {
                     width: 34
                     height: 34
                     radius: 17
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData
+                    Accessible.checked: dialog.emoji === modelData
+                    Accessible.onPressAction: dialog.emoji = modelData
+                    Keys.onSpacePressed: dialog.emoji = modelData
+                    border { width: activeFocus ? 2 : 0; color: Theme.accent }
                     color: dialog.emoji === modelData ? Theme.accentDim : moodHover.hovered ? Theme.surfaceHighlight : "transparent"
                     Text { anchors.centerIn: parent; text: mood.modelData; font.pointSize: Theme.points(18); renderType: Text.NativeRendering }
                     HoverHandler { id: moodHover; cursorShape: Qt.PointingHandCursor }

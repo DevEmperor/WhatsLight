@@ -14,15 +14,29 @@ Item {
     property bool checked: false
     property string iconName // instead of a picture, for "New group" and the like
     property int margin: 10
+    property alias file: avatar.file // a picture that is known already
+    property alias version: avatar.version
     signal clicked()
     signal menuWanted(real x, real y, var from)
 
     height: 68
+    activeFocusOnTab: true
+    Accessible.role: choosing ? Accessible.CheckBox : Accessible.Button
+    Accessible.name: title
+    Accessible.description: [text, item.note].filter(part => part).join(", ")
+    Accessible.checkable: choosing
+    Accessible.checked: checked
+    Accessible.onPressAction: clicked()
+    Accessible.onToggleAction: clicked()
+    Keys.onReturnPressed: clicked()
+    Keys.onSpacePressed: clicked()
+    Keys.onMenuPressed: menuWanted(width / 2, height / 2, item)
 
     Rectangle {
         anchors { fill: parent; leftMargin: item.margin; rightMargin: item.margin; topMargin: 1; bottomMargin: 1 }
         radius: 12
         color: hover.hovered ? Theme.surfaceHighlight : "transparent"
+        border { width: item.activeFocus ? 2 : 0; color: Theme.accent }
 
         CheckMark {
             id: box

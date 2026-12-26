@@ -9,6 +9,9 @@ Item {
     property int size: 49
     property bool group: false
     property string symbol: group ? "group-filled" : "person-filled"
+    // A picture that is known already, instead of asking for the one of a person
+    property string file
+    property int version: 0
 
     width: size
     height: size
@@ -30,7 +33,7 @@ Item {
     Image {
         id: picture
         anchors.fill: parent
-        source: source.url
+        source: avatar.file ? Pictures.file(avatar.file, -1, avatar.version) : source.url
         sourceSize: Qt.size(avatar.size * Screen.devicePixelRatio, avatar.size * Screen.devicePixelRatio)
         asynchronous: true
     }

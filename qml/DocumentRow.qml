@@ -42,6 +42,9 @@ Bubble {
         width: parent.width
         height: 62
         radius: 6
+        Accessible.role: Accessible.Button
+        Accessible.name: row.here ? qsTr("Open %1").arg(row.file.name || qsTr("Document")) : qsTr("Download %1").arg(row.file.name || qsTr("Document"))
+        Accessible.onPressAction: Core.send({ do: row.here ? "open" : "download", message: row.message.messageId })
         color: row.message.outgoing ? Theme.bubbleOutgoing : Theme.bubbleIncoming
 
         Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.bubbleOverlay }

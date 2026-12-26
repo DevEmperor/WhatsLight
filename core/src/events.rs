@@ -20,6 +20,7 @@ impl App {
     pub(crate) fn event(&mut self, event: Event) {
         match event {
             Event::Link(status) => self.link_changed(status),
+            Event::AccountRemoved => self.removed = true,
             Event::Me { id, lid, name, about } => {
                 (self.me, self.me_lid, self.me_name, self.me_about) = (Some(id), lid, name, about);
                 self.linked = true;
@@ -585,6 +586,14 @@ impl App {
             LinkStatus::Unlinked { .. } => self.linked = false,
             LinkStatus::LoggedOut => {
                 self.linked = false;
+                if !self.out.shown() && self.settings.notifications {
+                    // Nobody would notice otherwise
+                    let view = json!({
+                        "chat": "", "message": "", "title": self.out.label, "tone": "none", "reply": false,
+                        "body": "This account was unlinked on your phone",
+                    });
+                    self.out.event("notify", view);
+                }
                 self.forget_account();
                 self.fail("This device was unlinked from your phone");
             }

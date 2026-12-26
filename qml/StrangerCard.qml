@@ -33,9 +33,9 @@ Rectangle {
             size: 15
             strong: true
         }
-        Label {
+        Paragraph {
             width: parent.width
-            wrapMode: Text.Wrap
+            elide: Text.ElideRight
             maximumLineCount: 2
             size: 13.5
             dim: true

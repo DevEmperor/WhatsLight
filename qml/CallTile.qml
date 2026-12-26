@@ -13,6 +13,9 @@ Rectangle {
 
     radius: 14
     color: "#1c2529"
+    Accessible.role: Accessible.Graphic
+    Accessible.name: person.own ? qsTr("You") : person.name || ""
+    Accessible.description: [person.muted ? qsTr("Muted") : "", person.hand ? qsTr("Hand raised") : "", person.screen ? qsTr("Shares the screen") : ""].filter(part => part).join(", ")
 
     Avatar {
         anchors.centerIn: parent

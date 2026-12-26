@@ -19,6 +19,10 @@ Rectangle {
     readonly property color ink: onPicture ? "white" : Theme.contentDim
 
     visible: !here || play
+    Accessible.role: Accessible.Button
+    Accessible.name: here ? qsTr("Play") : loading ? qsTr("Loading") : state_ === "failed" ? qsTr("Try again") : qsTr("Download")
+    Accessible.description: size_
+    Accessible.onPressAction: if (!loading) here ? activated() : download()
     width: label.visible ? label.implicitWidth + 62 : 48
     height: 48
     radius: 24

@@ -77,6 +77,8 @@ pub(crate) struct More {
     pub chat_hunt: Hunt,
     /// Goes into the composer of the chat a link opens
     pub words: Option<String>,
+    /// "saving" or "restoring" while the engine works on a backup
+    pub backup: Option<&'static str>,
 }
 
 fn strings(value: &Value) -> Vec<String> {
@@ -144,6 +146,8 @@ impl App {
             }
             Tell::Files(files) => self.files_measured(files),
             Tell::FilesDeleted(files) => self.files_deleted(&files),
+            Tell::BackedUp(result) => self.backed_up(result),
+            Tell::Restored(result) => self.restored(result),
             Tell::Found { hunt, messages } => {
                 let messages = match self.library_found(&hunt, messages) {
                     Ok(()) => return,
@@ -304,7 +308,7 @@ impl App {
             .map(|failed| json!({ "id": failed.id, "chat": failed.chat, "name": failed.name, "error": failed.error }))
             .collect();
         let mut limits = self.more.limits.clone();
-        for key in ["locked_until", "again"] {
+        for key in ["locked_until", "again", "expires"] {
             if let Some(at) = limits[key].as_i64().filter(|at| *at > util::now()) {
                 limits[format!("{key}_time")] = json!(util::moment_stamp(LOCALE, at));
             }
@@ -326,7 +330,8 @@ impl App {
             "pinLimit": self.more.pin_limit.max(3),
             "locked": self.locks.app, "lockedOpen": self.locks.chats_open, "quiet": self.quiet_now(), "quietText": quiet,
             "exporting": self.exporting.as_ref().map(|(_, view)| view),
-            "ownGroups": self.own_groups(),
+            "ownGroups": self.own_groups(), "backup": self.more.backup,
+            "backedUp": self.settings.backed_up.get(&self.out.account).map(|at| util::moment_stamp(LOCALE, *at)),
         })
     }
 

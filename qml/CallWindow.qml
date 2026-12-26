@@ -150,7 +150,7 @@ Window {
             anchors { fill: parent; margins: window.tiny ? 6 : 14; topMargin: window.tiny ? 6 : 60; bottomMargin: window.tiny ? 60 : 96 }
             visible: window.group
             people: !window.group ? [] : [{
-                id: Core.state.me ? Core.state.me.id : "", name: qsTr("You"), own: true,
+                id: window.call.me || "", name: qsTr("You"), own: true,
                 video: window.call.camera, muted: window.call.muted, hand: window.call.hand, screen: window.call.screen
             }].concat(window.call.people.filter(person => person.joined))
         }
@@ -179,6 +179,9 @@ Window {
             height: width * 9 / 16
             radius: 10
             color: "#1c2529"
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Swap pictures")
+            Accessible.onPressAction: if (window.sees) remote.swapped = !remote.swapped
             visible: !!window.call && !window.group && window.call.camera && preview.active
             Behavior on anchors.bottomMargin { NumberAnimation { duration: 160 } }
             RoundedCallVideo {

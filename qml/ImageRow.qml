@@ -53,6 +53,9 @@ Bubble {
         path: row.moving ? "" : row.message.media
         preview: row.message.thumbnail
         shade: !row.hasCaption
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Open %1").arg(Ui.kindName(row.message))
+        Accessible.onPressAction: if (row.message.media) Ui.viewerRequested(row.message.messageId)
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler {
             onTapped: point => {
@@ -100,15 +103,16 @@ Bubble {
             Icon { x: 8; anchors.verticalCenter: parent.verticalCenter; iconName: badge.motion.loading ? "refresh" : "circle"; size: 16; color: "white" }
             Label { id: liveText; x: 28; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Live"); size: 12.5; color: "white" }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler {
-                gesturePolicy: TapHandler.WithinBounds
-                onTapped: {
-                    if (badge.motion.path)
-                        live.active = !live.active
-                    else if (!badge.motion.loading) {
-                        live.awaited = row.shown
-                        Core.send({ do: "motion", message: row.message.messageId })
-                    }
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Play live photo")
+            Accessible.onPressAction: play()
+            TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: badge.play() }
+            function play() {
+                if (motion.path)
+                    live.active = !live.active
+                else if (!motion.loading) {
+                    live.awaited = row.shown
+                    Core.send({ do: "motion", message: row.message.messageId })
                 }
             }
         }
@@ -149,6 +153,9 @@ Bubble {
             text: qsTr("Read more")
             size: 14.2
             color: Theme.chatLink
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: Core.send({ do: "unfold", message: row.message.messageId })
             TapHandler { onTapped: Core.send({ do: "unfold", message: row.message.messageId }) }
         }
     }

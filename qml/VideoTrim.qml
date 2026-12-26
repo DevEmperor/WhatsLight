@@ -15,6 +15,10 @@ Item {
     // The person moved one of the handles
     signal cut(real from, real to)
 
+    Accessible.role: Accessible.Button
+    Accessible.name: player.playing ? qsTr("Pause") : qsTr("Play")
+    Accessible.onPressAction: toggle()
+
     function toggle() {
         if (!player.playing && player.position >= last * 1000 - 50)
             player.position = from * 1000

@@ -101,8 +101,10 @@ pub(crate) struct Settings {
     pub pause_media: bool,
     /// The window of a call stays in front of all others
     pub call_on_top: bool,
-    /// The calls page shows nothing from before this moment
-    pub calls_cleared: i64,
+    /// The calls page shows nothing from before this moment, by account
+    pub calls_cleared: BTreeMap<String, i64>,
+    /// When the last backup was made, by account
+    pub backed_up: BTreeMap<String, i64>,
     /// Calls somebody took off the calls page, by the ids of their messages
     pub calls_hidden: Vec<String>,
     /// Name of a sound or path of a file, "none" is silent
@@ -187,7 +189,8 @@ impl Default for Settings {
             noise_suppression: true,
             pause_media: true,
             call_on_top: false,
-            calls_cleared: 0,
+            calls_cleared: BTreeMap::new(),
+            backed_up: BTreeMap::new(),
             calls_hidden: Vec::new(),
             message_tone: "message".into(),
             group_tone: "message".into(),

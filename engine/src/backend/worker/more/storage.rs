@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 
 use super::*;
-use crate::more::StoredFile;
+use crate::more::{Secret, StoredFile};
 
 /// Fills in the real sizes. A file several messages share counts once.
 fn measured(files: Vec<StoredFile>, cache: &Path) -> Vec<StoredFile> {
@@ -85,6 +85,23 @@ impl Worker {
         self.relocate_media();
         self.tell(Tell::FilesDeleted(files));
         self.load_files();
+    }
+
+    pub(super) fn back_up(&self, path: PathBuf, password: Secret) {
+        let (archive, voice) = (self.dirs.archive_db(), self.voice());
+        tokio::task::spawn_blocking(move || {
+            let result = crate::archive::backup::write(&archive, &path, password.text());
+            voice.tell(Tell::BackedUp(result.map(|()| path).map_err(|error| error.to_string())));
+        });
+    }
+
+    /// Nothing else may write meanwhile, so this happens right here.
+    pub(super) fn restore(&self, path: &Path, password: &Secret) {
+        let result = self.archive.restore(path, password.text());
+        if let Ok(added) = &result {
+            log::info!("a backup added {} chats and {} messages", added.chats, added.messages);
+        }
+        self.tell(Tell::Restored(result.map_err(|error| error.to_string())));
     }
 
     /// The folder somebody chose for the files of this chat, if it can be used right now.

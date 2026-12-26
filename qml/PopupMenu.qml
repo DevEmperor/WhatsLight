@@ -33,6 +33,8 @@ Popup {
             next = (next + step + entries.length) % entries.length
             if (entries[next].run) {
                 current = next
+                // Tells a screen reader where we are
+                rows.itemAt(next).forceActiveFocus()
                 return
             }
         }
@@ -53,6 +55,7 @@ Popup {
     contentItem: Column {
         id: column
         focus: true
+        Accessible.role: Accessible.PopupMenu
         Keys.onUpPressed: menu.move(-1)
         Keys.onDownPressed: menu.move(1)
         Keys.onReturnPressed: if (menu.current >= 0) menu.run(menu.entries[menu.current])
@@ -66,12 +69,18 @@ Popup {
             }
         }
         Repeater {
+            id: rows
             model: menu.entries
             Item {
                 id: entry
 
                 required property var modelData
                 required property int index
+
+                Accessible.role: modelData.separator ? Accessible.Separator : modelData.heading ? Accessible.Heading : Accessible.MenuItem
+                Accessible.name: modelData.text || ""
+                Accessible.focusable: !!modelData.run
+                Accessible.onPressAction: if (modelData.run) menu.run(modelData)
 
                 implicitWidth: modelData.separator ? 0 : Math.max(196, label.implicitWidth + 68)
                 width: Math.max(implicitWidth, menu.availableWidth)

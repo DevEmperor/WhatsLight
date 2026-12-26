@@ -60,6 +60,8 @@ Item {
     PictureEditor {
         id: editor
         anchors { fill: parent; topMargin: tools.barHeight + 8 }
+        Accessible.role: Accessible.Graphic
+        Accessible.name: qsTr("Photo")
         tool: tools.mode === "draw" ? tools.kind : ""
         ink: tools.ink
         thickness: [0.006, 0.012, 0.024][tools.size]
@@ -257,6 +259,10 @@ Item {
                 required property int index
                 width: 30
                 height: 40
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: [qsTr("Thin"), qsTr("Medium"), qsTr("Thick")][index]
+                Accessible.checked: tools.size === index
+                Accessible.onPressAction: tools.size = index
                 Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: Theme.surfacePressed; visible: tools.size === dot.index }
                 Rectangle { anchors.centerIn: parent; width: 6 + dot.index * 5; height: width; radius: width / 2; color: Theme.content }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -269,8 +275,13 @@ Item {
             Item {
                 id: colour
                 required property color modelData
+                required property int index
                 width: 28
                 height: 40
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: qsTr("Color %1").arg(index + 1)
+                Accessible.checked: tools.ink === modelData
+                Accessible.onPressAction: tools.ink = modelData
                 Rectangle {
                     anchors.centerIn: parent
                     width: tools.ink === colour.modelData ? 26 : 20

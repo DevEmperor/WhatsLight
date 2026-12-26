@@ -1,6 +1,7 @@
 //! What people and chats are called.
 
 use std::collections::HashMap;
+use std::path::PathBuf;
 
 use engine::i18n::Locale;
 use engine::markup::{self, Mention};
@@ -200,6 +201,21 @@ impl App {
 
     /// The window shows a person or chat for the first time and wants the picture. The file from last time is shown
     /// at once, the engine meanwhile looks for a newer one.
+    /// Our own number as people write it.
+    pub(crate) fn phone(&self) -> Option<String> {
+        self.me.as_deref().and_then(phone_of).map(engine::util::phone)
+    }
+
+    /// Our own picture and its version, for the list of accounts.
+    pub(crate) fn own_picture(&mut self) -> Option<(PathBuf, u32)> {
+        let me = self.me.clone()?;
+        if !self.avatars.contains_key(&me) {
+            self.want_picture(&me);
+        }
+        let path = self.avatars.get(&me)?.clone()?;
+        Some((path, self.avatar_versions.get(&me).copied().unwrap_or_default()))
+    }
+
     pub(crate) fn want_picture(&mut self, id: &str) {
         if !self.avatars.contains_key(id) {
             let file = self.dirs.avatar_file(id, false);

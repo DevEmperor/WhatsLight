@@ -38,6 +38,9 @@ Bubble {
             preview: item.thumbnail || ""
             shade: !row.hasCaption && index >= row.shown - (row.shown > 2 ? 2 : 1)
 
+            Accessible.role: Accessible.Button
+            Accessible.name: (item.video ? qsTr("Open video %1 of %2") : qsTr("Open photo %1 of %2")).arg(index + 1).arg(row.items.length)
+            Accessible.onPressAction: if (here) Ui.viewerRequested(item.id)
             Component.onCompleted: if (!here && item.id) Core.send({ do: "want", message: item.id })
 
             Rectangle {

@@ -2,6 +2,7 @@
 # Clicks through the development build with made-up chats, on an invisible screen. Several tests run at once.
 # Usage: tools/click.sh [test …]      all tests of tests/click without a name
 #        SHOTS=folder tools/click.sh  saves the pictures the tests take
+#        ALOUD=1                      also looks for things without a name for a screen reader
 #        THEME=dark SIZE=800x560
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -19,7 +20,7 @@ fi
 ffmpeg -v error -f lavfi -i testsrc=size=640x360:rate=25:duration=4 -f lavfi -i sine=duration=4 -pix_fmt yuv420p "$work/clip.mkv"
 ffmpeg -v error -f lavfi -i gradients=size=1600x1000:c0=0x3b6e8f:c1=0xe8c39e:x0=0:y0=0:x1=0:y1=1000 -frames:v 1 "$work/painting.png"
 for name in "${tests[@]}"; do
-    { echo "const shots = \"${SHOTS:+$(realpath "$SHOTS")/}\", clip = \"$work/clip.mkv\", painting = \"$work/painting.png\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
+    { echo "const aloud = ${ALOUD:-0}, shots =\"${SHOTS:+$(realpath "$SHOTS")/}\", clip = \"$work/clip.mkv\", painting = \"$work/painting.png\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
 done
 # Several windows at once can fill the memory of a dedicated NVIDIA card, the integrated one shares that of the system
 mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json

@@ -2,7 +2,7 @@
 """A password store for tests: the parts of org.freedesktop.secrets the keyring library uses, on the session bus of the
 test. The entries are kept in the clear in the file given as argument, so a second start finds the key again.
 """
-import hashlib, hmac, json, os, sys
+import hashlib, hmac, itertools, json, os, sys
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from gi.repository import Gio, GLib
 STORE = sys.argv[1]
@@ -24,12 +24,12 @@ XML = """<node><interface name="org.freedesktop.Secret.Service">
 node = Gio.DBusNodeInfo.new_for_xml(XML)
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 ROOT, COLL = "/org/freedesktop/secrets", "/org/freedesktop/secrets/collection/login"
-sessions, items = {}, {}
+sessions, items, numbers = {}, {}, itertools.count(1)
 def say(*w): print("KEYS", *w, flush=True)
 def save():
     json.dump([[i["attributes"], i["label"], i["type"], i["secret"].hex()] for i in items.values()], open(STORE, "w"))
 def add(attributes, label, kind, secret):
-    path = f"{COLL}/{len(items) + 1}"
+    path = f"{COLL}/{next(numbers)}"
     items[path] = dict(attributes=attributes, label=label, type=kind, secret=secret)
     bus.register_object(path, node.interfaces[2], called, asked, None)
     return path

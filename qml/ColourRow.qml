@@ -24,6 +24,11 @@ Row {
             border { width: row.chosen === index ? 3 : 0; color: Theme.content }
             Accessible.role: Accessible.RadioButton
             Accessible.name: qsTr("Color %1").arg(index + 1)
+            Accessible.checked: row.chosen === index
+            Accessible.onPressAction: row.chosen = index
+            Keys.onSpacePressed: row.chosen = index
+            activeFocusOnTab: true
+            Rectangle { anchors { fill: parent; margins: -4 } radius: width / 2; color: "transparent"; border { width: parent.activeFocus ? 2 : 0; color: Theme.accent } }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: row.chosen = parent.index }
         }

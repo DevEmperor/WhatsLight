@@ -205,6 +205,9 @@ Rectangle {
             width: seen.width + 32
             height: 40
             radius: 20
+            Accessible.role: Accessible.Button
+            Accessible.name: views.text
+            Accessible.onPressAction: Ui.dialog("statusViewers", { id: viewer.item.id })
             color: viewsHover.hovered ? Qt.rgba(1, 1, 1, 0.24) : Qt.rgba(1, 1, 1, 0.14)
             Row {
                 id: seen
@@ -212,9 +215,10 @@ Rectangle {
                 spacing: 8
                 Icon { anchors.verticalCenter: parent.verticalCenter; iconName: "eye"; size: 20; color: "white" }
                 Label {
-                    readonly property int views: viewer.item && viewer.item.details ? viewer.item.details.views || 0 : 0
+                    id: views
+                    readonly property int count: viewer.item && viewer.item.details ? viewer.item.details.views || 0 : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    text: views === 1 ? qsTr("1 view") : qsTr("%1 views").arg(views)
+                    text: count === 1 ? qsTr("1 view") : qsTr("%1 views").arg(count)
                     size: 14.5
                     color: "white"
                 }
@@ -235,6 +239,9 @@ Rectangle {
                     width: 48
                     height: 48
                     radius: 24
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("React with %1").arg(modelData)
+                    Accessible.onPressAction: viewer.react(modelData)
                     color: viewer.item && viewer.reacted[viewer.item.id] === modelData ? Qt.rgba(1, 1, 1, 0.4) : quickHover.hovered ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(0, 0, 0, 0.35)
                     Text { anchors.centerIn: parent; text: quick.modelData; font.pointSize: Theme.points(24); renderType: Text.NativeRendering }
                     HoverHandler { id: quickHover; cursorShape: Qt.PointingHandCursor }
@@ -252,6 +259,7 @@ Rectangle {
                 id: answer
                 anchors { left: parent.left; leftMargin: 20; right: sendAnswer.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 placeholderText: qsTr("Reply")
+                Accessible.name: placeholderText
                 placeholderTextColor: Qt.rgba(1, 1, 1, 0.65)
                 color: "white"
                 selectionColor: Qt.rgba(1, 1, 1, 0.35)

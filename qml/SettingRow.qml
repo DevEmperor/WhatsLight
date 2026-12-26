@@ -81,6 +81,9 @@ Item {
         anchors { right: parent.right; rightMargin: item.margin + 16; verticalCenter: parent.verticalCenter }
         visible: item.toggles
         checkable: false
+        // The row speaks for it
+        focusPolicy: Qt.NoFocus
+        Accessible.ignored: true
         checked: item.on
         enabled: item.available
         onClicked: item.clicked()

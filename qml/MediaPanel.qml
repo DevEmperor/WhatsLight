@@ -66,6 +66,10 @@ Item {
                         width: 62
                         height: 34
                         radius: 17
+                        Accessible.role: Accessible.PageTab
+                        Accessible.name: modelData.text
+                        Accessible.selected: panel.page === modelData.name
+                        Accessible.onPressAction: panel.pageChosen(modelData.name)
                         color: panel.page === modelData.name ? Theme.surfaceSelected : tabHover.hovered ? Theme.surfaceHighlight : "transparent"
                         Icon { anchors.centerIn: parent; iconName: tab.modelData.icon; size: 22; color: panel.page === tab.modelData.name ? Theme.content : Theme.contentDim }
                         HoverHandler { id: tabHover; cursorShape: Qt.PointingHandCursor }

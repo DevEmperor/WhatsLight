@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QAccessible>
 #include <QHash>
 #include <QObject>
 #include <QPointer>
@@ -19,7 +20,7 @@ class QJSEngine;
 class QSoundEffect;
 
 // Everything outside the window: tray, notifications, tones, clipboard, files and the start with the desktop
-class Desktop : public QObject
+class Desktop : public QObject, private QAccessible::ActivationObserver
 {
     Q_OBJECT
     QML_ELEMENT
@@ -35,6 +36,10 @@ class Desktop : public QObject
     // What the menu of the tray shows: no notifications for now, and whether there is a code to lock with
     Q_PROPERTY(bool quiet MEMBER m_quiet NOTIFY menuChanged)
     Q_PROPERTY(bool lockable MEMBER m_lockable NOTIFY menuChanged)
+    // The accounts as in the core's value "accounts", which the menu lists if there are several
+    Q_PROPERTY(QVariantList accounts MEMBER m_accounts NOTIFY menuChanged)
+    // A screen reader is there, only then the messages need a name
+    Q_PROPERTY(bool readAloud READ readAloud NOTIFY readAloudChanged)
 
 public:
     // No default for the parent: QML would prefer a second object of its own over create()
@@ -51,12 +56,14 @@ public:
     bool autostart() const;
     void setAutostart(bool on);
     bool hasTray() const { return m_tray; }
+    static bool readAloud() { return QAccessible::isActive(); }
 
     Q_INVOKABLE void showTray(bool on);
     Q_INVOKABLE void setUnread(int chats, int messages);
     // data as in the core's event "notify"
     Q_INVOKABLE void notify(const QVariantMap &data);
-    Q_INVOKABLE void closeNotification(const QString &chat);
+    // Those of all chats of the account without a chat
+    Q_INVOKABLE void closeNotification(const QString &account, const QString &chat);
     // data as in the core's event "call"
     Q_INVOKABLE void announceCall(const QVariantMap &data);
     Q_INVOKABLE void closeCall();
@@ -79,6 +86,8 @@ public:
     // Files on the clipboard, or its picture as a new file. Empty if there is only text.
     Q_INVOKABLE QStringList clipboardFiles();
     Q_INVOKABLE static QStringList localFiles(const QList<QUrl> &urls);
+    // Of a folder, or of a file that need not be there yet
+    Q_INVOKABLE static QString localPath(const QUrl &url) { return url.toLocalFile(); }
     // name, size, picture, video
     Q_INVOKABLE static QVariantMap describe(const QString &path);
     // Sends files: {files: [{path, caption, from, to, mute, gif}], hd, documents, …}. Pictures are made smaller and lose
@@ -104,14 +113,17 @@ Q_SIGNALS:
     void trayChanged();
     void preparingChanged();
     void notPrepared(const QString &error);
-    void openChat(const QString &chat, const QString &message);
-    void reply(const QString &chat, const QString &text);
-    void markRead(const QString &chat);
+    // From notifications. Without a chat it is about the account itself.
+    void openChat(const QString &account, const QString &chat, const QString &message);
+    void reply(const QString &account, const QString &chat, const QString &text);
+    void markRead(const QString &account, const QString &chat);
+    void accountRequested(const QString &account);
     void answerCall();
     void declineCall();
     void quitRequested();
     void toggleRequested();
     void menuChanged();
+    void readAloudChanged();
     void quietRequested(bool on);
     void lockRequested();
     // From the command line, the file manager or the entry in the application menu
@@ -119,6 +131,7 @@ Q_SIGNALS:
     void pageRequested(const QString &page);
 
 private:
+    void accessibilityActiveChanged(bool) override { Q_EMIT readAloudChanged(); }
     void refreshTray();
     void refreshMenu();
     void playUnlessQuiet(const QString &sound);
@@ -134,8 +147,11 @@ private:
     // Both belong to the menu of the tray
     QPointer<QAction> m_quietAction;
     QPointer<QAction> m_lockAction;
+    QVariantList m_accounts;
+    QList<QPointer<QAction>> m_accountActions;
     QMediaPlayer *m_player = nullptr;
-    QHash<QString, QPointer<KNotification>> m_notifications;
+    // By account and chat
+    QHash<QPair<QString, QString>, QPointer<KNotification>> m_notifications;
     QPointer<KNotification> m_call;
     CallSession *m_session = nullptr;
     QHash<QString, QSoundEffect *> m_sounds;

@@ -41,8 +41,8 @@ Window {
         property string text
         signal clicked()
         spacing: 10
-        CallButton { id: round; anchors.horizontalCenter: parent.horizontalCenter; implicitHeight: 64; Accessible.name: answer.text; onClicked: answer.clicked() }
-        Label { anchors.horizontalCenter: parent.horizontalCenter; text: answer.text; size: 14; color: "white"; TapHandler { onTapped: answer.clicked() } }
+        CallButton { id: round; anchors.horizontalCenter: parent.horizontalCenter; implicitHeight: 64; name: answer.text; onClicked: answer.clicked() }
+        Label { anchors.horizontalCenter: parent.horizontalCenter; text: answer.text; size: 14; color: "white"; Accessible.ignored: true; TapHandler { onTapped: answer.clicked() } }
     }
 
     Column {
@@ -52,6 +52,14 @@ Window {
         Item { width: 1; height: 2 }
         Label { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, window.width - 48); text: window.call ? window.call.title : ""; size: 24; color: "white" }
         Label { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, window.width - 48); text: window.call ? window.call.text : ""; size: 15; color: Qt.rgba(1, 1, 1, 0.7) }
+        Label {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(implicitWidth, window.width - 48)
+            visible: !!window.call && !!window.call.accountName
+            text: visible ? qsTr("For %1").arg(window.call.accountName) : ""
+            size: 13.5
+            color: Qt.rgba(1, 1, 1, 0.55)
+        }
     }
     Row {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 34 }

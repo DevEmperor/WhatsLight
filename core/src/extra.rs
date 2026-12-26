@@ -56,6 +56,9 @@ pub(crate) enum Extra {
 
     Export { chat: String, #[serde(default)] media: bool },
     CancelExport,
+    /// All chats of the account in one file
+    Backup { path: PathBuf, password: String },
+    Restore { path: PathBuf, password: String },
 
     /// A video for the status, cut and converted by the window
     StatusFiles { files: Vec<ReadyFile>, #[serde(default)] caption: String },
@@ -221,8 +224,9 @@ impl App {
                 self.changes.chats = true;
             }
             Extra::ForgetCalls { messages } if messages.is_empty() => {
-                self.change_setting("calls_hidden", json!([]));
-                self.change_setting("calls_cleared", json!(engine::util::now()));
+                let mut cleared = self.settings.calls_cleared.clone();
+                cleared.insert(self.out.account.clone(), engine::util::now());
+                self.change_setting("calls_cleared", json!(cleared));
                 self.toast("Call history cleared");
             }
             Extra::ForgetCalls { messages } => {
@@ -243,14 +247,64 @@ impl App {
                 self.changes.side = true;
                 self.send(Command::CancelChatExport);
             }
+            Extra::Backup { .. } | Extra::Restore { .. } if self.more.backup.is_some() => {}
+            Extra::Backup { path, password } => {
+                self.more.backup = Some("saving");
+                self.changes.side = true;
+                self.ask(engine::more::Ask::Backup { path, password: engine::more::Secret::new(password) });
+            }
+            // The account starts anew afterwards
+            Extra::Restore { .. } if self.call.is_some() => self.not_restored("End the call first"),
+            Extra::Restore { path, password } => {
+                self.more.backup = Some("restoring");
+                self.changes.side = true;
+                self.ask(engine::more::Ask::Restore { path, password: engine::more::Secret::new(password) });
+            }
         }
+    }
+
+    pub(crate) fn backed_up(&mut self, result: Result<PathBuf, String>) {
+        self.more.backup = None;
+        self.changes.side = true;
+        match result {
+            Ok(path) => {
+                let mut all = self.settings.backed_up.clone();
+                all.insert(self.out.account.clone(), engine::util::now());
+                self.change_setting("backed_up", json!(all));
+                self.out.event("backed_up", json!({ "path": path }));
+            }
+            Err(error) => self.fail(format!("The backup was not saved: {error}")),
+        }
+    }
+
+    pub(crate) fn restored(&mut self, result: Result<engine::archive::Added, String>) {
+        self.more.backup = None;
+        self.changes.side = true;
+        match result {
+            Err(error) => self.not_restored(&error),
+            Ok(added) if added.messages == 0 && added.chats == 0 => {
+                self.out.event("restored", json!({}));
+                self.toast("Everything in this backup is here already");
+            }
+            Ok(added) => {
+                self.out.event("restored", json!({}));
+                self.anew = Some(match added.messages {
+                    1 => "1 message added".into(),
+                    messages => format!("{messages} messages added"),
+                });
+            }
+        }
+    }
+
+    fn not_restored(&mut self, error: &str) {
+        self.out.event("not_restored", json!({ "text": error }));
     }
 
     /// Works with a copy, so the picture itself may move or go.
     fn wallpaper_picture(&mut self, path: &Path, chat: String) {
         // A name of its own for each, so the window does not keep showing the one before
         let name = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis().to_string();
-        let folder = self.dirs.state.join(WALLPAPERS).join(name);
+        let folder = self.shared.join(WALLPAPERS).join(name);
         let copied = std::fs::create_dir_all(&folder)
             .map_err(|error| error.to_string())
             .and_then(|()| engine::wallpaper::import(path, &folder));
@@ -276,7 +330,7 @@ impl App {
             .chain(self.settings.looks.values().map(|look| &look.wallpaper))
             .filter_map(|picture| Path::new(picture).parent())
             .collect();
-        for folder in std::fs::read_dir(self.dirs.state.join(WALLPAPERS)).into_iter().flatten().flatten() {
+        for folder in std::fs::read_dir(self.shared.join(WALLPAPERS)).into_iter().flatten().flatten() {
             if !used.contains(&folder.path().as_path()) {
                 let _ = std::fs::remove_dir_all(folder.path());
             }
@@ -316,7 +370,7 @@ impl App {
         false
     }
 
-    fn hide_locked(&mut self) {
+    pub(crate) fn hide_locked(&mut self) {
         self.locks.chats_open = false;
         if self.open_chat.clone().and_then(|id| self.chat(&id).map(|chat| chat.locked)).unwrap_or_default() {
             self.close_chat();
@@ -356,6 +410,11 @@ impl App {
 
     /// The codes protect the messages of an account, so they go with it.
     pub(crate) fn forget_codes(&mut self) {
+        // They still protect the other accounts
+        if !self.alone {
+            self.locks.chats_open = false;
+            return;
+        }
         self.change_setting("app_lock", json!(""));
         self.change_setting("chat_lock", json!(""));
         self.locks = Locks::default();

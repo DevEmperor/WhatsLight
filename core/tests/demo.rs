@@ -251,6 +251,152 @@ fn a_picture_behind_the_messages_is_a_copy_and_goes_when_nobody_needs_it() {
     window.wait("the reason", |window| window.events.iter().any(|(_, with)| with["text"].as_str().is_some_and(|text| text.contains("cannot be used"))));
 }
 
+const PRIYA: &str = "447700900120@s.whatsapp.net";
+
+fn accounts(window: &Window) -> &[Value] {
+    window.values["accounts"]["list"].as_array().unwrap()
+}
+
+/// Links a second account, which is shown afterwards.
+fn with_two_accounts() -> (Window, tempfile::TempDir) {
+    let (mut window, folder) = demo();
+    window.ask(json!({ "do": "add_account" }));
+    window.wait("the code of the new account", |window| window.values["link"]["qr"]["size"].is_u64());
+    assert_eq!((accounts(&window).len(), window.rows("chats").len()), (2, 0));
+    window.ask(json!({ "do": "pair_phone", "phone": "+49 170 0000002" }));
+    window.wait("the chats of the new account", |window| window.rows("chats").len() == 3);
+    (window, folder)
+}
+
+#[test]
+fn two_accounts_stay_apart() {
+    let (mut window, _folder) = with_two_accounts();
+    assert!(window.happened("account_shown").is_some_and(|with| with["account"] == "2"));
+    assert_eq!(window.values["me"]["name"], "Robin at work");
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.ask(json!({ "do": "open_chat", "chat": PRIYA }));
+    window.wait("the messages of the new account", |window| window.rows("timeline").len() > 1);
+    window.ask(json!({ "do": "send_text", "chat": PRIYA, "text": "On my way" }));
+    window.ask(json!({ "do": "set", "key": "theme", "value": "dark" }));
+    window.ask(json!({ "do": "compose", "chat": PRIYA, "text": "Half of a sen" }));
+
+    window.ask(json!({ "do": "show_account", "account": "1" }));
+    window.wait("the first account", |window| window.values["me"]["name"] == "Robin Hale");
+    assert!(window.rows("chats").len() > 5 && window.rows("timeline").is_empty());
+    assert!(window.values["chat"].is_null());
+    assert_eq!(window.values["settings"]["theme"], "dark", "settings belong to all accounts");
+    let before = accounts(&window)[1]["messages"].as_u64().unwrap();
+    window.wait("a notification of the account in the background", |window| {
+        window.happened("notify").is_some_and(|with| with["account"] == "2" && with["label"] == "Robin at work")
+    });
+    window.wait("its number", |window| accounts(window)[1]["messages"].as_u64().unwrap() > before);
+    let sum: u64 = accounts(&window).iter().map(|account| account["messages"].as_u64().unwrap()).sum();
+    assert_eq!(window.values["accounts"]["messages"], sum);
+    assert!(window.rows("chats").iter().all(|row| row["id"] != PRIYA));
+
+    // The answer in the notification and a click on it
+    window.ask(json!({ "do": "mark_read", "chat": PRIYA, "account": "2" }));
+    window.wait("nothing unread", |window| accounts(window)[1]["messages"].as_u64().unwrap() == before);
+    window.ask(json!({ "do": "open_chat", "chat": PRIYA, "account": "2" }));
+    window.wait("the chat of the other account", |window| window.values["chat"]["id"] == PRIYA);
+    window.ask(json!({ "do": "restore_draft" }));
+    window.wait("the draft", |window| window.happened("restore").is_some_and(|with| with["text"] == "Half of a sen"));
+}
+
+#[test]
+fn a_backup_is_made_and_put_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("Chats.whatslight");
+    let mut window = Window::open(json!({ "demo": true, "folder": folder.path() }));
+    window.ask(json!({ "do": "backup", "path": file, "password": "lighthouse" }));
+    window.wait("it is written", |window| window.happened("backed_up").is_some_and(|with| with["path"] == json!(file)));
+    window.wait("the time of the last one", |window| window.values["more"]["backedUp"].is_string());
+    window.ask(json!({ "do": "restore", "path": file, "password": "Lighthouse" }));
+    window.wait("the wrong password", |window| {
+        window.happened("not_restored").is_some_and(|with| with["text"].as_str().unwrap().contains("password is wrong"))
+    });
+    assert!(window.values["more"]["backup"].is_null());
+
+    window.ask(json!({ "do": "open_chat", "chat": EMMA }));
+    window.wait("a chat", |window| window.rows("timeline").len() > 1);
+    window.ask(json!({ "do": "restore", "path": file, "password": "lighthouse" }));
+    window.wait("the account starts anew", |window| {
+        window.happened("account_shown").is_some_and(|with| with["account"] == "1" && with["text"] == "1240 messages added")
+    });
+    window.wait("nothing is open", |window| window.values["chat"].is_null() && window.rows("timeline").is_empty());
+    assert!(window.rows("chats").len() > 5 && window.values["more"]["backedUp"].is_string());
+    window.ask(json!({ "do": "open_chat", "chat": EMMA }));
+    window.wait("the chat opens again", |window| window.rows("timeline").len() > 1);
+}
+
+#[test]
+fn a_muted_account_is_silent_and_a_removed_one_is_gone() {
+    let (mut window, _folder) = with_two_accounts();
+    window.ask(json!({ "do": "mute_account", "account": "2", "on": true }));
+    window.ask(json!({ "do": "send_text", "chat": PRIYA, "text": "Hello" }));
+    window.ask(json!({ "do": "show_account", "account": "1" }));
+    window.wait("the message", |window| accounts(window)[1]["messages"].as_u64().unwrap() > 1);
+    assert_eq!(accounts(&window)[1]["muted"], true);
+    assert_eq!(window.values["accounts"]["messages"], accounts(&window)[0]["messages"]);
+    assert!(window.happened("notify").is_none());
+
+    window.ask(json!({ "do": "ring", "account": "2" }));
+    window.ask(json!({ "do": "remove_account", "account": "1" }));
+    window.wait("the only account", |window| accounts(window).len() == 1);
+    assert_eq!((&accounts(&window)[0]["id"], &window.values["me"]["name"]), (&json!("2"), &json!("Robin at work")));
+    // The last one stays
+    window.ask(json!({ "do": "remove_account", "account": "2" }));
+    window.ask(json!({ "do": "unlink" }));
+    window.wait("a new code", |window| window.values["link"]["qr"]["size"].is_u64());
+    assert_eq!(accounts(&window).len(), 1);
+}
+
+#[test]
+fn a_call_goes_on_while_another_account_is_shown() {
+    let (mut window, _folder) = with_two_accounts();
+    window.ask(json!({ "do": "show_account", "account": "1" }));
+    window.ask(json!({ "do": "ring", "account": "2" }));
+    window.wait("the call", |window| window.values["call"]["phase"] == "incoming");
+    assert_eq!((&window.values["call"]["account"], &window.values["call"]["title"]), (&json!("2"), &json!("Priya Nair")));
+    assert!(window.happened("call").is_some_and(|with| with["account"] == "2"));
+    window.ask(json!({ "do": "answer_call" }));
+    window.wait("somebody to talk to", |window| window.values["call"]["active"] == true);
+    window.ask(json!({ "do": "call", "chat": EMMA }));
+    window.wait("the reason", |window| window.happened("toast").is_some_and(|with| with["error"] == true));
+    window.ask(json!({ "do": "show_account", "account": "2" }));
+    window.wait("its account", |window| window.values["me"]["name"] == "Robin at work");
+    assert_eq!(window.values["call"]["active"], true);
+    window.ask(json!({ "do": "show_account", "account": "1" }));
+    window.ask(json!({ "do": "hang_up" }));
+    window.wait("the end", |window| window.values["call"].is_null());
+    window.ask(json!({ "do": "call", "chat": EMMA }));
+    window.wait("a call of this account", |window| window.values["call"]["account"] == "1");
+}
+
+#[test]
+fn the_lock_covers_all_accounts() {
+    let (mut window, _folder) = with_two_accounts();
+    window.ask(json!({ "do": "set_app_lock", "code": "wild geese" }));
+    window.wait("the code", |window| window.values["settings"]["app_lock"] == true);
+    window.ask(json!({ "do": "lock" }));
+    window.wait("the lock", |window| window.values["more"]["locked"] == true);
+    window.ask(json!({ "do": "show_account", "account": "1" }));
+    window.wait("the other account", |window| window.values["me"]["name"] == "Robin Hale");
+    assert_eq!(window.values["more"]["locked"], true);
+    window.ask(json!({ "do": "unlock", "code": "wild geese" }));
+    window.wait("the way in", |window| window.values["more"]["locked"] == false);
+    window.ask(json!({ "do": "show_account", "account": "2" }));
+    window.wait("the second account", |window| window.values["me"]["name"] == "Robin at work");
+    assert_eq!(window.values["more"]["locked"], false);
+
+    // Without the code only everything together can go
+    window.ask(json!({ "do": "lock" }));
+    window.wait("the lock again", |window| window.values["more"]["locked"] == true);
+    window.ask(json!({ "do": "unlink" }));
+    window.wait("a new code", |window| window.values["link"]["qr"]["size"].is_u64());
+    assert_eq!((accounts(&window).len(), &window.values["settings"]["app_lock"]), (1, &json!(false)));
+}
+
 #[test]
 fn an_unlinked_app_shows_a_code() {
     let folder = tempfile::tempdir().unwrap();

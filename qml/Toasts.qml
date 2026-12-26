@@ -18,6 +18,7 @@ Column {
         undo = back || null
         timer.interval = Math.max(undo ? 5000 : 3000, message.length * 60)
         timer.restart()
+        Accessible.announce(message, bad ? Accessible.Assertive : Accessible.Polite)
     }
 
     spacing: 10
@@ -84,7 +85,7 @@ Column {
                 color: Qt.rgba(0.5, 0.5, 0.5, 0.5)
                 Rectangle { width: parent.width * upload.modelData.percent / 100; height: 4; radius: 2; color: Theme.accent }
             }
-            IconButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } iconName: "close"; iconSize: 20; tint: Theme.contentInverse; onClicked: Core.send({ do: "cancel_upload", id: upload.modelData.id }) }
+            IconButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } iconName: "close"; iconSize: 20; tint: Theme.contentInverse; hint: qsTr("Cancel"); onClicked: Core.send({ do: "cancel_upload", id: upload.modelData.id }) }
         }
     }
     Rectangle {
@@ -96,17 +97,17 @@ Column {
         opacity: timer.running && toasts.text ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 140 } }
         Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; visible: toasts.error; iconName: "error"; size: 20; color: Theme.negative }
-        Label {
+        Paragraph {
             id: words
             x: toasts.error ? 46 : 20
             y: 14
             width: Math.min(implicitWidth, 420 - x - 20)
-            wrapMode: Text.Wrap
-            elide: Text.ElideNone
             text: toasts.text
             size: 14.2
             color: Theme.contentInverse
         }
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: toasts.text
         TapHandler { onTapped: timer.stop() }
         PushButton {
             id: back

@@ -9,6 +9,10 @@ Item {
     property string thumbnail
 
     implicitHeight: picture.height + words.implicitHeight + 16
+    Accessible.role: Accessible.Link
+    Accessible.name: link.title || link.host || ""
+    Accessible.description: link.text || ""
+    Accessible.onPressAction: Core.send({ do: "open_link", link: link.url })
 
     Rectangle {
         anchors.fill: parent

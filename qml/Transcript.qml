@@ -16,6 +16,8 @@ Item {
     readonly property bool open: !lengthy || !!Ui.openTranscripts[message]
 
     implicitHeight: words.implicitHeight + (lengthy ? 22 : 0)
+    Accessible.role: Accessible.StaticText
+    Accessible.name: qsTr("Transcript: %1").arg(text)
 
     // Number of the word at a place of the text
     function wordAt(position) {
@@ -26,6 +28,7 @@ Item {
 
     TextEdit {
         id: words
+        Accessible.ignored: true
         width: parent.width
         text: root.open ? root.text : root.text.slice(0, root.most).replace(/\s+\S*$/, "") + " …"
         textFormat: TextEdit.PlainText
@@ -53,12 +56,14 @@ Item {
         text: root.open ? qsTr("Read less") : qsTr("Read more")
         size: 14
         color: Theme.chatLink
-        TapHandler {
-            onTapped: {
-                const next = Object.assign({}, Ui.openTranscripts)
-                next[root.message] = !next[root.message]
-                Ui.openTranscripts = next
-            }
+        Accessible.role: Accessible.Button
+        Accessible.name: text
+        Accessible.onPressAction: unfold()
+        TapHandler { onTapped: parent.unfold() }
+        function unfold() {
+            const next = Object.assign({}, Ui.openTranscripts)
+            next[root.message] = !next[root.message]
+            Ui.openTranscripts = next
         }
     }
 }

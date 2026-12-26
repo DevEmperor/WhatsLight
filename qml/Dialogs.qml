@@ -74,6 +74,14 @@ Item {
                     required property var modelData
                     width: parent.width
                     height: 56
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: modelData.name + ", " + modelData.size
+                    Accessible.description: modelData.text
+                    Accessible.checked: dialog.state_.model === modelData.id
+                    Accessible.onPressAction: Ui.set("speech_model", modelData.id)
+                    Keys.onSpacePressed: Ui.set("speech_model", modelData.id)
+                    Rectangle { anchors { fill: parent; margins: -4 } visible: option.activeFocus; radius: 10; color: Theme.surfaceHighlight }
                     CheckMark { anchors.verticalCenter: parent.verticalCenter; round: true; checked: dialog.state_.model === option.modelData.id }
                     Column {
                         x: 36
@@ -226,11 +234,14 @@ Item {
         id: unlink
         Dialog {
             property var given: ({})
-            title: qsTr("Log out?")
-            text: qsTr("WhatsLight is removed from your linked devices, and the messages on this computer are deleted. Nothing changes on your phone.")
+            readonly property bool several: Ui.accounts.length > 1
+            readonly property var account: given.account || Ui.accounts.find(account => account.shown) || ({})
+            title: several ? qsTr("Log out of %1?").arg(Ui.accountName(account)) : qsTr("Log out?")
+            text: several ? qsTr("WhatsLight is removed from the linked devices of this account, and its messages on this computer are deleted. Your other accounts stay, and nothing changes on your phone.")
+                          : qsTr("WhatsLight is removed from your linked devices, and the messages on this computer are deleted. Nothing changes on your phone.")
             confirm: qsTr("Log out")
             danger: true
-            onConfirmed: Core.send({ do: "unlink" })
+            onConfirmed: Core.send(several ? { do: "remove_account", account: account.id } : { do: "unlink" })
         }
     }
     Component {
@@ -281,14 +292,12 @@ Item {
                     Ui.stopSelecting()
                     dialog.close()
                 }
-                Label {
+                Paragraph {
                     width: dialog.width - 48
                     visible: !!dialog.given.admin && !dialog.given.everyone
                     text: qsTr("As a group admin you can delete this message for everyone. They will see that you did.")
                     size: 14.5
                     dim: true
-                    wrapMode: Text.Wrap
-                    elide: Text.ElideNone
                 }
                 PushButton { anchors.right: parent.right; visible: !!dialog.given.everyone || !!dialog.given.admin; outlined: true; danger: true; text: qsTr("Delete for everyone"); onClicked: parent.remove(true) }
                 PushButton { anchors.right: parent.right; outlined: true; danger: true; text: qsTr("Delete for me"); onClicked: parent.remove(false) }
@@ -490,9 +499,9 @@ Item {
             cancel: qsTr("Close")
             Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(88, 88) }
             Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("WhatsLight %1").arg(Desktop.version); size: 20; topPadding: 8 }
-            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone; size: 14; dim: true
+            Paragraph { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 14; dim: true
                     text: qsTr("A native client for WhatsApp on Linux. It is an independent project and not connected to WhatsApp or Meta. WhatsApp is a trademark of its owner.") }
-            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; elide: Text.ElideNone; size: 13; dim: true
+            Paragraph { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 13; dim: true
                     text: qsTr("Built with Qt, whatsapp-rust and parts of ZapFast. Icons from Material Icons.") }
         }
     }

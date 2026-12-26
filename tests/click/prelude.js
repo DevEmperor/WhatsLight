@@ -10,8 +10,14 @@ const open = title => {
 }
 // Waits until something is true. Several tests run at once, so nothing takes the same time twice.
 const until = test => { for (let i = 0; i < 80 && !test(); ++i) hand.wait(100); return !!test() }
+// With ALOUD=1: everything that can be used has a name for a screen reader
+const named = where => {
+    const nameless = aloud ? hand.spoken().filter(line => line.endsWith(": ?")) : []
+    if (nameless.length)
+        hand.check(where + ": everything has a name\n" + nameless.join("\n"), false)
+}
 // Waits until a dialog is there and has the keys
-const opened = () => { until(() => Ui.covers > 0 && hand.still()); hand.wait(200) }
+const opened = () => { until(() => Ui.covers > 0 && hand.still()); hand.wait(200); named("what opened") }
 const dialog = (name, data) => { until(() => Ui.covers === 0); Ui.dialog(name, data); opened() }
 const click = (text, wait) => { until(() => hand.still() && hand.sees(text)); const ok = hand.clickOn(text); if (!ok) hand.check("click on " + text, false); hand.wait(wait || 300) }
 // Opens the menu of a message, or of anything else with this text, and chooses an entry
@@ -47,4 +53,4 @@ const last = () => {
     }
     return { extra: {} }
 }
-const picture = name => { if (shots) hand.picture(shots + name + ".png") }
+const picture = name => { named(name); if (shots) hand.picture(shots + name + ".png") }

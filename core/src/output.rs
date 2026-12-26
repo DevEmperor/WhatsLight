@@ -27,11 +27,36 @@ struct List {
     lines: Vec<Line>,
 }
 
+/// What the desktop shows outside the window, for every account.
+const OUTSIDE: [&str; 4] = ["notify", "notify_close", "call", "call_answered"];
+/// The call has a window of its own and may belong to another account than the chats.
+const CALL: [&str; 2] = ["call", "devices"];
+const DURING_CALL: [&str; 3] = ["picture", "call_level", "toast"];
+/// Not the name of anything a list can belong to, so the next rows start from scratch.
+const NOTHING: &str = "\u{0}";
+
+/// What one account tells the window. Of an account that is not shown only notifications and calls get through.
 pub(crate) struct Output {
     window: Window,
+    pub account: String,
+    /// Name of the account in notifications, empty if it is the only one
+    pub label: String,
+    /// No notifications of messages
+    pub muted: bool,
+    shown: bool,
+    calls: bool,
     sent: HashMap<&'static str, String>,
     lists: HashMap<&'static str, List>,
+    /// Values the window still has from the account it showed before
+    left: Vec<&'static str>,
     batch: Vec<String>,
+}
+
+/// What the window knows of an account that it no longer shows.
+#[derive(Default)]
+pub(crate) struct Left {
+    values: Vec<&'static str>,
+    lists: Vec<&'static str>,
 }
 
 #[derive(Serialize)]
@@ -47,12 +72,75 @@ struct Happened<'a, T: Serialize> {
 }
 
 impl Output {
-    pub fn new(window: Window) -> Self {
-        Self { window, sent: HashMap::new(), lists: HashMap::new(), batch: Vec::new() }
+    pub fn new(window: Window, account: &str) -> Self {
+        Self {
+            window,
+            account: account.to_owned(),
+            label: String::new(),
+            muted: false,
+            shown: false,
+            calls: false,
+            sent: HashMap::new(),
+            lists: HashMap::new(),
+            left: Vec::new(),
+            batch: Vec::new(),
+        }
+    }
+
+    pub fn shown(&self) -> bool {
+        self.shown
+    }
+
+    /// The window shows the call of this account.
+    pub fn calls(&self) -> bool {
+        self.calls
+    }
+
+    pub fn set_calls(&mut self, on: bool) {
+        self.calls = on;
+        for name in CALL {
+            self.sent.remove(name);
+        }
+    }
+
+    pub fn show(&mut self, left: Left) {
+        self.shown = true;
+        self.left = left.values;
+        self.lists = left.lists.into_iter().map(|name| (name, List { of: NOTHING.into(), lines: Vec::new() })).collect();
+    }
+
+    pub fn hide(&mut self) -> Left {
+        self.flush();
+        self.shown = false;
+        let known = |name: &&'static str| !CALL.contains(name);
+        let left = Left {
+            values: self.sent.keys().copied().filter(known).collect(),
+            lists: self.lists.keys().copied().collect(),
+        };
+        self.sent.retain(|name, _| CALL.contains(name));
+        self.lists.clear();
+        left
+    }
+
+    /// Takes back what the account before had and this one has not.
+    pub fn settle(&mut self) {
+        for name in std::mem::take(&mut self.left) {
+            if !self.sent.contains_key(name) {
+                self.set(name, &());
+            }
+        }
+        let empty: Vec<&'static str> =
+            self.lists.iter().filter(|(_, list)| list.of == NOTHING).map(|(name, _)| *name).collect();
+        for name in empty {
+            self.list(name, "", Vec::new());
+        }
     }
 
     /// Something the window keeps and shows until it changes.
     pub fn set(&mut self, name: &'static str, value: &impl Serialize) {
+        if !(if CALL.contains(&name) { self.calls } else { self.shown }) {
+            return;
+        }
         let Ok(json) = serde_json::to_string(value) else { return };
         if self.sent.get(name) == Some(&json) {
             return;
@@ -65,11 +153,27 @@ impl Output {
 
     /// Something that happens once, such as a notification.
     pub fn event(&mut self, name: &str, with: impl Serialize) {
-        self.batch.push(serde_json::to_string(&Happened { event: name, with }).unwrap_or_default());
+        if OUTSIDE.contains(&name) {
+            if self.muted && name == "notify" {
+                return;
+            }
+            let mut with = serde_json::to_value(with).unwrap_or_default();
+            if !with.is_object() {
+                with = serde_json::json!({});
+            }
+            with["account"] = self.account.as_str().into();
+            with["label"] = self.label.as_str().into();
+            self.batch.push(serde_json::to_string(&Happened { event: name, with }).unwrap_or_default());
+        } else if self.shown || self.calls && DURING_CALL.contains(&name) {
+            self.batch.push(serde_json::to_string(&Happened { event: name, with }).unwrap_or_default());
+        }
     }
 
     /// Sends what is different between the rows the window has and these.
     pub fn list(&mut self, name: &'static str, of: &str, lines: Vec<Line>) {
+        if !self.shown {
+            return;
+        }
         let old = self.lists.entry(name).or_default();
         let quoted = |text: &str| serde_json::to_string(text).unwrap_or_default();
         let rows = |lines: &[Line]| {
@@ -111,7 +215,9 @@ impl Output {
     }
 
     pub fn frame(&self, slot: &str, image: Option<&egui::ColorImage>) {
-        self.window.frame(slot, image);
+        if self.calls {
+            self.window.frame(slot, image);
+        }
     }
 
     pub fn flush(&mut self) {

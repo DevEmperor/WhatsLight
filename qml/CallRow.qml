@@ -20,6 +20,10 @@ Bubble {
         anchors.fill: parent
         radius: 6
         color: Theme.bubbleOverlay
+        Accessible.role: Accessible.Button
+        Accessible.name: qsTr("Call again")
+        Accessible.onPressAction: again()
+        function again() { Ui.dialog("callAgain", { chat: Ui.chat.id, title: Ui.chat.title, group: !!Ui.chat.group, video: !!row.call.video }) }
 
         Rectangle {
             x: 8
@@ -43,6 +47,6 @@ Bubble {
             Label { width: parent.width - 50; text: row.call.text || ""; size: 13; dim: true }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: Ui.dialog("callAgain", { chat: Ui.chat.id, title: Ui.chat.title, group: !!Ui.chat.group, video: !!row.call.video }) }
+        TapHandler { onTapped: parent.again() }
     }
 }

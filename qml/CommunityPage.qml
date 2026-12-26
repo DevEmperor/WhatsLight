@@ -62,7 +62,7 @@ Item {
                 size: 14
                 dim: true
             }
-            Label { x: 26; width: parent.width - 52; topPadding: 14; visible: text !== ""; text: page.data_ ? page.data_.text || "" : ""; size: 14.5; wrapMode: Text.Wrap; elide: Text.ElideNone }
+            Paragraph { x: 26; width: parent.width - 52; topPadding: 14; visible: text !== ""; text: page.data_ ? page.data_.text || "" : ""; size: 14.5 }
             Item { width: 1; height: 14 }
 
             Repeater {

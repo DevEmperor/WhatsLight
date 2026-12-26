@@ -34,6 +34,9 @@ Item {
     readonly property real shift: Ui.selecting ? 32 : 0
 
     implicitHeight: bubble.height + (message.reactionCount ? 22 : 0) + (message.lastInGroup ? 12 : 2)
+    Accessible.role: Accessible.ListItem
+    Accessible.name: Desktop.readAloud ? Ui.spoken(message) : ""
+    Accessible.onPressAction: showMenu(bubble.x, 30, row)
 
     function leave() {
         if (Ui.pointed === row)
@@ -215,6 +218,9 @@ Item {
             color: Theme.person(row.message.authorColor)
             font { pointSize: Theme.authorSize; weight: Font.Medium }
             renderType: Text.NativeRendering
+            Accessible.role: Accessible.Button
+            Accessible.name: text
+            Accessible.onPressAction: Ui.personRequested(row.message.sender, row.message.author)
             TapHandler { onTapped: Ui.personRequested(row.message.sender, row.message.author) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
@@ -376,6 +382,9 @@ Item {
             sourceComponent: Item {
                 width: 34
                 height: 28
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Menu")
+                Accessible.onPressAction: row.showMenu(0, 30, this)
                 Rectangle {
                     anchors { right: parent.right; top: parent.top; rightMargin: 3; topMargin: 3 }
                     width: 24
@@ -433,6 +442,8 @@ Item {
         sourceComponent: Avatar {
             size: 28
             person: row.message.sender
+            Accessible.role: Accessible.Graphic
+            Accessible.name: qsTr("Photo of %1").arg(row.message.author)
             TapHandler { onTapped: Ui.personRequested(row.message.sender, row.message.author) }
         }
     }
@@ -447,6 +458,9 @@ Item {
             implicitWidth: emoji.implicitWidth + (number.visible ? number.implicitWidth + 4 : 0) + 12
             implicitHeight: 24
             radius: 12
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Reactions: %1").arg(row.message.reactions)
+            Accessible.onPressAction: Core.send({ do: "reactions", message: row.message.messageId })
             color: Theme.bubbleIncoming
             border { width: 1; color: Theme.wallpaper }
             Text {
