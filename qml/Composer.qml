@@ -387,7 +387,8 @@ Item {
                     persistentSelection: true
 
                     onTextChanged: {
-                        if (composer.restoring)
+                        // A new field says once that it is empty, which would throw away the draft
+                        if (composer.restoring || !text && !composer.wrote)
                             return
                         composer.replaceEmoticon()
                         composer.findSuggestions()

@@ -49,10 +49,10 @@ sees("and its name", "Knock")
 
 // Nobody reads along while another window is in use
 Ui.set("privacy_screen", true)
-window.inUse = false
+window.face.inUse = false
 hand.move(-5, -5)
 hand.wait(400)
-holds("blurred", () => window.blurred)
+holds("blurred", () => window.face.blurred)
 picture("look-blurred")
-window.inUse = true
-holds("clear again", () => !window.blurred)
+window.face.inUse = true
+holds("clear again", () => !window.face.blurred)

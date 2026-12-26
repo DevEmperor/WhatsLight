@@ -92,6 +92,8 @@ public:
     // Opens the folder of a file with the file selected
     Q_INVOKABLE void showFile(const QString &path);
     Q_INVOKABLE void raise();
+    // Gives memory back to the system after the content of the closed window is gone
+    Q_INVOKABLE void tidy();
     // Quits and starts again, for settings that only count from the start
     Q_INVOKABLE void restart();
     bool restarting() const { return m_restarting; }

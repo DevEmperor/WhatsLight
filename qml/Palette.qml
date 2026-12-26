@@ -53,8 +53,10 @@ Popup {
     onAboutToShow: { field.clear(); refresh() }
     onOpened: field.forceActiveFocus()
 
+    readonly property real room: parent ? parent.height - Math.min(120, parent.height * 0.12) - 110 : 440
+
     contentItem: Item {
-        implicitHeight: 72 + Math.min(finder.rows.length * 46, 440, finder.parent ? finder.parent.height - finder.y - 110 : 440) + (finder.rows.length ? 10 : 48)
+        implicitHeight: 72 + Math.min(finder.rows.length * 46, 440, finder.room) + (finder.rows.length ? 10 : 48)
         SearchField {
             id: field
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 16 }

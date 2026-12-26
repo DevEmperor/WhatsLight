@@ -43,6 +43,8 @@ pub(crate) enum Extra {
     LockChat { chat: String, on: bool },
 
     // Messages
+    /// The window was built anew and has nothing in its field yet
+    RestoreDraft,
     UndoDelete,
     SaveMany { messages: Vec<String> },
     /// Asks the phone for what is missing before a message
@@ -142,6 +144,13 @@ impl App {
                 self.toast(if on { "Chat locked" } else { "Chat unlocked" });
             }
 
+            Extra::RestoreDraft => {
+                if let Some(chat) = self.open_chat.clone()
+                    && let Some(text) = self.drafts.get(&chat)
+                {
+                    self.out.event("restore", json!({ "chat": chat, "text": text }));
+                }
+            }
             Extra::UndoDelete => {
                 self.deleting = None;
                 self.timeline_changed = true;

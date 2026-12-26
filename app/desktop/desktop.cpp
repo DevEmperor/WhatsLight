@@ -31,10 +31,17 @@
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QPainter>
+#include <QPixmapCache>
+#include <QQmlEngine>
+#include <QQuickWindow>
 #include <QSoundEffect>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTimer>
 #include <QWindow>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -488,6 +495,30 @@ void Desktop::raise()
     m_window->raise();
     KWindowSystem::updateStartupId(m_window);
     KWindowSystem::activateWindow(m_window);
+}
+
+void Desktop::tidy()
+{
+    // What was taken down is deleted a moment later
+    QTimer::singleShot(500, this, [this] {
+        auto *window = qobject_cast<QQuickWindow *>(m_window.data());
+        if (!window || window->isVisible())
+            return;
+        // The connection to the graphics card is only given up by a window that is not to keep it
+        window->setPersistentGraphics(false);
+        window->setPersistentSceneGraph(false);
+        window->releaseResources();
+        window->setPersistentGraphics(true);
+        window->setPersistentSceneGraph(true);
+        QPixmapCache::clear();
+        if (QQmlEngine *engine = qmlEngine(window)) {
+            engine->trimComponentCache();
+            engine->collectGarbage();
+        }
+#ifdef __GLIBC__
+        malloc_trim(0);
+#endif
+    });
 }
 
 void Desktop::restart()
