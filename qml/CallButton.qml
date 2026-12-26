@@ -31,7 +31,7 @@ Item {
         visible: button.level > 0.02
         radius: height / 2
         color: "transparent"
-        border { width: 3; color: Qt.rgba(33 / 255, 192 / 255, 99 / 255, Math.min(1, 0.25 + button.level)) }
+        border { width: 3; color: Qt.alpha(Theme.accentOnDark, Math.min(1, 0.25 + button.level)) }
     }
     IconButton {
         id: main

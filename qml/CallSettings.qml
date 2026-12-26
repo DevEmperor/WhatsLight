@@ -10,17 +10,21 @@ Column {
     readonly property var devices: Core.state.devices || ({ microphones: [], speakers: [], cameras: [] })
     readonly property var chosen: settings.devices || ({})
     readonly property var test: Core.state.voice ? Core.state.voice.test || null : null
+    readonly property bool hears: !!test && !!test.microphone
     property bool cameraOn: false
 
     Component.onDestruction: Core.send({ do: "stop_test" })
 
+    // The button at the right tries it
     component Device: SettingRow {
         id: device
         property string kind
         property var list: []
         readonly property string current: page.chosen[kind] || ""
-        text: current ? page.chosen[kind + "_name"] || current : qsTr("System default")
+        readonly property string name: current ? page.chosen[kind + "_name"] || current : qsTr("System default")
+        text: name
         arrow: true
+        action: qsTr("Test")
         onClicked: Ui.dialog("choose", {
             title: title, chosen: current,
             choices: [{ key: "", label: qsTr("System default") }].concat(list.map(entry => ({ key: entry.id, label: entry.name }))),
@@ -30,48 +34,27 @@ Column {
             }
         })
     }
-    component Try: PushButton { x: 70; height: 36; outlined: true }
 
-    SettingTitle { text: qsTr("Devices"); topPadding: 8 }
-    Device { iconName: "mic"; title: qsTr("Microphone"); kind: "microphone"; list: page.devices.microphones }
-    Row {
-        x: 70
-        width: parent.width - 96
-        height: 44
-        spacing: 16
-        Try {
-            id: tryMicrophone
-            x: 0
-            text: page.test && page.test.listening ? qsTr("Say something…") : page.test && page.test.microphone ? qsTr("Playing…") : qsTr("Test microphone")
-            onClicked: Core.send({ do: page.test ? "stop_test" : "test_microphone" })
-        }
-        Rectangle {
-            anchors { verticalCenter: tryMicrophone.verticalCenter }
-            width: parent.width - tryMicrophone.width - 16
-            height: 6
-            radius: 3
-            visible: !!page.test && page.test.listening
-            color: Theme.divider
-            Rectangle {
-                width: parent.width * Math.min(1, Math.sqrt(page.test ? page.test.level : 0) * 1.4)
-                height: parent.height
-                radius: 3
-                color: Theme.accent
-                Behavior on width { NumberAnimation { duration: 90 } }
-            }
-        }
+    SettingTitle { text: qsTr("Devices") }
+    Device {
+        iconName: "mic"
+        title: qsTr("Microphone")
+        kind: "microphone"
+        list: page.devices.microphones
+        text: !page.hears ? name : page.test.listening ? qsTr("Say something, you hear it afterwards") : qsTr("This is what others hear")
+        progress: page.hears && page.test.listening ? Math.sqrt(page.test.level) * 1.4 : -1
+        action: page.hears ? qsTr("Stop") : qsTr("Test")
+        actionReady: !page.test || page.hears
+        onActed: Core.send({ do: page.test ? "stop_test" : "test_microphone" })
     }
-    Device { iconName: "speaker"; title: qsTr("Speaker"); kind: "speaker"; list: page.devices.speakers }
-    Item {
-        width: parent.width
-        height: 44
-        Try { text: qsTr("Test speaker"); enabled: !page.test; onClicked: Core.send({ do: "test_speaker" }) }
-    }
-    Device { iconName: "camera"; title: qsTr("Camera"); kind: "camera"; list: page.devices.cameras }
-    Item {
-        width: parent.width
-        height: 44
-        Try { text: page.cameraOn ? qsTr("Turn camera off") : qsTr("Test camera"); onClicked: page.cameraOn = !page.cameraOn }
+    Device { iconName: "speaker"; title: qsTr("Speaker"); kind: "speaker"; list: page.devices.speakers; actionReady: !page.test; onActed: Core.send({ do: "test_speaker" }) }
+    Device {
+        iconName: "camera"
+        title: qsTr("Camera")
+        kind: "camera"
+        list: page.devices.cameras
+        action: page.cameraOn ? qsTr("Turn off") : qsTr("Test")
+        onActed: page.cameraOn = !page.cameraOn
     }
     // The camera is only on while its picture is wanted
     Loader {
@@ -98,12 +81,12 @@ Column {
     }
 
     SettingTitle { text: qsTr("During a call") }
-    SettingRow { title: qsTr("Noise suppression"); text: qsTr("Filters out steady noise around your microphone"); toggles: true; on: page.settings.noise_suppression; onClicked: Ui.set("noise_suppression", !on) }
-    SettingRow { title: qsTr("Pause other players"); text: qsTr("Music and videos stop during calls and voice messages and go on afterwards"); toggles: true; on: page.settings.pause_media; onClicked: Ui.set("pause_media", !on) }
-    SettingRow { title: qsTr("Always in front"); text: qsTr("The call stays above all other windows"); toggles: true; on: page.settings.call_on_top; onClicked: Ui.set("call_on_top", !on) }
+    SettingRow { iconName: "noise"; title: qsTr("Noise suppression"); text: qsTr("Filters out steady noise around your microphone"); toggles: true; on: page.settings.noise_suppression; onClicked: Ui.set("noise_suppression", !on) }
+    SettingRow { iconName: "pause"; title: qsTr("Pause other players"); text: qsTr("Music and videos stop during calls and voice messages and go on afterwards"); toggles: true; on: page.settings.pause_media; onClicked: Ui.set("pause_media", !on) }
+    SettingRow { iconName: "picture-in-picture"; title: qsTr("Always in front"); text: qsTr("The call stays above all other windows"); toggles: true; on: page.settings.call_on_top; onClicked: Ui.set("call_on_top", !on) }
 
     SettingTitle { text: qsTr("Incoming calls") }
-    SettingRow { title: qsTr("Ringtone"); toggles: true; on: page.settings.ringtone; onClicked: Ui.set("ringtone", !on) }
-    SettingRow { title: qsTr("Notifications"); text: qsTr("With buttons to accept and decline"); toggles: true; on: page.settings.notify_calls; onClicked: Ui.set("notify_calls", !on) }
-    SettingRow { title: qsTr("Silence unknown callers"); text: qsTr("Calls of people who are not in your contacts do not ring here. You still see them on the calls page."); toggles: true; on: page.settings.silence_unknown; onClicked: Ui.set("silence_unknown", !on) }
+    SettingRow { iconName: "music"; title: qsTr("Ringtone"); toggles: true; on: page.settings.ringtone; onClicked: Ui.set("ringtone", !on) }
+    SettingRow { iconName: "notifications"; title: qsTr("Notifications"); text: qsTr("With buttons to accept and decline"); toggles: true; on: page.settings.notify_calls; onClicked: Ui.set("notify_calls", !on) }
+    SettingRow { iconName: "mute"; title: qsTr("Silence unknown callers"); text: qsTr("Calls of people who are not in your contacts do not ring here. You still see them on the calls page."); toggles: true; on: page.settings.silence_unknown; onClicked: Ui.set("silence_unknown", !on) }
 }

@@ -206,6 +206,20 @@ pub unsafe extern "C" fn whatslight_animation_open(path: *const c_char, still: b
     }
 }
 
+/// A picture out of a video, at most `side` pixels long, as an animation that does not move. Slow as well.
+///
+/// # Safety
+/// `path` ends with a zero byte.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn whatslight_video_still(path: *const c_char, side: u32) -> *mut Animation {
+    let still = text(path).and_then(|path| engine::animation::video_still(std::path::Path::new(path), side));
+    still.map_or(std::ptr::null_mut(), |still| {
+        let size = [still.width() as usize, still.height() as usize];
+        let image = egui::ColorImage::from_rgba_unmultiplied(size, still.as_raw());
+        Box::into_raw(Box::new(Animation { frames: vec![(image, std::time::Duration::ZERO)] }))
+    })
+}
+
 /// One picture of an animation, premultiplied RGBA, valid until [`whatslight_animation_close`].
 #[repr(C)]
 pub struct AnimationFrame {

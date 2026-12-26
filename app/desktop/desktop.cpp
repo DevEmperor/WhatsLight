@@ -36,6 +36,8 @@
 #include <QQuickWindow>
 #include <QSoundEffect>
 #include <QStandardPaths>
+#include <QStyleHints>
+#include <QSvgRenderer>
 #include <QThreadPool>
 #include <QTimer>
 #include <QWindow>
@@ -61,6 +63,7 @@ Desktop::Desktop(QObject *parent)
 {
     theDesktop = this;
     connect(this, &Desktop::menuChanged, this, &Desktop::refreshMenu);
+    connect(qGuiApp->styleHints(), &QStyleHints::colorSchemeChanged, this, &Desktop::refreshTray);
     QAccessible::installActivationObserver(this);
     Outbox::clear();
 }
@@ -204,11 +207,46 @@ void Desktop::refreshMenu()
     separator();
 }
 
+void Desktop::setPlainTray(bool plain)
+{
+    if (m_plainTray == plain)
+        return;
+    m_plainTray = plain;
+    refreshTray();
+    Q_EMIT trayChanged();
+}
+
 void Desktop::refreshTray()
 {
     if (!m_tray)
         return;
     QIcon icon;
+    if (m_plainTray) {
+        // The desktop knows the colour of its panel and paints an icon of that kind in it
+        const QString name = m_unread > 0 ? u"net.devemperor.whatslight-unread-symbolic"_s : u"net.devemperor.whatslight-symbolic"_s;
+        if (QIcon::hasThemeIcon(name)) {
+            m_tray->setIconByName(name);
+            return;
+        }
+        // Not installed: in the colour of the text
+        QFile file(m_unread > 0 ? u":/qt/qml/WhatsLight/icons/app/tray-unread-symbolic.svg"_s
+                                : u":/qt/qml/WhatsLight/icons/app/tray-symbolic.svg"_s);
+        if (!file.open(QIODevice::ReadOnly))
+            return;
+        const bool dark = qGuiApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark;
+        QByteArray drawing = file.readAll().replace("#232629", dark ? "#fcfcfc" : "#232629");
+        QSvgRenderer renderer(drawing);
+        for (const int size : {22, 32, 44, 64}) {
+            QPixmap picture(size, size);
+            picture.fill(Qt::transparent);
+            QPainter painter(&picture);
+            renderer.render(&painter);
+            painter.end();
+            icon.addPixmap(picture);
+        }
+        m_tray->setIconByPixmap(icon);
+        return;
+    }
     for (const int size : {22, 32, 44, 64}) {
         QPixmap picture = QIcon(u":/qt/qml/WhatsLight/icons/app/tray.svg"_s).pixmap(QSize(size, size), 1.0);
         if (m_unread > 0) {
@@ -235,14 +273,14 @@ void Desktop::notify(const QVariantMap &data)
     const QString account = data.value(u"account"_s).toString();
     const QString chat = data.value(u"chat"_s).toString();
     const QString message = data.value(u"message"_s).toString();
-    // The newest message of a chat replaces the one before
-    KNotification *notification = m_notifications.value({account, chat});
-    const bool known = notification;
-    if (!known) {
-        notification = new KNotification(u"message"_s, KNotification::CloseOnTimeout, this);
-        notification->setComponentName(u"whatslight"_s);
-        m_notifications.insert({account, chat}, notification);
-    }
+    // One for every message. The desktop only changes the text of one it has already shown, and nobody would see that.
+    auto *notification = new KNotification(u"message"_s, KNotification::CloseOnTimeout, this);
+    notification->setComponentName(u"whatslight"_s);
+    QList<QPointer<KNotification>> &shown = m_notifications[{account, chat}];
+    shown.removeIf([](const QPointer<KNotification> &one) { return !one; });
+    if (shown.size() >= 50)
+        shown.takeFirst()->close();
+    shown += notification;
     // Plasma shows it beside the name of the app
     if (const QString label = data.value(u"label"_s).toString(); !label.isEmpty())
         notification->setHint(u"x-kde-origin-name"_s, label);
@@ -255,7 +293,6 @@ void Desktop::notify(const QVariantMap &data)
         reader.setScaledSize({96, 96});
         notification->setPixmap(QPixmap::fromImage(reader.read()));
     }
-    notification->clearActions();
     connect(notification->addDefaultAction(tr("Open")), &KNotificationAction::activated, this,
             [this, account, chat, message] { Q_EMIT openChat(account, chat, message); });
     if (!chat.isEmpty()) {
@@ -292,8 +329,11 @@ void Desktop::playUnlessQuiet(const QString &sound)
 void Desktop::closeNotification(const QString &account, const QString &chat)
 {
     const auto close = [this](const QPair<QString, QString> &key) {
-        if (const QPointer<KNotification> notification = m_notifications.take(key))
-            notification->close();
+        const auto shown = m_notifications.take(key);
+        for (const QPointer<KNotification> &notification : shown) {
+            if (notification)
+                notification->close();
+        }
     };
     if (!chat.isEmpty())
         return close({account, chat});

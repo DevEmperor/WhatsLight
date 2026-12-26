@@ -489,7 +489,7 @@ impl App {
             id: quoted.id.clone(),
             chat: quoted.chat.clone(),
             author: self.person(&quoted.sender, quoted.sender_name.as_deref()),
-            colour: colour(&quoted.sender),
+            colour: self.colour_of(&quoted.sender),
             text,
             symbol,
             thumbnail: original
@@ -512,7 +512,7 @@ impl App {
             } else {
                 String::new()
             },
-            colour: colour(&message.sender),
+            colour: self.colour_of(&message.sender),
             time: util::clock(message.timestamp),
             edited: message.edited,
             starred: self.stars.get(&message.chat).is_some_and(|stars| stars.contains(&message.id)),

@@ -870,6 +870,26 @@ mod tests {
         }
     }
 
+    /// The digital microphone of a laptop gives a voice some 47 dB below full scale. The other
+    /// side has to hear it all the same, and from the first sentences on.
+    #[test]
+    fn the_voice_of_a_quiet_laptop_is_brought_up() {
+        let mut noise = Noise(5);
+        let voice = speech(12.0, 31, 210.0);
+        let loud = (energy(&voice) / voice.len() as f64).sqrt() as f32;
+        let mic: Vec<f32> = voice.iter().map(|s| s / loud * 0.004_5 + noise.next() * 0.000_4).collect();
+        let far = vec![0.0; mic.len()];
+        let out = run(&far, &mic, Stages::All);
+        let level = |from: usize, to: usize| {
+            let part = &out[from * RATE as usize..to * RATE as usize];
+            db(energy(part) / part.len() as f64)
+        };
+        let (first, later) = (level(1, 4), level(7, 12));
+        println!("a voice at -47 dB: {first:.1} dB at first, {later:.1} dB later");
+        assert!(first > -36.0, "{first}");
+        assert!(later > -28.0, "{later}");
+    }
+
     /// The switch in the window works while a call goes on: a fan is quieter with it and as loud as before without.
     #[test]
     fn noise_suppression_can_be_switched_during_a_call() {

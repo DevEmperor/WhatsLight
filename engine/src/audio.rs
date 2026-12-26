@@ -13,6 +13,7 @@ use rodio::Source;
 use rodio::buffer::SamplesBuffer;
 
 use crate::backend::Waker;
+use crate::ear::{Ear, Meter};
 use crate::voice;
 
 /// Maximum recording length. The phone uses a shorter limit.
@@ -875,9 +876,9 @@ fn record(stop: &AtomicBool, live: &Live, wake: &dyn Fn()) -> Result<Vec<f32>, S
     record_from(open_microphone, STALLED_MICROPHONE, stop, live, wake)
 }
 
-/// Opens the microphone picked in Settings, else the default, with its channel count and sample
-/// rate.
-fn open_microphone() -> Result<(Microphone, u16, u32), String> {
+/// Opens the microphone picked in Settings, else the default, with the channel count and sample
+/// rate of what it gives.
+fn open_microphone() -> Result<(Cleaned<Microphone>, u16, u32), String> {
     let choice = preferred().microphone;
     let microphone = Microphone::open(
         preferred::device(choice.as_deref()),
@@ -886,7 +887,42 @@ fn open_microphone() -> Result<(Microphone, u16, u32), String> {
     )?;
     let channels = microphone.channels();
     let rate = microphone.rate();
-    Ok((microphone, channels, rate))
+    Ok((Cleaned::new(microphone, channels, rate), 1, rate))
+}
+
+/// A microphone whose samples went through an [`Ear`]: one channel, without the click it starts
+/// with and without an offset.
+struct Cleaned<M> {
+    microphone: M,
+    ear: Ear,
+    /// Samples the ear takes at once.
+    block: usize,
+    ready: std::vec::IntoIter<f32>,
+}
+
+impl<M: Iterator<Item = f32>> Cleaned<M> {
+    fn new(microphone: M, channels: u16, rate: u32) -> Self {
+        Self {
+            microphone,
+            ear: Ear::new(channels, rate),
+            block: (chunk_len(channels, rate) / 5).max(1),
+            ready: Vec::new().into_iter(),
+        }
+    }
+}
+
+impl<M: Iterator<Item = f32>> Iterator for Cleaned<M> {
+    type Item = f32;
+
+    /// `None` while the microphone has nothing new, as the microphone itself.
+    fn next(&mut self) -> Option<f32> {
+        if let Some(sample) = self.ready.next() {
+            return Some(sample);
+        }
+        let read: Vec<f32> = self.microphone.by_ref().take(self.block).collect();
+        self.ready = self.ear.hear(&read).into_iter();
+        self.ready.next()
+    }
 }
 
 /// Records from the microphone `open` returns, as mono 48 kHz samples.
@@ -999,6 +1035,7 @@ fn capture(
     let mut heard = Vec::new();
     // Samples heard since the last loudness.
     let mut pending = 0;
+    let mut meter = Meter::default();
     let mut take = |heard: &mut Vec<f32>, block: Vec<f32>| {
         live.begin();
         pending += block.len();
@@ -1008,7 +1045,7 @@ fn capture(
             let end = heard.len() - (pending - chunk);
             let samples = &heard[end - chunk..end];
             let loudness = (samples.iter().map(|s| s * s).sum::<f32>() / chunk as f32).sqrt();
-            live.push(loudness);
+            live.push(meter.show(loudness));
             pending -= chunk;
             measured = true;
         }
@@ -1130,6 +1167,36 @@ mod tests {
         drop(samples);
         let blocks: Vec<Vec<f32>> = read.iter().collect();
         assert_eq!(blocks, [vec![0.1, 0.2], vec![0.3, 0.4]]);
+    }
+
+    /// The microphone of a laptop: a click at full scale, one channel beside zero and a voice
+    /// 45 dB below. What is sent has to be the voice alone, and loud enough.
+    #[test]
+    fn a_quiet_laptop_records_a_voice_that_is_heard() {
+        let open = || {
+            let mut sent = 0_usize;
+            let microphone = std::iter::from_fn(move || {
+                sent += 1;
+                if sent.is_multiple_of(9_600) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                let t = (sent / 2) as f32 / voice::RATE as f32;
+                let word = (t / 0.3) as usize % 2 == 1;
+                let voice = if word { (t * 200.0 * std::f32::consts::TAU).sin() * 0.007 } else { 0.0 };
+                let offset = if sent.is_multiple_of(2) { 0.063 } else { 0.0 };
+                Some(if t < 0.04 { 1.0 } else { voice + offset })
+            });
+            Ok((Cleaned::new(microphone, 2, voice::RATE), 1, voice::RATE))
+        };
+        let (recorded, _) = record_in_thread(open, STALLED_MICROPHONE, Some(Duration::from_millis(400)))
+            .expect("stopping ends the recording");
+        let mut heard = recorded.expect("something was heard");
+        assert!(heard.len() > voice::RATE as usize * 2, "{}", heard.len());
+        voice::normalize(&mut heard);
+        let word = &heard[voice::RATE as usize / 100 * 100..voice::RATE as usize / 100 * 115];
+        let loudness = (word.iter().map(|s| s * s).sum::<f32>() / word.len() as f32).sqrt();
+        // It was 0.005. A tone this steady is partly taken for noise, a voice is not.
+        assert!(loudness > 0.035, "{loudness}");
     }
 
     #[test]
@@ -1620,7 +1687,8 @@ mod tests {
         assert!(recorder.failure().is_none(), "{:?}", recorder.failure());
         let levels = recorder.levels();
         let heard = recorder.finish().expect("something was heard");
-        eprintln!("{} samples, {} level readings", heard.len(), levels.len());
+        let loudest = levels.iter().copied().fold(0.0, f32::max);
+        eprintln!("{} samples, {} level readings, the loudest {loudest:.4}", heard.len(), levels.len());
         assert!(
             heard.len() > voice::RATE as usize * 8 / 10,
             "{}",

@@ -33,19 +33,29 @@ const choose = (text, entry, wait) => {
     if (entry)
         click(entry, wait || 400)
 }
+// Presses the button in a line of the settings
+const act = (title, wait) => {
+    const looked = (item, right) => { if (right(item)) return item; for (const child of item.children || []) { const found = looked(child, right); if (found) return found } return null }
+    const row = looked(window.contentItem, item => item.acted !== undefined && item.title === title && item.visible)
+    const button = row && looked(row, item => item.visible && item.width > 0 && item.clicked !== undefined && (item.hint === row.action || item.text === row.action))
+    hand.check("a button for " + title, !!button)
+    const at = button.mapToItem(null, button.width / 2, button.height / 2)
+    hand.click(at.x, at.y)
+    hand.wait(wait || 300)
+}
 const sees = (what, text) => hand.check(what, until(() => hand.sees(text || what)))
 const gone = (what, text) => hand.check(what, until(() => !hand.sees(text || what)))
 const holds = (what, test) => hand.check(what, until(test))
 // Scrolls at a place of the window until the text comes up there
 const reach = (text, x, y) => {
     y = Math.min(y, window.height - 60)
-    for (let i = 0; i < 40 && !hand.sees(text); ++i) {
-        hand.wheel(x, y, -2)
+    for (let i = 0; i < 60 && !hand.sees(text); ++i) {
+        hand.wheel(x, y, -1)
         hand.wait(80)
     }
     // A click while the page still rolls only stops it. In a low window it may roll too far
     hand.wait(400)
-    for (let i = 0; i < 6 && !hand.sees(text); ++i) {
+    for (let i = 0; i < 12 && !hand.sees(text); ++i) {
         hand.wheel(x, y, 1)
         hand.wait(400)
     }
@@ -65,6 +75,12 @@ const seek = text => {
     for (let i = 0; i < 40 && !hand.sees(text); ++i) {
         hand.wheel(window.width - 200, 300, window.height > 700 ? 3 : 1)
         hand.wait(150)
+    }
+    // The chat still rolls and may take it out of sight again
+    until(() => !pane.view.moving)
+    for (let i = 0; i < 10 && !hand.sees(text); ++i) {
+        hand.wheel(window.width - 200, 300, -1)
+        hand.wait(400)
     }
 }
 // The same in the drawer on the right, and clicks it

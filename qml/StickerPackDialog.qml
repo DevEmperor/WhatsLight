@@ -25,6 +25,7 @@ Dialog {
         boundsBehavior: Flickable.StopAtBounds
         model: dialog.given.stickers || []
         Controls.ScrollBar.vertical: ThinScrollBar {}
+        SmoothScroll { target: grid }
         delegate: Item {
             id: cell
             required property string modelData

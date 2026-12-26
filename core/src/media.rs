@@ -1,7 +1,7 @@
 //! Media beyond one chat: the page with everything shared, how much of it lies on this computer, and folders of chats.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use engine::model::{Chat, MediaState, Message};
@@ -249,8 +249,43 @@ impl App {
         }
     }
 
+    /// Deletes the small pictures of earlier GIF searches. Those of kept GIFs stay.
+    pub(crate) fn forget_gifs(&self) {
+        let folder = self.dirs.cache.join("gifs");
+        let kept = self.settings.gifs.iter().flat_map(|gif| [gif.still.clone(), gif.animated.clone()]).flatten().collect();
+        std::thread::spawn(move || clear(&folder, &kept));
+    }
+
     pub(crate) fn tell_folders(&mut self) {
         let folders = self.settings.folders.iter().map(|(chat, folder)| (chat.clone(), folder.into())).collect();
         self.ask(Ask::ChatFolders { folders });
+    }
+}
+
+/// Deletes the files of a folder except some.
+fn clear(folder: &Path, kept: &HashSet<PathBuf>) {
+    for file in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|entry| entry.path()) {
+        if file.is_file() && !kept.contains(&file) {
+            let _ = std::fs::remove_file(file);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_kept_gifs_stay() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = |name: &str| {
+            let path = folder.path().join(name);
+            std::fs::write(&path, "x").unwrap();
+            path
+        };
+        let (kept, found) = (file("kept.webp"), file("found.webp"));
+        clear(folder.path(), &HashSet::from([kept.clone()]));
+        assert!(kept.exists() && !found.exists());
+        clear(&folder.path().join("missing"), &HashSet::new());
     }
 }

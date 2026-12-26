@@ -56,6 +56,24 @@ in `reference/wa-web/wds-themes.json`. The most important ones:
 The 20 chat themes (blue, pink, purple and others) replace the outgoing bubble, wallpaper, its pattern and the colour of
 links, for all chats or for one. They and the plain wallpapers are in `qml/Looks.qml`, everything else is in `qml/Theme.qml`.
 
+With an accent colour of one's own, `Looks.shades` works out what takes the place of the greens: accent, its two companions,
+links and the outgoing bubble. Lightness moves until the contrast is 3:1 for the accent and 4.5:1 for links on white, and
+5:1 for both on dark. `tests/click/accent.js` checks this for every colour on offer and for white, black, yellow and pure
+green. Nothing in the interface may use a green of its own, `Theme.accent` and its companions are there for that. Only the
+buttons that accept a call keep theirs, as the red ones beside them do.
+
+## Settings
+
+A line has an icon at the left, a title with a second line, and at the right what is set, a button, a switch or an arrow
+(`qml/SettingRow.qml`). An arrow says that something opens. Buttons belong into the line of the thing they are for, never
+below it. Titles of sections are dim with a line above (`qml/SettingTitle.qml`), and so are all other headings in lists.
+A page with nothing on it shows `qml/EmptyNote.qml`: an icon, what is missing, and how to change that.
+
+## Numbers in circles
+
+`qml/Badge.qml` for everything unread, `qml/CentredLabel.qml` for other numbers in a round shape. Both go by the drawn digits,
+not by the line of text: `anchors.centerIn` puts digits more than a pixel too high.
+
 ## Spacing, radius, type
 
 | Name | Value |
@@ -105,6 +123,7 @@ Shortcuts follow the WhatsApp desktop app, since browser restrictions do not app
 | Next / previous chat | Ctrl+Tab / Ctrl+Shift+Tab, also Ctrl+] and Ctrl+[, Alt+Down and Alt+Up |
 | Open chat 1 to 9 | Ctrl+1 to Ctrl+9 |
 | Hide or show the chat list | Alt+H |
+| Back to the chat list from any other page | Esc |
 | Close chat | Esc, Ctrl+W, Ctrl+F4 |
 | Archive / mute / mark as unread | Ctrl+Shift+A / Ctrl+Shift+M / Ctrl+Shift+U |
 | Pin chat | Ctrl+Alt+Shift+P |

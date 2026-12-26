@@ -133,7 +133,7 @@ Item {
         anchors { fill: parent; bottomMargin: row.message.lastInGroup ? 10 : 0 }
         visible: opacity > 0
         opacity: row.selected || Ui.highlighted !== "" && Ui.highlighted === row.message.messageId ? 1 : 0
-        color: Theme.dark ? Qt.rgba(33 / 255, 192 / 255, 99 / 255, 0.16) : Qt.rgba(29 / 255, 170 / 255, 97 / 255, 0.16)
+        color: Qt.alpha(Theme.accent, 0.16)
         Behavior on opacity { NumberAnimation { duration: 220 } }
     }
 

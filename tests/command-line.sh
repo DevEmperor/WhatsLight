@@ -26,6 +26,8 @@ holds("a page waits for the code", () => window.pending !== null)
 hand.type("secret1")
 hand.press("Return")
 holds("and opens after it", () => Ui.page === "calls")
+holds("--toggle hides", () => !window.visible)
+holds("--toggle shows", () => window.visible && window.active)
 EOF
 } >"$work/script.js"
 
@@ -50,6 +52,12 @@ second --lock
 reached "--lock"
 second --open calls
 reached "and opens after it"
+sleep 0.5
+second --toggle
+reached "--toggle hides"
+sleep 0.5
+second --toggle
+reached "--toggle shows"
 wait "$first"
 
 "$app" --demo --outside --size 1200x800 >>"$work/outer-quit" 2>&1 &
@@ -65,7 +73,7 @@ mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
 timeout 90 "$root/tools/headless.sh" 1200x800 bash "$work/run.sh" "$app" "$work" >"$work/outer" 2>&1 || status=$?
 grep -E "^ok|FAILED|^script|qml:|qrc:" "$work/log" || true
-if [[ $status -ne 0 ]] || grep -q FAILED "$work/log" || ! grep -q "and opens after it" "$work/log"; then
+if [[ $status -ne 0 ]] || grep -q FAILED "$work/log" || ! grep -q -e "--toggle shows" "$work/log"; then
     echo "✗ command line"
     grep -v "dbus-daemon\|portal\|^$\|Gtk-WARNING" "$work/outer" | tail -20
     exit 1

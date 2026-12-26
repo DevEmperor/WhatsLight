@@ -15,7 +15,7 @@ Core *theCore = nullptr;
 constexpr const char *values[] = {"link", "me", "settings", "chat", "info", "statuses", "communities", "call", "voice",
                                   "devices", "speech", "invite", "preview", "uploads", "stickers", "gifs", "privacy", "storage",
                                   "counts", "more", "library", "files", "accounts"};
-constexpr const char *lists[] = {"chats", "contacts", "found", "starred", "calls"};
+constexpr const char *lists[] = {"chats", "contacts", "found", "starred", "chat_starred", "calls"};
 } // namespace
 
 Core::Core(QObject *parent)
@@ -120,14 +120,24 @@ void Core::send(const QVariantMap &request)
     whatslight_send(m_core, QJsonDocument(object).toJson(QJsonDocument::Compact).constData());
 }
 
-const Core::Picture &Core::picture(const QString &id)
+const Core::Picture &Core::ask(QHash<QString, Picture> &pictures, const QString &id, const QString &request)
 {
-    Picture &picture = m_pictures[id];
+    Picture &picture = pictures[id];
     if (!picture.asked && !id.isEmpty() && m_core) {
         picture.asked = true;
-        send({{u"do"_s, u"avatar"_s}, {u"id"_s, id}});
+        send({{u"do"_s, request}, {u"id"_s, id}});
     }
     return picture;
+}
+
+const Core::Picture &Core::picture(const QString &id)
+{
+    return ask(m_pictures, id, u"avatar"_s);
+}
+
+const Core::Picture &Core::largePicture(const QString &id)
+{
+    return ask(m_largePictures, id, u"avatar_large"_s);
 }
 
 void Core::apply(const QJsonArray &changes)
@@ -143,16 +153,18 @@ void Core::apply(const QJsonArray &changes)
                 list->apply(change);
         } else if (const QString name = change[u"event"].toString(); !name.isEmpty()) {
             const QVariantMap data = change[u"with"].toObject().toVariantMap();
-            if (name == "picture"_L1) {
+            if (name == "picture"_L1 || name == "picture_large"_L1) {
                 const QString id = data.value(u"id"_s).toString();
-                Picture &picture = m_pictures[id];
+                Picture &picture = (name == "picture"_L1 ? m_pictures : m_largePictures)[id];
                 picture.path = data.value(u"path"_s).toString();
                 picture.version = data.value(u"version"_s).toInt();
                 Q_EMIT pictureChanged(id);
             } else {
                 // The same person may show another picture to another account, or none
-                if (name == "account_shown"_L1)
+                if (name == "account_shown"_L1) {
                     m_pictures.clear();
+                    m_largePictures.clear();
+                }
                 Q_EMIT happened(name, data);
             }
         }

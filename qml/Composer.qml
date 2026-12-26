@@ -251,6 +251,7 @@ Item {
                 model: composer.suggestions
                 currentIndex: composer.suggestion
                 ScrollBar.vertical: ThinScrollBar {}
+                SmoothScroll { target: list }
                 delegate: Rectangle {
                     id: suggested
                     required property var modelData
@@ -304,9 +305,11 @@ Item {
                 id: extras
                 x: 8
                 width: parent.width - 16
-                topPadding: visible && height ? 8 : 0
+                // Not after its own height: that has the padding in it, which would keep itself up
+                topPadding: replyBar.visible || linkBox.visible ? 8 : 0
 
                 ReplyBar {
+                    id: replyBar
                     width: parent.width
                     visible: Ui.reply !== null || Ui.editing !== ""
                     editing: Ui.editing !== ""
@@ -361,7 +364,7 @@ Item {
                 hint: qsTr("Attach")
                 rotation: attachments.visible ? 45 : 0
                 Behavior on rotation { NumberAnimation { duration: 120 } }
-                onClicked: attachments.visible ? attachments.close() : attachments.open()
+                onClicked: attachments.toggle()
             }
             // Not inside the button, or it would turn away with it
             AttachMenu { id: attachments; x: 0; y: plus.y - height - 14 }
@@ -390,6 +393,7 @@ Item {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ThinScrollBar {}
+                SmoothScroll { target: scroll }
 
                 TextArea.flickable: TextArea {
                     id: field

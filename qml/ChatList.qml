@@ -191,11 +191,7 @@ Item {
         contentWidth: (page.searching ? kindRow.width : chipRow.width) + 40
         boundsBehavior: Flickable.StopAtBounds
         clip: true
-        // A wheel only turns up and down
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse
-            onWheel: event => chips.contentX = Math.max(0, Math.min(chips.contentWidth - chips.width, chips.contentX - event.angleDelta.y - event.angleDelta.x))
-        }
+        SmoothScroll { target: chips }
         Row {
             id: chipRow
             x: 20
@@ -323,26 +319,23 @@ Item {
         move: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
         displaced: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
 
-        Column {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 }
-            width: parent.width - 60
-            spacing: 8
+        EmptyNote {
+            // Icon, title, text
+            readonly property var words: search.text || page.searchKind ? ["search", qsTr("Nothing found"), qsTr("No chat, contact or message fits your search")]
+                : page.kind === "archived" ? ["archive", qsTr("No archived chats"), qsTr("Archive a chat from its menu to take it out of the list")]
+                : page.kind === "locked" ? ["lock", qsTr("No locked chats"), qsTr("Lock a chat from its menu to hide it behind a code")]
+                : page.kind === "channels" ? ["channels", qsTr("No channels yet"), qsTr("Channels you follow appear here")]
+                : page.filter === "unread" ? ["mail-read", qsTr("No unread chats"), qsTr("You have read everything")]
+                : page.filter === "favorites" ? ["heart", qsTr("No favorites yet"), qsTr("Add people and groups to your favorites from their menu")]
+                : page.filter === "groups" ? ["group", qsTr("No groups yet"), qsTr("Groups you are in appear here")]
+                : page.filter !== "all" ? ["list", qsTr("No chats in this list"), qsTr("Add a chat to the list from its menu")]
+                : Core.state.link && Core.state.link.syncing ? ["chats", qsTr("Your chats are on their way"), qsTr("Your phone is sending them, this can take a few minutes")]
+                : ["chats", qsTr("No chats yet"), qsTr("Start one with the button at the top")]
+            anchors.fill: parent
             visible: !Core.chats.count && !page.narrow
-            Paragraph {
-                width: parent.width
-                horizontalAlignment: Text.AlignHCenter
-                text: search.text || page.searchKind ? qsTr("No chats, contacts or messages found")
-                      : page.kind === "archived" ? qsTr("No archived chats")
-                      : page.kind === "locked" ? qsTr("No locked chats")
-                      : page.kind === "channels" ? qsTr("Channels you follow appear here")
-                      : page.filter === "unread" ? qsTr("No unread chats")
-                      : page.filter === "favorites" ? qsTr("Add people and groups to your favorites from their menu")
-                      : page.filter === "groups" ? qsTr("No groups")
-                      : page.filter !== "all" ? qsTr("No chats in this list")
-                      : Core.state.link && Core.state.link.syncing ? qsTr("Your chats are on their way") : qsTr("No chats")
-                size: 14.5
-                dim: true
-            }
+            iconName: words[0]
+            title: words[1]
+            text: words[2]
         }
     }
 }

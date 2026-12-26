@@ -14,7 +14,7 @@ use crate::chats::status;
 use crate::names::{LOCALE, colour};
 use crate::output::Line;
 use crate::pictures;
-use crate::text::{one_line, styled};
+use crate::text::{one_line, seen, styled};
 use crate::timeline::short_number;
 
 fn qr(text: &str) -> Value {
@@ -44,7 +44,7 @@ impl App {
         self.out.set("link", &link);
         let phone = self.me.as_deref().and_then(phone_of);
         let me = json!({
-            "id": self.me, "name": self.me_name, "about": self.me_about, "phone": phone.map(util::phone),
+            "id": self.me, "name": self.me_name, "about": crate::text::seen(self.me_about.as_deref().unwrap_or_default()), "phone": phone.map(util::phone),
             // Opens a chat with us on the phone that scans it
             "qr": phone.map(|phone| qr(&format!("https://wa.me/{phone}"))),
         });
@@ -65,6 +65,9 @@ impl App {
         self.out.list("found", &of, found);
         let starred = self.starred_rows();
         self.out.list("starred", "", starred);
+        let of = self.starred_in.clone().unwrap_or_default();
+        let starred = self.chat_starred_rows();
+        self.out.list("chat_starred", &of, starred);
         let calls = self.call_rows();
         self.out.list("calls", "", calls);
 
@@ -114,6 +117,7 @@ impl App {
         self.out.set("stickers", &self.stickers_view());
         let gifs = json!({
             "waiting": self.gifs.waiting, "error": self.gifs.error, "more": self.gifs.next.is_some(),
+            "included": engine::settings::klipy_key("").is_some(),
             "found": self.gifs.found.iter().map(|gif| {
                 json!({ "id": gif.id, "still": gif.still, "animated": gif.animated, "width": gif.width, "height": gif.height })
             }).collect::<Vec<_>>(),
@@ -338,7 +342,7 @@ impl App {
                 members.push(json!({
                     "id": id,
                     "name": self.person(id, None),
-                    "text": if me { self.me_about.clone().unwrap_or_default() } else {
+                    "text": if me { crate::text::seen(self.me_about.as_deref().unwrap_or_default()).to_owned() } else {
                         phone_of(id).map(util::phone).unwrap_or_default()
                     },
                     "me": me,
@@ -462,7 +466,7 @@ impl App {
             channel
         });
         let more = json!({
-            "about": person["about"],
+            "about": person["about"].as_str().map(crate::text::seen),
             "username": person["username"],
             "business": details.map(|details| self.business_view(&details["business"])),
             "past": past,
@@ -687,35 +691,48 @@ impl App {
     }
 
     fn communities_view(&self) -> Value {
-        let rows: Vec<Value> = self
+        let mut communities: Vec<_> = self
             .communities
             .iter()
             .map(|community| {
-                let groups: Vec<Value> = community
+                // The announcements first, then the groups we are in as the chats are sorted, then the others by name
+                let mut groups: Vec<_> = community
                     .subgroups
                     .iter()
                     .filter(|group| !group.is_hidden_group)
-                    .map(|group| {
-                        let chat = self.chat(&group.id);
-                        json!({
-                            "id": group.id,
-                            "name": if group.is_default_sub_group { "Announcements".into() } else { group.name.clone() },
-                            "announcements": group.is_default_sub_group,
-                            "member": chat.is_some_and(|chat| !chat.left),
-                            "members": group.participant_count,
-                            "row": chat.map(|chat| self.chat_row(chat, util::now())),
-                        })
-                    })
+                    .map(|group| (group, self.chat(&group.id).filter(|chat| !chat.left)))
                     .collect();
-                // Admins of the announcements are the admins of the community
-                let admin = community.announcements().and_then(|group| self.chat(&group.id)).is_some_and(|chat| chat.admin);
-                json!({
-                    "id": community.id, "name": community.name, "text": community.description, "groups": groups,
-                    "admin": admin, "members": community.participant_count,
-                })
+                groups.sort_by_cached_key(|(group, chat)| {
+                    let latest = chat.map_or(0, |chat| chat.last_activity);
+                    (!group.is_default_sub_group, chat.is_none(), std::cmp::Reverse(latest), group.name.to_lowercase())
+                });
+                let latest = groups.iter().filter_map(|(_, chat)| *chat).map(|chat| chat.last_activity).max();
+                (std::cmp::Reverse(latest), community, groups)
             })
             .collect();
-        json!(rows)
+        communities.sort_by_cached_key(|(latest, community, _)| (*latest, community.name.to_lowercase()));
+        let now = util::now();
+        let rows = communities.into_iter().map(|(_, community, groups)| {
+            // Admins of the announcements are the admins of the community
+            let admin = community.announcements().and_then(|group| self.chat(&group.id)).is_some_and(|chat| chat.admin);
+            let groups: Vec<Value> = groups
+                .into_iter()
+                .map(|(group, chat)| {
+                    let name = if group.is_default_sub_group { "Announcements" } else { group.name.as_str() };
+                    json!({
+                        "id": group.id, "name": name, "announcements": group.is_default_sub_group,
+                        "member": chat.is_some(), "members": group.participant_count,
+                        "row": chat.map(|chat| self.chat_row(chat, now)),
+                    })
+                })
+                .collect();
+            json!({
+                "id": community.id, "name": community.name, "groups": groups, "admin": admin,
+                "text": engine::markup::plain(seen(community.description.as_deref().unwrap_or_default()), &[]),
+                "members": community.participant_count,
+            })
+        });
+        rows.collect()
     }
 
     pub(crate) fn missed_calls(&self) -> usize {

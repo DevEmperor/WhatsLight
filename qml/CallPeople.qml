@@ -21,7 +21,7 @@ Rectangle {
         bottomPadding: 6
         size: 14
         strong: true
-        color: Theme.link
+        dim: true
     }
 
     PageHeader {

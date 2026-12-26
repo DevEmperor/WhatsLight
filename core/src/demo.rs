@@ -567,12 +567,23 @@ impl Demo {
         vec![CommunityInfo {
             id: VILLAGE.into(),
             name: "Riverside neighbours".into(),
-            description: Some("Everything between the bridge and the mill".into()),
+            description: Some(
+                "Everything between the bridge and the mill\n\n\
+                *How we talk here*\n\
+                - News for everybody go into the announcements\n\
+                - Lost and found, tools to borrow and lifts into town have groups of their own\n\
+                - Please write in private if something concerns only one of us\n\n\
+                *Who to ask*\n\
+                The caretaker is there on weekdays from 8 to 11. For the key of the common room write to \
+                Grandma, she also keeps the calendar: https://example.org/riverside"
+                    .into(),
+            ),
             participant_count: Some(148),
             subgroups: vec![
-                group("120363000000000011@g.us", "Announcements", 148, true),
-                group(CHOIR, "City choir", 32, false),
                 group("120363000000000012@g.us", "Bikes and repairs", 41, false),
+                group("120363000000000011@g.us", "Announcements", 148, true),
+                group("120363000000000014@g.us", "Tools to borrow", 57, false),
+                group(CHOIR, "City choir", 32, false),
             ],
         }]
     }
@@ -926,6 +937,15 @@ impl Demo {
                     .map(|message| Starred { message: message.clone(), starred_at: message.timestamp })
                     .collect();
                 self.later(0, Event::StarredList(list));
+            }
+            Command::LoadStarredIn { chat } => {
+                let known = self.messages.get(&chat).into_iter().flatten();
+                let list = known
+                    .rev()
+                    .filter(|message| self.stars.contains(&(chat.clone(), message.id.clone())))
+                    .map(|message| Starred { message: message.clone(), starred_at: message.timestamp })
+                    .collect();
+                self.later(0, Event::StarredInChat { chat, list });
             }
             Command::MarkRead { chat, .. } => self.change_chat(&chat, |chat| {
                 chat.unread = 0;

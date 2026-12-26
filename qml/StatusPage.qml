@@ -101,12 +101,20 @@ Item {
                 text: page.mine ? page.mine.time : qsTr("Click to add a status update")
                 onClicked: page.mine ? Ui.statusRequested(page.mine) : page.add(this, 84, 50)
             }
-            Label { x: 24; topPadding: 14; bottomPadding: 6; visible: page.fresh.length; text: qsTr("Recent"); size: 15; strong: true; color: Theme.link }
+            EmptyNote {
+                width: parent.width
+                height: 320
+                visible: !page.fresh.length && !page.viewed.length && !page.muted.length
+                iconName: "status"
+                title: qsTr("No status updates")
+                text: qsTr("What your contacts post appears here for 24 hours")
+            }
+            SettingTitle { visible: page.fresh.length > 0; line: false; text: qsTr("Recent") }
             Repeater {
                 model: page.fresh
                 StatusRow { required property var modelData; person: modelData; title: modelData.name; text: modelData.time; onClicked: Ui.statusRequested(modelData) }
             }
-            Label { x: 24; topPadding: 14; bottomPadding: 6; visible: page.viewed.length; text: qsTr("Viewed"); size: 15; strong: true; color: Theme.link }
+            SettingTitle { visible: page.viewed.length > 0; line: false; text: qsTr("Viewed") }
             Repeater {
                 model: page.viewed
                 StatusRow { required property var modelData; person: modelData; title: modelData.name; text: modelData.time; onClicked: Ui.statusRequested(modelData) }
@@ -117,7 +125,7 @@ Item {
                 visible: page.muted.length > 0
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Muted")
-                Label { x: 24; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Muted"); size: 15; strong: true; color: Theme.link }
+                Label { x: 24; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Muted"); size: 14; strong: true; dim: true }
                 Icon { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } iconName: "chevron-down"; size: 22; rotation: page.mutedOpen ? 180 : 0 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: page.mutedOpen = !page.mutedOpen }

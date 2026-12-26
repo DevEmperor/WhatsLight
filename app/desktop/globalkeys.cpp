@@ -4,13 +4,17 @@
 #include <QAction>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
 #include <QDBusServiceWatcher>
 #include <QProcess>
+#include <QStandardPaths>
 
 using namespace Qt::StringLiterals;
 
 namespace {
 const QString serviceName = u"org.kde.kglobalaccel"_s;
+const QString windowKey = u"net.devemperor.whatslight.window.desktop"_s;
 }
 
 GlobalKeys::GlobalKeys(QObject *parent)
@@ -45,12 +49,20 @@ void GlobalKeys::offer()
     if (m_offered || !m_wanted || !available())
         return;
     m_offered = true;
-    const std::initializer_list<std::pair<QString, QString>> keys = {
-        {u"show"_s, tr("Show or hide the window")},
+    QList<std::pair<QString, QString>> keys = {
         {u"mute"_s, tr("Turn the microphone on or off in a call")},
         {u"accept"_s, tr("Accept a call")},
         {u"end"_s, tr("Decline or end a call")},
     };
+    // The key for the window has to work while we do not run. So the desktop itself starts us for it, by a file
+    // that comes with the package. It reads such files when it starts, this tells it about a new one.
+    if (QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"kglobalaccel/"_s + windowKey).isEmpty()) {
+        keys.prepend({u"show"_s, tr("Show or hide the window")});
+    } else {
+        QDBusMessage tell = QDBusMessage::createMethodCall(serviceName, u"/kglobalaccel"_s, u"org.kde.KGlobalAccel"_s, u"doRegister"_s);
+        tell << QStringList{windowKey, u"toggle"_s, u"WhatsLight"_s, tr("Show or hide the window")};
+        QDBusConnection::sessionBus().asyncCall(tell);
+    }
     for (const auto &[name, text] : keys) {
         auto *action = new QAction(text, this);
         action->setObjectName(name);

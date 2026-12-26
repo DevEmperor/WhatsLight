@@ -167,7 +167,7 @@ Item {
             readonly property bool heading: modelData.kind === "heading"
             width: ListView.view.width
             height: heading ? 40 : 68
-            Label { visible: entry.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: entry.modelData.title; size: 14.5; color: Theme.link; strong: true }
+            Label { visible: entry.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: entry.modelData.title; size: 14; dim: true; strong: true }
             Loader {
                 anchors.fill: parent
                 active: !entry.heading

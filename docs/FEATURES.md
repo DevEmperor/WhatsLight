@@ -11,13 +11,14 @@ Sources, all read on 2026-12-24:
 - Issue trackers of both projects
 
 The list comes from reading source code, so "exists" means "the code is there", not "proven to work". What of it is
-built stands in [Version 0.2](#version-02).
+built stands in [Version 0.3](#version-03).
 
-## Version 0.2
+## Version 0.3
 
 All stages are built, except for what the table below names. Every feature was clicked through with made-up chats, in the
-light and the dark theme and in three window sizes. It has not been used with a real account yet, so everything that needs
-an answer from WhatsApp still has to prove itself.
+light and the dark theme and in three window sizes. Version 0.3 is the first one with changes from daily use: an accent
+colour, communities and settings closer to WhatsApp Web, faster and softer scrolling, pictures for videos, a window that
+comes back where it was, and a tray icon in one colour.
 
 What does not work, or only in part:
 
@@ -99,8 +100,9 @@ search from the desktop, other package formats, other languages.
 | Narrow window | One column with a back button | Z | 1 |
 | Adjustable list width | Drag the border, remembered | Z | 1 |
 | Hide the chat list | Leaves only pictures with counters | Z | 5 |
+| Accent colour | One of 13 or a mixed one for everything that is green, always light or dark enough to be read. The buttons that accept a call stay green | N | 5 |
 | Own colour themes | ZapFast reads them from files and has a second bubble style | Z | – |
-| Remember the window size | Position too, where the desktop allows it | Q | 1 |
+| Remember the window | Size, and on KDE the position too | N | 1 |
 | Zoom | Ctrl + plus, minus, 0 | Z | 1 |
 | Window frame | System frame, own title bar as an option | Z | 2 |
 | Chat in its own window | Several chats side by side | N | – |
@@ -139,7 +141,7 @@ search from the desktop, other package formats, other languages.
 
 | Feature | Behaviour | Base | Stage |
 |---|---|---|---|
-| Smooth scrolling | Any chat length, position stays put when pictures load or older messages arrive | Z (rebuilt) | 1 |
+| Smooth scrolling | Starts and ends softly with wheel and touchpad, adjustable speed, any chat length, position stays put when pictures load or older messages arrive | Z (rebuilt) | 1 |
 | Bubbles | Shape, tail, grouping, spacing, time and ticks as on WhatsApp Web | N | 1 |
 | Date chips | In the list and floating while scrolling | Z | 1 |
 | Unread divider | Chat opens there, or at the first mention | Z | 1 |
@@ -226,7 +228,7 @@ search from the desktop, other package formats, other languages.
 | Spell check | Several languages at once, suggestions in the context menu. Missing in ZapFast and often asked for | N | 2 |
 | Emoji picker | Categories, recent, search, skin tones, `:name` suggestions. ZapFast has no skin tones | Z+ | 1 |
 | Text to emoji | `:-)` becomes an emoji, can be switched off | N | 2 |
-| GIF picker | Trends, search, favorites. Needs an access key from a GIF service | Z+ | 2 |
+| GIF picker | Trends, search, favorites from KLIPY. Needs a free access key | Z+ | 2 |
 | Sticker picker | Recent, favorites, packs, search; favorites synced | Z | 2 |
 | Create stickers | From a picture: crop, transparent background, text, drawing | Z+ | 5 |
 | Own sticker packs | Create, sort, share as a pack | Z | 5 |
@@ -366,10 +368,10 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 
 | Feature | Behaviour | Base | Stage |
 |---|---|---|---|
-| Tray icon | Fits light and dark panels, unread mark, left click shows and hides, menu with accounts, do not disturb, lock, quit | Z+ | 1 |
+| Tray icon | In green or in the one colour of the panel, unread mark, left click shows and hides, menu with accounts, do not disturb, lock, quit | Z+ | 1 |
 | Close to tray | Only if a tray exists, otherwise quits | Z | 1 |
 | Low memory in the background | The interface is unloaded when the window closes, connection stays | N | 1 |
-| Notifications | Picture, name, text; grouped per chat, removed when read on any device | Z | 1 |
+| Notifications | Picture, name, text; one for every message, removed when read on any device | Z+ | 1 |
 | Reply in the notification | Also "Mark as read". Missing in ZapFast | N | 1 |
 | Click opens the message | Window really comes to the front under Wayland | Z+ | 1 |
 | What is notified | Messages, groups, mentions, reactions, status, calls each with a switch, tone per chat | Z+ | 2 |
@@ -384,7 +386,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Date and time | In the format of the system | Q | 1 |
 | Share to WhatsLight | From the file manager: "Send with WhatsLight" | N | 5 |
 | Media keys | Control voice messages, other players pause meanwhile | Z+ | 2 |
-| Global shortcuts | Show window, mute in a call | N | 5 |
+| Global shortcuts | Show window, mute in a call. The first one also starts WhatsLight | N | 5 |
 | Standby | Saves before, reconnects after | Z | 1 |
 | File dialogs, open, show in folder | Of the desktop | Z | 1 |
 | Search from the desktop | Find chats in KRunner | N | – |

@@ -3,8 +3,8 @@
 A native WhatsApp client for Linux. It should look and work like WhatsApp Web, but start fast, stay light and fit
 into the desktop.
 
-**Status: 0.2, before the first try with a real account.** Chats, groups, communities, status, channels and calls are built
-and tested with made-up chats. What is missing is listed under [Version 0.2](docs/FEATURES.md#version-02).
+**Status: 0.3, in daily use by one person.** Chats, groups, communities, status, channels and calls are built and tested with
+made-up chats. What is missing is listed under [Version 0.3](docs/FEATURES.md#version-03).
 
 ![WhatsLight](docs/whatslight.png)
 
@@ -25,12 +25,17 @@ Building needs cargo, cmake, ninja and clang. On first start, WhatsLight shows a
 - Messages and keys are encrypted on the disk, the key is in the keyring of the desktop
 - Voice messages become text on this computer
 - Photos lose their place and camera data before they are sent
+- An accent colour of your own instead of the green, light or dark
 - Several accounts at once, a command palette, own shortcuts for the whole desktop, a backup with a password
 
 ## Transcription
 
 WhatsLight can turn voice messages into text, on this computer and only when asked to. It needs a speech model of about
 500 MB, which it offers to download with the first click on **Transcribe**.
+
+## GIFs
+
+The search for GIFs uses [KLIPY](https://klipy.com) and needs a free key, which goes into **Settings → General → KLIPY key**.
 
 | Document | Content |
 |---|---|

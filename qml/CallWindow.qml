@@ -226,7 +226,7 @@ Window {
             IconButton {
                 iconName: "picture-in-picture"
                 iconSize: 21
-                tint: window.onTop ? "#21c063" : "white"
+                tint: window.onTop ? Theme.accentOnDark : "white"
                 hint: window.onTop ? qsTr("Not always in front") : qsTr("Always in front")
                 onClicked: Ui.set("call_on_top", !window.onTop)
             }

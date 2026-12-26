@@ -50,7 +50,8 @@ Bubble {
         id: picture
         width: row.pictureWidth
         height: row.pictureHeight
-        path: row.moving ? "" : row.message.media
+        path: row.message.media
+        film: row.moving
         preview: row.message.thumbnail
         shade: !row.hasCaption
         Accessible.role: Accessible.Button

@@ -1,9 +1,9 @@
 #pragma once
 
+#include "glide.h"
 #include "messagedata.h"
 #include "rowheights.h"
 
-#include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
 #include <QQmlComponent>
@@ -41,7 +41,6 @@ class TimelineView : public QQuickItem
     Q_PROPERTY(qreal topMargin READ topMargin WRITE setTopMargin NOTIFY marginsChanged)
     Q_PROPERTY(qreal bottomMargin READ bottomMargin WRITE setBottomMargin NOTIFY marginsChanged)
     Q_PROPERTY(qreal cacheHeight MEMBER m_cacheHeight)
-    Q_PROPERTY(qreal wheelStep MEMBER m_wheelStep)
     Q_PROPERTY(bool atEnd READ atEnd NOTIFY atEndChanged)
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(int firstVisibleRow READ firstVisibleRow NOTIFY scrolled)
@@ -150,16 +149,12 @@ private:
     qreal m_topMargin = 0;
     qreal m_bottomMargin = 0;
     qreal m_cacheHeight = 600;
-    qreal m_wheelStep = 100;
     qreal m_estimatedWidth = 0;
     int m_firstVisible = -1;
     QString m_dayLabel;
     bool m_dayAtTop = false;
 
-    double m_pending = 0;  // pixels the wheel still has to move
-    double m_velocity = 0; // pixels per second after a touchpad swipe
-    QElapsedTimer m_frameTimer;
-    QElapsedTimer m_swipeTimer;
+    Glide m_glide;
     bool m_moving = false;
     bool m_inLayout = false;
     bool m_resized = false; // a row on screen has another height than before

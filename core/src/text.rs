@@ -123,9 +123,31 @@ pub(crate) fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Nothing if there is nothing to see in a text, however many blanks and invisible letters somebody typed.
+pub(crate) fn seen(text: &str) -> &str {
+    let empty = |letter: char| {
+        letter.is_whitespace()
+            || letter.is_control()
+            || matches!(letter, '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}')
+            || matches!(letter, '\u{180b}'..='\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}')
+            || matches!(letter, '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}')
+            || matches!(letter, '\u{feff}' | '\u{ffa0}' | '\u{e0000}'..='\u{e0fff}')
+    };
+    if text.chars().all(empty) { "" } else { text }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_text_of_nothing_is_empty() {
+        for nothing in ["", " \n", "\u{200e}\u{2800}", "\u{3164}\u{fe0f}"] {
+            assert_eq!(seen(nothing), "");
+        }
+        assert_eq!(seen(" At work \u{200e}"), " At work \u{200e}");
+        assert_eq!(seen("👩\u{200d}🔬"), "👩\u{200d}🔬");
+    }
 
     #[test]
     fn spans_count_like_qt() {

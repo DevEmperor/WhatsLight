@@ -133,6 +133,7 @@ pub(crate) struct App {
     pub conversations: HashMap<String, Conversation>,
     pub avatars: HashMap<String, Option<PathBuf>>,
     pub avatar_versions: HashMap<String, u32>,
+    pub large_avatars: HashMap<String, (Option<PathBuf>, u32)>,
     pub presence: HashMap<String, Presence>,
     pub typing: HashMap<String, Vec<Typing>>,
     pub blocklist: Blocklist,
@@ -165,6 +166,9 @@ pub(crate) struct App {
     pub chat_search: String,
     pub chat_search_hits: Vec<Message>,
     pub starred: Vec<Starred>,
+    /// The chat whose starred messages the drawer shows, and those
+    pub starred_in: Option<String>,
+    pub chat_starred: Vec<Starred>,
     pub receipts: Option<MessageReceipts>,
     pub info: Option<Info>,
     pub invite: Option<Invite>,
@@ -260,6 +264,7 @@ impl App {
             conversations: HashMap::new(),
             avatars: HashMap::new(),
             avatar_versions: HashMap::new(),
+            large_avatars: HashMap::new(),
             presence: HashMap::new(),
             typing: HashMap::new(),
             blocklist: Blocklist::default(),
@@ -287,6 +292,8 @@ impl App {
             chat_search: String::new(),
             chat_search_hits: Vec::new(),
             starred: Vec::new(),
+            starred_in: None,
+            chat_starred: Vec::new(),
             receipts: None,
             info: None,
             invite: None,
@@ -333,6 +340,7 @@ impl App {
         if self.settings.full_history {
             self.ask(Ask::FullHistory { on: true });
         }
+        self.forget_gifs();
         self.send(Command::LoadTranscripts);
         self.send(Command::LoadCallLog);
         self.send(Command::LoadStatuses);

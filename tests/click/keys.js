@@ -12,6 +12,15 @@ holds("and back", () => Ui.chat && Ui.chat.id === second)
 press("Ctrl+W")
 holds("closed", () => !Ui.chat)
 
+// From every page straight back to the chats
+for (const page of ["status", "channels", "communities", "calls", "media", "settings", "profile"]) {
+    until(() => Ui.covers === 0 && hand.still())
+    Ui.go(page)
+    hand.wait(300)
+    hand.press("Escape")
+    holds("escape leaves " + page, () => Ui.page === "chats")
+}
+
 open("Weekend hike 🥾")
 press("Alt+I")
 holds("the info", () => Ui.drawer === "info")

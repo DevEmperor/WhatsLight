@@ -6,6 +6,7 @@
 #   WHATSLIGHT_SAMPLE_BIN   program to run instead of the development build
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+[[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
 cache=${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}
 program=${WHATSLIGHT_SAMPLE_BIN:-$cache/app/whatslight}
 home=${WHATSLIGHT_SAMPLE_HOME:-$(mktemp -d "${TMPDIR:-/tmp}/whatslight-sample.XXXXXX")}

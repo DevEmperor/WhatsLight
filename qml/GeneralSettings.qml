@@ -3,17 +3,27 @@ import WhatsLight
 
 // How the app starts, how large it is and how it reaches the internet
 Column {
+    id: page
+
     readonly property var settings: Ui.settings || ({})
 
-    SettingRow { title: qsTr("Start with the desktop"); toggles: true; on: Desktop.autostart; onClicked: { Desktop.autostart = !Desktop.autostart; Ui.set("autostart", Desktop.autostart) } }
-    SettingRow { title: qsTr("Keep running in the tray"); text: qsTr("Closing the window leaves WhatsLight connected"); toggles: true; on: settings.tray; onClicked: Ui.set("tray", !on) }
-    SettingRow { title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears"); toggles: true; available: settings.tray; on: settings.start_hidden; onClicked: Ui.set("start_hidden", !on) }
+    SettingTitle { text: qsTr("Start") }
+    SettingRow { iconName: "laptop"; title: qsTr("Start with the desktop"); toggles: true; on: Desktop.autostart; onClicked: { Desktop.autostart = !Desktop.autostart; Ui.set("autostart", Desktop.autostart) } }
+    SettingRow { iconName: "eye-off"; title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears"); toggles: true; available: page.settings.tray; on: page.settings.start_hidden; onClicked: Ui.set("start_hidden", !on) }
+
+    SettingTitle { text: qsTr("Tray") }
+    SettingRow { iconName: "save"; title: qsTr("Keep running in the tray"); text: qsTr("Closing the window leaves WhatsLight connected"); toggles: true; on: page.settings.tray; onClicked: Ui.set("tray", !on) }
+    SettingRow { iconName: "contrast"; title: qsTr("Tray icon in one color"); text: qsTr("Fits the other icons of your panel, light or dark"); toggles: true; available: page.settings.tray; on: page.settings.tray_plain; onClicked: Ui.set("tray_plain", !on) }
+
+    SettingTitle { text: qsTr("Window") }
     SettingRow {
+        iconName: "zoom-in"
         title: qsTr("Zoom")
         text: qsTr("Used from the next start")
-        value: Math.round((settings.zoom || 1) * 100) + " %"
+        value: Math.round((page.settings.zoom || 1) * 100) + " %"
+        arrow: true
         onClicked: Ui.dialog("choose", {
-            title: qsTr("Zoom"), chosen: String(settings.zoom),
+            title: qsTr("Zoom"), chosen: String(page.settings.zoom),
             choices: [0.8, 0.9, 1, 1.1, 1.25, 1.5].map(zoom => ({ key: String(zoom), label: Math.round(zoom * 100) + " %" })),
             run: key => {
                 Ui.set("zoom", Number(key))
@@ -21,8 +31,23 @@ Column {
             }
         })
     }
-    SettingRow { title: qsTr("Own title bar"); text: qsTr("In the colors of WhatsLight instead of the one of your desktop"); toggles: true; on: settings.own_frame; onClicked: Ui.set("own_frame", !on) }
     SettingRow {
+        iconName: "tune"
+        title: qsTr("Scroll speed")
+        text: qsTr("For the mouse wheel and the touchpad")
+        value: Math.round((page.settings.scroll_speed || 1) * 100) + " %"
+        arrow: true
+        onClicked: Ui.dialog("choose", {
+            title: qsTr("Scroll speed"), chosen: String(page.settings.scroll_speed),
+            choices: [0.5, 0.75, 1, 1.25, 1.5, 2, 3].map(speed => ({ key: String(speed), label: Math.round(speed * 100) + " %" })),
+            run: key => Ui.set("scroll_speed", Number(key))
+        })
+    }
+    SettingRow { iconName: "window-maximize"; title: qsTr("Own title bar"); text: qsTr("In the colors of WhatsLight instead of the one of your desktop"); toggles: true; on: page.settings.own_frame; onClicked: Ui.set("own_frame", !on) }
+
+    SettingTitle { text: qsTr("Connections") }
+    SettingRow {
+        iconName: "command"
         title: qsTr("Global shortcuts")
         text: qsTr("Show the window, mute, accept or end a call from any program")
         visible: GlobalKeys.available
@@ -30,14 +55,17 @@ Column {
         onClicked: GlobalKeys.openSettings()
     }
     SettingRow {
+        iconName: "globe"
         title: qsTr("Proxy")
-        text: settings.proxy ? settings.proxy.replace(/:[^:@/]*@/, ":•••@") : qsTr("None")
+        text: page.settings.proxy ? page.settings.proxy.replace(/:[^:@/]*@/, ":•••@") : qsTr("None")
         arrow: true
         onClicked: Ui.dialog("proxy")
     }
     SettingRow {
-        title: qsTr("GIPHY key")
-        text: settings.giphy_key ? qsTr("Set") : qsTr("Needed to search for GIFs")
-        onClicked: Ui.dialog("input", { title: qsTr("GIPHY key"), text: settings.giphy_key, hint: qsTr("Key"), empty: true, run: text => Ui.set("giphy_key", text.trim()) })
+        iconName: "gif"
+        title: qsTr("KLIPY key")
+        text: page.settings.klipy_key ? qsTr("Set") : (Core.state.gifs || {}).included ? qsTr("Included, your own key replaces it") : qsTr("Needed to search for GIFs")
+        arrow: true
+        onClicked: Ui.askGifKey()
     }
 }

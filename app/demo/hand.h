@@ -25,6 +25,8 @@ public:
     Q_INVOKABLE void click(qreal x, qreal y, bool right = false);
     Q_INVOKABLE void drag(qreal x, qreal y, qreal toX, qreal toY);
     Q_INVOKABLE void wheel(qreal x, qreal y, int notches);
+    // Two fingers on a touchpad that move by so many pixels a few times and let go
+    Q_INVOKABLE void swipe(qreal x, qreal y, int pixels, int times);
     // The middle of something visible with this text, name of an icon or hint. False if there is nothing.
     Q_INVOKABLE bool clickOn(const QString &text, bool right = false);
     Q_INVOKABLE bool hoverOn(const QString &text);

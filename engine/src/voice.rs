@@ -224,18 +224,110 @@ fn opus_tags() -> Vec<u8> {
     tags
 }
 
-/// Normalizes a quiet recording to just below full scale, with capped gain.
+/// The loudest sample a raised recording has.
+const CEILING: f32 = 0.89;
+/// How loud a voice is brought to, as the root of its mean square: -20 dB.
+const LOUDNESS: f32 = 0.1;
+/// How loud the room behind it may get by that: -38 dB.
+const ROOM: f32 = 0.012_5;
+/// The most a recording is raised by: 40 dB, for the microphones of laptops.
+const MOST: f32 = 100.0;
+/// Beyond this only a very quiet microphone is raised, and its own noise with it.
+const NOISY: f32 = 10.0;
+
+/// Brings a quiet recording up to the loudness of a voice message. A loud one stays as it is.
+///
+/// The voice itself is what counts, not the loudest sample: a single knock would otherwise keep
+/// the whole recording quiet. What gets too loud by that is taken back where it happens. The
+/// noise of a recording that has to be raised a lot is taken out first.
 pub fn normalize(samples: &mut [f32]) {
-    let peak = samples
-        .iter()
-        .fold(0.0f32, |peak, sample| peak.max(sample.abs()));
+    let mut gain = gain_for(samples);
+    if gain > NOISY {
+        suppress_noise(samples);
+        gain = gain_for(samples);
+    }
+    raise(samples, gain);
+}
+
+fn peak(samples: &[f32]) -> f32 {
+    samples.iter().fold(0.0f32, |peak, sample| peak.max(sample.abs()))
+}
+
+fn mean(values: &[f32]) -> f32 {
+    values.iter().sum::<f32>() / values.len().max(1) as f32
+}
+
+/// How much a recording has to be raised by.
+fn gain_for(samples: &[f32]) -> f32 {
+    let peak = peak(samples);
     if peak <= 0.0 {
+        return 1.0;
+    }
+    let to_ceiling = (CEILING / peak).clamp(1.0, NOISY);
+    let mut energies: Vec<f32> = samples
+        .chunks_exact(FRAME)
+        .map(|frame| frame.iter().map(|sample| sample * sample).sum::<f32>() / FRAME as f32)
+        // Silence without any noise is from before the microphone woke up
+        .filter(|energy| *energy > 1e-10)
+        .collect();
+    energies.sort_unstable_by(f32::total_cmp);
+    // Neither do the loudest moments say how loud the voice is: a knock on the table
+    let knocks = (energies.len() / 100).max(3);
+    energies.truncate(energies.len().saturating_sub(knocks));
+    if energies.len() < 20 {
+        return to_ceiling;
+    }
+    // The pauses are 10 dB below the whole
+    let pause = mean(&energies) / 10.0;
+    let voice = mean(&energies[energies.partition_point(|energy| *energy < pause)..]).sqrt();
+    let room = energies[energies.len() / 10].sqrt();
+    to_ceiling.max((LOUDNESS / voice).min(ROOM / room).min(MOST))
+}
+
+/// Takes the steady noise out of a recording, as a call does.
+fn suppress_noise(samples: &mut [f32]) {
+    let stream = sonora::StreamConfig::new(RATE, 1);
+    let mut processing = sonora::AudioProcessing::builder()
+        .config(sonora::Config {
+            noise_suppression: Some(sonora::config::NoiseSuppression::default()),
+            ..sonora::Config::default()
+        })
+        .capture_config(stream)
+        .render_config(stream)
+        .build();
+    let mut out = [0.0f32; RATE as usize / 100];
+    for chunk in samples.as_chunks_mut::<{ RATE as usize / 100 }>().0 {
+        if processing.process_capture_f32(&[&chunk[..]], &mut [&mut out[..]]).is_ok() {
+            chunk.copy_from_slice(&out);
+        }
+    }
+}
+
+/// Multiplies a recording by `gain`, and by less around the moments that would pass the ceiling.
+fn raise(samples: &mut [f32], gain: f32) {
+    if gain <= 1.0 {
         return;
     }
-    let gain = (0.89 / peak).clamp(1.0, 10.0);
-    if gain > 1.0 {
-        for sample in samples {
-            *sample *= gain;
+    for sample in samples.iter_mut() {
+        *sample *= gain;
+    }
+    if peak(samples) <= CEILING {
+        return;
+    }
+    const BLOCK: usize = RATE as usize / 1000;
+    // What each millisecond may keep, reached a few milliseconds ahead and left slowly
+    let mut keep: Vec<f32> = samples.chunks(BLOCK).map(|part| (CEILING / peak(part).max(CEILING)).min(1.0)).collect();
+    for at in 1..keep.len() {
+        keep[at] = keep[at].min(keep[at - 1] * 1.02);
+    }
+    for at in (1..keep.len()).rev() {
+        keep[at - 1] = keep[at - 1].min(keep[at] * 1.25);
+    }
+    let edge = |at: usize| keep[at.saturating_sub(1)].min(keep[at.min(keep.len() - 1)]);
+    for (at, part) in samples.chunks_mut(BLOCK).enumerate() {
+        let (from, to) = (edge(at), edge(at + 1));
+        for (index, sample) in part.iter_mut().enumerate() {
+            *sample *= from + (to - from) * index as f32 / BLOCK as f32;
         }
     }
 }
@@ -445,6 +537,72 @@ mod tests {
         normalize(&mut loud);
         assert_eq!(loud, vec![0.95]);
         normalize(&mut []);
+    }
+
+    /// Words and pauses like speech, in a room with noise: 0.35 s each.
+    fn talk(seconds: usize, voice: f32, room: f32) -> Vec<f32> {
+        let mut seed = 7u32;
+        (0..RATE as usize * seconds)
+            .map(|at| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let noise = (seed as f32 / u32::MAX as f32 * 2.0 - 1.0) * room * 1.7;
+                let t = at as f32 / RATE as f32;
+                let word = (t / 0.35) as usize % 2 == 1;
+                let tone = (t * 180.0 * std::f32::consts::TAU).sin() + 0.5 * (t * 720.0 * std::f32::consts::TAU).sin();
+                let shape = (t * 5.0 * std::f32::consts::TAU).sin().abs();
+                noise + if word { tone * shape * voice } else { 0.0 }
+            })
+            .collect()
+    }
+
+    fn words(samples: &[f32]) -> f32 {
+        let step = (RATE as f32 * 0.35) as usize;
+        let loud: Vec<f32> = samples.chunks(step).skip(1).step_by(2).map(rms).collect();
+        loud.iter().sum::<f32>() / loud.len() as f32
+    }
+
+    fn pauses(samples: &[f32]) -> f32 {
+        let step = (RATE as f32 * 0.35) as usize;
+        let quiet: Vec<f32> = samples.chunks(step).skip(4).step_by(2).map(|part| rms(&part[step / 4..step * 3 / 4])).collect();
+        quiet.iter().sum::<f32>() / quiet.len() as f32
+    }
+
+    #[test]
+    fn the_voice_of_a_quiet_laptop_is_heard() {
+        // -47 dB, with the noise of the microphone 20 dB below
+        let mut quiet = talk(6, 0.006, 0.000_45);
+        let before = words(&quiet);
+        normalize(&mut quiet);
+        let (voice, room) = (words(&quiet), pauses(&quiet));
+        println!("{before:.4} -> {voice:.4}, pauses {room:.4}");
+        assert!(voice > 0.05, "{voice}");
+        assert!(room < 0.02, "{room}");
+        assert!(peak(&quiet) <= CEILING + 1e-3);
+    }
+
+    #[test]
+    fn a_knock_does_not_keep_a_recording_quiet() {
+        let mut quiet = talk(4, 0.01, 0.000_3);
+        for (at, sample) in quiet[RATE as usize..].iter_mut().take(RATE as usize / 50).enumerate() {
+            *sample = if at % 40 < 20 { 0.9 } else { -0.9 };
+        }
+        normalize(&mut quiet);
+        assert!(words(&quiet) > 0.05, "{}", words(&quiet));
+        assert!(peak(&quiet) <= CEILING + 1e-3, "{}", peak(&quiet));
+    }
+
+    #[test]
+    fn an_empty_room_is_not_blasted_and_a_loud_voice_stays() {
+        let mut room = talk(4, 0.0, 0.000_5);
+        normalize(&mut room);
+        assert!(rms(&room) < 0.02, "{}", rms(&room));
+        let loud = talk(4, 0.55, 0.002);
+        let mut same = loud.clone();
+        normalize(&mut same);
+        let change = words(&same) / words(&loud);
+        assert!((0.99..1.3).contains(&change), "{change}");
     }
 
     #[test]

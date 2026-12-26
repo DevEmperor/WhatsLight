@@ -56,10 +56,7 @@ Item {
         clip: true
         contentWidth: row.width + 40
         boundsBehavior: Flickable.StopAtBounds
-        WheelHandler {
-            acceptedDevices: PointerDevice.Mouse
-            onWheel: event => chips.contentX = Math.max(0, Math.min(chips.contentWidth - chips.width, chips.contentX - event.angleDelta.y - event.angleDelta.x))
-        }
+        SmoothScroll { target: chips }
         Row {
             id: row
             x: 20
@@ -130,14 +127,12 @@ Item {
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: Core.send({ do: "go_to", message: item.row.message }) }
         }
-        Paragraph {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 60 }
-            width: parent.width - 60
-            horizontalAlignment: Text.AlignHCenter
+        EmptyNote {
+            anchors.fill: parent
             visible: !drawer.wanted || !Core.found.count
-            text: drawer.wanted ? qsTr("No messages found") : qsTr("Search for messages with %1").arg(Ui.chat ? Ui.chat.title : "")
-            size: 14.5
-            dim: true
+            iconName: "search"
+            title: drawer.wanted ? qsTr("No messages found") : qsTr("Search in this chat")
+            text: drawer.wanted ? qsTr("Try another word or day") : qsTr("Search for messages with %1").arg(Ui.chat ? Ui.chat.title : "")
         }
     }
 }

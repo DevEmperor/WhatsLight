@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Clicks through the development build with made-up chats, on an invisible screen. Several tests run at once.
+# Clicks through the development build with made-up chats, on an invisible screen. Two tests run at once.
 # Usage: tools/click.sh [test …]      all tests of tests/click without a name
 #        SHOTS=folder tools/click.sh  saves the pictures the tests take
 #        ALOUD=1                      also looks for things without a name for a screen reader
 #        THEME=dark SIZE=800x560
+#        JOBS=5                       more at once, only while nobody works on this computer
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
+[[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
 app=${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight
 size=${SIZE:-1400x900}
 work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-click.XXXXXX")
@@ -26,7 +28,7 @@ done
 mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
 export root app size work
-printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-5}" -I{} bash -c '
+printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-2}" -I{} bash -c '
     # On a busy computer the invisible screen stands still at times, that says nothing about the program
     for try in 1 2 3; do
         status=0

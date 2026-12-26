@@ -2775,18 +2775,18 @@ impl ComposerFormat {
 #[derive(Clone, Debug, PartialEq)]
 pub struct GifError {
     pub message: String,
-    /// GIPHY rejected the API key.
+    /// KLIPY rejected the API key.
     pub bad_key: bool,
 }
 
-/// One page from GIPHY, with an offset based on all returned API entries.
+/// One page from KLIPY, with an offset based on all returned API entries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GifPage {
     pub gifs: Vec<Gif>,
     pub next_offset: Option<usize>,
 }
 
-/// A GIF found through GIPHY.
+/// A GIF found through KLIPY.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gif {
     pub id: String,

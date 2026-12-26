@@ -79,6 +79,7 @@ Popup {
                 clip: interactive
                 boundsBehavior: Flickable.StopAtBounds
                 ScrollBar.vertical: ThinScrollBar {}
+                SmoothScroll { target: scroll }
                 Column { id: slot; x: dialog.margin; width: parent.width - 2 * dialog.margin; spacing: 6 }
             }
             Row {

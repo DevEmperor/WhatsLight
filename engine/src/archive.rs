@@ -1490,6 +1490,14 @@ impl Archive {
         self.put_media_path_at(chat, id, None, path)
     }
 
+    /// Replaces the small picture a message brought along. False if the message is gone.
+    pub fn put_thumbnail(&self, chat: &str, id: &str, picture: &[u8]) -> Result<bool> {
+        let changed = self
+            .connection
+            .execute("UPDATE messages SET thumbnail = ?3 WHERE chat = ?1 AND id = ?2", params![chat, id, picture])?;
+        Ok(changed > 0)
+    }
+
     pub fn put_media_path_at(
         &self,
         chat: &str,
@@ -4238,6 +4246,25 @@ pub(crate) mod tests {
         assert!(archive.starred(50).unwrap().is_empty());
         archive.set_locked("1@s.whatsapp.net", false).unwrap();
         assert_eq!(archive.starred(50).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_stars_of_one_chat_follow_its_messages() {
+        let archive = Archive::in_memory().unwrap();
+        for chat in ["1@s.whatsapp.net", "2@s.whatsapp.net"] {
+            archive.ensure_chat(chat, "Fixture").unwrap();
+            for (id, time) in [("m1", 100), ("m2", 200)] {
+                archive.insert_message(&message(chat, id, time, false), None).unwrap();
+            }
+        }
+        // The older message was starred last
+        archive.star("1@s.whatsapp.net", "m2", 500).unwrap();
+        archive.star("1@s.whatsapp.net", "m1", 600).unwrap();
+        archive.star("2@s.whatsapp.net", "m1", 700).unwrap();
+        archive.set_locked("1@s.whatsapp.net", true).unwrap();
+        let list = archive.starred_in("1@s.whatsapp.net", 50).unwrap();
+        assert_eq!(list.iter().map(|star| star.message.id.as_str()).collect::<Vec<_>>(), ["m2", "m1"]);
+        assert!(list.iter().all(|star| star.message.chat == "1@s.whatsapp.net"));
     }
 
     #[test]

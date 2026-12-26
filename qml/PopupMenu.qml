@@ -11,8 +11,14 @@ Popup {
     property int current: -1
     property bool elsewhere: false // in another window than the one with the chats
 
+    property point lastAt
+
     // Opens next to a point of the window and stays inside it
     function show(list, at, top) {
+        // The press on its button closed it already, the click that follows is not to open it again
+        if (outside.closing && at.x === lastAt.x && at.y === lastAt.y)
+            return
+        lastAt = at
         entries = list
         header = top
         current = -1
@@ -53,12 +59,13 @@ Popup {
     padding: 8
     focus: true
     onVisibleChanged: if (!elsewhere) Ui.covers += visible ? 1 : -1
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: Popup.CloseOnEscape
+    // No fading out, so that the press that closes it reaches what lies beside it
+    PressOutside { id: outside; active: menu.visible; inside: menu.background; onPressed: menu.close() }
     enter: Transition {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 }
         NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 90 }
     }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
     background: Card {}
 
     contentItem: SmoothPage {
@@ -100,6 +107,7 @@ Popup {
 
                     required property var modelData
                     required property int index
+                    readonly property bool marked: menu.current === index && !!modelData.run
 
                     Accessible.role: modelData.separator ? Accessible.Separator : modelData.heading ? Accessible.Heading : Accessible.MenuItem
                     Accessible.name: modelData.text || ""
@@ -121,7 +129,7 @@ Popup {
                         anchors.fill: parent
                         radius: 8
                         color: entry.modelData.danger ? Qt.alpha(Theme.negative, 0.1) : Theme.surfaceHighlight
-                        visible: menu.current === entry.index && !!entry.modelData.run
+                        visible: entry.marked
                     }
                     Icon {
                         x: 12
@@ -129,7 +137,7 @@ Popup {
                         visible: !!entry.modelData.icon
                         iconName: entry.modelData.icon || ""
                         size: 20
-                        color: entry.modelData.danger && menu.current === entry.index ? Theme.negative : Theme.contentDim
+                        color: entry.modelData.danger && entry.marked ? Theme.negative : Theme.contentDim
                     }
                     Label {
                         id: label
@@ -138,9 +146,10 @@ Popup {
                         text: entry.modelData.text || ""
                         size: entry.modelData.heading ? 13 : 14.5
                         strong: !!entry.modelData.heading
-                        color: entry.modelData.heading ? Theme.contentDimSolid : entry.modelData.danger && menu.current === entry.index ? Theme.negative : Theme.content
+                        color: entry.modelData.heading ? Theme.contentDimSolid : entry.modelData.danger && entry.marked ? Theme.negative : Theme.content
                     }
-                    HoverHandler { onHoveredChanged: menu.current = hovered ? entry.index : -1 }
+                    // The entry the pointer comes to often hears of it before the one it leaves
+                    HoverHandler { onHoveredChanged: if (hovered) menu.current = entry.index; else if (menu.current === entry.index) menu.current = -1 }
                     TapHandler { enabled: !!entry.modelData.run; onTapped: menu.run(entry.modelData) }
                 }
             }

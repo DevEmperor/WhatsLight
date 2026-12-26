@@ -21,7 +21,7 @@ Item {
             height: 48
             spacing: 10
             Icon { anchors.verticalCenter: parent.verticalCenter; iconName: people.iconName; sourceSize: people.iconName.startsWith("tick") ? Qt.size(18, 12) : Qt.size(20, 20); color: people.tint }
-            Label { anchors.verticalCenter: parent.verticalCenter; text: people.title; size: 14.5; strong: true; color: Theme.link }
+            Label { anchors.verticalCenter: parent.verticalCenter; text: people.title; size: 14; strong: true; dim: true }
         }
         Repeater {
             model: people.list

@@ -121,7 +121,7 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
         ("product", "storefront", "Product"),
         ("payment", "deleted", "Payment"),
         ("call", "call", "Scheduled call"),
-        ("message", "phone", "Message"),
+        ("message", "phone", "Open your phone to see this message"),
     ];
     for (what, symbol, words) in CARDS {
         if summary.strip_prefix("Unsupported message (").and_then(|rest| rest.strip_suffix(')')) == Some(what) {
@@ -447,6 +447,31 @@ impl App {
                     format!("{} › {chat}", self.person(&message.sender, message.sender_name.as_deref()))
                 } else {
                     format!("{chat} › You")
+                };
+                let (symbol, text) = match &message.content {
+                    engine::model::Content::Text { .. } => ("", row.text),
+                    _ => symbol(&row.text),
+                };
+                (row.symbol, row.text, row.sender) = (symbol, text, String::new());
+                Line::new(row.key.clone(), &row)
+            })
+            .collect()
+    }
+
+    /// The same for the drawer of one chat, whose name is above them already.
+    pub(crate) fn chat_starred_rows(&self) -> Vec<Line> {
+        self.chat_starred
+            .iter()
+            .map(|Starred { message, .. }| {
+                let mut row = self.hit_row(message, "");
+                // The picture of who wrote it
+                row.id = if message.from_me { self.me.clone().unwrap_or_default() } else { message.sender.clone() };
+                row.title = if message.from_me {
+                    "You".into()
+                } else if std::mem::take(&mut row.group) {
+                    self.person(&message.sender, message.sender_name.as_deref())
+                } else {
+                    self.title_of(&message.chat)
                 };
                 let (symbol, text) = match &message.content {
                     engine::model::Content::Text { .. } => ("", row.text),

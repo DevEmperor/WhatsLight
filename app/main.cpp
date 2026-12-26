@@ -5,6 +5,7 @@
 #include "demo/hand.h"
 #endif
 #include "pictureprovider.h"
+#include "windowplace.h"
 
 #include <KDBusService>
 #include <QApplication>
@@ -57,7 +58,15 @@ int main(int argc, char *argv[])
 {
     const bool zoomed = applyZoom();
     QQuickStyle::setStyle(u"Basic"_s);
-    QApplication app(argc, argv);
+    QList<char *> given(argv, argv + argc);
+    const auto has = [&](const char *option) { return std::ranges::any_of(given, [&](const char *one) { return qstrcmp(one, option) == 0; }); };
+    // Made-up chats leave the window of the real ones alone. Qt takes out the arguments it knows before the rest is read
+    QList<QByteArray> remembered = has("--demo") && !has("--outside") ? QList<QByteArray>() : WindowPlace::arguments();
+    for (qsizetype i = 0; i < remembered.size(); ++i)
+        given.insert(i + 1, remembered[i].data());
+    argc = int(given.size());
+    given.append(nullptr);
+    QApplication app(argc, given.data());
     QApplication::setApplicationName(u"whatslight"_s);
     QApplication::setOrganizationDomain(u"devemperor.net"_s);
     QApplication::setApplicationDisplayName(u"WhatsLight"_s);
@@ -76,6 +85,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption page(u"open"_s, u"Show chats, calls, status, channels, settings or new-chat"_s, u"page"_s);
     const QCommandLineOption send(u"send"_s, u"Send files, the window asks to whom"_s);
     const QCommandLineOption lock(u"lock"_s, u"Lock WhatsLight, if it has a code"_s);
+    const QCommandLineOption toggle(u"toggle"_s, u"Show the window, or hide it if it is in front"_s);
     const QCommandLineOption quit(u"quit"_s, u"Quit WhatsLight, also in the tray"_s);
     const QCommandLineOption demo(u"demo"_s, u"Show made-up chats, without any account"_s);
     // For development and pictures of the app
@@ -88,7 +98,7 @@ int main(int argc, char *argv[])
     QCommandLineOption outside(u"outside"_s, u"Demo: with tray, notifications and sounds"_s);
     for (QCommandLineOption *option : {&unlinked, &theme, &size, &script, &grab, &wait, &outside})
         option->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({hidden, page, send, lock, quit, demo, unlinked, theme, size, script, grab, wait, outside});
+    parser.addOptions({hidden, page, send, lock, toggle, quit, demo, unlinked, theme, size, script, grab, wait, outside});
     parser.process(app);
     const bool madeUp = parser.isSet(demo);
 
@@ -126,8 +136,11 @@ int main(int argc, char *argv[])
     if (!window)
         return 1;
     desktop.setWindow(window);
+    std::unique_ptr<WindowPlace> place;
     if (const QStringList parts = parser.value(size).split(u'x'); parts.size() == 2)
         window->resize(parts[0].toInt(), parts[1].toInt());
+    else if (service)
+        place = std::make_unique<WindowPlace>(window);
     core.start(options);
 
     const auto open = [&](const QStringList &arguments, const QString &folder) {
@@ -153,6 +166,10 @@ int main(int argc, char *argv[])
                 return QCoreApplication::quit();
             if (parser.isSet(lock)) {
                 Q_EMIT desktop.lockRequested();
+                return;
+            }
+            if (parser.isSet(toggle)) {
+                Q_EMIT desktop.toggleRequested();
                 return;
             }
             if (!parser.isSet(hidden))
@@ -191,12 +208,15 @@ int main(int argc, char *argv[])
     }
 #endif
     const int result = app.exec();
+    // Before the window goes
+    place.reset();
     window->hide();
     core.stop();
     if (desktop.restarting()) {
         // Otherwise the new one would only wake this one, and keep its zoom
         if (service)
             service->unregister();
+        WindowPlace::letGo();
         if (zoomed)
             qunsetenv("QT_SCALE_FACTOR");
         QProcess::startDetached(QCoreApplication::applicationFilePath(), {});

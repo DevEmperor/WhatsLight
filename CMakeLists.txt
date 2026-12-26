@@ -16,6 +16,8 @@ set(WHATSLIGHT_CARGO_PROFILE "release" CACHE STRING "dev builds faster, release 
 
 include(GNUInstallDirs)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core DBus Gui Network Widgets Quick QuickControls2 Svg Multimedia)
+# Only for the place of the window on Wayland, see app/desktop/windowplace.cpp. Older ones of Qt bring it with Gui.
+find_package(Qt6GuiPrivate QUIET)
 find_package(KF6Notifications REQUIRED)
 find_package(KF6StatusNotifierItem REQUIRED)
 find_package(KF6WindowSystem REQUIRED)
@@ -90,16 +92,20 @@ qt_add_qml_module(whatslight_ui
         app/desktop/outbox.cpp app/desktop/outbox.h
         app/desktop/pictureeditor.cpp app/desktop/pictureeditor.h
         app/desktop/placesearch.cpp app/desktop/placesearch.h
+        app/desktop/pressoutside.cpp app/desktop/pressoutside.h
+        app/desktop/windowplace.cpp app/desktop/windowplace.h
         app/pictures/animatedpicture.cpp app/pictures/animatedpicture.h
         app/pictures/callvideo.cpp app/pictures/callvideo.h
         app/pictures/paper.cpp app/pictures/paper.h
         app/pictures/personpicture.cpp app/pictures/personpicture.h
         app/pictures/pictureprovider.cpp app/pictures/pictureprovider.h
+        app/timeline/glide.cpp app/timeline/glide.h
         app/timeline/livetimeline.cpp app/timeline/livetimeline.h
         app/timeline/message.h
         app/timeline/messagedata.cpp app/timeline/messagedata.h
         app/timeline/messagetext.cpp app/timeline/messagetext.h
         app/timeline/rowheights.cpp app/timeline/rowheights.h
+        app/timeline/smoothscroll.cpp app/timeline/smoothscroll.h
         app/timeline/timelinesource.h
         app/timeline/timelineview.cpp app/timeline/timelineview.h
         app/timeline/waveform.cpp app/timeline/waveform.h
@@ -110,6 +116,7 @@ target_link_libraries(whatslight_ui PUBLIC
     KF6::GlobalAccel KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::SonnetCore
     whatslight_core
 )
+target_link_libraries(whatslight_ui PRIVATE Qt6::GuiPrivate)
 target_precompile_headers(whatslight_ui PRIVATE <QtCore/QtCore> <QtQml/QtQml>)
 add_dependencies(whatslight_ui whatslight_cargo)
 
@@ -137,14 +144,20 @@ if(WHATSLIGHT_DEVELOPMENT)
         app/desktop/globalkeys.cpp app/desktop/globalkeys.h
         app/desktop/guard.cpp app/desktop/guard.h
         app/desktop/mediakeys.cpp app/desktop/mediakeys.h
+        app/timeline/glide.cpp app/timeline/glide.h
     )
-    target_include_directories(whatslight-desktop-test PRIVATE app/desktop)
-    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Test KF6::GlobalAccel)
+    target_include_directories(whatslight-desktop-test PRIVATE app/desktop app/timeline)
+    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Widgets Qt6::Quick Qt6::Test KF6::GlobalAccel)
 endif()
 
 install(TARGETS whatslight RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/net.devemperor.whatslight.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/net.devemperor.whatslight.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES packaging/whatslight.notifyrc DESTINATION ${CMAKE_INSTALL_DATADIR}/knotifications6)
+# A key of the desktop that also starts WhatsLight
+install(FILES packaging/net.devemperor.whatslight.window.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kglobalaccel)
 install(FILES packaging/whatslight-send.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kio/servicemenus)
 install(FILES icons/app/whatslight.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME net.devemperor.whatslight.svg)
+# For a tray in one colour
+install(FILES icons/app/tray-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-symbolic.svg)
+install(FILES icons/app/tray-unread-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-unread-symbolic.svg)

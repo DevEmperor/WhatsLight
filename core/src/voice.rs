@@ -324,7 +324,11 @@ impl App {
         }
         let Some(recorder) = self.voice.test.as_mut().and_then(|test| test.recorder.take()) else { return };
         match recorder.finish() {
-            Ok(samples) => self.play_test(&samples),
+            // As loud as a voice message of it would be
+            Ok(mut samples) => {
+                engine::voice::normalize(&mut samples);
+                self.play_test(&samples);
+            }
             Err(error) => {
                 self.voice.test = None;
                 self.fail(error);

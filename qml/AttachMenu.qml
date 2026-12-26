@@ -29,9 +29,11 @@ Popup {
     padding: 8
     focus: true
     onVisibleChanged: Ui.covers += visible ? 1 : -1
-    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    closePolicy: Popup.CloseOnEscape
+    PressOutside { id: outside; active: menu.visible; inside: menu.background; onPressed: menu.close() }
+    // The button it belongs to
+    function toggle() { if (!outside.closing) visible ? close() : open() }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
     background: Card {}
     onOpened: rows.itemAt(0).forceActiveFocus()
     contentItem: Column {

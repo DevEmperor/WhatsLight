@@ -2,6 +2,7 @@
 // Run it with: tools/headless.sh ~/.cache/whatslight-dev/app/whatslight-desktop-test
 
 #include "callsession.h"
+#include "glide.h"
 #include "globalkeys.h"
 #include "guard.h"
 #include "mediakeys.h"
@@ -15,7 +16,10 @@
 #include <QSignalSpy>
 #include <QTemporaryFile>
 #include <QTest>
+#include <QWheelEvent>
 #include <QWindow>
+#include <algorithm>
+#include <numeric>
 
 using namespace Qt::StringLiterals;
 
@@ -297,6 +301,10 @@ private Q_SLOTS:
     void globalKeysAreOfferedWithoutAKey()
     {
         QVERIFY(qEnvironmentVariable("XDG_CONFIG_HOME").startsWith(qEnvironmentVariable("XDG_RUNTIME_DIR")));
+        // An installed package has the key for the window in a file, see tests/window.sh
+        const QByteArray folders = qgetenv("XDG_DATA_DIRS");
+        qputenv("XDG_DATA_DIRS", qgetenv("XDG_RUNTIME_DIR"));
+        const auto back = qScopeGuard([&] { folders.isEmpty() ? qunsetenv("XDG_DATA_DIRS") : qputenv("XDG_DATA_DIRS", folders); });
         const auto ask = [](const QString &path, const QString &interface, const QString &method, const QVariantList &arguments) {
             QDBusMessage message = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, path, interface, method);
             message.setArguments(arguments);
@@ -322,6 +330,120 @@ private Q_SLOTS:
         ask(path, component, u"invokeShortcut"_s, {u"mute"_s});
         QTRY_COMPARE(pressed.size(), 1);
         QCOMPARE(pressed.first().first().toString(), u"mute"_s);
+    }
+
+    // Goes on until it rests: the way of every frame, 165 of them in a second
+    static QList<double> ways(Glide &glide)
+    {
+        QList<double> all;
+        while (glide.moving() && all.size() < 2000)
+            all += glide.step(1 / 165.0);
+        return all;
+    }
+    static bool turn(Glide &glide, int notches)
+    {
+        return glide.take(QWheelEvent({}, {}, {}, QPoint(0, 120 * notches), Qt::NoButton, {}, Qt::NoScrollPhase, false));
+    }
+    static bool swipe(Glide &glide, int pixels, int events, quint64 &time, bool letGo = true)
+    {
+        for (int i = 0; i < events; ++i) {
+            QWheelEvent event({}, {}, QPoint(0, pixels), QPoint(0, pixels * 8), Qt::NoButton, {}, i ? Qt::ScrollUpdate : Qt::ScrollBegin, false);
+            event.setTimestamp(time += 7);
+            if (!glide.take(event))
+                return false;
+            glide.step(0.007);
+        }
+        QWheelEvent end({}, {}, {}, {}, Qt::NoButton, {}, Qt::ScrollEnd, false);
+        end.setTimestamp(time += letGo ? 8 : 300);
+        return glide.take(end);
+    }
+
+    void theWheelStartsAndEndsSoftly()
+    {
+        Glide glide;
+        QVERIFY(turn(glide, -1));
+        const QList<double> all = ways(glide);
+        QVERIFY(std::abs(std::accumulate(all.begin(), all.end(), 0.0) - 200) < 0.01);
+        const double fastest = *std::max_element(all.begin(), all.end());
+        QVERIFY(all.first() < fastest / 3);
+        QVERIFY(all.last() < 1);
+        // Never back, and no jump from one frame to the next
+        for (int i = 1; i < all.size(); ++i) {
+            QVERIFY(all[i] >= 0);
+            QVERIFY(std::abs(all[i] - all[i - 1]) < fastest * 0.35);
+        }
+        QVERIFY(all.size() < 165 * 0.8);
+    }
+
+    void turningOnOnlyMovesTheGoal()
+    {
+        Glide glide;
+        double way = 0;
+        double before = 0;
+        for (int notch = 0; notch < 5; ++notch) {
+            QVERIFY(turn(glide, -1));
+            for (int frame = 0; frame < 10; ++frame) {
+                const double step = glide.step(1 / 165.0);
+                QVERIFY(std::abs(step - before) < 3);
+                way += before = step;
+            }
+        }
+        const QList<double> rest = ways(glide);
+        QVERIFY(std::abs(std::accumulate(rest.begin(), rest.end(), way) - 1000) < 0.01);
+    }
+
+    void turningBackActsAtOnce()
+    {
+        Glide glide;
+        for (int notch = 0; notch < 5; ++notch)
+            turn(glide, -1);
+        for (int frame = 0; frame < 10; ++frame)
+            glide.step(1 / 165.0);
+        turn(glide, 1);
+        const QList<double> all = ways(glide);
+        const auto back = std::find_if(all.begin(), all.end(), [](double step) { return step < 0; });
+        QVERIFY(back - all.begin() < 165 / 10);
+        QVERIFY(std::accumulate(all.begin(), all.end(), 0.0) < -190);
+    }
+
+    void aSwipeGoesOnAndRunsOut()
+    {
+        Glide glide;
+        quint64 time = 1000;
+        QVERIFY(swipe(glide, -10, 12, time));
+        QVERIFY(glide.moving());
+        QList<double> all = ways(glide);
+        const double first = std::accumulate(all.begin(), all.end(), 0.0);
+        QVERIFY(first > 600);
+        // The last frame takes the rest of a pixel along
+        QVERIFY(std::is_sorted(all.begin() + 60, all.end() - 1, std::greater()));
+        QVERIFY(all.last() < 1);
+
+        // A second one right after it goes further
+        swipe(glide, -10, 12, time);
+        for (int frame = 0; frame < 20; ++frame)
+            glide.step(1 / 165.0);
+        swipe(glide, -10, 12, time);
+        all = ways(glide);
+        QVERIFY(std::accumulate(all.begin(), all.end(), 0.0) > first * 1.2);
+    }
+
+    void fingersThatRestHoldThePage()
+    {
+        Glide glide;
+        quint64 time = 1000;
+        swipe(glide, -10, 12, time, false);
+        const QList<double> all = ways(glide);
+        QVERIFY(std::accumulate(all.begin(), all.end(), 0.0) < 200);
+    }
+
+    void sidewaysIsForSomethingElse()
+    {
+        Glide glide;
+        const QWheelEvent event({}, {}, QPoint(12, 3), QPoint(96, 24), Qt::NoButton, {}, Qt::ScrollBegin, false);
+        QVERIFY(!glide.take(event));
+        QVERIFY(!glide.moving());
+        QVERIFY(glide.take(event, true));
     }
 
     void aWindowStaysInFront()

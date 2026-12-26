@@ -1,6 +1,7 @@
 import QtQuick
 import WhatsLight
 
+// Every community with its announcements and the two groups that had something to say last
 Item {
     id: page
 
@@ -14,7 +15,8 @@ Item {
 
     SmoothPage {
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        contentHeight: column.height + 20
+        visible: page.communities.length > 0
+        contentHeight: column.height
 
         Column {
             id: column
@@ -24,55 +26,63 @@ Item {
                 Column {
                     id: community
                     required property var modelData
+                    required property int index
                     width: column.width
+                    function show() { Ui.push("community", { id: modelData.id }) }
+
+                    Rectangle { width: parent.width; height: 10; color: Theme.gap; visible: community.index > 0 }
+                    Item { width: 1; height: 4; visible: community.index > 0 }
                     PersonRow {
                         width: parent.width
                         person: community.modelData.id
-                        group: true
+                        square: true
+                        pictureSize: 49
+                        strong: true
                         title: community.modelData.name
-                        text: community.modelData.text || ""
-                        onClicked: Ui.push("community", { id: community.modelData.id })
+                        onClicked: community.show()
                     }
+                    Rectangle { x: 83; width: parent.width - 103; height: 1; color: Theme.divider }
                     Repeater {
-                        model: community.modelData.groups
-                        Item {
-                            id: entry
+                        model: community.modelData.groups.filter(group => group.row).slice(0, 3)
+                        CommunityGroup {
                             required property var modelData
                             width: community.width
-                            height: loader.height
-                            Loader {
-                                id: loader
-                                width: parent.width
-                                sourceComponent: entry.modelData.row ? known : other
-                            }
-                            Component { id: known; ChatRow { row: Object.assign({}, entry.modelData.row, { title: entry.modelData.name }); onClicked: Ui.openChat(row.id) } }
-                            Component {
-                                id: other
-                                PersonRow {
-                                    person: entry.modelData.id
-                                    group: true
-                                    title: entry.modelData.name
-                                    text: entry.modelData.members ? qsTr("%1 members").arg(entry.modelData.members) : qsTr("Group you can join")
-                                    onClicked: Ui.dialog("joinSubgroup", { community: community.modelData.id, group: entry.modelData.id, title: entry.modelData.name })
-                                }
-                            }
+                            group: modelData
                         }
                     }
-                    Rectangle { x: 20; width: parent.width - 40; height: 1; color: Theme.divider }
+                    Item {
+                        id: all
+                        width: parent.width
+                        height: 52
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("View all groups of %1").arg(community.modelData.name)
+                        Accessible.onPressAction: community.show()
+                        Keys.onReturnPressed: community.show()
+                        Keys.onSpacePressed: community.show()
+                        Rectangle {
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 }
+                            radius: 12
+                            color: allHover.hovered ? Theme.surfaceHighlight : "transparent"
+                            border { width: all.activeFocus ? 2 : 0; color: Theme.accent }
+                            Icon { x: 10 + (49 - width) / 2; anchors.verticalCenter: parent.verticalCenter; iconName: "chevron-right"; color: Theme.contentDim }
+                            Label { x: 73; anchors.verticalCenter: parent.verticalCenter; text: qsTr("View all"); size: 15; dim: true }
+                        }
+                        HoverHandler { id: allHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: community.show() }
+                    }
                 }
             }
-            Paragraph {
-                x: 30
-                width: parent.width - 60
-                topPadding: 72
-                visible: !page.communities.length
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Communities bring groups together. The ones you are in appear here")
-                size: 14.5
-                dim: true
-            }
-            Item { width: 1; height: 16; visible: !page.communities.length }
-            PushButton { anchors.horizontalCenter: parent.horizontalCenter; visible: !page.communities.length; text: qsTr("New community"); onClicked: Ui.push("newCommunity") }
         }
+    }
+
+    EmptyNote {
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: !page.communities.length
+        iconName: "communities"
+        title: qsTr("No communities yet")
+        text: qsTr("Communities bring groups together. The ones you are in appear here")
+        action: qsTr("New community")
+        onClicked: Ui.push("newCommunity")
     }
 }

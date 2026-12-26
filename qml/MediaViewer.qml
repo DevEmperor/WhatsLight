@@ -274,6 +274,8 @@ Rectangle {
         orientation: ListView.Horizontal
         spacing: 5
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        SmoothScroll { target: strip }
         model: viewer.items.length
         currentIndex: viewer.current
         preferredHighlightBegin: width / 2 - 36
@@ -291,7 +293,7 @@ Rectangle {
             Accessible.selected: viewer.current === index
             Accessible.onPressAction: viewer.step(index - viewer.current)
             opacity: viewer.current === index ? 1 : 0.55
-            RoundedImage { anchors { fill: parent; margins: viewer.current === small.index ? 0 : 3 } path: small.item.video ? "" : small.item.path || ""; preview: small.item.thumbnail || ""; radius: 6 }
+            RoundedImage { anchors { fill: parent; margins: viewer.current === small.index ? 0 : 3 } path: small.item.path || ""; film: !!small.item.video; preview: small.item.thumbnail || ""; radius: 6 }
             Icon { anchors.centerIn: parent; visible: !!small.item.video; iconName: "play"; size: 26; color: "white" }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: viewer.step(small.index - viewer.current) }

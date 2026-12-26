@@ -33,10 +33,6 @@ Rectangle {
         zoom = Math.max(0.5, Math.min(3, next))
         pages.positionViewAtIndex(at, ListView.Beginning)
     }
-    function scroll(by) {
-        const lowest = pages.originY + Math.max(0, pages.contentHeight - pages.height)
-        pages.contentY = Math.max(pages.originY, Math.min(lowest, pages.contentY + by))
-    }
 
     visible: false
     focus: visible
@@ -47,11 +43,11 @@ Rectangle {
         case Qt.Key_Plus: zoomTo(zoom * 1.25); break
         case Qt.Key_Minus: zoomTo(zoom / 1.25); break
         case Qt.Key_0: zoomTo(1); break
-        case Qt.Key_Down: scroll(80); break
-        case Qt.Key_Up: scroll(-80); break
+        case Qt.Key_Down: pages.scrollBy(80); break
+        case Qt.Key_Up: pages.scrollBy(-80); break
         case Qt.Key_Space:
-        case Qt.Key_PageDown: scroll(pages.height * 0.9); break
-        case Qt.Key_PageUp: scroll(-pages.height * 0.9); break
+        case Qt.Key_PageDown: pages.scrollBy(pages.height * 0.9); break
+        case Qt.Key_PageUp: pages.scrollBy(-pages.height * 0.9); break
         case Qt.Key_Home: pages.positionViewAtBeginning(); break
         case Qt.Key_End: pages.positionViewAtEnd(); break
         default: return

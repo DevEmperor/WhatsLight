@@ -24,9 +24,13 @@ const CHUNK: usize = RATE as usize / 100;
 /// AEC3 works on 80-sample halves of a chunk, and in the 16-bit range.
 const HALF: usize = CHUNK / 2;
 const SCALE: f32 = 32_768.0;
-/// The largest gain the level control may add: 20 dB, the ten times `voice::normalize` caps a
-/// voice message's at, so a quiet microphone is raised as far as a recorded one and no further.
-const MAX_GAIN_DB: f32 = 20.0;
+/// The largest gain the level control may add: 40 dB, the hundred times `voice::normalize` caps
+/// a voice message's at, so a quiet microphone is raised as far as a recorded one and no further.
+/// The digital microphones of laptops need that much; the noise is held at -50 dB all the same.
+const MAX_GAIN_DB: f32 = 40.0;
+/// The gain a call starts with, WebRTC's own. The level control adds 6 dB a second at most, so
+/// from nothing a quiet voice would take the first sentences to be heard.
+const FIRST_GAIN_DB: f32 = 15.0;
 
 /// What the chain runs.
 #[derive(Clone, Debug)]
@@ -243,13 +247,13 @@ fn post_config(noise_suppression: bool, gain_control: bool) -> Config {
         // a hum, not a voice.
         noise_suppression: noise_suppression.then(NoiseSuppression::default),
         // The digital gain only. The input volume controller would move the
-        // system's microphone volume, which is the person's to set. It starts from
-        // no gain at all and rises only as far as a voice message's normalization.
+        // system's microphone volume, which is the person's to set. It rises only
+        // as far as a voice message's normalization.
         gain_controller2: gain_control.then(|| GainController2 {
             input_volume_controller: false,
             adaptive_digital: Some(AdaptiveDigital {
                 max_gain_db: MAX_GAIN_DB,
-                initial_gain_db: 0.0,
+                initial_gain_db: FIRST_GAIN_DB,
                 ..AdaptiveDigital::default()
             }),
             ..GainController2::default()

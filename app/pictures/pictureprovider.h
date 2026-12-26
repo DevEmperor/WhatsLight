@@ -31,6 +31,8 @@ public:
 
     // Fills the size it is shown in and cuts off the rest. The radius counts pixels of the screen, -1 makes a circle.
     Q_INVOKABLE static QString file(const QString &path, int radius = 0, int version = 0);
+    // The same with a picture out of a video
+    Q_INVOKABLE static QString still(const QString &path, int radius = 0);
     // Keeps the whole picture
     Q_INVOKABLE static QString whole(const QString &path);
     // The small preview of a message, by its key

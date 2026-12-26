@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+# For the shortcuts of KDE, which starts this itself. So the key also works while WhatsLight does not run.
+Name=WhatsLight
+Icon=net.devemperor.whatslight
+Actions=toggle;
+
+[Desktop Action toggle]
+Name=Show or hide the window
+Icon=net.devemperor.whatslight
+Exec=whatslight --toggle
+X-KDE-Migrate-Shortcut=net.devemperor.whatslight,show

@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Runs a program on an invisible screen with the real graphics card, separate from the desktop session.
-# It gets its own XDG_RUNTIME_DIR, settings and D-Bus, so nothing it starts can reach the user's session.
+# It gets its own XDG_RUNTIME_DIR, settings, temporary files and D-Bus, so nothing it starts can reach the user's
+# session. Nothing stays behind: all programs and files of it go when the command ends, also when it is stopped.
 # Usage: tools/headless.sh [WIDTHxHEIGHT] <command …>
 #        SOUND=1 tools/headless.sh …  with a silent speaker and microphone
 #        OWN_HOME=1 tools/headless.sh …  only where HOME is already a folder made for the test
 set -euo pipefail
+[[ -n ${GENTLE:-} ]] || exec "$(dirname "$(realpath "$0")")/gently.sh" "$0" "$@"
 size=1400x900
 if [[ ${1:-} =~ ^[0-9]+x[0-9]+$ ]]; then
     size=$1
@@ -12,11 +14,14 @@ if [[ ${1:-} =~ ^[0-9]+x[0-9]+$ ]]; then
 fi
 runtime=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-headless.XXXXXX")
 chmod 700 "$runtime"
-cleanup() {
-    fusermount3 -u -q "$runtime/doc" 2>/dev/null || true
-    rm -rf "$runtime"
+cleanup() { # When the test was stopped, its last programs may still write
+    for _ in {1..30}; do
+        rm -rf --one-file-system "$runtime" 2>/dev/null && return
+        sleep 0.1
+    done
 }
 trap cleanup EXIT
+mkdir "$runtime/tmp"
 export SOUND_SERVER=
 [[ -n ${SOUND:-} ]] && SOUND_SERVER=$(dirname "$(realpath "$0")")/sound-server.sh
 
@@ -26,8 +31,30 @@ if [[ -z ${OWN_HOME:-} ]]; then
     mkdir "$runtime/config" "$runtime/state"
     export XDG_CONFIG_HOME=$runtime/config XDG_STATE_HOME=$runtime/state
 fi
-env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$runtime" XDG_CURRENT_DESKTOP=Test QT_FORCE_STDERR_LOGGING=1 \
-    QT_NO_XDG_DESKTOP_PORTAL=1 dbus-run-session -- bash -c '
+
+# A bus that starts no services. Those of the desktop, such as the portal and the password store, find no screen here
+# and crash, and every crash writes a large file.
+cat >"$runtime/bus.conf" <<END
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:dir=$runtime</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+END
+
+# In bwrap the programs have process numbers of their own, so all of them end with the first one. It also keeps KWin
+# from taking the real-time priority its file allows, which would put it before the real desktop.
+bwrap --dev-bind / / --proc /proc --unshare-pid --die-with-parent \
+    env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$runtime" \
+    TMPDIR="$runtime/tmp" XDG_CURRENT_DESKTOP=Test QT_FORCE_STDERR_LOGGING=1 QT_NO_XDG_DESKTOP_PORTAL=1 \
+    dbus-run-session --config-file="$runtime/bus.conf" -- bash -c '
         kwin_wayland --virtual --no-lockscreen --width "${1%x*}" --height "${1#*x}" --socket whatslight-test \
             >"$XDG_RUNTIME_DIR/kwin.log" 2>&1 &
         kwin=$!
@@ -43,4 +70,11 @@ env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$runtime" 
         kill "$kwin" $sound 2>/dev/null
         wait "$kwin" 2>/dev/null
         exit "$status"
-    ' headless "$size" "$@"
+    ' headless "$size" "$@" <&0 &
+child=$!
+trap 'kill "$child" 2>/dev/null' INT TERM HUP
+status=0
+wait "$child" || status=$?
+# A signal ends the waiting before the program is gone
+while kill -0 "$child" 2>/dev/null; do wait "$child" || status=$?; done
+exit "$status"

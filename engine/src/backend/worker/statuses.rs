@@ -127,6 +127,45 @@ impl Worker {
 
     /// Files one incoming (or phone-sent) status post.
     pub(super) fn ingest_status(&mut self, message: &Arc<wa::Message>, info: &MessageInfo) {
+        if self.file_status(message, info, false) {
+            self.emit_statuses();
+        }
+    }
+
+    /// Files the posts of the last day, which the phone sends once after it linked this computer.
+    pub(super) fn statuses_from_history(&mut self, entries: Vec<wa::WebMessageInfo>) {
+        let oldest = crate::util::now() - STATUS_LIFE_SECS;
+        for entry in entries {
+            let (Some(key), Some(message)) = (entry.key.as_option(), entry.message.as_option()) else {
+                continue;
+            };
+            let from_me = key.from_me.unwrap_or(false);
+            let sender = entry.participant.as_deref().or(key.participant.as_deref()).and_then(Self::jid_of);
+            let time = entry.message_timestamp.unwrap_or_default() as i64;
+            let Some(id) = key.id.clone().filter(|id| !id.is_empty() && time >= oldest) else {
+                continue;
+            };
+            let Some(timestamp) = whatsapp_rust::wacore::time::from_secs(time) else { continue };
+            if sender.is_none() && !from_me {
+                continue;
+            }
+            let mut info = MessageInfo {
+                id: id.into(),
+                timestamp,
+                push_name: entry.push_name.clone().unwrap_or_default().into(),
+                ..Default::default()
+            };
+            info.source.is_from_me = from_me;
+            info.source.sender = sender.unwrap_or_default();
+            let viewed = entry.status_already_viewed == Some(true)
+                || matches!(entry.status, Some(wa::web_message_info::Status::READ | wa::web_message_info::Status::PLAYED));
+            self.file_status(&Arc::new(message.clone()), &info, viewed);
+        }
+        self.emit_statuses();
+    }
+
+    /// Whether the page is to hear of it.
+    fn file_status(&mut self, message: &Arc<wa::Message>, info: &MessageInfo, viewed: bool) -> bool {
         let sender = if info.source.is_from_me {
             self.me()
         } else {
@@ -140,22 +179,22 @@ impl Worker {
                 && let Some(target) = protocol.key.as_option().and_then(|key| key.id.clone())
             {
                 let _ = self.archive.remove_status(&target);
-                self.emit_statuses();
+                return true;
             }
-            return;
+            return false;
         }
         if base.reaction_message.is_set() || base.enc_reaction_message.is_set() {
             if !from_me {
                 self.status_reaction(base, info);
             }
-            return;
+            return false;
         }
         let background = base
             .extended_text_message
             .as_option()
             .and_then(|text| text.background_argb);
         let Some(content) = classify(message) else {
-            return;
+            return false;
         };
         // The feed shows text, pictures and clips; anything else WhatsApp
         // adds later is kept as its user-facing description.
@@ -185,12 +224,12 @@ impl Worker {
             from_me,
             content,
             background,
-            viewed: from_me,
+            viewed: from_me || viewed,
             download_failed: false,
         };
         if let Err(error) = self.archive.put_status(&status) {
             log::warn!("could not store a status update: {error}");
-            return;
+            return false;
         }
         if let Err(error) = self
             .archive
@@ -204,7 +243,7 @@ impl Worker {
         if !already_downloaded && let Some(image) = base.image_message.as_option() {
             self.download_status_media(&status.id, &sender, StatusMedia::Image(image.clone()));
         }
-        self.emit_statuses();
+        true
     }
 
     /// Downloads a status picture or video into the media cache, once at a
@@ -586,6 +625,48 @@ mod tests {
         assert!(matches!(media, StatusMedia::Video(_)));
 
         assert!(StatusMedia::of(&wa::Message::default()).is_none());
+    }
+
+    /// The phone sends the posts of the last day once after linking. Without them the page stays empty until
+    /// somebody posts again.
+    #[test]
+    fn the_posts_from_before_linking_are_there() {
+        let (mut worker, events, _commands, _wa) = super::super::receipt_tests::worker();
+        let now = crate::util::now();
+        let post = |id: &str, by: Option<&str>, age: i64, viewed: bool| {
+            let mut key = wa::MessageKey::default();
+            key.id = Some(id.into());
+            key.remote_jid = Some("status@broadcast".into());
+            key.from_me = Some(by.is_none());
+            let mut message = wa::Message::default();
+            message.conversation = Some(format!("post {id}"));
+            let mut entry = wa::WebMessageInfo::default();
+            entry.key = MessageField::some(key);
+            entry.message = MessageField::some(message);
+            entry.participant = by.map(str::to_owned);
+            entry.message_timestamp = Some((now - age) as u64);
+            entry.status_already_viewed = Some(viewed);
+            entry
+        };
+        let mut history = wa::HistorySync::default();
+        history.sync_type = wa::history_sync::HistorySyncType::INITIAL_STATUS_V3;
+        history.status_v3_messages = vec![
+            post("new", Some("1@s.whatsapp.net"), 3600, false),
+            post("seen", Some("2@s.whatsapp.net"), 7200, true),
+            post("yesterday", Some("1@s.whatsapp.net"), 2 * 86400, false),
+            post("mine", None, 60, false),
+        ];
+        let mut packed = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::fast());
+        std::io::Write::write_all(&mut packed, &history.encode_to_vec()).unwrap();
+        let (parsed, statuses) = parse_history(&packed.finish().unwrap()).expect("a chunk");
+        assert!(parsed.chats.is_empty());
+        worker.statuses_from_history(statuses);
+
+        let stored = worker.archive.statuses().unwrap();
+        let told: Vec<(&str, bool, bool)> =
+            stored.iter().map(|status| (status.id.as_str(), status.viewed, status.from_me)).collect();
+        assert_eq!(told, [("mine", true, true), ("new", false, false), ("seen", true, false)]);
+        assert!(events.try_iter().any(|event| matches!(&event, Event::Statuses(statuses) if statuses.len() == 3)));
     }
 
     /// A post whose stored protobuf cannot be read offers Try again, instead

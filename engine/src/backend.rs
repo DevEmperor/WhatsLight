@@ -359,6 +359,11 @@ pub enum Command {
         chat: ChatId,
         message: String,
     },
+    /// Makes a sharp picture of a video that is not downloaded, from its first second.
+    FetchVideoPreview {
+        chat: ChatId,
+        message: String,
+    },
     /// Requests a profile picture; `full` selects the info-dialog size.
     /// `force` asks WhatsApp even when the cached copy is still fresh.
     FetchAvatar {
@@ -399,6 +404,8 @@ pub enum Command {
     ClearTranscripts,
     /// Asks for the starred messages.
     LoadStarred,
+    /// Asks for those of one chat.
+    LoadStarredIn { chat: ChatId },
     /// Result of a star or unstar request.
     Starred {
         chat: ChatId,
@@ -1030,7 +1037,7 @@ pub enum Command {
         gif: Gif,
         quoting: Option<crate::model::ReplyTarget>,
     },
-    /// Searches GIPHY or lists trending results for an empty query.
+    /// Searches KLIPY or lists trending results for an empty query.
     SearchGifs {
         query: String,
         key: String,
@@ -1146,6 +1153,13 @@ pub enum Command {
         id: String,
         result: Result<PathBuf, String>,
     },
+    /// Internal: the picture of a video, or nothing. With `again` it may work another time.
+    VideoPreviewFetched {
+        chat: ChatId,
+        id: String,
+        picture: Option<Vec<u8>>,
+        again: bool,
+    },
     /// Internal motion-clip download result.
     MotionDownloaded {
         chat: ChatId,
@@ -1177,7 +1191,7 @@ pub enum Command {
     MeInfo {
         about: Option<String>,
     },
-    /// Internal GIPHY result.
+    /// Internal KLIPY result.
     GifResults {
         query: String,
         offset: usize,
@@ -1444,6 +1458,8 @@ pub enum Event {
     },
     /// The starred messages, newest star first.
     StarredList(Vec<crate::archive::Starred>),
+    /// Those of one chat, newest message first.
+    StarredInChat { chat: ChatId, list: Vec<crate::archive::Starred> },
     /// Every transcript by the id of its message.
     Transcripts(Vec<(String, crate::more::Spoken)>),
     /// Messages in one chat matching a search, newest first, echoing the

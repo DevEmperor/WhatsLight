@@ -6,6 +6,7 @@ Item {
     id: root
 
     property string path
+    property bool film: false // the file is a video
     property string preview
     property int radius: 6
     property bool shade: false // behind a white time
@@ -30,7 +31,7 @@ Item {
     Image {
         id: image
         anchors.fill: parent
-        source: Pictures.file(root.path, root.pixelRadius)
+        source: root.film ? Pictures.still(root.path, root.pixelRadius) : Pictures.file(root.path, root.pixelRadius)
         sourceSize: root.pixels
         asynchronous: true
     }

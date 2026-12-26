@@ -6,20 +6,15 @@ Item {
 
     SmoothList {
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: count > 0
         model: Core.starred
-        delegate: ChatRow {
-            width: ListView.view.width
-            plain: true
-            onClicked: Ui.openChat(row.id, row.message)
-        }
-        Paragraph {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 }
-            width: parent.width - 60
-            visible: !Core.starred.count
-            horizontalAlignment: Text.AlignHCenter
-            text: qsTr("No starred messages")
-            size: 14.5
-            dim: true
-        }
+        delegate: StarredRow { width: ListView.view.width }
+    }
+    EmptyNote {
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: !Core.starred.count
+        iconName: "star"
+        title: qsTr("No starred messages")
+        text: qsTr("Star a message in its menu to find it again here")
     }
 }

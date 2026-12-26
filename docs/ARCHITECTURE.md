@@ -53,6 +53,11 @@ With the made-up chats the process uses 109 MB of its own with an open window, 8
 47 MB after a hidden start (26 December 2026, integrated graphics; the driver of an NVIDIA card takes about 20 MB more).
 Opening it again takes 55 ms.
 
+On Wayland a program can neither read nor set the position of its window. WhatsLight therefore gives the window the name the
+compositor handed out for it last time (xdg-session-management, tried with KWin 6.8 and Qt 6.12), and KWin puts it back. This part uses
+private headers of Qt and is switched off by itself after an update of Qt, until WhatsLight is built again. Size and maximized
+state do not depend on it, they are in `~/.local/state/whatslight/window.json` (`app/desktop/windowplace.cpp`).
+
 ### Several accounts
 
 Every account has its own folder, archive, session and connection. `core/src/accounts.rs` runs one `App` per account on
@@ -248,15 +253,22 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | Test | What it checks |
 |---|---|
 | `cargo test`, through `tools/isolated.sh` | Engine, core and the made-up chats |
-| `tools/click.sh [test …]` | The interface: 38 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
+| `tools/click.sh [test …]` | The interface: 41 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
 | `tests/command-line.sh` | What a second start with a link, a page or files does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |
+| `tests/notifications.sh` | One notification for every message, gone once the chat is read |
+| `tests/tray.sh` | The tray icon in green and in one colour, installed and not |
+| `tests/window.sh` | Size and position of the window over a restart |
 | `tools/screen.sh` | A shared screen from PipeWire to the picture |
 
 All of them run on an invisible screen with their own settings and D-Bus: `tools/headless.sh` starts a KWin of its own. It
 gives that KWin a temporary `XDG_CONFIG_HOME`. Without it, KWin writes its made-up screen into the display settings of the
-person at the computer.
+person at the computer. It also runs without the real-time priority KWin may take, its D-Bus starts no services, and all
+programs and files of a test are gone when it ends.
+
+Builds and tests stay out of the way of whoever works on the computer: they call themselves through `tools/gently.sh`, which
+gives them only what nobody else needs, at most six cores. `CORES`, `JOBS` and `GENTLE=1` change that.
 
 WhatsLight writes `~/.local/state/whatslight/whatslight.log`, a new one with every start and at most 2 MB. It contains no names,
 numbers or messages. `WHATSLIGHT_VERBOSE=1` adds more technical lines.

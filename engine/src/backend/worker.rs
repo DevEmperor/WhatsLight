@@ -70,6 +70,7 @@ mod star_recovery;
 mod statuses;
 mod sticker_pace;
 mod stickers;
+mod video_previews;
 mod wasa_recovery;
 #[cfg(test)]
 mod write_batching;
@@ -388,7 +389,7 @@ fn failure_text(locale: crate::i18n::Locale, failure: &str) -> String {
 
 /// The deadline of a download of unknown or small size.
 const ATTACHMENT_TIMEOUT: Duration = Duration::from_secs(120);
-/// A GIPHY request or GIF thumbnail download must finish within this time.
+/// A KLIPY request or GIF thumbnail download must finish within this time.
 const GIF_TIMEOUT: Duration = Duration::from_secs(30);
 /// The slowest transfer the deadline allows for beyond that: 128 KiB/s, so a
 /// 2 GiB video still has over four hours.
@@ -1475,6 +1476,7 @@ pub async fn run(
         bot_edit_placeholders: HashMap::new(),
         downloads: HashSet::new(),
         status_downloads: HashSet::new(),
+        video_previews: Default::default(),
         read_sync: ReadSync::default(),
         favorite_chats: Default::default(),
         poll_decrypting: 0,
@@ -2191,6 +2193,7 @@ struct Worker {
     downloads: HashSet<(ChatId, String, Option<usize>)>,
     /// Status pictures downloading now, by status id.
     status_downloads: HashSet<String>,
+    video_previews: video_previews::VideoPreviews,
     /// Serial forward in flight. The next send waits for the running one.
     forward_queue: Option<ForwardQueue<ForwardJob>>,
     call: Option<calls::CallRuntime>,
@@ -2525,6 +2528,7 @@ impl Worker {
                     | Event::PhoneOnlyCall(_)
                     | Event::CallDevices(_)
                     | Event::StarredList(_)
+                    | Event::StarredInChat { .. }
                     | Event::Pins { .. }
                     | Event::ChatShared { .. }
                     | Event::ChatSharedChanged(_)
@@ -5690,6 +5694,7 @@ impl Worker {
         self.early.clear();
         // Downloads still running belong to the account that went away.
         self.status_downloads.clear();
+        self.video_previews.forget();
         self.privacy_reveal_at = None;
         self.privacy_attempts = 0;
         self.privacy_warned = false;
@@ -7278,7 +7283,11 @@ impl Worker {
         let compressed = lazy.compressed_bytes().clone();
         let parsed = tokio::task::spawn_blocking(move || parse_history(&compressed)).await;
         match parsed {
-            Ok(Ok(parsed)) => {
+            Ok(Ok((parsed, statuses))) => {
+                if !statuses.is_empty() {
+                    log::info!("the phone sent {} status updates", statuses.len());
+                    self.statuses_from_history(statuses);
+                }
                 let (standalone, metadata, add_ons, parsed_pins) = parsed.chats.iter().fold(
                     (0, 0, 0, 0),
                     |(standalone, metadata, add_ons, pins), chat| {
@@ -8659,6 +8668,10 @@ impl Worker {
                 until,
             } => self.search_chat_messages(chat, query, from, until),
             Command::LoadStarred => self.emit_starred(),
+            Command::LoadStarredIn { chat } => match self.archive.starred_in(&chat, STARRED_LIMIT) {
+                Ok(list) => self.emit(Event::StarredInChat { chat, list }),
+                Err(error) => self.emit(Event::Error(error.to_string())),
+            },
             Command::LoadTranscripts => match self.archive.transcripts() {
                 Ok(list) => self.emit(Event::Transcripts(list)),
                 Err(error) => self.emit(Event::Error(error.to_string())),
@@ -9702,10 +9715,9 @@ impl Worker {
             } => {
                 let commands = self.commands.clone();
                 let dir = self.dirs.cache.join("gifs");
-                let locale = self.locale;
 
                 tokio::task::spawn_blocking(move || {
-                    let results = search_gifs(locale, &query, &key, &dir, offset);
+                    let results = search_gifs(&query, &key, &dir, offset);
                     let _ = commands.send(Command::GifResults {
                         query,
                         offset,
@@ -10450,6 +10462,13 @@ impl Worker {
                 result,
             } => self.downloaded(chat, id, card, result),
             Command::DownloadMotion { chat, message } => self.download_motion(chat, message),
+            Command::FetchVideoPreview { chat, message } => self.fetch_video_preview(chat, message),
+            Command::VideoPreviewFetched {
+                chat,
+                id,
+                picture,
+                again,
+            } => self.video_preview_fetched(chat, id, picture, again),
             Command::MotionDownloaded { chat, id, result } => {
                 let result = result
                     .and_then(|path| {
@@ -13834,6 +13853,7 @@ impl Worker {
                 if let Some(video) = prepared.message.video_message.as_option_mut() {
                     video.width = Some(gif.width);
                     video.height = Some(gif.height);
+                    video.gif_attribution = Some(wa::message::video_message::Attribution::KLIPY);
                 }
                 quoted_outbound(&client, &chat, &me, &dir, prepared, None, Vec::new(), quote).await
             }
@@ -16052,26 +16072,16 @@ async fn prepare_sticker(client: &Client, bytes: Vec<u8>) -> Result<Prepared, St
     })
 }
 
-fn percent_encode(text: &str) -> String {
-    let mut out = String::new();
-    for byte in text.bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(byte as char)
-            }
-            _ => out.push_str(&format!("%{byte:02X}")),
-        }
-    }
-    out
-}
-
 /// A search result with its still and animated renditions.
-type GifResult = (Gif, Option<String>, Option<(String, &'static str)>);
+type GifResult = (
+    Gif,
+    Option<(String, &'static str)>,
+    Option<(String, &'static str)>,
+);
 
-/// Searches GIPHY and downloads result stills. Animated previews are fetched
+/// Searches KLIPY and downloads result stills. Animated previews are fetched
 /// when their tiles first show. Empty queries list trending GIFs.
 fn search_gifs(
-    locale: crate::i18n::Locale,
     query: &str,
     key: &str,
     dir: &Path,
@@ -16081,118 +16091,60 @@ fn search_gifs(
         message,
         bad_key: false,
     };
-    if key.is_empty() {
-        return Err(GifError {
-            message: crate::i18n::gettext(locale, "GIF search needs a GIPHY API key.").into_owned(),
-            bad_key: true,
-        });
-    }
-    let url = if query.trim().is_empty() {
-        format!(
-            "https://api.giphy.com/v1/gifs/trending?api_key={key}&limit=24&offset={offset}&rating=pg-13"
-        )
-    } else {
-        format!(
-            "https://api.giphy.com/v1/gifs/search?api_key={key}&q={}&limit=24&offset={offset}&rating=pg-13",
-            percent_encode(query.trim())
-        )
+    let locale = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+        .and_then(|name| crate::klipy::locale(&name));
+    let failed = |error: ureq::Error| {
+        // The address holds the key, so the reason goes without it
+        log::warn!("GIF search failed: {}", error.to_string().replace(key.trim(), "…"));
+        plain("Couldn't reach KLIPY. Check your internet connection.".to_owned())
     };
-    let body = match crate::proxy::agent()
-        .get(&url)
+    let mut response = crate::proxy::agent()
+        .get(crate::klipy::address(key, query, offset, locale.as_deref()))
         .config()
         .timeout_global(Some(GIF_TIMEOUT))
+        // What is wrong stands in the answer
+        .http_status_as_error(false)
         .build()
         .call()
-    {
-        Ok(mut response) => response.body_mut().read_to_string().map_err(|error| {
-            plain(
-                crate::i18n::gettext(locale, "GIPHY request failed: {error}")
-                    .replace("{error}", &error.to_string()),
-            )
-        })?,
-        // Treat 401 and 403 as API-key failures for the picker.
-        Err(ureq::Error::StatusCode(code @ (401 | 403))) => {
-            return Err(GifError {
-                message: crate::i18n::gettext(locale, "GIPHY rejected the API key (error {code}).")
-                    .replace("{code}", &code.to_string()),
-                bad_key: true,
-            });
+        .map_err(failed)?;
+    let status = response.status().as_u16();
+    let body = response.body_mut().read_to_string().map_err(failed)?;
+    let (found, more) = crate::klipy::read(status, &body).map_err(|trouble| match trouble {
+        crate::klipy::Trouble::Key => GifError {
+            message: "KLIPY does not know the key".to_owned(),
+            bad_key: true,
+        },
+        crate::klipy::Trouble::Other(Some(said)) => plain(format!("KLIPY: {said}")),
+        crate::klipy::Trouble::Other(None) => {
+            plain(format!("KLIPY gave an answer that makes no sense ({status})"))
         }
-        Err(error) => {
-            return Err(plain(
-                crate::i18n::gettext(locale, "GIPHY request failed: {error}")
-                    .replace("{error}", &error.to_string()),
-            ));
-        }
-    };
-    let json: serde_json::Value = serde_json::from_str(&body).map_err(|error| {
-        plain(
-            crate::i18n::gettext(locale, "Invalid GIPHY response: {error}")
-                .replace("{error}", &error.to_string()),
-        )
     })?;
-    if let Some(message) = json["meta"]["msg"].as_str()
-        && let Some(status) = json["meta"]["status"]
-            .as_u64()
-            .filter(|status| *status >= 400)
-    {
-        return Err(GifError {
-            message: crate::i18n::gettext(locale, "GIPHY: {message}").replace("{message}", message),
-            bad_key: status == 401 || status == 403,
-        });
-    }
-    let data = json["data"]
-        .as_array()
-        .ok_or_else(|| plain("GIPHY response contained no results".to_owned()))?;
     std::fs::create_dir_all(dir).map_err(|error| plain(error.to_string()))?;
-    let mut gifs: Vec<GifResult> = data
-        .iter()
-        .filter_map(|item| {
-            let id = item["id"].as_str()?.to_owned();
-            let images = &item["images"];
-            let pick = |names: &[&str], field: &str| {
-                names
-                    .iter()
-                    .find_map(|name| images[*name][field].as_str().map(str::to_owned))
+    let mut gifs: Vec<GifResult> = found
+        .into_iter()
+        .map(|found| {
+            let gif = Gif {
+                id: found.id,
+                still: None,
+                animated: None,
+                animated_source: found
+                    .animated
+                    .as_ref()
+                    .map(|(url, extension)| (url.clone(), (*extension).to_owned())),
+                mp4: found.mp4,
+                width: found.width,
+                height: found.height,
             };
-            let mp4 = pick(&["fixed_width", "downsized_small", "original"], "mp4")?;
-            let still = pick(
-                &[
-                    "fixed_width_small_still",
-                    "fixed_width_still",
-                    "original_still",
-                ],
-                "url",
-            );
-            // A small WebP preview decodes in-process; an MP4 is the fallback.
-            let animated = gif_rendition(images);
-            let animated_source = animated
-                .as_ref()
-                .map(|(url, extension)| (url.clone(), (*extension).to_owned()));
-            let number = |name: &str| {
-                images["fixed_width"][name]
-                    .as_str()
-                    .and_then(|value| value.parse::<u32>().ok())
-                    .unwrap_or(200)
-            };
-            Some((
-                Gif {
-                    id,
-                    still: None,
-                    animated: None,
-                    animated_source,
-                    mp4,
-                    width: number("width"),
-                    height: number("height"),
-                },
-                still,
-                animated,
-            ))
+            (gif, found.still, found.animated)
         })
         .collect();
     std::thread::scope(|scope| {
         for (gif, still, animated) in &mut gifs {
-            let still_path = still.as_ref().map(|_| gif_path(dir, &gif.id, "jpg"));
+            let still_path = still
+                .as_ref()
+                .map(|(_, extension)| gif_path(dir, &gif.id, extension));
             let animated_path = animated
                 .as_ref()
                 .map(|(_, extension)| gif_path(dir, &gif.id, extension));
@@ -16212,7 +16164,7 @@ fn search_gifs(
             let still = still.take();
             let still_slot = &mut gif.still;
             scope.spawn(move || {
-                if let Some(url) = still
+                if let Some((url, _)) = still
                     && let Some(path) = still_path
                 {
                     *still_slot = fetch_gif(&url, &path);
@@ -16222,30 +16174,13 @@ fn search_gifs(
     });
     Ok(GifPage {
         gifs: gifs.into_iter().map(|(gif, _, _)| gif).collect(),
-        next_offset: gif_next_offset(
-            query,
-            offset,
-            data.len(),
-            json["pagination"]["total_count"].as_u64(),
-        ),
+        next_offset: more.then(|| offset + crate::klipy::PAGE),
     })
 }
 
 /// Where one GIF result's rendition lives in the search cache.
 fn gif_path(dir: &Path, id: &str, extension: &str) -> PathBuf {
     dir.join(format!("{}.{}", sanitize(id), safe_extension(extension)))
-}
-
-/// The animated rendition for a result tile: a small WebP, else an MP4.
-fn gif_rendition(images: &serde_json::Value) -> Option<(String, &'static str)> {
-    let pick = |names: &[&str], field: &str| {
-        names
-            .iter()
-            .find_map(|name| images[*name][field].as_str().map(str::to_owned))
-    };
-    pick(&["fixed_width_small", "fixed_width"], "webp")
-        .map(|url| (url, "webp"))
-        .or_else(|| pick(&["fixed_width_small", "fixed_width"], "mp4").map(|url| (url, "mp4")))
 }
 
 /// Downloads one GIF thumbnail, returning its path once written.
@@ -16486,7 +16421,8 @@ pub(super) async fn file_outbound(
 }
 
 /// Decodes a history chunk off the worker thread.
-fn parse_history(compressed: &[u8]) -> Result<ParsedHistory, String> {
+/// The chats of a history chunk, and the status updates, which come in a chunk of their own.
+fn parse_history(compressed: &[u8]) -> Result<(ParsedHistory, Vec<wa::WebMessageInfo>), String> {
     let mut stream = HistorySyncStream::new(compressed, MAX_DECOMPRESSED);
     let mut chats = Vec::new();
     loop {
@@ -16508,12 +16444,13 @@ fn parse_history(compressed: &[u8]) -> Result<ParsedHistory, String> {
         .iter()
         .filter_map(|entry| Some((entry.lid_jid.clone()?, entry.pn_jid.clone()?)))
         .collect();
-    Ok(ParsedHistory {
+    let parsed = ParsedHistory {
         chats,
         push_names,
         lids,
         stickers: remainder.recent_stickers,
-    })
+    };
+    Ok((parsed, remainder.status_v3_messages))
 }
 
 /// Gives a history row opened from an encrypted edit the edited body, as a
@@ -17300,21 +17237,6 @@ mod tests {
         ]);
         assert_eq!(behind.pending.as_deref(), Some("ab"));
         assert!(behind.run.is_empty(), "{:?}", behind.run);
-    }
-
-    /// Tiles keep a small animated WebP, falling back to the MP4 rendition.
-    #[test]
-    fn gif_thumbnails_prefer_webp_then_mp4() {
-        let webp = serde_json::json!({
-            "fixed_width_small": {"webp": "small.webp", "mp4": "small.mp4"}
-        });
-        assert_eq!(gif_rendition(&webp), Some(("small.webp".into(), "webp")));
-        let wide = serde_json::json!({"fixed_width": {"webp": "wide.webp"}});
-        assert_eq!(gif_rendition(&wide), Some(("wide.webp".into(), "webp")));
-        let mp4 = serde_json::json!({
-            "fixed_width_small": {"webp": null, "mp4": "small.mp4"}
-        });
-        assert_eq!(gif_rendition(&mp4), Some(("small.mp4".into(), "mp4")));
     }
 
     /// A GIF thumbnail reaches its cache path only once it is fully written.
@@ -23768,6 +23690,7 @@ mod receipt_tests {
             bot_edit_placeholders: HashMap::new(),
             downloads: HashSet::new(),
             status_downloads: HashSet::new(),
+            video_previews: Default::default(),
             read_sync: ReadSync::default(),
             favorite_chats: Default::default(),
             poll_decrypting: 0,
@@ -32050,29 +31973,6 @@ mod older_history_tests {
         worker.apply_history(history, true);
         worker.apply_history(chat_removal_tests::history(CHAT, &[90]), true);
         assert!(!worker.archive.history_start(CHAT).unwrap());
-    }
-}
-
-/// API offsets count raw entries, including any without a playable rendition.
-fn gif_next_offset(query: &str, offset: usize, count: usize, total: Option<u64>) -> Option<usize> {
-    let next = offset.checked_add(count)?;
-    let max = if query.trim().is_empty() { 499 } else { 4999 };
-    (count > 0 && next <= max && total.map_or(count >= 24, |total| (next as u64) < total))
-        .then_some(next)
-}
-
-#[cfg(test)]
-mod gif_pagination_tests {
-    use super::gif_next_offset;
-    #[test]
-    fn pages_use_raw_counts_and_stop_at_the_end_or_api_limit() {
-        assert_eq!(gif_next_offset("cats", 24, 24, Some(60)), Some(48));
-        assert_eq!(gif_next_offset("cats", 48, 12, Some(60)), None);
-        assert_eq!(gif_next_offset("cats", 24, 0, Some(60)), None);
-        assert_eq!(gif_next_offset("cats", 0, 24, None), Some(24));
-        assert_eq!(gif_next_offset("cats", 24, 8, None), None);
-        assert_eq!(gif_next_offset("", 480, 24, Some(1000)), None);
-        assert_eq!(gif_next_offset("cats", 4992, 24, Some(10000)), None);
     }
 }
 

@@ -30,8 +30,8 @@ Item {
         x: 24
         anchors.verticalCenter: parent.verticalCenter
         text: item.row.title || ""
-        size: 15
-        color: Theme.link
+        size: 14
+        dim: true
         strong: true
     }
 
@@ -49,18 +49,17 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             person: item.heading ? "" : item.row.id || ""
             group: !!item.row.group
-            symbol: item.row.channel ? "channels" : group ? "group-filled" : "person-filled"
+            tinted: !!item.row.announcements
+            symbol: tinted ? "announcement" : item.row.channel ? "channels" : group ? "group-filled" : "person-filled"
         }
 
-        Rectangle {
+        Badge {
             visible: item.narrow && (item.row.unread > 0 || !!item.row.marked)
             anchors { right: avatar.right; rightMargin: -6; top: avatar.top; topMargin: -4 }
-            width: Math.max(20, few.implicitWidth + 11)
-            height: 20
-            radius: 10
             color: item.row.muted ? Theme.contentDisabled : Theme.accent
             border { width: 2; color: Theme.surface }
-            Label { id: few; anchors.centerIn: parent; text: item.row.unread > 99 ? "99+" : item.row.unread || ""; size: 11; strong: true; color: Theme.contentOnAccent }
+            text: item.row.unread > 99 ? "99+" : item.row.unread || ""
+            textSize: 11
         }
 
         Item {
@@ -111,7 +110,7 @@ Item {
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!item.row.symbol && !item.row.activity
-                    iconName: item.symbolIcon(item.row.symbol)
+                    iconName: Ui.symbolIcon(item.row.symbol)
                     size: 17
                     color: item.row.symbol && item.row.symbol.endsWith("missed") ? Theme.negative : Theme.contentDim
                 }
@@ -147,21 +146,11 @@ Item {
                     size: 17
                     rotation: 45
                 }
-                Rectangle {
-                    visible: !!item.row.mentioned && item.row.unread > 0
-                    width: 20
-                    height: 20
-                    radius: 10
-                    color: Theme.accent
-                    Label { anchors.centerIn: parent; anchors.verticalCenterOffset: -1; text: "@"; size: 13; strong: true; color: Theme.contentOnAccent }
-                }
-                Rectangle {
+                Badge { visible: !!item.row.mentioned && item.row.unread > 0; width: height; text: "@"; textSize: 13 }
+                Badge {
                     visible: item.row.unread > 0
-                    width: Math.max(20, count.implicitWidth + 12)
-                    height: 20
-                    radius: 10
                     color: item.row.muted ? Theme.contentDisabled : Theme.accent
-                    Label { id: count; anchors.centerIn: parent; text: item.row.unread > 999 ? "999+" : item.row.unread || ""; size: 12; strong: true; color: Theme.contentOnAccent }
+                    text: item.row.unread > 999 ? "999+" : item.row.unread || ""
                 }
                 Rectangle {
                     visible: !!item.row.marked
@@ -221,30 +210,4 @@ Item {
     }
 
     function showMenu(x, y, from) { Ui.menu(Ui.chatEntries(row, false), from, x, y) }
-
-    function symbolIcon(name) {
-        switch (name) {
-        case undefined:
-        case "": return ""
-        case "photo": return "camera-filled"
-        case "video": return "video-filled"
-        case "videocall": return "video-filled"
-        case "videocall-missed": return "video-filled"
-        case "call": return "call-filled"
-        case "call-missed": return "call-filled"
-        case "gif": return "gif"
-        case "mic": return "mic-filled"
-        case "headphones": return "headphones"
-        case "document": return "document-filled"
-        case "sticker": return "sticker"
-        case "location": return "location-filled"
-        case "person": return "person-filled"
-        case "poll": return "poll-filled"
-        case "deleted": return "deleted"
-        case "view-once": return "view-once"
-        case "phone": return "phone"
-        case "timer": return "timer"
-        }
-        return ""
-    }
 }

@@ -3,6 +3,13 @@ open("Emma Clarke")
 const field = window.activeFocusItem
 holds("ready to type", () => (field.objectName === "composer"))
 
+// The field gives back all the room an answer took
+const low = pane.composer.height
+hand.press("Alt+R")
+holds("an answer takes room", () => pane.composer.height > low + 40)
+hand.press("Escape")
+holds("and gives it back", () => pane.composer.height === low)
+
 hand.type("hello big world")
 field.select(6, 9)
 hand.wait(500)

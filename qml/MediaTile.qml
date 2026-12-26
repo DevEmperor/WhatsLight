@@ -17,8 +17,11 @@ Item {
     Accessible.checked: checked
     Accessible.onPressAction: choosing ? toggled() : Ui.viewerRequested(item.message)
 
+    // The picture of a video comes without the whole file
+    Component.onCompleted: if (item.video && !item.path) Core.send({ do: "want", message: item.message })
+
     // Scaled instead of resized, so the picture is not loaded again
-    RoundedImage { anchors.fill: parent; scale: tile.checked ? 0.9 : 1; path: tile.item.video ? "" : tile.item.path || ""; preview: tile.item.thumbnail || ""; radius: 8; shade: !!tile.item.video }
+    RoundedImage { anchors.fill: parent; scale: tile.checked ? 0.9 : 1; path: tile.item.path || ""; film: !!tile.item.video; preview: tile.item.thumbnail || ""; radius: 8; shade: !!tile.item.video }
     Row {
         anchors { left: parent.left; bottom: parent.bottom; margins: tile.checked ? 11 : 5 }
         visible: !!tile.item.video

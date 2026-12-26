@@ -72,7 +72,7 @@ Item {
             Accessible.description: heading || favorite ? "" : [row.missed ? qsTr("Missed") : row.incoming ? qsTr("Incoming") : qsTr("Outgoing"), row.text, row.time].filter(part => part).join(", ")
             Accessible.onPressAction: if (!heading) Ui.openChat(row.id)
 
-            Label { visible: item.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: item.row.title || ""; size: 14.5; strong: true; color: Theme.link }
+            Label { visible: item.heading; x: 24; anchors.verticalCenter: parent.verticalCenter; text: item.row.title || ""; size: 14; strong: true; dim: true }
             Rectangle {
                 anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 1; bottomMargin: 1 }
                 visible: !item.heading
@@ -116,14 +116,12 @@ Item {
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => page.callMenu(item.row, item, point.position.x + 10, point.position.y) }
             }
         }
-        Paragraph {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 }
-            width: parent.width - 60
+        EmptyNote {
+            anchors.fill: parent
             visible: !Core.calls.count
-            horizontalAlignment: Text.AlignHCenter
-            text: page.searching ? qsTr("No calls found") : page.missed ? qsTr("No missed calls") : qsTr("Your calls appear here")
-            size: 14.5
-            dim: true
+            iconName: page.searching ? "search" : page.missed ? "call-missed" : "call"
+            title: page.searching ? qsTr("No calls found") : page.missed ? qsTr("No missed calls") : qsTr("No calls yet")
+            text: page.searching ? qsTr("Try another name or number") : page.missed ? qsTr("Calls you did not answer appear here") : qsTr("Your calls appear here")
         }
     }
 }

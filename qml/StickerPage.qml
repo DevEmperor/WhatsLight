@@ -127,12 +127,12 @@ Item {
                 }
             }
         }
-        Label {
-            anchors.centerIn: parent
+        EmptyNote {
+            anchors.fill: parent
             visible: !list.count
-            text: search.text ? qsTr("No stickers found") : qsTr("Stickers you receive or favorite appear here")
-            size: 14
-            dim: true
+            iconName: "sticker"
+            title: search.text ? qsTr("No stickers found") : qsTr("No stickers yet")
+            text: search.text ? qsTr("Try another word") : qsTr("Stickers you receive or favorite appear here")
         }
     }
 

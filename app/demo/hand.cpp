@@ -63,7 +63,7 @@ void Hand::run(QQmlEngine *engine, const QString &name)
     if (!file.open(QIODevice::ReadOnly))
         return;
     m_file = name;
-    const QString code = u"(function(window, Core, Ui, Desktop, hand) {%1\n})"_s.arg(QString::fromUtf8(file.readAll()));
+    const QString code = u"(function(window, Core, Ui, Desktop, hand, Theme, Looks) {%1\n})"_s.arg(QString::fromUtf8(file.readAll()));
     QJSValue function = engine->evaluate(code, name);
     QJSEngine::setObjectOwnership(this, QJSEngine::CppOwnership);
     QJSEngine::setObjectOwnership(m_window, QJSEngine::CppOwnership);
@@ -71,7 +71,8 @@ void Hand::run(QQmlEngine *engine, const QString &name)
         ? function
         : function.call({engine->newQObject(m_window), engine->singletonInstance<QJSValue>("WhatsLight", "Core"),
                          engine->singletonInstance<QJSValue>("WhatsLight", "Ui"),
-                         engine->singletonInstance<QJSValue>("WhatsLight", "Desktop"), engine->newQObject(this)});
+                         engine->singletonInstance<QJSValue>("WhatsLight", "Desktop"), engine->newQObject(this),
+                         engine->singletonInstance<QJSValue>("WhatsLight", "Theme"), engine->singletonInstance<QJSValue>("WhatsLight", "Looks")});
     if (result.isError())
         qWarning().noquote() << "script:" << result.property(u"lineNumber"_s).toInt() << result.toString();
 }
@@ -164,6 +165,22 @@ void Hand::wheel(qreal x, qreal y, int notches)
     // The way there is an animation, which only goes on while the window is painted
     painted();
     wait(200);
+}
+
+void Hand::swipe(qreal x, qreal y, int pixels, int times)
+{
+    const QPointF at(x, y);
+    const auto send = [&](QPoint way, Qt::ScrollPhase phase) {
+        QWheelEvent event(at, shown()->mapToGlobal(at), way, way * 8, Qt::NoButton, {}, phase, false);
+        event.setTimestamp(quint64(QDateTime::currentMSecsSinceEpoch()));
+        QCoreApplication::sendEvent(shown(), &event);
+    };
+    for (int i = 0; i < times; ++i) {
+        send({0, pixels}, i ? Qt::ScrollUpdate : Qt::ScrollBegin);
+        wait(8);
+    }
+    send({}, Qt::ScrollEnd);
+    painted();
 }
 
 bool Hand::clickOn(const QString &text, bool right)

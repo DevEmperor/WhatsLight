@@ -229,6 +229,8 @@ Item {
             else if (files.visible) files.close()
             else if (Ui.picking) Ui.stopPicking()
             else if (Ui.selecting) Ui.stopSelecting()
+            // From Status, the profile, a part of the settings and the like straight back to the chats
+            else if (Ui.page !== "chats") Ui.go("chats")
             else if (face.chat && pane.composer.cancel()) return
             else if (Ui.drawer) Ui.closeDrawer()
             else if (Ui.top) Ui.pop()

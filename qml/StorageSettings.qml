@@ -14,28 +14,34 @@ Column {
     Component.onCompleted: Core.send({ do: "load_storage" })
 
     SettingTitle { text: qsTr("Download automatically") }
-    SettingRow { title: qsTr("Photos"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_photos; onClicked: Ui.set("auto_photos", !on) }
-    SettingRow { title: qsTr("Audio"); text: qsTr("Voice messages are always included"); toggles: true; on: page.settings.auto_audio; onClicked: Ui.set("auto_audio", !on) }
-    SettingRow { title: qsTr("Videos"); toggles: true; on: page.settings.auto_videos; onClicked: Ui.set("auto_videos", !on) }
-    SettingRow { title: qsTr("Documents"); toggles: true; on: page.settings.auto_documents; onClicked: Ui.set("auto_documents", !on) }
+    SettingRow { iconName: "image"; title: qsTr("Photos"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_photos; onClicked: Ui.set("auto_photos", !on) }
+    SettingRow { iconName: "headphones"; title: qsTr("Audio"); text: qsTr("Voice messages are always included"); toggles: true; on: page.settings.auto_audio; onClicked: Ui.set("auto_audio", !on) }
+    SettingRow { iconName: "video"; title: qsTr("Videos"); toggles: true; on: page.settings.auto_videos; onClicked: Ui.set("auto_videos", !on) }
+    SettingRow { iconName: "document"; title: qsTr("Documents"); toggles: true; on: page.settings.auto_documents; onClicked: Ui.set("auto_documents", !on) }
 
     SettingTitle { text: qsTr("Saved files") }
-    SettingRow { title: qsTr("Folder for saved files"); text: page.settings.download_folder || qsTr("Downloads"); arrow: true; onClicked: folder.open() }
+    SettingRow { iconName: "folder"; title: qsTr("Folder for saved files"); text: page.settings.download_folder || qsTr("Downloads"); arrow: true; onClicked: folder.open() }
     Repeater {
         model: Object.keys(page.settings.folders || {})
         SettingRow {
             required property string modelData
             readonly property var chat: { const at = Core.chats.find(modelData); return at < 0 ? null : Core.chats.at(at) }
-            title: chat ? chat.title : modelData
+            iconName: "chats"
+            title: chat ? qsTr("Only for %1").arg(chat.title) : modelData
             text: page.settings.folders[modelData]
-            value: qsTr("Remove")
-            onClicked: Core.send({ do: "set_for", key: "folders", chat: modelData, value: null })
+            action: qsTr("Save like all others")
+            actionIcon: "close"
+            onClicked: Desktop.showFile(text)
+            onActed: Core.send({ do: "set_for", key: "folders", chat: modelData, value: null })
         }
     }
 
     SettingTitle { text: qsTr("Space on this computer") }
-    SettingRow { title: qsTr("Downloaded files"); value: page.files.total; onClicked: Core.send({ do: "load_storage" }) }
+    SettingRow { iconName: "storage"; title: qsTr("Downloaded files"); value: page.files.total; onClicked: Core.send({ do: "load_storage" }) }
+    SettingRow { iconName: "document"; title: qsTr("Large files"); text: qsTr("Over 5 MB"); value: page.files.large.length || qsTr("None"); arrow: true; onClicked: Ui.push("settings", { name: "large" }) }
     SettingRow {
+        iconName: "tune"
+        arrow: true
         readonly property var names: [0, 1, 2, 5, 10, 20, 50].reduce((all, size) => { all[size * page.gigabyte] = size ? qsTr("%1 GB").arg(size) : qsTr("None"); return all }, {})
         title: qsTr("Upper limit")
         text: qsTr("The oldest files are deleted when it is reached")
@@ -46,7 +52,9 @@ Column {
             run: key => Ui.set("storage_limit", Number(key))
         })
     }
-    SettingRow { title: qsTr("Large files"); text: qsTr("Over 5 MB"); value: page.files.large.length || qsTr("None"); onClicked: Ui.push("settings", { name: "large" }) }
+    SettingRow { iconName: "delete"; danger: true; visible: page.files.bytes > 0; title: qsTr("Delete downloaded files"); onClicked: Ui.dialog("clearCache") }
+
+    SettingTitle { visible: page.files.chats.length > 0; text: qsTr("Chats with the most files") }
     Repeater {
         model: page.all ? page.files.chats : page.files.chats.slice(0, 8)
         PersonRow {
@@ -60,17 +68,19 @@ Column {
         }
     }
     PushButton { x: 12; visible: !page.all && page.files.chats.length > 8; flat: true; text: qsTr("Show all %1 chats").arg(page.files.chats.length); onClicked: page.all = true }
-    Item { width: 1; height: 10 }
-    PushButton { x: 26; outlined: true; text: qsTr("Delete downloaded files"); onClicked: Ui.dialog("clearCache") }
 
     SettingTitle { text: qsTr("Backup") }
     SettingRow {
+        iconName: "backup"
+        arrow: true
         title: qsTr("Back up chats")
         text: Ui.more.backedUp ? qsTr("Last one: %1").arg(Ui.more.backedUp) : qsTr("In one file that only your password opens")
         value: Ui.more.backup === "saving" ? qsTr("Saving") : ""
         onClicked: if (!Ui.more.backup) Ui.dialog("backup", { run: password => { save.password = password; save.open() } })
     }
     SettingRow {
+        iconName: "restore"
+        arrow: true
         title: qsTr("Restore backup")
         text: qsTr("Adds the messages that are missing here")
         value: Ui.more.backup === "restoring" ? qsTr("Adding the messages") : ""

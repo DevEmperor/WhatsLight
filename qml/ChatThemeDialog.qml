@@ -31,7 +31,7 @@ Dialog {
     cancel: qsTr("Close")
     wide: 580
 
-    component Heading: Label { topPadding: 10; bottomPadding: 4; size: 14; strong: true; color: Theme.link }
+    component Heading: Label { topPadding: 10; bottomPadding: 4; size: 14; strong: true; dim: true }
     component Ring: Rectangle {
         anchors { fill: parent; margins: -3 }
         radius: parent.radius + 3

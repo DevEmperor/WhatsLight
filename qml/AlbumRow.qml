@@ -34,7 +34,8 @@ Bubble {
             y: Math.floor(index / 2) * (row.tile + 3)
             width: index === 2 && row.shown === 3 ? row.edge : row.tile
             height: row.tile
-            path: item.video ? "" : file.path || ""
+            path: file.path || ""
+            film: !!item.video
             preview: item.thumbnail || ""
             shade: !row.hasCaption && index >= row.shown - (row.shown > 2 ? 2 : 1)
 

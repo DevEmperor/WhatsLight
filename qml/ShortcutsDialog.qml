@@ -22,7 +22,7 @@ Dialog {
             width: parent.width
             topPadding: 8
             spacing: 6
-            Label { text: part.modelData.title; size: 14; strong: true; color: Theme.link }
+            Label { text: part.modelData.title; size: 14; strong: true; dim: true }
             Flow {
                 width: parent.width
                 Repeater {

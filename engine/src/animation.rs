@@ -430,13 +430,161 @@ pub(crate) fn poster_of(path: &Path) -> Option<Poster> {
     poster_from(|| std::fs::File::open(path).ok().map(std::io::BufReader::new), size)
 }
 
+/// A picture out of the video at `path` that is sharp enough to stand for it, at most `side` pixels long. It comes from
+/// about a second in, as openings are often black. It blocks.
+pub fn video_still(path: &Path, side: u32) -> Option<image::RgbaImage> {
+    let size = std::fs::metadata(path).ok()?.len();
+    let open = || std::fs::File::open(path).ok().map(std::io::BufReader::new);
+    let second = |at: f32| still_at(open()?, size, at);
+    let first = second(1.0);
+    let image = match first {
+        // One that starts with a longer fade
+        Some(image) if dark(&image) => second(5.0).filter(|later| !dark(later)).or(Some(image)),
+        Some(image) => Some(image),
+        None => ffmpeg_still(path, side),
+    }?;
+    Some(no_longer_than(image, side))
+}
+
+/// The same from the first bytes of an MP4, as far as they go. Nothing if it does not begin with its index, or if there
+/// is only black.
+pub(crate) fn still_of_start(bytes: &[u8], side: u32) -> Option<image::RgbaImage> {
+    let image = still_at(std::io::Cursor::new(bytes), index_end(bytes)?, 1.0)?;
+    (!dark(&image)).then(|| no_longer_than(image, side))
+}
+
+/// Where the index of an MP4 ends, if all of it is there.
+fn index_end(bytes: &[u8]) -> Option<u64> {
+    let mut at = 0usize;
+    loop {
+        let head = bytes.get(at..at.checked_add(8)?)?;
+        let size = u32::from_be_bytes(head[..4].try_into().ok()?) as usize;
+        let end = at.checked_add(size)?;
+        if size < 8 || end > bytes.len() {
+            return None;
+        }
+        if &head[4..] == b"moov" {
+            return Some(end as u64);
+        }
+        at = end;
+    }
+}
+
+fn dark(image: &image::RgbaImage) -> bool {
+    let bright = image.pixels().step_by(37).filter(|pixel| pixel.0[..3].iter().any(|&value| value > 40)).count();
+    bright * 50 < image.pixels().len() / 37
+}
+
+fn no_longer_than(image: image::RgbaImage, side: u32) -> image::RgbaImage {
+    if image.width().max(image.height()) <= side {
+        return image;
+    }
+    image::DynamicImage::ImageRgba8(image).resize(side, side, image::imageops::FilterType::Triangle).to_rgba8()
+}
+
+/// The frame `seconds` into an H.264 MP4 in its full size, or the last one before it that can be read.
+fn still_at<R: std::io::Read + std::io::Seek>(reader: R, size: u64, seconds: f32) -> Option<image::RgbaImage> {
+    let mut mp4 = mp4::Mp4Reader::read_header(reader, size).ok()?;
+    let (track_id, turns, sps, pps, from, to) = {
+        let track = mp4
+            .tracks()
+            .values()
+            .find(|track| track.track_type().ok() == Some(mp4::TrackType::Video))?;
+        let to = ((track.frame_rate() as f32 * seconds).round() as u32).clamp(1, track.sample_count().max(1));
+        // Decoding starts at a frame that needs no other
+        let from = match &track.trak.mdia.minf.stbl.stss {
+            Some(whole) => whole.entries.iter().copied().filter(|&sample| sample <= to).max().unwrap_or(1),
+            None => to,
+        };
+        (
+            track.track_id(),
+            quarter_turns(track),
+            track.sequence_parameter_set().ok()?.to_vec(),
+            track.picture_parameter_set().ok()?.to_vec(),
+            from,
+            to.min(from + 300),
+        )
+    };
+    let mut decoder = openh264::decoder::Decoder::with_api_config(
+        openh264::OpenH264API::from_source(),
+        openh264::decoder::DecoderConfig::new().flush_after_decode(openh264::decoder::Flush::NoFlush),
+    )
+    .ok()?;
+    let mut parameters = Vec::new();
+    push_annex_b(&mut parameters, &sps);
+    push_annex_b(&mut parameters, &pps);
+    let _ = decoder.decode(&parameters);
+    let mut image = None;
+    for sample_id in from..=to {
+        let Ok(Some(sample)) = mp4.read_sample(track_id, sample_id) else {
+            break;
+        };
+        let mut annex_b = Vec::with_capacity(sample.bytes.len() + 16);
+        avcc_to_annex_b(&mut annex_b, &sample.bytes);
+        if let Ok(Some(yuv)) = decoder.decode(&annex_b) {
+            image = whole_frame_of(&yuv).or(image);
+        }
+    }
+    if image.is_none() {
+        image = decoder.flush_remaining().ok()?.first().and_then(whole_frame_of);
+    }
+    image.map(|image| turned(image, turns))
+}
+
+/// How often the picture of a track is turned to the right by a quarter when it is shown. Phones film upright this way.
+fn quarter_turns(track: &mp4::Mp4Track) -> u8 {
+    let matrix = &track.trak.tkhd.matrix;
+    match (matrix.a.signum(), matrix.b.signum(), matrix.c.signum(), matrix.d.signum()) {
+        (0, 1, -1, 0) => 1,
+        (-1, 0, 0, -1) => 2,
+        (0, -1, 1, 0) => 3,
+        _ => 0,
+    }
+}
+
+fn turned<P: image::Pixel + 'static>(
+    image: image::ImageBuffer<P, Vec<P::Subpixel>>,
+    turns: u8,
+) -> image::ImageBuffer<P, Vec<P::Subpixel>> {
+    match turns {
+        1 => image::imageops::rotate90(&image),
+        2 => image::imageops::rotate180(&image),
+        3 => image::imageops::rotate270(&image),
+        _ => image,
+    }
+}
+
+/// The same for the codecs that are not decoded in-process.
+fn ffmpeg_still(path: &Path, side: u32) -> Option<image::RgbaImage> {
+    let format = ffmpeg_format(path)?;
+    if !ffmpeg_present() {
+        return None;
+    }
+    // A shorter video has nothing after a second
+    ["1", "0"].into_iter().find_map(|start| {
+        let output = Command::new("ffmpeg")
+            .args(["-v", "error", "-protocol_whitelist", "file", "-f", format, "-ss", start, "-i"])
+            .arg(path)
+            .args(["-an", "-frames:v", "1", "-vf"])
+            .arg(format!("scale={side}:{side}:force_original_aspect_ratio=decrease"))
+            .args(["-f", "image2pipe", "-c:v", "png", "pipe:1"])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        image::load_from_memory_with_format(&output.stdout, image::ImageFormat::Png).ok().map(|image| image.to_rgba8())
+    })
+}
+
 fn poster_from<R: std::io::Read + std::io::Seek>(open: impl Fn() -> Option<R>, size: u64) -> Option<Poster> {
     let mp4 = mp4::Mp4Reader::read_header(open()?, size).ok()?;
     let track = mp4
         .tracks()
         .values()
         .find(|track| track.track_type().ok() == Some(mp4::TrackType::Video))?;
+    let turns = quarter_turns(track);
     let (width, height) = (u32::from(track.width()), u32::from(track.height()));
+    let (width, height) = if turns % 2 == 1 { (height, width) } else { (width, height) };
     let seconds = mp4.duration().as_secs_f64().round() as u32;
     // A second in, within what a sixty-frame clip costs to decode.
     let frames = (track.frame_rate().round() as usize).clamp(1, 60);
@@ -454,7 +602,8 @@ fn poster_from<R: std::io::Read + std::io::Seek>(open: impl Fn() -> Option<R>, s
                 })
                 .collect();
             image::RgbImage::from_raw(frame_width as u32, frame_height as u32, rgb)
-        });
+        })
+        .map(|picture| turned(picture, turns));
     (width > 0 && height > 0).then_some(Poster {
         picture,
         width,
@@ -472,8 +621,7 @@ pub(crate) fn video_frame(path: &Path, index: usize) -> Option<ColorImage> {
         .map(|(image, _)| image)
 }
 
-/// Converts and scales one decoded frame.
-fn frame_of(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<ColorImage> {
+fn whole_frame_of(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<image::RgbaImage> {
     use openh264::formats::YUVSource;
 
     let (width, height) = yuv.dimensions();
@@ -482,10 +630,16 @@ fn frame_of(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<ColorImage> {
     }
     let mut rgba = vec![0u8; width * height * 4];
     yuv.write_rgba8(&mut rgba);
-    let image = image::RgbaImage::from_raw(width as u32, height as u32, rgba)?;
-    let out_width = (width as u32).min(MAX_WIDTH);
-    let out_height = ((height as u64 * out_width as u64 / width as u64) as u32).max(1);
-    let scaled = if out_width == width as u32 {
+    image::RgbaImage::from_raw(width as u32, height as u32, rgba)
+}
+
+/// Converts and scales one decoded frame.
+fn frame_of(yuv: &openh264::decoder::DecodedYUV<'_>) -> Option<ColorImage> {
+    let image = whole_frame_of(yuv)?;
+    let (width, height) = image.dimensions();
+    let out_width = width.min(MAX_WIDTH);
+    let out_height = ((u64::from(height) * u64::from(out_width) / u64::from(width)) as u32).max(1);
+    let scaled = if out_width == width {
         image
     } else {
         image::imageops::resize(
@@ -898,6 +1052,47 @@ mod tests {
         let last = picture.get_pixel(picture.width() - 4, picture.height() / 2);
         assert_ne!(first, last);
         assert!(super::poster(b"not a video").is_none());
+    }
+
+    /// A still has the full size of the video or the one asked for.
+    #[test]
+    fn a_still_is_as_sharp_as_the_video() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/video/sample.mp4");
+        assert_eq!(video_still(&path, 800).expect("a picture").dimensions(), (320, 180));
+        assert_eq!(video_still(&path, 160).expect("a picture").dimensions(), (160, 90));
+    }
+
+    /// The first part of a file whose index comes first is enough, and a cut index is none.
+    #[test]
+    fn the_start_of_a_video_gives_a_still() {
+        let bytes = include_bytes!("../tests/fixtures/video/sample.mp4");
+        if let Some(end) = index_end(bytes) {
+            let end = end as usize;
+            assert!(still_of_start(&bytes[..end + (bytes.len() - end) / 2], 480).is_some());
+            assert!(still_of_start(&bytes[..end - 1], 480).is_none());
+        }
+        assert!(still_of_start(b"not a video", 480).is_none());
+        assert!(still_of_start(&[0, 0, 0, 0, b'f', b'r', b'e', b'e'], 480).is_none());
+    }
+
+    /// Phones store upright films lying down and say how to turn them.
+    #[test]
+    fn a_turned_video_stands_upright() {
+        let mut bytes = include_bytes!("../tests/fixtures/video/sample.mp4").to_vec();
+        // Every track header: 40 bytes from its version to the matrix
+        let heads: Vec<usize> = bytes.windows(4).enumerate().filter(|(_, name)| name == b"tkhd").map(|(at, _)| at).collect();
+        for at in heads {
+            for (place, value) in [(0, 0i32), (1, 0x10000), (3, -0x10000), (4, 0)] {
+                let from = at + 4 + 40 + place * 4;
+                bytes[from..from + 4].copy_from_slice(&value.to_be_bytes());
+            }
+        }
+        let poster = poster(&bytes).expect("an MP4");
+        assert_eq!((poster.width, poster.height), (180, 320));
+        let picture = poster.picture.expect("a picture");
+        assert!(picture.height() > picture.width());
+        let still = still_at(std::io::Cursor::new(&bytes), bytes.len() as u64, 1.0).expect("a still");
+        assert_eq!(still.dimensions(), (180, 320));
     }
 
     /// Some encoders put the pixel aspect box before the decoder's

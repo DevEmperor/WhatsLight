@@ -18,12 +18,15 @@ Column {
 
     component Tone: SettingRow {
         property string key
+        iconName: "music"
         value: Tones.name(page.settings[key] || "message")
+        arrow: true
         onClicked: Ui.dialog("tone", { title: title, chosen: page.settings[key], run: tone => Ui.set(key, tone) })
     }
 
-    SettingRow { title: qsTr("Show notifications"); toggles: true; on: page.wanted; onClicked: Ui.set("notifications", !on) }
+    SettingRow { iconName: "notifications"; title: qsTr("Show notifications"); toggles: true; on: page.wanted; onClicked: Ui.set("notifications", !on) }
     SettingRow {
+        iconName: "do-not-disturb"
         title: qsTr("Do not disturb")
         text: Ui.more.quietText || qsTr("No notifications and no sounds for a while")
         toggles: true
@@ -40,15 +43,15 @@ Column {
     }
 
     SettingTitle { text: qsTr("Tell me about") }
-    SettingRow { title: qsTr("Groups"); available: page.wanted; toggles: true; on: page.settings.notify_groups; onClicked: Ui.set("notify_groups", !on) }
-    SettingRow { title: qsTr("Quieter groups"); text: qsTr("After a notification a group stays quiet for 10 minutes, unless you are mentioned"); available: page.wanted && !!page.settings.notify_groups; toggles: true; on: page.settings.calm_groups; onClicked: Ui.set("calm_groups", !on) }
-    SettingRow { title: qsTr("Reactions"); text: qsTr("To your own messages"); available: page.wanted; toggles: true; on: page.settings.notify_reactions; onClicked: Ui.set("notify_reactions", !on) }
-    SettingRow { title: qsTr("Incoming calls"); text: qsTr("With buttons to accept and decline"); available: page.wanted; toggles: true; on: page.settings.notify_calls; onClicked: Ui.set("notify_calls", !on) }
-    SettingRow { title: qsTr("Show previews"); text: qsTr("Name and text of the message"); available: page.wanted; toggles: true; on: page.settings.previews; onClicked: Ui.set("previews", !on) }
+    SettingRow { iconName: "group"; title: qsTr("Groups"); available: page.wanted; toggles: true; on: page.settings.notify_groups; onClicked: Ui.set("notify_groups", !on) }
+    SettingRow { iconName: "timer"; title: qsTr("Quieter groups"); text: qsTr("After a notification a group stays quiet for 10 minutes, unless you are mentioned"); available: page.wanted && !!page.settings.notify_groups; toggles: true; on: page.settings.calm_groups; onClicked: Ui.set("calm_groups", !on) }
+    SettingRow { iconName: "emoji"; title: qsTr("Reactions"); text: qsTr("To your own messages"); available: page.wanted; toggles: true; on: page.settings.notify_reactions; onClicked: Ui.set("notify_reactions", !on) }
+    SettingRow { iconName: "call"; title: qsTr("Incoming calls"); text: qsTr("With buttons to accept and decline"); available: page.wanted; toggles: true; on: page.settings.notify_calls; onClicked: Ui.set("notify_calls", !on) }
+    SettingRow { iconName: "eye"; title: qsTr("Show previews"); text: qsTr("Name and text of the message"); available: page.wanted; toggles: true; on: page.settings.previews; onClicked: Ui.set("previews", !on) }
 
     SettingTitle { text: qsTr("Sounds") }
     Tone { title: qsTr("Tone for messages"); key: "message_tone" }
     Tone { title: qsTr("Tone for groups"); key: "group_tone" }
-    SettingRow { title: qsTr("Sent messages"); toggles: true; on: page.settings.outgoing_sound; onClicked: Ui.set("outgoing_sound", !on) }
-    SettingRow { title: qsTr("Ringtone"); toggles: true; on: page.settings.ringtone; onClicked: Ui.set("ringtone", !on) }
+    SettingRow { iconName: "send"; title: qsTr("Sent messages"); toggles: true; on: page.settings.outgoing_sound; onClicked: Ui.set("outgoing_sound", !on) }
+    SettingRow { iconName: "speaker"; title: qsTr("Ringtone"); toggles: true; on: page.settings.ringtone; onClicked: Ui.set("ringtone", !on) }
 }

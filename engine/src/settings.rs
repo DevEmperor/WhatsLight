@@ -465,8 +465,8 @@ pub struct Settings {
     pub recent_emoji: Vec<String>,
     /// Emoji reaction usage on this device, most-used first (recent breaks ties).
     pub reaction_emoji: Vec<(String, u32)>,
-    /// User GIPHY API key. Empty uses the optional built-in key.
-    pub giphy_key: String,
+    /// User KLIPY API key. Empty uses the optional built-in key.
+    pub klipy_key: String,
     /// Keep the app linked in the tray when the window closes. On macOS,
     /// where a closed WhatsLight always stays in the Dock, whether it has a
     /// menu-bar item.
@@ -684,7 +684,7 @@ impl Default for Settings {
             show_shortcut_hints: true,
             recent_emoji: Vec::new(),
             reaction_emoji: Vec::new(),
-            giphy_key: String::new(),
+            klipy_key: String::new(),
             keep_running_in_background: true,
             notifications: true,
             notification_content: true,
@@ -723,8 +723,18 @@ impl Default for Settings {
 ///    mode) become [`WallpaperColor::Theme`], the new default.
 pub const SETTINGS_VERSION: u32 = 1;
 
-/// Optional build-time GIPHY key from `WHATSLIGHT_GIPHY_KEY`.
-pub const BUILT_IN_GIPHY_KEY: Option<&str> = option_env!("WHATSLIGHT_GIPHY_KEY");
+/// Optional build-time KLIPY key from `WHATSLIGHT_KLIPY_KEY`.
+pub const BUILT_IN_KLIPY_KEY: Option<&str> = option_env!("WHATSLIGHT_KLIPY_KEY");
+
+/// Returns the user key, built-in key, or `None`.
+pub fn klipy_key(own: &str) -> Option<String> {
+    [Some(own), BUILT_IN_KLIPY_KEY]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|key| !key.is_empty())
+        .map(str::to_owned)
+}
 
 impl Settings {
     pub fn wallpaper_color_for(&self, dark: bool) -> WallpaperColor {
@@ -733,18 +743,6 @@ impl Settings {
         } else {
             self.wallpaper_color
         }
-    }
-
-    /// Returns the user key, built-in key, or `None`.
-    pub fn effective_giphy_key(&self) -> Option<String> {
-        let own = self.giphy_key.trim();
-        if !own.is_empty() {
-            return Some(own.to_owned());
-        }
-        BUILT_IN_GIPHY_KEY
-            .map(str::trim)
-            .filter(|key| !key.is_empty())
-            .map(str::to_owned)
     }
 
     pub fn load(path: &Path) -> Self {
@@ -1550,29 +1548,21 @@ mod tests {
 }
 
 #[cfg(test)]
-mod giphy_tests {
+mod key_tests {
     use super::*;
 
     #[test]
     fn the_users_key_wins_and_is_trimmed() {
-        let settings = Settings {
-            giphy_key: "  abc  ".into(),
-            ..Settings::default()
-        };
-        assert_eq!(settings.effective_giphy_key().as_deref(), Some("abc"));
+        assert_eq!(klipy_key("  abc  ").as_deref(), Some("abc"));
     }
 
     #[test]
     fn without_a_key_of_their_own_the_built_in_one_is_used() {
-        let settings = Settings {
-            giphy_key: "   ".into(),
-            ..Settings::default()
-        };
-        let expected = BUILT_IN_GIPHY_KEY
+        let expected = BUILT_IN_KLIPY_KEY
             .map(str::trim)
             .filter(|key| !key.is_empty())
             .map(str::to_owned);
-        assert_eq!(settings.effective_giphy_key(), expected);
+        assert_eq!(klipy_key("   "), expected);
     }
 
     #[test]

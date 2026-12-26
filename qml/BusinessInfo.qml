@@ -32,8 +32,8 @@ Column {
         TapHandler { enabled: line.link; onTapped: line.clicked() }
     }
 
-    Rectangle { width: parent.width; height: 10; color: Theme.dark ? "#101111" : Theme.surfaceEmphasized }
-    Label { x: 26; topPadding: 14; bottomPadding: 4; text: qsTr("Business account"); size: 14; strong: true; color: Theme.link }
+    Rectangle { width: parent.width; height: 10; color: Theme.gap }
+    SettingTitle { line: false; text: qsTr("Business account") }
     Line { iconName: "storefront"; text: info.business ? info.business.text || "" : "" }
     Line { iconName: "tag"; text: info.business ? (info.business.categories || []).join(", ") : "" }
     Line {

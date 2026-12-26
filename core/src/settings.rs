@@ -62,7 +62,11 @@ impl KeptGif {
 pub(crate) struct Settings {
     /// "system", "light" or "dark"
     pub theme: String,
+    /// #rrggbb for everything that is green otherwise, empty for the green of WhatsApp
+    pub accent: String,
     pub zoom: f64,
+    /// How far a turn of the wheel or a swipe goes, 1 is usual
+    pub scroll_speed: f64,
     /// Width of the chat list in pixels, 0 follows the window
     pub list_width: f64,
     pub enter_sends: bool,
@@ -123,6 +127,8 @@ pub(crate) struct Settings {
 
     /// Closing the window keeps WhatsLight in the tray
     pub tray: bool,
+    /// The icon there has one colour, that of the other icons beside it
+    pub tray_plain: bool,
     pub autostart: bool,
     pub start_hidden: bool,
 
@@ -156,7 +162,8 @@ pub(crate) struct Settings {
     pub pack_order: Vec<String>,
     /// 0 is yellow, 1 to 5 are the skin tones
     pub skin_tone: u8,
-    pub giphy_key: String,
+    /// Own key for the GIF search, "" uses the one of the build
+    pub klipy_key: String,
     pub gifs: Vec<KeptGif>,
     /// A note in the chat when somebody's security code changes
     pub security_notices: bool,
@@ -173,7 +180,9 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: "system".into(),
+            accent: String::new(),
             zoom: 1.0,
+            scroll_speed: 1.0,
             list_width: 0.0,
             enter_sends: true,
             typing: true,
@@ -210,6 +219,7 @@ impl Default for Settings {
             outgoing_sound: true,
             ringtone: true,
             tray: true,
+            tray_plain: false,
             autostart: false,
             start_hidden: false,
             app_lock: String::new(),
@@ -230,7 +240,7 @@ impl Default for Settings {
             recent_emoji: Vec::new(),
             pack_order: Vec::new(),
             skin_tone: 0,
-            giphy_key: String::new(),
+            klipy_key: String::new(),
             gifs: Vec::new(),
             security_notices: false,
             full_history: false,

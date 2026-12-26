@@ -114,6 +114,26 @@ impl Archive {
             })?;
             rows.collect::<Result<_>>()?
         };
+        self.with_messages(rows)
+    }
+
+    /// Those of one chat, the newest message first. Whoever asks has the chat open, so a lock does not matter.
+    pub fn starred_in(&self, chat: &str, limit: usize) -> Result<Vec<Starred>> {
+        let rows: Vec<(i64, String, String)> = {
+            let mut statement = self.connection.prepare(
+                "SELECT s.starred_at, s.chat, s.id
+                 FROM stars s
+                 JOIN messages m ON m.chat = s.chat AND m.id = s.id
+                 WHERE s.starred = 1 AND s.chat = ?1
+                 ORDER BY m.timestamp DESC, m.rowid DESC LIMIT ?2",
+            )?;
+            let rows = statement.query_map(params![chat, limit as i64], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?;
+            rows.collect::<Result<_>>()?
+        };
+        self.with_messages(rows)
+    }
+
+    fn with_messages(&self, rows: Vec<(i64, String, String)>) -> Result<Vec<Starred>> {
         let mut list = Vec::new();
         for (starred_at, chat, id) in rows {
             if let Some(message) = self.message(&chat, &id)? {

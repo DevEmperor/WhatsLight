@@ -29,6 +29,7 @@ uint8_t *whatslight_thumbnail(const char *key, size_t *length);
 void whatslight_free(uint8_t *bytes, size_t length);
 
 WhatsLightAnimation *whatslight_animation_open(const char *path, bool still);
+WhatsLightAnimation *whatslight_video_still(const char *path, uint32_t side);
 size_t whatslight_animation_length(const WhatsLightAnimation *animation);
 WhatsLightAnimationFrame whatslight_animation_frame(const WhatsLightAnimation *animation, size_t index);
 void whatslight_animation_close(WhatsLightAnimation *animation);

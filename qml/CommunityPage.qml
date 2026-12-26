@@ -8,7 +8,23 @@ Item {
     property string community
     readonly property var data_: (Core.state.communities || []).find(one => one.id === community) || null
     readonly property var groups: data_ ? data_.groups : []
+    readonly property var joined: groups.filter(group => group.row)
+    readonly property var others: groups.filter(group => !group.row)
     readonly property bool admin: !!data_ && data_.admin
+
+    component Group: PersonRow {
+        required property var modelData
+        width: page.width
+        person: modelData.id
+        group: true
+        tinted: modelData.announcements
+        symbol: tinted ? "announcement" : "group-filled"
+        title: modelData.name
+        text: modelData.members ? modelData.members === 1 ? qsTr("1 member") : qsTr("%1 members").arg(modelData.members) : ""
+        note: modelData.row ? "" : qsTr("Join")
+        onClicked: modelData.row ? Ui.openChat(modelData.id) : Ui.dialog("joinSubgroup", { community: page.community, group: modelData.id, title: modelData.name })
+        onMenuWanted: (x, y, from) => page.groupMenu(modelData, x, y, from)
+    }
 
     function groupMenu(group, x, y, from) {
         const given = { community: community, group: group.id, title: group.name }
@@ -53,7 +69,7 @@ Item {
             id: column
             width: parent.width
             topPadding: 10
-            Avatar { anchors.horizontalCenter: parent.horizontalCenter; size: 96; person: page.community; symbol: "communities-filled" }
+            Avatar { anchors.horizontalCenter: parent.horizontalCenter; size: 96; person: page.community; square: true }
             Label { anchors.horizontalCenter: parent.horizontalCenter; width: Math.min(implicitWidth, parent.width - 40); topPadding: 14; text: page.data_ ? page.data_.name : ""; size: 20 }
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -62,24 +78,15 @@ Item {
                 size: 14
                 dim: true
             }
-            Paragraph { x: 26; width: parent.width - 52; topPadding: 14; visible: text !== ""; text: page.data_ ? page.data_.text || "" : ""; size: 14.5 }
-            Item { width: 1; height: 14 }
+            Item { width: 1; height: 16; visible: about.visible }
+            LongText { id: about; x: 26; width: parent.width - 52; visible: text !== ""; text: page.data_ ? page.data_.text || "" : "" }
+            Item { width: 1; height: 16 }
+            Rectangle { width: parent.width; height: 10; color: Theme.gap }
 
-            Repeater {
-                model: page.groups
-                PersonRow {
-                    required property var modelData
-                    width: column.width
-                    person: modelData.id
-                    group: true
-                    iconName: modelData.announcements ? "announcement" : ""
-                    title: modelData.name
-                    text: modelData.row ? (modelData.members ? qsTr("%1 members").arg(modelData.members) : "")
-                          : modelData.members ? qsTr("%1 members · you can join").arg(modelData.members) : qsTr("Group you can join")
-                    onClicked: modelData.row ? Ui.openChat(modelData.id) : Ui.dialog("joinSubgroup", { community: page.community, group: modelData.id, title: modelData.name })
-                    onMenuWanted: (x, y, from) => page.groupMenu(modelData, x, y, from)
-                }
-            }
+            SettingTitle { line: false; text: qsTr("Groups you're in"); visible: page.joined.length > 0 }
+            Repeater { model: page.joined; Group {} }
+            SettingTitle { text: qsTr("Groups you can join"); visible: page.others.length > 0 }
+            Repeater { model: page.others; Group {} }
             PersonRow {
                 visible: page.admin
                 width: column.width

@@ -7,10 +7,8 @@
 #include <cmath>
 
 namespace {
-constexpr double wheelTime = 0.055;   // seconds until about two thirds of a wheel step are done
-constexpr double swipeFriction = 4.2; // how fast a swipe runs out
-constexpr double cacheBudget = 2.5;   // milliseconds per frame for rows that are not visible yet
-constexpr int maximumPool = 40;       // unused items kept per kind, about one screen
+constexpr double cacheBudget = 2.5; // milliseconds per frame for rows that are not visible yet
+constexpr int maximumPool = 40;     // unused items kept per kind, about one screen
 } // namespace
 
 TimelineView::TimelineView(QQuickItem *parent)
@@ -116,27 +114,21 @@ void TimelineView::scrollBy(qreal pixels)
 
 void TimelineView::scrollSmoothlyBy(qreal pixels)
 {
-    m_velocity = 0;
-    // Turning the wheel the other way must act at once
-    if (m_pending * pixels < 0)
-        m_pending = 0;
-    m_pending += pixels;
-    if (!m_moving)
-        m_frameTimer.start();
+    m_glide.push(pixels);
     setMoving(true);
     polish();
 }
 
 void TimelineView::scrollToFraction(qreal position)
 {
-    m_pending = m_velocity = 0;
+    m_glide.stop();
     setTop(position * (m_topMargin + m_heights.total() + m_bottomMargin));
     polish();
 }
 
 void TimelineView::showEnd()
 {
-    m_pending = m_velocity = 0;
+    m_glide.stop();
     m_centerRow = -1;
     if (!m_atEnd) {
         m_atEnd = true;
@@ -149,7 +141,7 @@ void TimelineView::showRow(int row)
 {
     if (!m_source || row < 0 || row >= m_source->count())
         return;
-    m_pending = m_velocity = 0;
+    m_glide.stop();
     m_centerRow = row;
     if (m_atEnd) {
         m_atEnd = false;
@@ -221,26 +213,12 @@ void TimelineView::updatePolish()
 
 void TimelineView::animate()
 {
-    const double seconds = qBound(0.001, m_frameTimer.nsecsElapsed() / 1e9, 0.05);
-    m_frameTimer.start();
-    double step = 0;
-    if (m_pending != 0) {
-        step = m_pending * (1 - std::exp(-seconds / wheelTime));
-        // Finish in whole pixels instead of creeping towards the goal
-        if (std::abs(m_pending) < 0.5)
-            step = m_pending;
-        m_pending -= step;
-    } else if (m_velocity != 0) {
-        step = m_velocity * seconds;
-        m_velocity *= std::exp(-swipeFriction * seconds);
-        if (std::abs(m_velocity) < 12)
-            m_velocity = 0;
-    }
+    const double step = m_glide.next(window());
     const double before = currentTop();
     setTop(before + step);
     if (std::abs(currentTop() - before) < 0.001 && std::abs(step) > 0.5)
-        m_pending = m_velocity = 0; // reached one of the ends
-    if (m_pending == 0 && m_velocity == 0)
+        m_glide.stop(); // reached one of the ends
+    if (!m_glide.moving())
         setMoving(false);
     nextFrame();
 }
@@ -554,27 +532,9 @@ void TimelineView::wheelEvent(QWheelEvent *event)
         return;
     }
     event->accept();
-    if (event->phase() == Qt::ScrollEnd) {
-        // The desktop reports the end of a swipe but not its momentum
-        if (m_swipeTimer.isValid() && m_swipeTimer.elapsed() < 60 && std::abs(m_velocity) > 150) {
-            m_frameTimer.start();
-            setMoving(true);
-            polish();
-        } else if (!m_moving) {
-            m_velocity = 0;
-        }
-        return;
-    }
-    if (!event->pixelDelta().isNull()) {
-        const double pixels = -event->pixelDelta().y();
-        const double seconds = m_swipeTimer.isValid() ? m_swipeTimer.nsecsElapsed() / 1e9 : 1;
-        m_swipeTimer.start();
-        m_pending = 0;
-        setMoving(false);
-        m_velocity = seconds > 0.1 ? 0 : 0.7 * m_velocity + 0.3 * pixels / qMax(0.004, seconds);
-        scrollBy(pixels);
-    } else if (event->angleDelta().y()) {
-        scrollSmoothlyBy(-event->angleDelta().y() / 120.0 * m_wheelStep);
+    if (m_glide.take(*event) && m_glide.moving()) {
+        setMoving(true);
+        polish();
     }
 }
 
@@ -660,7 +620,7 @@ void TimelineView::onRowChanged(int row)
 void TimelineView::onReset()
 {
     releaseAll();
-    m_pending = m_velocity = 0;
+    m_glide.stop();
     m_anchorRow = 0;
     m_anchorOffset = 0;
     m_centerRow = -1;

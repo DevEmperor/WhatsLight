@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic as Controls
 import WhatsLight
 
 // Everything about an event, and who comes
@@ -32,10 +31,10 @@ Dialog {
         TapHandler { enabled: parent.link; onTapped: parent.clicked() }
     }
 
-    Controls.ScrollView {
+    SmoothPage {
         width: parent.width
         height: Math.min(440, column.implicitHeight)
-        contentWidth: availableWidth
+        contentHeight: column.implicitHeight
         Column {
             id: column
             width: parent.width
@@ -51,7 +50,7 @@ Dialog {
                     id: part
                     required property var modelData
                     width: column.width
-                    Label { text: part.modelData.title + " · " + part.modelData.people.length; size: 14; strong: true; color: Theme.link; topPadding: 6; bottomPadding: 4 }
+                    Label { text: part.modelData.title + " · " + part.modelData.people.length; size: 14; strong: true; dim: true; topPadding: 6; bottomPadding: 4 }
                     Repeater {
                         model: part.modelData.people
                         PersonRow {

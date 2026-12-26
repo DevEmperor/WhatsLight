@@ -10,7 +10,8 @@ ToolTip {
     // Longer texts break their lines at this width
     property real widest: 0
 
-    visible: shown && text
+    // Not below an open menu
+    visible: shown && text && (!parent || parent.enabled)
     delay: 500
     padding: 0
     width: widest ? Math.min(widest, Math.ceil(implicitWidth)) : implicitWidth

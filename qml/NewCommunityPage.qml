@@ -14,7 +14,7 @@ Item {
         Label { width: parent.width; text: qsTr("A community brings groups together under one name. Its announcements reach everybody in it."); size: 14; dim: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
         LineField { id: name; width: parent.width; maximumLength: 100; placeholderText: qsTr("Community name") }
         LineField { id: words; width: parent.width; maximumLength: 2048; placeholderText: qsTr("Community description (optional)") }
-        Label { text: qsTr("Groups to add"); size: 14.5; strong: true; color: Theme.link }
+        Label { text: qsTr("Groups to add"); size: 14; strong: true; dim: true }
     }
     GroupChooser {
         id: groups

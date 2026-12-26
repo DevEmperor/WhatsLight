@@ -60,6 +60,8 @@ pub(crate) enum Request {
     Search { text: String, #[serde(default)] kind: String },
     SearchChat { text: String, #[serde(default)] day: i64, #[serde(default)] kind: String, #[serde(default)] sender: String },
     Avatar { id: String },
+    /// The one that is sharp in a large place
+    AvatarLarge { id: String },
     AvatarFull { id: String },
 
     // One chat
@@ -103,6 +105,8 @@ pub(crate) enum Request {
     // Messages
     React { message: String, emoji: String },
     Star { messages: Vec<String>, on: bool },
+    /// The starred messages of one chat, for the drawer
+    StarredIn { chat: String },
     PinMessage { message: String, on: bool },
     Delete { messages: Vec<String>, #[serde(default)] everyone: bool },
     Forward { messages: Vec<String>, chats: Vec<String> },
@@ -319,7 +323,10 @@ impl App {
     pub(crate) fn find(&self, id: &str) -> Option<&engine::model::Message> {
         let open = self.open_chat.as_ref().and_then(|chat| self.conversations.get(chat));
         open.and_then(|conversation| conversation.get(id))
-            .or_else(|| self.starred.iter().map(|star| &star.message).find(|message| message.id == id))
+            .or_else(|| {
+                let starred = self.chat_starred.iter().chain(&self.starred);
+                starred.map(|star| &star.message).find(|message| message.id == id)
+            })
             .or_else(|| {
                 let shared = self.info.as_ref()?.shared.as_ref()?;
                 shared.media.iter().chain(&shared.docs).find(|message| message.id == id)
@@ -375,6 +382,7 @@ impl App {
                 }
             }
             Request::Avatar { id } => self.want_picture(&id),
+            Request::AvatarLarge { id } => self.want_large_picture(&id),
             Request::AvatarFull { id } => {
                 let file = self.dirs.avatar_file(&id, true);
                 if file.metadata().is_ok_and(|metadata| metadata.len() > 0) {
@@ -526,6 +534,14 @@ impl App {
                     let Some(chat) = self.chat_of(&message) else { continue };
                     self.send(Command::SetStar { chat, message, starred: on });
                 }
+            }
+            Request::StarredIn { chat } => {
+                if self.starred_in.as_ref() != Some(&chat) {
+                    self.chat_starred.clear();
+                    self.changes.side = true;
+                }
+                self.starred_in = Some(chat.clone());
+                self.send(Command::LoadStarredIn { chat });
             }
             Request::PinMessage { message, on } => {
                 let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
@@ -772,6 +788,8 @@ impl App {
             }
             Request::CloseInfo => {
                 self.info = None;
+                self.starred_in = None;
+                self.chat_starred.clear();
                 self.changes.side = true;
             }
             Request::SaveContact { id, name, phone } => {
@@ -1273,8 +1291,12 @@ impl App {
             Content::Document { .. } => self.settings.auto_documents,
             _ => false,
         };
+        let picture = media.path.is_none() && matches!(found.content, Content::Video { .. }) && self.settings.auto_photos;
+        let chat = found.chat.clone();
         if needed && (small || wanted) {
             self.download(message, false);
+        } else if picture {
+            self.send(Command::FetchVideoPreview { chat, message: message.to_owned() });
         }
     }
 
@@ -1369,12 +1391,13 @@ impl App {
         self.gifs.waiting = true;
         self.gifs.error.clear();
         self.changes.side = true;
-        let key = self.settings.giphy_key.clone();
-        if key.is_empty() && self.demo.is_none() {
+        let key = engine::settings::klipy_key(&self.settings.klipy_key);
+        if key.is_none() && self.demo.is_none() {
             self.gifs.waiting = false;
             self.gifs.error = "key".into();
             return;
         }
+        let key = key.unwrap_or_default();
         self.send(Command::SearchGifs { query, key, offset, request });
     }
 }

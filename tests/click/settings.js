@@ -34,6 +34,7 @@ hand.check("the zoom is kept", settings().zoom === 1.1)
 Ui.set("zoom", 1)
 
 // A proxy is tried before it is used
+reach("Proxy", 270, 400)
 click("Proxy", 300)
 opened()
 hand.type("socks5://10.0.0.7:9050")

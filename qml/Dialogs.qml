@@ -99,8 +99,9 @@ Item {
             SettingRow {
                 visible: !dialog.loading && dialog.state_.languages.length > 0
                 margin: -16
-                title: qsTr("Language of the voice messages")
+                title: qsTr("Spoken language")
                 value: dialog.state_.languageName
+                arrow: true
                 onClicked: Ui.menu(dialog.state_.languages.map(language => ({ text: language.label, run: () => Ui.set("speech_language", language.key) })), this, width - 220, 40)
             }
             Column {

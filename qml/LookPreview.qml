@@ -11,7 +11,7 @@ Rectangle {
     // Without words, for the small pictures to choose from
     property bool small: false
     readonly property bool dark: Theme.dark
-    readonly property var colours: Looks.theme(theme)[dark ? "dark" : "light"]
+    readonly property var colours: Theme.coloursOf(theme)
     readonly property bool plain: wallpaper !== "default" && !Looks.isPicture(wallpaper)
 
     radius: small ? 12 : 16

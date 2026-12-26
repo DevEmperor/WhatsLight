@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import WhatsLight
 
-// GIFs from GIPHY and the ones that were kept
+// GIFs from KLIPY and the ones that were kept
 Item {
     id: page
 
@@ -15,7 +15,8 @@ Item {
     SearchField {
         id: search
         anchors { left: parent.left; right: star.left; top: parent.top; margins: 10; rightMargin: 6 }
-        placeholderText: qsTr("Search GIFs")
+        // KLIPY wants its name here
+        placeholderText: qsTr("Search KLIPY")
         onTextChanged: { page.onlyKept = false; timer.restart() }
         Timer { id: timer; interval: 350; onTriggered: Core.send({ do: "search_gifs", query: search.text }) }
     }
@@ -33,7 +34,9 @@ Item {
         cellWidth: Math.floor(width / Math.max(2, Math.floor(width / 190)))
         cellHeight: 130
         model: page.onlyKept ? page.kept : page.gifs.found || []
+        boundsBehavior: Flickable.StopAtBounds
         Controls.ScrollBar.vertical: ThinScrollBar {}
+        SmoothScroll { target: grid }
         delegate: Item {
             id: gif
             required property var modelData
@@ -72,17 +75,21 @@ Item {
             }
         }
         onAtYEndChanged: if (atYEnd && count && !page.onlyKept && page.gifs.more) Core.send({ do: "search_gifs", query: search.text, more: true })
-        Paragraph {
-            anchors.centerIn: parent
-            width: parent.width - 60
-            horizontalAlignment: Text.AlignHCenter
-            visible: !grid.count
-            text: page.onlyKept ? qsTr("Star a GIF to find it here")
-                : page.gifs.waiting ? qsTr("Searching")
-                : page.gifs.error === "key" ? qsTr("GIFs come from GIPHY and need a free key. You can enter it in the settings under Chats.")
-                : page.gifs.error || qsTr("No GIFs found")
-            size: 14
-            dim: true
-        }
+    }
+    EmptyNote {
+        readonly property bool keyless: !page.onlyKept && !page.gifs.waiting && ["key", "wrong key"].includes(page.gifs.error)
+        // Title and text
+        readonly property var words: page.onlyKept ? [qsTr("No favorite GIFs yet"), qsTr("Star a GIF to find it here")]
+            : page.gifs.waiting ? [qsTr("Searching"), ""]
+            : page.gifs.error === "key" ? [qsTr("Search for GIFs"), qsTr("GIFs come from KLIPY and need a free key")]
+            : page.gifs.error === "wrong key" ? [qsTr("KLIPY does not know this key"), qsTr("Compare it with the one in your KLIPY account")]
+            : page.gifs.error ? [qsTr("The search does not work"), page.gifs.error] : [qsTr("No GIFs found"), qsTr("Try another word")]
+        anchors.fill: grid
+        visible: !grid.count
+        iconName: "gif"
+        title: words[0]
+        text: words[1]
+        action: keyless ? qsTr("Enter key") : ""
+        onClicked: Ui.askGifKey()
     }
 }

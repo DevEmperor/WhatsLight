@@ -123,6 +123,7 @@ Item {
                     iconName: "timer"
                     title: qsTr("Disappearing messages")
                     value: page.seconds === 0 ? qsTr("Off") : page.seconds === 86400 ? qsTr("24 hours") : page.seconds === 604800 ? qsTr("7 days") : qsTr("90 days")
+                    arrow: true
                     onClicked: Ui.menu([[qsTr("24 hours"), 86400], [qsTr("7 days"), 604800], [qsTr("90 days"), 7776000], [qsTr("Off"), 0]].map(entry => ({
                         text: entry[0], run: () => { page.seconds = entry[1] }
                     })), timer, timer.width - 220, 46)

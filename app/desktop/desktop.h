@@ -29,6 +29,8 @@ class Desktop : public QObject, private QAccessible::ActivationObserver
     Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
     // Closing the window leaves the app in the tray
     Q_PROPERTY(bool hasTray READ hasTray NOTIFY trayChanged)
+    // Its icon in one colour, which the desktop fits to the panel
+    Q_PROPERTY(bool plainTray READ plainTray WRITE setPlainTray NOTIFY trayChanged)
     // Whether camera, microphone and other programs may be used. Not with made-up chats.
     Q_PROPERTY(bool real READ outside CONSTANT)
     // Files that are made ready for sending
@@ -56,6 +58,8 @@ public:
     bool autostart() const;
     void setAutostart(bool on);
     bool hasTray() const { return m_tray; }
+    bool plainTray() const { return m_plainTray; }
+    void setPlainTray(bool plain);
     static bool readAloud() { return QAccessible::isActive(); }
 
     Q_INVOKABLE void showTray(bool on);
@@ -141,6 +145,7 @@ private:
     bool m_outside = true;
     bool m_quiet = false;
     bool m_lockable = false;
+    bool m_plainTray = false;
     bool m_restarting = false;
     int m_unread = 0;
     int m_preparing = 0;
@@ -153,7 +158,7 @@ private:
     QList<QPointer<QAction>> m_accountActions;
     QMediaPlayer *m_player = nullptr;
     // By account and chat
-    QHash<QPair<QString, QString>, QPointer<KNotification>> m_notifications;
+    QHash<QPair<QString, QString>, QList<QPointer<KNotification>>> m_notifications;
     QPointer<KNotification> m_call;
     CallSession *m_session = nullptr;
     QHash<QString, QSoundEffect *> m_sounds;

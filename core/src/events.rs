@@ -64,7 +64,9 @@ impl App {
                 }
                 self.pins.remove(&chat);
                 self.stars.remove(&chat);
-                self.starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                for list in [&mut self.starred, &mut self.chat_starred] {
+                    list.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                }
                 self.divider = None;
                 self.changed_everywhere();
             }
@@ -80,6 +82,7 @@ impl App {
                     if path.is_some() {
                         self.out.event("picture_full", json!({ "id": id, "path": path }));
                     }
+                    self.large_picture_came(&id, path, changed);
                     return;
                 }
                 let known = self.avatars.insert(id.clone(), path.clone()).flatten();
@@ -177,6 +180,10 @@ impl App {
                 self.timeline_changed = true;
             }
             Event::StarChanged { chat, message, starred, local } => {
+                if self.starred_in.as_ref() == Some(&chat) {
+                    self.send(engine::backend::Command::LoadStarredIn { chat: chat.clone() });
+                }
+                self.changes.side = true;
                 let stars = self.stars.entry(chat).or_default();
                 if starred {
                     stars.insert(message);
@@ -200,6 +207,12 @@ impl App {
             Event::StarredList(list) => {
                 self.starred = list;
                 self.changes.side = true;
+            }
+            Event::StarredInChat { chat, list } => {
+                if self.starred_in.as_ref() == Some(&chat) {
+                    self.chat_starred = list;
+                    self.changes.side = true;
+                }
             }
             Event::Pins { chat, items } => {
                 self.pins.insert(chat, items);
@@ -373,7 +386,7 @@ impl App {
                         }
                     }
                     Err(error) => {
-                        self.gifs.error = if error.bad_key { "key".into() } else { error.message };
+                        self.gifs.error = if error.bad_key { "wrong key".into() } else { error.message };
                     }
                 }
                 self.changes.side = true;
@@ -615,6 +628,7 @@ impl App {
         self.communities.clear();
         self.conversations.clear();
         self.avatars.clear();
+        self.large_avatars.clear();
         self.presence.clear();
         self.typing.clear();
         self.blocklist = Default::default();
@@ -622,6 +636,7 @@ impl App {
         self.stars.clear();
         self.pins.clear();
         self.starred.clear();
+        self.chat_starred.clear();
         self.transcripts.clear();
         self.forget_waiting();
         self.statuses.clear();
@@ -687,15 +702,32 @@ impl App {
             if let Some(stars) = self.stars.get_mut(&message.chat) {
                 stars.remove(&message.id);
             }
-            self.starred.retain(|star| star.message.id != message.id || star.message.chat != message.chat);
+            for list in [&mut self.starred, &mut self.chat_starred] {
+                list.retain(|star| star.message.id != message.id || star.message.chat != message.chat);
+            }
             if let Some(pins) = self.pins.get_mut(&message.chat) {
                 pins.retain(|pin| pin.id != message.id);
             }
         }
-        for star in &mut self.starred {
+        for star in self.starred.iter_mut().chain(&mut self.chat_starred) {
             if star.message.id == message.id && star.message.chat == message.chat {
                 star.message = message.clone();
             }
+        }
+        // The details of a chat and the library only care for a better picture
+        if let Some(shared) = self.info.as_mut().and_then(|info| info.shared.as_mut())
+            && let Some(known) = shared.media.iter_mut().find(|known| known.id == message.id && known.chat == message.chat)
+            && known.thumbnail != message.thumbnail
+        {
+            known.thumbnail.clone_from(&message.thumbnail);
+            self.changes.side = true;
+        }
+        let library = &mut self.media.library.messages;
+        if let Some(known) = library.iter_mut().find(|known| known.id == message.id && known.chat == message.chat)
+            && known.thumbnail != message.thumbnail
+        {
+            known.thumbnail.clone_from(&message.thumbnail);
+            self.tell_library();
         }
         if let Some(conversation) = self.conversations.get_mut(&message.chat) {
             let sort = match conversation.get_mut(&message.id) {
@@ -724,7 +756,9 @@ impl App {
         if let Some(stars) = self.stars.get_mut(chat) {
             stars.remove(id);
         }
-        self.starred.retain(|star| star.message.id != id || star.message.chat != chat);
+        for list in [&mut self.starred, &mut self.chat_starred] {
+            list.retain(|star| star.message.id != id || star.message.chat != chat);
+        }
         self.changes.side = true;
         self.timeline_changed = true;
     }

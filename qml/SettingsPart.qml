@@ -89,7 +89,14 @@ Item {
                     onClicked: Core.send({ do: "block", chat: modelData.id, on: false })
                 }
             }
-            Label { x: 26; topPadding: 20; visible: !(page.privacy.blocked || []).length; text: qsTr("No blocked contacts"); size: 14.5; dim: true }
+            EmptyNote {
+                width: parent.width
+                height: 320
+                visible: !(page.privacy.blocked || []).length
+                iconName: "block"
+                title: qsTr("No blocked contacts")
+                text: qsTr("You can block somebody from the menu of their chat. They can no longer call you or send you messages.")
+            }
         }
     }
 }

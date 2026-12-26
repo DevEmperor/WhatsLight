@@ -217,6 +217,8 @@ Rectangle {
             spacing: 8
             model: panel.files
             clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            SmoothScroll { target: list }
             delegate: Rectangle {
                 id: small
                 required property var modelData
@@ -232,8 +234,14 @@ Rectangle {
                 color: Theme.bubbleOverlay
                 border { width: panel.current === index ? 3 : 0; color: Theme.accent }
                 transform: Translate { x: drag.active ? drag.activeTranslation.x : 0 }
-                Image { anchors { fill: parent; margins: 3 } visible: small.modelData.picture; source: visible ? Pictures.file(small.modelData.path, Math.round(8 * Screen.devicePixelRatio)) : ""; sourceSize: Qt.size(50 * Screen.devicePixelRatio, 50 * Screen.devicePixelRatio); asynchronous: true }
-                Icon { anchors.centerIn: parent; visible: !small.modelData.picture; iconName: small.modelData.video ? "video-filled" : "document-filled" }
+                Image {
+                    readonly property int corner: Math.round(8 * Screen.devicePixelRatio)
+                    anchors { fill: parent; margins: 3 }
+                    source: small.modelData.picture ? Pictures.file(small.modelData.path, corner) : small.modelData.video ? Pictures.still(small.modelData.path, corner) : ""
+                    sourceSize: Qt.size(50 * Screen.devicePixelRatio, 50 * Screen.devicePixelRatio)
+                    asynchronous: true
+                }
+                Icon { anchors.centerIn: parent; visible: !small.modelData.picture; iconName: small.modelData.video ? "play" : "document-filled"; size: small.modelData.video ? 22 : 24; color: small.modelData.video ? "white" : Theme.content }
                 Rectangle { anchors { left: parent.left; bottom: parent.bottom; margins: 4 } width: 8; height: 8; radius: 4; color: Theme.accent; visible: !!small.modelData.caption }
                 Rectangle {
                     anchors { right: parent.right; top: parent.top; margins: 2 }

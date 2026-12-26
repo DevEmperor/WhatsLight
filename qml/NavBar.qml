@@ -10,16 +10,15 @@ Rectangle {
     width: Theme.navWidth
     color: Theme.navBar
 
-    component Badge: Rectangle {
-        id: badge
+    component Count: Badge {
         property int count: 0
         property bool muted: false
         visible: count > 0
-        width: Math.max(18, number.implicitWidth + 10)
-        height: 18
-        radius: 9
+        size: 18
+        textSize: 11
         color: muted ? Theme.contentDimSolid : Theme.accent
-        Label { id: number; anchors.centerIn: parent; text: badge.count > 99 ? "99+" : badge.count; size: 11; strong: true; color: badge.muted ? Theme.surface : Theme.contentOnAccent }
+        ink: muted ? Theme.surface : Theme.contentOnAccent
+        text: count > 99 ? "99+" : count
     }
 
     component Entry: Item {
@@ -55,7 +54,7 @@ Rectangle {
             iconName: entry.active && entry.filled ? entry.iconName + "-filled" : entry.iconName
             color: entry.active ? Theme.content : Theme.contentDim
         }
-        Badge { x: 34; y: 5; count: entry.count }
+        Count { x: 34; y: 5; count: entry.count }
         Rectangle {
             x: 40
             y: 9
@@ -101,7 +100,7 @@ Rectangle {
 
         Rectangle { anchors.centerIn: parent; width: 40; height: 40; radius: 20; color: Theme.surfaceHighlight; visible: face.activeFocus }
         Avatar { id: picture; anchors.centerIn: parent; size: 32 }
-        Badge { x: 36; y: 4; count: face.count; muted: face.muted }
+        Count { x: 36; y: 4; count: face.count; muted: face.muted }
         HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: face.clicked() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: face.menuWanted() }

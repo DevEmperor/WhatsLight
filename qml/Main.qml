@@ -38,8 +38,11 @@ Window {
             Desktop.showTray(settings.tray)
     }
     readonly property var look: Ui.lookOf(chat ? chat.id : "")
+    Binding { target: Theme; property: "accentChoice"; value: window.settings && window.settings.accent || "" }
+    Binding { target: Desktop; property: "plainTray"; value: !!window.settings && window.settings.tray_plain }
     Binding { target: Theme; property: "chatTheme"; value: window.look.theme }
     Binding { target: Theme; property: "chatWallpaper"; value: window.look.wallpaper }
+    SmoothScroll { speed: window.settings && window.settings.scroll_speed || 1 }
     Binding { target: Desktop; property: "quiet"; value: !!Ui.more.quiet }
     Binding { target: Desktop; property: "lockable"; value: !!window.settings && window.settings.app_lock }
     Binding { target: Desktop; property: "accounts"; value: window.accounts ? window.accounts.list : [] }

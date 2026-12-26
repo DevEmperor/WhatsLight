@@ -3,6 +3,8 @@
 #include "paper.h"
 #include "whatslight_core.h"
 
+#include <QBuffer>
+#include <QCache>
 #include <QImageReader>
 #include <QMutex>
 #include <QPainter>
@@ -25,6 +27,19 @@ QImage preview(const QString &key)
     return image;
 }
 
+// The first picture of an animation, which is closed
+QImage first(WhatsLightAnimation *animation)
+{
+    if (!animation)
+        return {};
+    QImage image;
+    const WhatsLightAnimationFrame frame = whatslight_animation_frame(animation, 0);
+    if (frame.rgba)
+        image = QImage(frame.rgba, int(frame.width), int(frame.height), QImage::Format_RGBA8888_Premultiplied).copy();
+    whatslight_animation_close(animation);
+    return image;
+}
+
 // Reads a picture no larger than needed. Photos of a phone have 12 megapixels and more, a bubble shows a tenth.
 QImage read(const QString &path, QSize wanted, bool whole)
 {
@@ -39,17 +54,29 @@ QImage read(const QString &path, QSize wanted, bool whole)
         if (scaled.width() < shown.width())
             reader.setScaledSize(turned ? scaled.transposed() : scaled);
     }
-    QImage image = reader.read();
-    if (!image.isNull())
-        return image;
+    const QImage image = reader.read();
     // Animated stickers and formats Qt does not know
-    if (WhatsLightAnimation *animation = whatslight_animation_open(path.toUtf8().constData(), true)) {
-        const WhatsLightAnimationFrame frame = whatslight_animation_frame(animation, 0);
-        if (frame.rgba) {
-            image = QImage(frame.rgba, int(frame.width), int(frame.height), QImage::Format_RGBA8888_Premultiplied)
-                        .copy();
-        }
-        whatslight_animation_close(animation);
+    return image.isNull() ? first(whatslight_animation_open(path.toUtf8().constData(), true)) : image;
+}
+
+// A picture out of a video. It takes a moment to find one, so the last ones stay, as small as files.
+QImage still(const QString &path)
+{
+    static QMutex mutex;
+    static QCache<QString, QByteArray> known(6 * 1024 * 1024);
+    {
+        const QMutexLocker locker(&mutex);
+        if (const QByteArray *bytes = known.object(path))
+            return QImage::fromData(*bytes);
+    }
+    const QImage image = first(whatslight_video_still(path.toUtf8().constData(), 800));
+    if (!image.isNull()) {
+        auto bytes = std::make_unique<QByteArray>();
+        QBuffer buffer(bytes.get());
+        image.convertToFormat(QImage::Format_RGB32).save(&buffer, "JPG", 88);
+        const QMutexLocker locker(&mutex);
+        const qsizetype size = bytes->size();
+        known.insert(path, bytes.release(), size);
     }
     return image;
 }
@@ -131,7 +158,9 @@ QImage picture(const QString &id, QSize size)
         return qrCode(name.section(u',', 1), QColor(name.section(u',', 0, 0)), size);
     if (kind == "tile"_L1)
         return pattern(QColor(name), size);
-    const QImage image = kind == "preview"_L1 || kind == "page"_L1 ? preview(name) : read(name, size, kind == "whole"_L1);
+    const QImage image = kind == "preview"_L1 || kind == "page"_L1 ? preview(name)
+        : kind == "still"_L1                                       ? still(name)
+                                                                   : read(name, size, kind == "whole"_L1);
     if (kind == "whole"_L1 || image.isNull() || size.isEmpty())
         return image;
     return cut(image, size, radius, kind == "page"_L1);
@@ -216,6 +245,11 @@ QQuickImageResponse *PictureProvider::requestImageResponse(const QString &id, co
 QString Pictures::file(const QString &path, int radius, int version)
 {
     return path.isEmpty() ? QString() : address("file", radius, version, path);
+}
+
+QString Pictures::still(const QString &path, int radius)
+{
+    return path.isEmpty() ? QString() : address("still", radius, 0, path);
 }
 
 QString Pictures::whole(const QString &path)

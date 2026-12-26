@@ -107,7 +107,7 @@ Item {
                 height: 40
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Speed")
-                Label { anchors.centerIn: parent; text: player.playbackRate + "×"; size: 14; strong: true; color: "white" }
+                CentredLabel { text: player.playbackRate + "×"; size: 14; strong: true; color: "white" }
                 HoverHandler { id: speedHover; cursorShape: Qt.PointingHandCursor }
                 Hint { text: qsTr("Speed"); shown: speedHover.hovered; y: -height - 4 }
                 TapHandler {

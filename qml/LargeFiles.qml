@@ -79,7 +79,7 @@ Item {
                 ], item, point.position.x, point.position.y)
             }
         }
-        Label { anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 } visible: !page.files.length; text: qsTr("No files over 5 MB"); size: 14.5; dim: true }
+        EmptyNote { anchors.fill: parent; visible: !page.files.length; iconName: "document"; title: qsTr("No large files"); text: qsTr("Files over 5 MB appear here, so you can delete the ones you no longer need") }
     }
     Item {
         id: foot

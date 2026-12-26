@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic as Controls
 import WhatsLight
 
 // Texts that wait for their time, in one chat or in all
@@ -13,13 +12,11 @@ Dialog {
     cancel: qsTr("Close")
     onWaitingChanged: if (!waiting.length) close()
 
-    ListView {
+    SmoothList {
         width: parent.width
         height: Math.min(420, contentHeight)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        reuseItems: false
         model: dialog.waiting
-        Controls.ScrollBar.vertical: ThinScrollBar {}
         delegate: Item {
             id: entry
             required property var modelData

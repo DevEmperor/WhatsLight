@@ -25,9 +25,18 @@ Bubble {
     onShownChanged: video.active = false
     Connections { target: row.message; function onChanged() { row.want() } }
 
+    Rectangle { anchors.fill: parent; radius: width / 2; color: Theme.bubbleOverlay; visible: still.status !== Image.Ready }
     Image {
         anchors.fill: parent
-        source: Pictures.preview(row.message.thumbnail, -1)
+        visible: still.status !== Image.Ready
+        source: visible ? Pictures.preview(row.message.thumbnail, -1) : ""
+        sourceSize: Qt.size(row.diameter * Screen.devicePixelRatio, row.diameter * Screen.devicePixelRatio)
+        asynchronous: true
+    }
+    Image {
+        id: still
+        anchors.fill: parent
+        source: Pictures.still(row.message.media, -1)
         sourceSize: Qt.size(row.diameter * Screen.devicePixelRatio, row.diameter * Screen.devicePixelRatio)
         asynchronous: true
     }

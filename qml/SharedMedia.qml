@@ -160,12 +160,12 @@ Item {
                 }
             }
         }
-        Label {
-            anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 70 }
+        EmptyNote {
+            anchors.fill: parent
             visible: !list.count
-            text: !shared.info.loaded ? qsTr("Loading") : shared.tab === "media" ? qsTr("No media") : shared.tab === "docs" ? qsTr("No docs") : qsTr("No links")
-            size: 14.5
-            dim: true
+            iconName: shared.tab === "media" ? "image" : shared.tab === "docs" ? "document" : "link"
+            title: !shared.info.loaded ? qsTr("Loading") : shared.tab === "media" ? qsTr("No media") : shared.tab === "docs" ? qsTr("No docs") : qsTr("No links")
+            text: !shared.info.loaded ? "" : shared.tab === "media" ? qsTr("Photos, videos and GIFs appear here") : shared.tab === "docs" ? qsTr("Files appear here") : qsTr("Links from messages appear here")
         }
     }
 }

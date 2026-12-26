@@ -42,6 +42,46 @@ QtObject {
         ["#c0c1c4", "#4e4b4b", qsTr("Light gray")], ["#d9dade", "#6d6d6e", qsTr("Silver")], ["#243640", "#1b262d", qsTr("Charcoal")]
     ]
 
+    // To choose from for everything that is green otherwise
+    readonly property var accents: [
+        { key: "", name: qsTr("Green") }, { key: "#00a3a3", name: qsTr("Teal") }, { key: "#0a8fd6", name: qsTr("Sky blue") }, { key: "#2f6fed", name: qsTr("Blue") },
+        { key: "#5d5fef", name: qsTr("Indigo") }, { key: "#8b52e0", name: qsTr("Purple") }, { key: "#c044b8", name: qsTr("Magenta") }, { key: "#e5447a", name: qsTr("Pink") },
+        { key: "#dc3340", name: qsTr("Red") }, { key: "#e8702a", name: qsTr("Orange") }, { key: "#d9a514", name: qsTr("Yellow") }, { key: "#8f6b4f", name: qsTr("Brown") },
+        { key: "#6c7782", name: qsTr("Grey") }
+    ]
+
+    function luminance(colour) {
+        const part = value => value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)
+        return 0.2126 * part(colour.r) + 0.7152 * part(colour.g) + 0.0722 * part(colour.b)
+    }
+    function contrast(one, other) {
+        const [dark, light] = [luminance(one), luminance(other)].sort((a, b) => a - b)
+        return (light + 0.05) / (dark + 0.05)
+    }
+    // The colour, or a darker or lighter one of its kind that stands out enough from the ground
+    function against(colour, ground, least) {
+        const hue = Math.max(0, colour.hslHue)
+        const step = luminance(ground) < 0.2 ? 0.01 : -0.01
+        let lightness = colour.hslLightness
+        let result = colour
+        while (contrast(result, ground) < least && (step > 0 ? lightness < 1 : lightness > 0)) {
+            lightness = Math.max(0, Math.min(1, lightness + step))
+            result = Qt.hsla(hue, colour.hslSaturation, lightness, 1)
+        }
+        return result
+    }
+    // What Theme.qml needs of a colour, as far from the ground as the greens of WhatsApp are
+    function shades(name) {
+        const chosen = Qt.color(name)
+        const of = (most, lightness) => Qt.hsla(Math.max(0, chosen.hslHue), Math.min(chosen.hslSaturation, most), lightness, 1)
+        const white = Qt.color("#ffffff"), black = Qt.color("#161717")
+        const bright = against(chosen, black, 5)
+        return {
+            light: { accent: against(chosen, white, 3), link: against(chosen, white, 4.5), dim: of(0.9, 0.92), strong: against(of(0.65, 0.24), of(0.9, 0.92), 7), bubble: of(0.9, 0.92) },
+            dark: { accent: bright, link: bright, dim: against(of(0.55, 0.13), black, 1.35), strong: of(0.9, 0.92), bubble: against(of(0.6, 0.19), black, 1.75) }
+        }
+    }
+
     function theme(key) { return themes.find(theme => theme.key === key) || themes[0] }
     // A wallpaper is "default", the light colour of a pair, or the path of a picture
     function isPicture(wallpaper) { return wallpaper.startsWith("/") }

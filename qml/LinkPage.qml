@@ -19,7 +19,7 @@ Rectangle {
         y: 28
         spacing: 12
         Image { source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(34, 34); anchors.verticalCenter: parent.verticalCenter }
-        Label { text: "WhatsLight"; size: 20; strong: true; color: Theme.dark ? Theme.content : "#1daa61"; anchors.verticalCenter: parent.verticalCenter }
+        Label { text: "WhatsLight"; size: 20; strong: true; color: Theme.dark ? Theme.content : Theme.accent; anchors.verticalCenter: parent.verticalCenter }
     }
 
     // The way back from an account that was only going to be added
@@ -101,7 +101,7 @@ Rectangle {
                             radius: 13
                             color: "transparent"
                             border { width: 1; color: Theme.content }
-                            Label { anchors.centerIn: parent; text: step.index + 1; size: 13 }
+                            CentredLabel { text: step.index + 1; size: 13 }
                         }
                         Paragraph { width: Math.min(implicitWidth, steps.width - 40); anchors.verticalCenter: parent.verticalCenter; text: step.modelData; size: 16 }
                     }
@@ -131,7 +131,7 @@ Rectangle {
                     visible: !code.source.toString()
                     iconName: "refresh"
                     size: 36
-                    color: "#1daa61"
+                    color: Theme.accent
                     RotationAnimation on rotation { running: !code.source.toString() && page.visible; from: 0; to: 360; duration: 1200; loops: Animation.Infinite }
                 }
                 Rectangle {

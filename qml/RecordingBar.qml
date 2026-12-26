@@ -72,7 +72,7 @@ Item {
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(1, levels.step - 2)
-                        height: Math.max(3, level.modelData * 0.3)
+                        height: Math.max(3, levels.height * Math.min(1, Math.sqrt(level.modelData / 100) * 1.5))
                         radius: width / 2
                         color: bar.paused && bar.recording && level.index < bar.recording.heard * bar.recording.levels.length ? Theme.accent : Theme.contentDim
                     }

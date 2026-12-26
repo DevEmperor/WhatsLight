@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic as Controls
 import WhatsLight
 
 // Creates a poll, or a quiz with one right answer
@@ -23,10 +22,10 @@ Dialog {
         until: until.visible ? until.seconds : null, hide_voters: hidden.on, correct: quiz ? filled.indexOf(options[correct].trim()) : null
     })
 
-    Controls.ScrollView {
+    SmoothPage {
         width: parent.width
         height: Math.min(460, form.implicitHeight)
-        contentWidth: availableWidth
+        contentHeight: form.implicitHeight
         Column {
             id: form
             width: parent.width

@@ -25,6 +25,7 @@ class Core : public QObject
     Q_PROPERTY(RowModel *contacts READ contacts CONSTANT)
     Q_PROPERTY(RowModel *found READ found CONSTANT)
     Q_PROPERTY(RowModel *starred READ starred CONSTANT)
+    Q_PROPERTY(RowModel *chatStarred READ chatStarred CONSTANT)
     Q_PROPERTY(RowModel *calls READ calls CONSTANT)
     Q_PROPERTY(bool demo READ demo CONSTANT)
 
@@ -45,6 +46,8 @@ public:
     RowModel *contacts() const { return m_lists[QStringLiteral("contacts")]; }
     RowModel *found() const { return m_lists[QStringLiteral("found")]; }
     RowModel *starred() const { return m_lists[QStringLiteral("starred")]; }
+    // Of the chat the drawer shows
+    RowModel *chatStarred() const { return m_lists[QStringLiteral("chat_starred")]; }
     RowModel *calls() const { return m_lists[QStringLiteral("calls")]; }
     bool demo() const { return m_demo; }
 
@@ -58,6 +61,8 @@ public:
         bool asked = false;
     };
     const Picture &picture(const QString &id);
+    // The same in its full size
+    const Picture &largePicture(const QString &id);
 
     QImage callPicture(const QString &slot) const { return m_callPictures.value(slot); }
 
@@ -68,12 +73,14 @@ Q_SIGNALS:
 
 private:
     void apply(const QJsonArray &changes);
+    const Picture &ask(QHash<QString, Picture> &pictures, const QString &id, const QString &request);
 
     WhatsLightCore *m_core = nullptr;
     QQmlPropertyMap *m_state;
     LiveTimeline *m_timeline;
     QHash<QString, RowModel *> m_lists;
     QHash<QString, Picture> m_pictures;
+    QHash<QString, Picture> m_largePictures;
     QHash<QString, QImage> m_callPictures;
     bool m_demo = false;
 };

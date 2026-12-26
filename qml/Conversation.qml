@@ -135,14 +135,10 @@ Item {
             color: Theme.bubbleShadow
         }
         Icon { anchors.centerIn: parent; iconName: "chevron-down" }
-        Rectangle {
+        Badge {
             anchors { horizontalCenter: parent.right; verticalCenter: parent.top; horizontalCenterOffset: -8; verticalCenterOffset: 6 }
             visible: root.unread > 0
-            width: Math.max(20, number.implicitWidth + 12)
-            height: 20
-            radius: 10
-            color: Theme.accent
-            Label { id: number; anchors.centerIn: parent; text: root.unread; size: 12; strong: true; color: Theme.contentOnAccent }
+            text: root.unread
         }
         TapHandler { onTapped: view.showEnd() }
         HoverHandler { cursorShape: Qt.PointingHandCursor }

@@ -251,6 +251,13 @@ QtObject {
         else
             Core.send({ do: "call", chat: chat, video: video })
     }
+    function askGifKey() {
+        dialog("input", {
+            title: qsTr("KLIPY key"), text: settings.klipy_key, hint: qsTr("Key"), empty: true,
+            note: qsTr("KLIPY finds the GIFs. A key is free: sign up at partner.klipy.com and create one under API Keys."),
+            run: text => { set("klipy_key", text.trim()); Core.send({ do: "search_gifs", query: "" }) }
+        })
+    }
     function dialog(name, data) { dialogRequested(name, data || {}) }
     function toast(text, error) { toastRequested(text, error || false) }
     function offer(text, label, run) { offerRequested(text, label, run) }
@@ -273,6 +280,30 @@ QtObject {
     }
     function describe(message) {
         return message.text || kindName(message)
+    }
+    // What stands before the text of a message in a list, by its name in core/src/chats.rs
+    function symbolIcon(name) {
+        switch (name) {
+        case "photo": return "camera-filled"
+        case "video":
+        case "videocall":
+        case "videocall-missed": return "video-filled"
+        case "call":
+        case "call-missed": return "call-filled"
+        case "mic": return "mic-filled"
+        case "document": return "document-filled"
+        case "location": return "location-filled"
+        case "person": return "person-filled"
+        case "poll": return "poll-filled"
+        case "gif":
+        case "headphones":
+        case "sticker":
+        case "deleted":
+        case "view-once":
+        case "phone":
+        case "timer": return name
+        }
+        return ""
     }
     function kindName(message) {
         switch (message.kind) {
@@ -378,6 +409,12 @@ QtObject {
         const minutes = Math.floor(seconds / 60) % 60
         const rest = String(Math.floor(seconds) % 60).padStart(2, "0")
         return hours ? hours + ":" + String(minutes).padStart(2, "0") + ":" + rest : minutes + ":" + rest
+    }
+
+    // Styled text with its addresses as links
+    function linked(text) {
+        const safe = part => part.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")
+        return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)])/).map((part, at) => at % 2 ? "<a href=\"" + part.replace(/&/g, "&amp;") + "\">" + safe(part) + "</a>" : safe(part)).join("")
     }
 
     // Styled text with the words of a search in green, found: [[start, length]]

@@ -35,6 +35,7 @@ Dialog {
         margin: -16
         title: qsTr("WhatsApp call link")
         value: dialog.call === "video" ? qsTr("Video") : dialog.call === "voice" ? qsTr("Voice") : qsTr("None")
+        arrow: true
         onClicked: Ui.menu([
             { icon: "close", text: qsTr("None"), run: () => dialog.call = "" },
             { icon: "video", text: qsTr("Video"), run: () => dialog.call = "video" },

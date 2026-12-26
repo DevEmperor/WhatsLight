@@ -60,7 +60,7 @@ Item {
                 TapHandler { onTapped: Core.send({ do: "profile_picture" }) }
             }
             EditableLine { iconName: "person"; title: qsTr("Name"); text: page.me.name || ""; most: 25; onSaved: text => Core.send({ do: "profile", name: text }) }
-            SettingRow { iconName: "info"; title: qsTr("About"); text: page.me.about || qsTr("Nothing yet"); onClicked: Ui.dialog("aboutMe", { text: page.me.about || "" }) }
+            SettingRow { iconName: "info"; title: qsTr("About"); text: page.me.about || qsTr("Not set, click to write something"); onClicked: Ui.dialog("aboutMe", { text: page.me.about || "" }) }
             SettingRow {
                 iconName: "phone"
                 title: qsTr("Phone")

@@ -8,7 +8,7 @@ Item {
     id: drawer
 
     readonly property var info: Core.state.info || ({ id: "", title: "", members: [], common: [], media: [], docs: [], links: [] })
-    property string page: "" // "", "media", "permissions", "members", "past" or "requests"
+    property string page: "" // "", "media", "starred", "permissions", "members", "past" or "requests"
     readonly property bool isPerson: !info.group && !info.channel
     readonly property bool known: Core.chats.find(info.id) >= 0 || (!!Ui.chat && Ui.chat.id === info.id)
     readonly property var channel: info.channel ? info.channelInfo || null : null
@@ -35,7 +35,7 @@ Item {
     readonly property string shownId: info.id || ""
     onShownIdChanged: { page = ""; scroller.contentY = 0 }
 
-    component Gap: Rectangle { width: parent ? parent.width : 0; height: 10; color: Theme.dark ? "#101111" : Theme.surfaceEmphasized }
+    component Gap: Rectangle { width: parent ? parent.width : 0; height: 10; color: Theme.gap }
 
     // Tag and number of a member in one line
     function memberText(member) { return [member.tag, member.text].filter(part => part).join(" · ") }
@@ -74,7 +74,7 @@ Item {
 
     DrawerHeader {
         id: header
-        title: drawer.page === "media" ? qsTr("Media, links and docs") : drawer.page === "permissions" ? qsTr("Group permissions")
+        title: drawer.page === "media" ? qsTr("Media, links and docs") : drawer.page === "starred" ? qsTr("Starred messages") : drawer.page === "permissions" ? qsTr("Group permissions")
                : drawer.page === "members" ? qsTr("Members") : drawer.page === "past" ? qsTr("Past members") : drawer.page === "requests" ? qsTr("Requests to join")
                : drawer.info.group ? qsTr("Group info") : drawer.info.channel ? qsTr("Channel info") : qsTr("Contact info")
         back: drawer.page !== ""
@@ -87,19 +87,37 @@ Item {
         info: drawer.info
     }
 
+    Item {
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: drawer.page === "starred"
+        SmoothList {
+            anchors.fill: parent
+            visible: count > 0
+            model: Core.chatStarred
+            delegate: StarredRow { width: ListView.view.width; chat: drawer.info.id }
+        }
+        EmptyNote {
+            anchors.fill: parent
+            visible: !Core.chatStarred.count
+            iconName: "star"
+            title: qsTr("No starred messages")
+            text: qsTr("Star a message in its menu to find it again here")
+        }
+    }
+
     Column {
         anchors { top: header.bottom; left: parent.left; right: parent.right }
         visible: drawer.page === "permissions"
         readonly property var rights: drawer.info.permissions || ({})
         function set(name, on) { Core.send({ do: "group_permission", chat: drawer.info.id, permission: name, members: on }) }
-        Label { x: 26; topPadding: 16; bottomPadding: 6; text: qsTr("Members can"); size: 14; strong: true; color: Theme.link }
-        SettingRow { title: qsTr("Edit group settings"); text: qsTr("Name, icon, description, disappearing messages and pinned messages"); toggles: true; on: !!parent.rights.info; onClicked: parent.set("info", !on) }
-        SettingRow { title: qsTr("Send new messages"); toggles: true; on: !!parent.rights.send; onClicked: parent.set("send", !on) }
-        SettingRow { title: qsTr("Add other members"); toggles: true; on: !!parent.rights.add; onClicked: parent.set("add", !on) }
-        SettingRow { title: qsTr("Invite via link"); text: qsTr("Members can see and share the invite link"); toggles: true; on: !!parent.rights.link; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "link", members: !on }) }
-        SettingRow { title: qsTr("Send message history to new members"); toggles: true; on: !!parent.rights.history; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "history", members: !on }) }
-        Label { x: 26; topPadding: 16; bottomPadding: 6; text: qsTr("Admins can"); size: 14; strong: true; color: Theme.link }
-        SettingRow { title: qsTr("Approve new members"); text: qsTr("Admins have to approve everyone who wants to join"); toggles: true; on: !!parent.rights.approve; onClicked: parent.set("approve", !on) }
+        SettingTitle { text: qsTr("Members can") }
+        SettingRow { iconName: "edit"; title: qsTr("Edit group settings"); text: qsTr("Name, icon, description, disappearing messages and pinned messages"); toggles: true; on: !!parent.rights.info; onClicked: parent.set("info", !on) }
+        SettingRow { iconName: "chats"; title: qsTr("Send new messages"); toggles: true; on: !!parent.rights.send; onClicked: parent.set("send", !on) }
+        SettingRow { iconName: "group-add"; title: qsTr("Add other members"); toggles: true; on: !!parent.rights.add; onClicked: parent.set("add", !on) }
+        SettingRow { iconName: "link"; title: qsTr("Invite via link"); text: qsTr("Members can see and share the invite link"); toggles: true; on: !!parent.rights.link; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "link", members: !on }) }
+        SettingRow { iconName: "history"; title: qsTr("Send message history to new members"); toggles: true; on: !!parent.rights.history; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "history", members: !on }) }
+        SettingTitle { text: qsTr("Admins can") }
+        SettingRow { iconName: "check-circle"; title: qsTr("Approve new members"); text: qsTr("Admins have to approve everyone who wants to join"); toggles: true; on: !!parent.rights.approve; onClicked: parent.set("approve", !on) }
     }
 
     Item {
@@ -278,13 +296,13 @@ Item {
 
             BusinessInfo { width: parent.width; business: drawer.info.business || null }
 
-            Gap { visible: !!drawer.info.about }
+            Gap { visible: aboutText.visible }
             Item {
                 width: parent.width
                 height: aboutText.implicitHeight + 44
-                visible: !!drawer.info.about
+                visible: !!drawer.info.about || drawer.isPerson && !drawer.info.me
                 Label { x: 26; y: 12; text: qsTr("About"); size: 13; dim: true }
-                Paragraph { id: aboutText; x: 26; y: 32; width: parent.width - 52; text: drawer.info.about || ""; size: 15.5 }
+                Paragraph { id: aboutText; x: 26; y: 32; width: parent.width - 52; text: drawer.info.about || qsTr("Not set or not shared with you"); size: 15.5; dim: !drawer.info.about }
             }
 
             Gap { visible: about.visible || editName.visible || !!drawer.channel }
@@ -361,7 +379,7 @@ Item {
                     MediaTile { required property var modelData; item: modelData; width: 90; height: 90 }
                 }
             }
-            SettingRow { iconName: "star"; title: qsTr("Starred messages"); value: drawer.info.starred || ""; arrow: true; onClicked: Ui.push("starred") }
+            SettingRow { iconName: "star"; title: qsTr("Starred messages"); value: drawer.info.starred || ""; arrow: true; onClicked: { Core.send({ do: "starred_in", chat: drawer.info.id }); drawer.page = "starred" } }
             SettingRow { iconName: "storage"; title: qsTr("Files on this computer"); arrow: true; onClicked: Ui.dialog("chatFiles", { chat: drawer.info.id, title: drawer.info.title }) }
             SettingRow {
                 iconName: "folder"

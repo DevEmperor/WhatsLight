@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic as Controls
 import WhatsLight
 
 // Sends a place: found by its name, or given as numbers or as a link from a map
@@ -37,14 +36,12 @@ Dialog {
         size: 14
         dim: true
     }
-    ListView {
+    SmoothList {
         width: parent.width
         height: Math.min(300, contentHeight)
         visible: count > 0
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
+        reuseItems: false
         model: search.places
-        Controls.ScrollBar.vertical: ThinScrollBar {}
         delegate: SettingRow {
             required property var modelData
             width: ListView.view.width

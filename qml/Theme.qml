@@ -19,6 +19,8 @@ QtObject {
     readonly property color surfacePressed: dark ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(0, 0, 0, 0.2)
     readonly property color surfaceInverse: dark ? "#eeeeee" : "#242626"
     readonly property color navBar: dark ? "#1d1f1f" : "#f7f5f3"
+    // Between two parts of a page
+    readonly property color gap: dark ? "#101111" : surfaceEmphasized
     readonly property color hover: dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0, 0, 0, 0.045)
     readonly property color content: dark ? "#fafafa" : "#0a0a0a"
     readonly property color contentDim: dark ? Qt.rgba(1, 1, 1, 0.6) : Qt.rgba(0, 0, 0, 0.6)
@@ -27,12 +29,20 @@ QtObject {
     readonly property color contentDisabled: dark ? "#424445" : "#bdbdbd"
     readonly property color contentOnAccent: dark ? "#0a0a0a" : "#ffffff"
     readonly property color contentInverse: dark ? "#0a0a0a" : "#fafafa"
-    readonly property color link: dark ? "#21c063" : "#1b8755"
-    readonly property color linkInverse: dark ? "#1b8755" : "#21c063"
+
+    // The greens, or what takes their place with a colour of one's own: #rrggbb, or nothing
+    property string accentChoice
+    readonly property var ownShades: accentChoice ? Looks.shades(accentChoice) : null
+    readonly property var shades: ownShades ? ownShades[dark ? "dark" : "light"] : null
+    readonly property color link: shades ? shades.link : dark ? "#21c063" : "#1b8755"
+    readonly property color linkInverse: ownShades ? ownShades[dark ? "light" : "dark"].link : dark ? "#1b8755" : "#21c063"
+    readonly property color accent: shades ? shades.accent : dark ? "#21c063" : "#1daa61"
+    readonly property color accentDim: shades ? shades.dim : dark ? "#103529" : "#d9fdd3"
+    readonly property color accentEmphasized: shades ? shades.strong : dark ? "#d9fdd3" : "#15603e"
+    // In windows that are dark in every theme, such as calls
+    readonly property color accentOnDark: ownShades ? ownShades.dark.accent : "#21c063"
+
     readonly property color read: dark ? "#53bdeb" : "#007bfc"
-    readonly property color accent: dark ? "#21c063" : "#1daa61"
-    readonly property color accentDim: dark ? "#103529" : "#d9fdd3"
-    readonly property color accentEmphasized: dark ? "#d9fdd3" : "#15603e"
     readonly property color negative: dark ? "#fb5061" : "#ea0038"
     readonly property color divider: dark ? Qt.rgba(1, 1, 1, 0.1) : Qt.rgba(0, 0, 0, 0.1)
     readonly property color outline: dark ? Qt.rgba(1, 1, 1, 0.2) : Qt.rgba(0, 0, 0, 0.18)
@@ -44,7 +54,7 @@ QtObject {
     // Of the open chat, set from the settings: a theme of Looks.qml and "default", a colour or a picture behind it
     property string chatTheme: "default"
     property string chatWallpaper: "default"
-    readonly property var chatColours: Looks.theme(chatTheme)[dark ? "dark" : "light"]
+    readonly property var chatColours: coloursOf(chatTheme)
     readonly property bool wallpaperPicture: Looks.isPicture(chatWallpaper)
     readonly property bool wallpaperPlain: chatWallpaper !== "default" && !wallpaperPicture
 
@@ -79,8 +89,15 @@ QtObject {
     readonly property int navWidth: 64
     readonly property int slide: 200
 
+    // Of a chat theme as in Looks.qml. The usual one goes with the accent.
+    function coloursOf(name) {
+        const theme = Looks.theme(name)
+        const colours = theme[dark ? "dark" : "light"]
+        return theme.key === "default" && shades ? [shades.bubble, colours[1], colours[2], shades.link] : colours
+    }
     function points(pixels) { return pixels * 72 / 96 }
-    function person(colour) { return people[colour % people.length] }
+    // 255 is our own name
+    function person(colour) { return colour === 255 ? link : people[colour % people.length] }
     // Dark lines on a light ground and the other way round
     function patternOn(ground) {
         return 0.299 * ground.r + 0.587 * ground.g + 0.114 * ground.b > 0.55 ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(1, 1, 1, 0.08)

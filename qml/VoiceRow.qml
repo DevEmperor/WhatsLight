@@ -82,8 +82,7 @@ Bubble {
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Speed")
             Accessible.onPressAction: Core.send({ do: "speed" })
-            Label {
-                anchors.centerIn: parent
+            CentredLabel {
                 text: (Core.state.voice ? Core.state.voice.speed : 1) + "×"
                 size: 13
                 strong: true

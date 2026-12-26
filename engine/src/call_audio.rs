@@ -150,6 +150,8 @@ struct Converter {
     canceller: Option<echo::Canceller>,
     /// Samples at [`RATE`] not yet a whole chunk for the canceller.
     raw: Vec<f32>,
+    /// Takes the offset and the click of waking up out of a microphone, before they are mixed.
+    ear: Option<crate::ear::Ear>,
 }
 
 impl Converter {
@@ -159,12 +161,14 @@ impl Converter {
             pending: Vec::new(),
             canceller: None,
             raw: Vec::with_capacity(2 * echo::CHUNK),
+            ear: None,
         }
     }
 
-    /// Runs every chunk through `canceller` before it is packed into frames.
+    /// Runs every chunk of a microphone through `canceller` before it is packed into frames.
     fn cancelling(mut self, canceller: echo::Canceller) -> Self {
         self.canceller = Some(canceller);
+        self.ear = Some(crate::ear::Ear::new(self.layout.channels, self.layout.rate));
         self
     }
 
@@ -176,7 +180,10 @@ impl Converter {
 
     /// Converts interleaved device samples and appends every whole engine frame to `out`.
     fn push(&mut self, interleaved: &[f32], out: &mut Vec<Vec<i16>>) {
-        let mono = mono(interleaved, self.layout.channels);
+        let mono = match &mut self.ear {
+            Some(ear) => ear.hear(interleaved),
+            None => mono(interleaved, self.layout.channels),
+        };
         let at_rate = resample(&mono, self.layout.rate, RATE);
         match &mut self.canceller {
             Some(canceller) => {

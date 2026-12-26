@@ -13,6 +13,8 @@ pub(crate) const LOCALE: Locale = Locale::English;
 
 /// Number of colours the names in groups have, see Theme.qml.
 const COLOURS: u32 = 12;
+/// Of our own name, see Theme.person in Theme.qml.
+const OWN_COLOUR: u32 = 255;
 
 /// The colour stays the same for a person in every chat.
 pub(crate) fn colour(id: &str) -> u32 {
@@ -47,6 +49,11 @@ impl App {
     /// Every id a member list may have us under.
     pub(crate) fn our_ids(&self) -> Vec<&str> {
         [self.me.as_deref(), self.me_lid.as_deref()].into_iter().flatten().collect()
+    }
+
+    /// The colour of a name. Our own one is the accent, which only the interface knows.
+    pub(crate) fn colour_of(&self, id: &str) -> u32 {
+        if self.is_me(id) { OWN_COLOUR } else { colour(id) }
     }
 
     /// Name of a person. Somebody who is not in the address book has the name they gave themselves, with a tilde.
@@ -224,6 +231,35 @@ impl App {
             self.send(engine::backend::Command::FetchAvatar { id: id.to_owned(), full: false, force: false });
         }
         self.tell_picture(id);
+    }
+
+    /// The same for the picture in its full size, which only a few places are large enough for.
+    pub(crate) fn want_large_picture(&mut self, id: &str) {
+        if !self.large_avatars.contains_key(id) {
+            let file = self.dirs.avatar_file(id, true);
+            let known = file.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(file);
+            self.large_avatars.insert(id.to_owned(), (known, 0));
+            self.send(engine::backend::Command::FetchAvatar { id: id.to_owned(), full: true, force: false });
+        }
+        self.tell_large_picture(id);
+    }
+
+    pub(crate) fn large_picture_came(&mut self, id: &str, path: Option<PathBuf>, changed: bool) {
+        // Nobody looks at it
+        let Some((known, version)) = self.large_avatars.get_mut(id) else { return };
+        if changed || *known != path {
+            *known = path;
+            *version += 1;
+            self.tell_large_picture(id);
+        }
+    }
+
+    fn tell_large_picture(&mut self, id: &str) {
+        if let Some((path, version)) = self.large_avatars.get(id)
+            && (path.is_some() || *version > 0)
+        {
+            self.out.event("picture_large", serde_json::json!({ "id": id, "path": path, "version": version }));
+        }
     }
 
     pub(crate) fn tell_picture(&mut self, id: &str) {
