@@ -300,6 +300,8 @@ QtObject {
         const parts = [message.outgoing ? qsTr("You") : message.author || (chat ? chat.title : "")]
         if (message.quoteId)
             parts.push(qsTr("in reply to %1").arg(message.quoteAuthor))
+        if (message.extra.odd)
+            parts.push(message.extra.odd.count === 1 ? qsTr("Suspicious link") : qsTr("%1 suspicious links").arg(message.extra.odd.count))
         parts.push(describe(message))
         if (message.duration)
             parts.push(clock(message.duration))

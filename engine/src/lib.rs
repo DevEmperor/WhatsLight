@@ -32,6 +32,7 @@ pub mod model;
 pub mod more;
 pub mod new_group;
 pub mod notify;
+pub mod odd_links;
 pub mod opener;
 pub mod paths;
 pub mod privacy;

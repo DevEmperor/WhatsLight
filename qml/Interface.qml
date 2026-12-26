@@ -70,6 +70,7 @@ Item {
             case "exported": toasts.show(qsTr("Chat exported"), false, () => Desktop.showFile(data.path), qsTr("Show in folder")); break
             case "report_saved": toasts.show(qsTr("Report saved"), false, () => Desktop.showFile(data.path), qsTr("Show in folder")); break
             case "backed_up": toasts.show(qsTr("Backup saved"), false, () => Desktop.showFile(data.path), qsTr("Show in folder")); break
+            case "odd_link": dialogs.show("oddLink", data); break
             case "channel_found": dialogs.show("channel", data); break
             case "show": pane.show(data.message); break
             case "gallery": viewer.showGallery(data); break

@@ -69,6 +69,12 @@ pub(crate) fn styled(text: &str, mentions: &[Mention], whole: bool) -> Styled {
 }
 
 impl Styled {
+    /// Addresses that open in a browser
+    pub fn links(&self) -> impl Iterator<Item = &str> {
+        self.spans.iter().map(|(.., link)| link.as_str()).filter(|link| link.starts_with("http"))
+    }
+
+
     /// Dates become links of the form "date:" and the moment. Links and code that are there already stay as they are.
     pub fn with_dates(mut self, written: i64) -> Self {
         for (from, to, moment) in crate::dates::find(&self.text, written) {

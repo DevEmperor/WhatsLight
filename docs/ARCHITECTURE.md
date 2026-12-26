@@ -47,7 +47,17 @@ same process, so this costs little, nothing has to be generated, and every messa
 A separate daemon would keep the connection alive when the interface crashes. It would also need a second process
 and an own, versioned protocol for every command and event. The bridge is so narrow that this step stays open.
 
-Closing the window hides it, while connection and tray stay.
+Closing the window hides it, while connection and tray stay. After two minutes the whole interface is taken down
+(`qml/Main.qml` keeps only the frame and loads `qml/Interface.qml` into it) and is built again when the window comes back.
+With the made-up chats the process uses 109 MB of its own with an open window, 80 MB with the interface taken down and
+47 MB after a hidden start (26 December 2026). Opening it again takes 55 ms.
+
+### Several accounts
+
+Every account has its own folder, archive, session and connection. `core/src/accounts.rs` runs one `App` per account on
+the same thread and passes only what the shown one says on to the window. The others report their unread number, their
+notifications and their calls. `accounts.json` lists them. The first account keeps the folder it had when there was only
+one, so nothing moves. Settings, tones and speech models belong to all accounts together.
 
 ### Speech recognition in its own process
 
@@ -81,8 +91,9 @@ cargo test --no-run -p whatslight-engine                # prints the path of the
 cd engine && ../tools/isolated.sh <test program>
 ```
 
-On 25 December 2026, 1,419 tests passed and none failed. 15 are skipped, they need a file or the network. ZapFast's
-own run had 2,968, the others belong to its interface.
+On 26 December 2026, 1,482 tests passed and none failed. 17 are skipped, they need a file, a device or the network.
+ZapFast's own run had 2,968, the others belong to its interface. One of the skipped ones turns on the camera
+(`hardware_pipeline_starts_pauses_and_stops_the_camera`), so never run all of them with `--ignored`.
 
 `tools/sample.sh` runs the real app with a made-up linked account: encrypted archive, password store and home folder
 of its own, no network, invisible screen. It shows what the demo cannot, for example loading from the archive.
@@ -95,14 +106,54 @@ Changed compared with ZapFast 0.22.2:
 | `session.db` is encrypted, its key is in the keyring | It holds the keys of the linked device |
 | Photos lose place, camera and other notes and are sent upright | ZapFast sends JPEG files unchanged, with GPS position |
 | Transcripts of voice messages in the archive | Found by the search, deleted with their message |
+| Index for the search in the archive | ZapFast reads every message for every search, see [Search](#search) |
+| Backup and restore of the archive | Moving to another computer without the phone |
+| Sharing the screen in a call | `engine/src/screen.rs` |
+| Everything in `engine/src/more.rs` | See below |
 
-Planned changes:
+Possible later:
 
 | Change | Reason |
 |---|---|
-| Full-text index (FTS5) in the encrypted archive | ZapFast searches every message one by one |
-| Pass video frames as YUV | ZapFast converts every frame on the processor |
-| Decode video with FFmpeg | The OpenH264 decoder has a known fault that shows as blocks |
+| Pass video frames of a call as YUV | ZapFast converts every frame on the processor |
+| Decode video of a call with FFmpeg | The OpenH264 decoder has a known fault that shows as blocks |
+
+### Beyond ZapFast
+
+What ZapFast never had stands apart from its files, so its fixes still merge. `engine/src/more.rs` names the questions
+(`Ask`) and answers (`Tell`), `engine/src/backend/worker/more/` holds one file per subject. They travel as one single
+command and one single event through ZapFast's own types. An `Ask` can be sent from QML as it is, for example
+`Core.send({ do: "account_report", kind: "account", action: "request" })`.
+
+Most of it uses functions of whatsapp-rust. Where the library has none, the request is written by hand after the
+JavaScript of WhatsApp Web: as GraphQL (directory and numbers of channels, username) or as a plain query (exception lists
+of the privacy settings, account reports). These places break first when WhatsApp changes something.
+
+### Search
+
+`engine/src/archive/index.rs` keeps an FTS5 table in the encrypted archive that knows for every three letters in a row
+which messages contain them, with case and accents folded away. It only narrows a search down, the messages it names are
+compared with the words as before. So parts of words are found, and an answer is never wrong because of the index.
+Fewer than three letters read everything. Triggers keep it right for messages and transcripts, whoever writes.
+
+With 100,000 messages of eight words each, a rare word takes 1 ms instead of 250 ms, in a build without optimisation
+(26 December 2026).
+
+### Backup
+
+A backup is one SQLCipher file with a password of its own. It is made from a second connection while messages keep coming
+in. Session keys are never part of it: a restored archive still has to be linked. Restoring adds what is missing and never
+overwrites or deletes, and only works for the same account.
+
+### Calls
+
+ZapFast's call engine does the work, on threads of its own. `app/desktop/callsession.cpp` keeps the computer awake and
+pauses other players. Echo cancellation, noise suppression and automatic level run in `engine/src/call_audio/`, the noise
+suppression can be switched while talking. A second call is announced beside the first one. Taking it ends the first.
+
+Sharing the screen asks the desktop portal for a window or a screen and gets a PipeWire stream, so WhatsLight only ever sees
+what was chosen. The picture takes the place of the camera. The library sends one sound, so the sound of the screen stays
+at home. `tools/screen.sh` checks this part with a made-up stream and a PipeWire server of its own.
 
 ## Data flow
 
@@ -140,14 +191,36 @@ WhatsLight therefore has its own list element in `app/timeline/`:
 | Jump to any message | 3.7, 8.5 | 2.5, 6.5 |
 | Changing the window width | 3.3, 5.2 | 3.2, 8.1 |
 
-The process used 128 MB at the start and 187 MB at the end, with all messages in memory. The finished app takes about
-130 MB with the made-up chats and no processor time while nothing happens. On an invisible screen
+The process used 128 MB at the start and 187 MB at the end, with all messages in memory. The finished app takes no
+processor time while nothing happens. On an invisible screen
 the time between frames says nothing, since Qt waits up to 100 ms for the compositor there.
 
 ```bash
 tools/build.sh whatslight-benchmark
 tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight-benchmark
 ```
+
+## Interface and desktop
+
+| Part | Where |
+|---|---|
+| Everything with a shortcut, the list of shortcuts and the command palette | `qml/Commands.qml` |
+| Dialogs | Short ones in `qml/Dialogs.qml`, longer ones in `<Name>Dialog.qml`, both opened with `Ui.dialog("name", data)` |
+| Colours, chat themes, sounds | `qml/Theme.qml`, `qml/Looks.qml`, `qml/Tones.qml` |
+| Pictures | `app/pictures/pictureprovider.cpp` decodes them on four threads of its own and only as large as they are shown. Animated ones are decoded frame by frame in `animatedpicture.cpp` |
+| PDFs | `app/pictures/paper.cpp` asks Poppler's command line tools for one page after the other. A damaged file can only end that program |
+| Picture editor | `app/desktop/pictureeditor.cpp` applies every step to a copy, undo starts again from the original file |
+| Videos to send | `app/desktop/outbox.cpp` trims and converts them with FFmpeg before they are handed over |
+| Text while typing | `app/desktop/composerformat.cpp`: formatting, mentions, spelling with Sonnet |
+| Place search | `app/desktop/placesearch.cpp` asks OpenStreetMap, only when somebody types into it |
+| Keys for the whole desktop | `app/desktop/globalkeys.cpp` through KDE's service, none is set from the start |
+| Media keys | `app/desktop/mediakeys.cpp`, only while there is a voice message to hear |
+| Lock after a while and with the screen | `app/desktop/guard.cpp` |
+| Suspicious links | `engine/src/odd_links.rs`: mixed alphabets, names made of letters that look Latin, copies of well-known names |
+
+**Screen readers.** Everything that can be pressed has a role and a name, and text that stands for itself is a `Paragraph`.
+While a screen reader runs (`Desktop.readAloud`), new messages of the open chat are announced in the words of `Ui.spoken`. A
+click test with `ALOUD=1` fails when something that can be reached has no name.
 
 ## Transcription
 
@@ -169,8 +242,20 @@ tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight --demo
 ```
 
 A build with `WHATSLIGHT_DEVELOPMENT` can run a script inside the demo that moves the mouse, types, checks what is visible and
-saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`. `tools/headless.sh` does this on an invisible
-desktop.
+saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
+
+| Test | What it checks |
+|---|---|
+| `cargo test`, through `tools/isolated.sh` | Engine, core and the made-up chats |
+| `tools/click.sh [test …]` | The interface: 38 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
+| `whatslight-desktop-test` | The C++ parts without a window of their own |
+| `tests/command-line.sh` | What a second start with a link, a page or files does |
+| `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |
+| `tools/screen.sh` | A shared screen from PipeWire to the picture |
+
+All of them run on an invisible screen with their own settings and D-Bus: `tools/headless.sh` starts a KWin of its own. It
+gives that KWin a temporary `XDG_CONFIG_HOME`. Without it, KWin writes its made-up screen into the display settings of the
+person at the computer.
 
 WhatsLight writes `~/.local/state/whatslight/whatslight.log`, a new one with every start and at most 2 MB. It contains no names,
 numbers or messages. `WHATSLIGHT_VERBOSE=1` adds more technical lines.

@@ -117,7 +117,7 @@ search from the desktop, other package formats, other languages.
 | Filters | All, Unread, Favorites, Groups, own lists | Z+ | 1 |
 | WhatsApp lists | Create, rename, reorder, delete, assign chats; synced with the phone. ZapFast only has local labels | L | 2 |
 | Search | Chats, contacts and messages in one list, with filters for photos, videos, links, GIFs, audio, documents and polls | Z+ | 1, filters 2 |
-| Fast full-text search | Indexed, ignores case and accents. ZapFast reads the whole archive for every search | N | 1 |
+| Fast full-text search | Indexed, ignores case and accents, finds parts of words. ZapFast reads the whole archive for every search | N | 1 |
 | Pin | 3 chats, more where the account allows it | Z | 1 |
 | Mute | 8 hours, 1 week, always | Z | 1 |
 | Archive | Own area, "Keep chats archived" also written back to the phone | Z+ | 1 |
@@ -162,7 +162,7 @@ search from the desktop, other package formats, other languages.
 |---|---|---|---|
 | Text | Bold, italic, strikethrough, inline code, code block, quote, bulleted and numbered lists | Z+ | 1 |
 | Emoji | Large when alone, up to three | Z | 1 |
-| Links | Preview card with picture, title, address; suspicious links are marked | Z+ | 1 |
+| Links | Preview card with picture, title, address. An address that only looks like another one is marked, has no card and asks before it opens | Z+ | 1 |
 | Phone numbers, mail addresses, dates | Clickable, with a menu | Z+ | 2 |
 | Mentions | Coloured, click opens the person; `@all` | Z+ | 1 |
 | Photo | Correct size before loading, HD version when available | Z+ | 1, HD 2 |

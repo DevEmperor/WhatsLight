@@ -448,6 +448,9 @@ impl Demo {
         );
         self.add(STRANGER, "", |s| {
             s.say(4 * 1440, STRANGER, "Hi, is the bike still available?").sender_name = Some("Alex".into());
+            // The first "a" is Cyrillic
+            let text = "I already paid for it, please confirm: https://p\u{430}ypal.com/claim";
+            s.say(4 * 1440 - 1, STRANGER, text).sender_name = Some("Alex".into());
         }, |_| {});
         self.add(ME, "", |s| {
             s.say(5 * 1440, ME, "Shopping: oats, apples, coffee, light bulbs");

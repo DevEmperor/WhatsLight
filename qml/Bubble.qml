@@ -168,13 +168,15 @@ Item {
         readonly property real authorBottom: author.visible ? row.paddingTop + author.height : row.paddingTop
         readonly property real forwardedBottom: authorBottom + (forwarded.visible ? 20 : 0)
         readonly property real quoteTop: author.visible || forwarded.visible ? forwardedBottom + 3 : 4
-        readonly property real contentTop: quote.visible ? quoteTop + quote.height + 6 : forwardedBottom
+        readonly property real quoteBottom: quote.visible ? quoteTop + quote.height + 6 : forwardedBottom
+        readonly property real contentTop: quoteBottom + (oddLinks.visible ? 24 : 0)
 
         x: row.message.outgoing ? row.width - row.side - width : row.side + row.shift
         width: Math.min(row.maximumBubbleWidth,
                         Math.max(row.contentWidth + row.paddingLeft + row.paddingRight,
                                  author.visible ? author.implicitWidth + 18 + (tag.visible ? tag.width + 8 : 0) : 0,
                                  forwarded.visible ? (row.message.extra.often ? 190 : 118) : 0,
+                                 oddLinks.visible && oddLinks.item ? oddLinks.item.implicitWidth + 18 : 0,
                                  quote.visible && quote.item ? quote.item.naturalWidth + 8 : 0))
         height: contentTop + row.contentHeight + row.paddingBottom
 
@@ -264,6 +266,31 @@ Item {
             width: parent.width - 8
             wanted: row.hasQuote
             sourceComponent: Quote { message: row.message; maximumWidth: row.maximumBubbleWidth - 8 }
+        }
+
+        // An address in the text that may only look like another one
+        Lazy {
+            id: oddLinks
+            x: 9
+            y: bubble.quoteBottom + 1
+            wanted: !!row.message.extra.odd
+            sourceComponent: Rectangle {
+                readonly property var odd: row.message.extra.odd || ({})
+                implicitWidth: oddText.x + oddText.implicitWidth + 8
+                implicitHeight: 19
+                width: implicitWidth
+                radius: 4
+                color: Qt.rgba(241 / 255, 92 / 255, 109 / 255, 0.8)
+                Icon { x: 7; anchors.verticalCenter: parent.verticalCenter; iconName: "warning"; size: 12; color: "white" }
+                Label {
+                    id: oddText
+                    x: 23
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: odd.only ? qsTr("Suspicious link") : odd.count === 1 ? qsTr("1 suspicious link") : qsTr("%1 suspicious links").arg(odd.count)
+                    size: 11
+                    color: "white"
+                }
+            }
         }
 
         Item {

@@ -118,7 +118,8 @@ pub(crate) enum Request {
     Open { message: String, #[serde(default)] outside: bool },
     ShowInFolder { message: String },
     SaveAs { message: String },
-    OpenLink { link: String },
+    /// `sure` opens an address that only looks like another one
+    OpenLink { link: String, #[serde(default)] sure: bool },
     /// Pictures and videos around one message, for the viewer
     Gallery { message: String },
 
@@ -659,7 +660,10 @@ impl App {
                 let name = self.file_name(&message, &source);
                 self.send(Command::SaveAttachmentAs { source, name });
             }
-            Request::OpenLink { link } => self.open_link(&link),
+            Request::OpenLink { link, sure } => match engine::odd_links::look(&link) {
+                Some(odd) if !sure => self.ask_about_link(&link, &odd),
+                _ => self.open_link(&link),
+            },
             Request::Gallery { message } => {
                 let Some(chat) = self.chat_of(&message) else { return };
                 self.send(Command::LoadChatMedia { chat, around: Some(message) });
@@ -1165,7 +1169,7 @@ impl App {
         } else if empty {
             self.stop_composing();
         }
-        match engine::safety::first_link(&text) {
+        match engine::safety::first_link(&text).filter(|url| engine::odd_links::look(url).is_none()) {
             Some(url) if self.preview.as_ref().is_none_or(|(known, _)| *known != url) => {
                 self.preview = Some((url.clone(), None));
                 self.changes.side = true;
@@ -1289,6 +1293,24 @@ impl App {
         }
         self.timeline_changed = true;
         self.send(Command::Download { manual, card: None, chat, message: message.to_owned() });
+    }
+
+    /// The window shows the address with its odd letters marked: parts of text in turn, beginning with a usual one.
+    fn ask_about_link(&mut self, link: &str, odd: &engine::odd_links::Odd) {
+        let (scheme, rest) = link.split_once("://").unwrap_or(("https", link));
+        let after = rest.find(['/', '?', '#']).map_or("", |at| &rest[at..]);
+        let mut parts = vec![format!("{scheme}://")];
+        for letter in odd.host.chars() {
+            if odd.letters.contains(&letter) != (parts.len() % 2 == 0) {
+                parts.push(String::new());
+            }
+            parts.last_mut().expect("begun").push(letter);
+        }
+        if parts.len() % 2 == 0 {
+            parts.push(String::new());
+        }
+        parts.last_mut().expect("begun").push_str(after);
+        self.out.event("odd_link", json!({ "link": link, "parts": parts }));
     }
 
     fn open_link(&mut self, link: &str) {

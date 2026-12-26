@@ -452,15 +452,17 @@ impl Archive {
         };
         let mine = hunt.sender == "me" || me.contains(&hunt.sender);
         let needle = super::search_pattern(&hunt.text);
+        let question = super::index::question(&hunt.text);
         let sql = format!(
             "SELECT {} FROM messages
-             WHERE (?1 = '' OR chat = ?1) AND timestamp >= ?2 AND timestamp < ?3 AND json_valid(content)
+             WHERE {} AND (?1 = '' OR chat = ?1) AND timestamp >= ?2 AND timestamp < ?3 AND json_valid(content)
                AND (?4 = '' OR (?5 AND from_me = 1) OR (NOT ?5 AND from_me = 0 AND sender = ?4))
                AND {kind}
                AND (?6 IS NULL OR {} LIKE ?6 ESCAPE '\\')
                AND (?1 != '' OR NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = messages.chat AND c.locked = 1))
              ORDER BY {order} LIMIT ?7 OFFSET ?8",
             super::SEARCH_COLUMNS,
+            super::index::condition(&question, 9),
             super::SEARCHED_TEXT
         );
         let mut statement = self.connection.prepare(&sql)?;
@@ -473,7 +475,8 @@ impl Archive {
                 mine,
                 needle,
                 limit as i64,
-                hunt.skip as i64
+                hunt.skip as i64,
+                question
             ],
             super::searched_message,
         )?;

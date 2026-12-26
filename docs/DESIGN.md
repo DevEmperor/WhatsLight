@@ -53,7 +53,8 @@ in `reference/wa-web/wds-themes.json`. The most important ones:
 | chat wallpaper pattern | `#EAE0D3` | `rgba(255,255,255,.1)` |
 | composer | `#FFFFFF` | `#242626` |
 
-Chat themes (blue, pink, purple and others) replace the outgoing bubble, wallpaper and accent per chat.
+The 20 chat themes (blue, pink, purple and others) replace the outgoing bubble, wallpaper, its pattern and the colour of
+links, for all chats or for one. They and the plain wallpapers are in `qml/Looks.qml`, everything else is in `qml/Theme.qml`.
 
 ## Spacing, radius, type
 
@@ -99,22 +100,26 @@ Shortcuts follow the WhatsApp desktop app, since browser restrictions do not app
 
 | Action | Keys |
 |---|---|
-| Search chats / search in chat | Ctrl+F / Ctrl+Shift+F |
+| Search chats / search in chat | Ctrl+F or Ctrl+K / Ctrl+Shift+F |
 | New chat / new group | Ctrl+N / Ctrl+Shift+N |
-| Next / previous chat | Ctrl+Tab / Ctrl+Shift+Tab, also Ctrl+] and Ctrl+[ |
+| Next / previous chat | Ctrl+Tab / Ctrl+Shift+Tab, also Ctrl+] and Ctrl+[, Alt+Down and Alt+Up |
 | Open chat 1 to 9 | Ctrl+1 to Ctrl+9 |
+| Hide or show the chat list | Alt+H |
 | Close chat | Esc, Ctrl+W, Ctrl+F4 |
 | Archive / mute / mark as unread | Ctrl+Shift+A / Ctrl+Shift+M / Ctrl+Shift+U |
 | Pin chat | Ctrl+Alt+Shift+P |
-| Label chat | Ctrl+Alt+Shift+L |
+| Add to lists | Ctrl+Alt+Shift+L |
 | Chat info / block | Alt+I / Ctrl+Shift+B |
-| Profile / settings | Ctrl+P / Alt+S |
+| Profile / settings | Ctrl+P / Alt+S or Ctrl+, |
 | Lock app | Alt+L |
 | Command palette | Alt+K |
+| Next account | Ctrl+Alt+N |
+| Quit | Ctrl+Q |
 | Reply / reply privately / forward / star | Alt+R / Ctrl+Alt+R / Ctrl+Alt+D / Alt+8 |
 | Edit last message | Ctrl+Up |
 | Attach | Alt+A |
-| Emoji / GIF / sticker panel | Ctrl+Shift+E / Ctrl+Shift+G / Ctrl+Shift+S |
+| Emoji / GIF / sticker panel | Ctrl+Shift+E or Ctrl+E / Ctrl+Shift+G / Ctrl+Shift+S |
+| Paste without formatting and without files | Ctrl+Shift+V |
 | Record / pause / send voice message | Ctrl+Alt+Shift+R / Alt+P / Ctrl+Enter |
 | Voice message faster / slower | Shift+. / Shift+, |
 | Bold, italic, strikethrough | Ctrl+B, Ctrl+I, Ctrl+Shift+X |
@@ -122,6 +127,9 @@ Shortcuts follow the WhatsApp desktop app, since browser restrictions do not app
 | Numbered / bulleted list | Ctrl+Shift+7 / Ctrl+Shift+8 |
 | Zoom in, out, reset | Ctrl++, Ctrl+-, Ctrl+0 |
 | In a call: mute, camera, react, raise hand, share screen, end | M, V, R, H, S, W with Ctrl+Alt |
+
+The list lives in `qml/Commands.qml`. The page "Keyboard shortcuts" and the command palette are made from it. Keys that work
+in every window, for showing WhatsLight and for muting a call, have no default. The desktop's settings give them one.
 
 ## Open points
 

@@ -10,7 +10,7 @@ use anyhow::{Context, Result, bail, ensure};
 use rusqlite::{Connection, params};
 
 use super::Archive;
-use super::encryption;
+use super::{encryption, index};
 
 /// What only means something to the computer it comes from: messages that still have to go out, changes the phone has
 /// not heard of, marks of deleted messages, and status updates, which last a day.
@@ -67,6 +67,11 @@ fn write_from(archive: &Connection, target: &Path, password: &str) -> Result<()>
         copy.execute_batch(&format!("CREATE TABLE backup.{MARK} (version INTEGER NOT NULL, at INTEGER NOT NULL)"))?;
         copy.execute(&format!("INSERT INTO backup.{MARK} VALUES (1, ?1)"), [crate::util::now()])?;
         copy.commit()?;
+        // Every archive makes its own index from the messages. SQLite knows the copied one after opening the file again.
+        archive.execute_batch("DETACH DATABASE backup")?;
+        archive.execute("ATTACH DATABASE ?1 AS backup KEY ?2", params![name, password])?;
+        index::remove(archive, "backup")?;
+        archive.execute_batch("VACUUM backup")?;
         let whole: String = archive.query_row("PRAGMA backup.integrity_check", [], |row| row.get(0))?;
         ensure!(whole == "ok", "The backup could not be read again");
         Ok(())
@@ -103,7 +108,7 @@ fn add(archive: &Connection, there: &[String]) -> Result<Added> {
     // The messages first, the rest depends on them
     let order = there.iter().filter(|table| *table == "messages").chain(there.iter().filter(|table| *table != "messages"));
     for table in order.filter(|table| here.contains(table)) {
-        if table == META || LEFT_OUT.contains(&table.as_str()) {
+        if table == META || LEFT_OUT.contains(&table.as_str()) || index::owns(table) {
             continue;
         }
         let known = columns(&copy, "main", table)?;
@@ -233,6 +238,16 @@ mod tests {
         let added = restore_into(&new.connection, &file, "a long password").unwrap();
         assert_eq!(added, Added { chats: 1, messages: 2 });
         assert_eq!((count(&new, "messages"), count(&new, "stars")), (2, 1));
+        // The index is made here and not taken from the backup
+        assert_eq!(new.search_messages("from the backup", 9).unwrap().len(), 2);
+        message(&new, EMMA, "d", 40);
+        assert_eq!(new.search_messages("from the backup", 9).unwrap().len(), 3);
+        new.execute_for_tests("DELETE FROM messages WHERE id = 'd'");
+        assert_eq!(count(&new, "message_search"), 2);
+        let attach = "ATTACH DATABASE ?1 AS copy KEY 'a long password'";
+        new.connection.execute(attach, [file.to_str().unwrap()]).unwrap();
+        assert!(!tables(&new.connection, "copy").unwrap().iter().any(|table| index::owns(table)));
+        new.execute_for_tests("DETACH DATABASE copy");
         assert_eq!(count(&new, "outbox"), 0, "nothing is sent a second time");
         assert_ne!(new.meta("search_key").unwrap().as_deref(), Some("of the old computer"));
         let unread: i64 = new.connection.query_row("SELECT unread FROM chats", [], |row| row.get(0)).unwrap();

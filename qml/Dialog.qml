@@ -17,6 +17,7 @@ Popup {
     property int level: 0
     default property alias body: slot.data
     signal confirmed()
+    signal cancelled() // only by its button, not by Escape or a click beside it
 
     function accept() {
         if (!ready || !confirm)
@@ -41,6 +42,8 @@ Popup {
     background: Card { radius: 24 }
     onVisibleChanged: { Ui.covers += visible ? 1 : -1; level = Ui.covers }
     onClosed: destroy(200)
+    // Without a field that takes the keys, Enter answers the question
+    onOpened: if (contentItem.Window.activeFocusItem === contentItem.parent) contentItem.forceActiveFocus()
 
     // So high can a list be with so much beside it, before the dialog itself has to scroll
     function fitting(wanted, others) { return Math.max(200, Math.min(wanted, scroll.room - (others || 0))) }
@@ -84,7 +87,7 @@ Popup {
                 topPadding: 4
                 spacing: 10
                 visible: dialog.confirm || dialog.cancel
-                PushButton { visible: dialog.cancel; outlined: true; text: dialog.cancel; onClicked: dialog.close() }
+                PushButton { visible: dialog.cancel; outlined: true; text: dialog.cancel; onClicked: { dialog.cancelled(); dialog.close() } }
                 PushButton { visible: dialog.confirm; danger: dialog.danger; enabled: dialog.ready; text: dialog.confirm; onClicked: dialog.accept() }
             }
         }

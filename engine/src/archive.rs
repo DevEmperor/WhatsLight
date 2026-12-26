@@ -27,6 +27,7 @@ mod extras;
 pub use extras::{ChannelPost, EventAnswer};
 mod favorites;
 pub use favorites::Favorite;
+mod index;
 mod labels;
 pub use labels::{DEFAULT_COLOR, LABEL_LIMIT, NAME_LIMIT};
 mod outbox;
@@ -735,6 +736,7 @@ impl Archive {
         }
         connection.execute_batch(broadcast_lists::INDEX)?;
         connection.execute_batch(UNREAD_MENTION_INDEXES)?;
+        index::prepare(&connection)?;
         favorites::adopt_local_marks(&connection)?;
         Self::prune_receipts(&connection)?;
         Ok(Self { connection })
@@ -2183,15 +2185,18 @@ impl Archive {
     ) -> Result<Vec<Message>> {
         // Concrete bounds rather than `?2 IS NULL OR ...`, so SQLite walks the
         // `(chat, timestamp)` index over just the range.
+        let question = index::question(needle);
         let sql = format!(
             "SELECT {SEARCH_COLUMNS}
              FROM messages
              WHERE chat = ?1 AND timestamp >= ?2 AND timestamp < ?3
+             AND {}
              AND json_valid(content)
              AND json_extract(content, '$.kind') != 'disappearing_timer'
              AND (?4 IS NULL OR {SEARCHED_TEXT} LIKE ?4 ESCAPE '\\')
              ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC
-             LIMIT ?5"
+             LIMIT ?5",
+            index::condition(&question, 6)
         );
         let mut statement = self.connection.prepare(&sql)?;
         let rows = statement.query_map(
@@ -2200,7 +2205,8 @@ impl Archive {
                 from.unwrap_or(i64::MIN),
                 until.unwrap_or(i64::MAX),
                 search_pattern(needle),
-                limit as i64
+                limit as i64,
+                question
             ],
             searched_message,
         )?;
@@ -2266,16 +2272,18 @@ impl Archive {
     /// Searches visible message text, filenames, polls, contacts, and places,
     /// ignoring case and accents as the chat list's search does.
     pub fn search_messages(&self, needle: &str, limit: usize) -> Result<Vec<Message>> {
+        let question = index::question(needle);
         let sql = format!(
             "SELECT {SEARCH_COLUMNS}
              FROM messages
-             WHERE json_valid(content) AND {SEARCHED_TEXT} LIKE ?1 ESCAPE '\\'
+             WHERE {} AND json_valid(content) AND {SEARCHED_TEXT} LIKE ?1 ESCAPE '\\'
              ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC
-             LIMIT ?2"
+             LIMIT ?2",
+            index::condition(&question, 3)
         );
         let mut statement = self.connection.prepare(&sql)?;
         let rows = statement.query_map(
-            params![search_pattern(needle), limit as i64],
+            params![search_pattern(needle), limit as i64, question],
             searched_message,
         )?;
         rows.collect()

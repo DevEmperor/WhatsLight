@@ -530,7 +530,8 @@ impl App {
                 row.kind = "text";
                 row.emoji = if message.quoted.is_none() { emoji_only(text) } else { 0 };
                 row.styled = styled(text, &mentions, whole).with_dates(message.timestamp);
-                if let Some(preview) = preview {
+                // A card would lend its picture and title to an address that only looks like another one
+                if let Some(preview) = preview.as_ref().filter(|preview| engine::odd_links::look(&preview.url).is_none()) {
                     let host = preview.url.split("://").nth(1).unwrap_or(&preview.url).split('/').next().unwrap_or_default();
                     row.extra = json!({ "link": {
                         "url": preview.url,
@@ -683,6 +684,10 @@ impl App {
         }
         if let Some(details) = self.more.details.get(&message.id) {
             self.add_details(&mut row, message, details);
+        }
+        let odd = row.styled.links().filter(|link| engine::odd_links::look(link).is_some()).count();
+        if odd > 0 {
+            put(&mut row.extra, "odd", json!({ "count": odd, "only": row.styled.links().count() == 1 }));
         }
         if self.more.kept.get(&message.chat).is_some_and(|kept| kept.contains(&message.id)) {
             put(&mut row.extra, "kept", json!(true));

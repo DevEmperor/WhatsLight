@@ -3,8 +3,8 @@
 A native WhatsApp client for Linux. It should look and work like WhatsApp Web, but start fast, stay light and fit
 into the desktop.
 
-**Status: first version to try.** Everything listed under [Version 0.1](docs/FEATURES.md#version-01) works with made-up
-chats. It has not been used with a real account yet.
+**Status: 0.2, before the first try with a real account.** Chats, groups, communities, status, channels and calls are built
+and tested with made-up chats. What is missing is listed under [Version 0.2](docs/FEATURES.md#version-02).
 
 ![WhatsLight](docs/whatslight.png)
 
@@ -17,6 +17,15 @@ sudo pacman -U packaging/whatslight-*.pkg.tar.zst
 
 Building needs cargo, cmake, ninja and clang. On first start, WhatsLight shows a QR code to link it in WhatsApp under
 **Linked devices**. `whatslight --demo` shows the app with made-up chats and never connects.
+
+## What is different from WhatsApp Web
+
+- It takes about 110 MB of memory, 80 MB with the window closed, and no processor time while nothing happens
+- Notifications with a field to reply, a tray icon, media keys, "Send with WhatsLight" in the file manager
+- Messages and keys are encrypted on the disk, the key is in the keyring of the desktop
+- Voice messages become text on this computer
+- Photos lose their place and camera data before they are sent
+- Several accounts at once, a command palette, own shortcuts for the whole desktop, a backup with a password
 
 ## Transcription
 
