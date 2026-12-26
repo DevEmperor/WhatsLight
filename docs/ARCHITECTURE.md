@@ -50,7 +50,8 @@ and an own, versioned protocol for every command and event. The bridge is so nar
 Closing the window hides it, while connection and tray stay. After two minutes the whole interface is taken down
 (`qml/Main.qml` keeps only the frame and loads `qml/Interface.qml` into it) and is built again when the window comes back.
 With the made-up chats the process uses 109 MB of its own with an open window, 80 MB with the interface taken down and
-47 MB after a hidden start (26 December 2026). Opening it again takes 55 ms.
+47 MB after a hidden start (26 December 2026, integrated graphics; the driver of an NVIDIA card takes about 20 MB more).
+Opening it again takes 55 ms.
 
 ### Several accounts
 

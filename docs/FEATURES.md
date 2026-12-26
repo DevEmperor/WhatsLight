@@ -16,7 +16,7 @@ built stands in [Version 0.2](#version-02).
 ## Version 0.2
 
 All stages are built, except for what the table below names. Every feature was clicked through with made-up chats, in the
-light and the dark theme and in four window sizes. It has not been used with a real account yet, so everything that needs
+light and the dark theme and in three window sizes. It has not been used with a real account yet, so everything that needs
 an answer from WhatsApp still has to prove itself.
 
 What does not work, or only in part:
