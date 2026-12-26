@@ -253,6 +253,10 @@ void TimelineView::layout()
     }
     m_inLayout = true;
     m_unfinished = false;
+    if (std::exchange(m_resized, false)) {
+        for (const auto &[row, entry] : m_live)
+            measure(row);
+    }
 
     // After a jump none of the old rows is needed, so the new ones can use their items at once
     double top = currentTop();
@@ -376,10 +380,13 @@ bool TimelineView::realize(int row)
     }
     entry.item->setWidth(width());
     entry.item->setVisible(true);
-    // A message can change while it is shown, for example when a reaction arrives
+    // A message can change while it is shown, for example when a reaction arrives, or get narrower beside its box when
+    // several messages are chosen
     connect(entry.item, &QQuickItem::implicitHeightChanged, this, [this] {
-        if (!m_inLayout)
-            polish();
+        if (m_inLayout)
+            return;
+        m_resized = true;
+        polish();
     });
     m_live.emplace(row, entry);
     return measure(row);

@@ -162,6 +162,7 @@ private:
     QElapsedTimer m_swipeTimer;
     bool m_moving = false;
     bool m_inLayout = false;
+    bool m_resized = false; // a row on screen has another height than before
     bool m_unfinished = false;
     Statistics m_statistics;
 };
