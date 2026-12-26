@@ -25,7 +25,7 @@ Dialog {
     text: qsTr("Search for a place, or paste coordinates or a link from a map. A search is sent to OpenStreetMap.")
     confirm: numbers ? qsTr("Send") : qsTr("Search")
     ready: numbers !== null || field.text.trim().length > 2
-    onOpened: field.forceActiveFocus()
+    onAboutToShow: field.forceActiveFocus()
 
     PlaceSearch { id: search }
     LineField { id: field; width: parent.width; placeholderText: qsTr("Place, address or coordinates") }

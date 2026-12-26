@@ -1,10 +1,11 @@
 // Chat themes and wallpapers, for all chats and for one
 const settings = () => Core.state.settings
-const ground = () => String(find(pane, "doodles").ground)
+// Many dark themes share their ground and only differ in the drawings
+const ground = () => { const paper = find(pane, "doodles"); return paper.ground + " " + paper.pattern }
 
 open("Emma Clarke")
 const usual = ground()
-hand.check("the ground of WhatsApp", usual === "#f5f1eb")
+hand.check("the ground of WhatsApp", usual === "#f5f1eb #eae0d3" || usual === "#161717 #13ffffff")
 dialog("chatTheme", {})
 picture("look-all")
 hand.press("Escape")

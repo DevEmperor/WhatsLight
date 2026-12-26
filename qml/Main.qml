@@ -57,8 +57,10 @@ Window {
     Loader {
         id: inside
         anchors.fill: parent
+        focus: true
         active: false
         sourceComponent: Interface { frame: window }
+        Keys.onPressed: event => { if (item) item.typed(event) }
         onLoaded: window.goOn()
     }
     Timer {

@@ -11,7 +11,7 @@ Dialog {
     text: given.id ? "" : qsTr("A list you create becomes a filter at the top of your chats.")
     confirm: given.id ? qsTr("Save") : qsTr("Create list")
     ready: name.text.trim() !== "" && people.chosenIds.length > 0
-    onOpened: {
+    onAboutToShow: {
         name.text = given.name || ""
         const chosen = {}
         for (const id of given.chats || [])
@@ -30,5 +30,5 @@ Dialog {
     }
 
     LineField { id: name; width: parent.width; placeholderText: qsTr("List name, for example Work or Friends"); maximumLength: 100 }
-    PeopleList { id: people; x: -20; width: parent.width + 40; height: 340; choosing: true; chats: true }
+    PeopleList { id: people; x: -20; width: parent.width + 40; height: dialog.fitting(340, name.height + 6); choosing: true; chats: true }
 }

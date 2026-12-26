@@ -28,6 +28,8 @@ QtObject {
 
     // Number of open menus and dialogs
     property int covers: 0
+    // Pages that show their round button, see PageButton
+    property int pageButtons: 0
 
     // {id, author, colour, text, symbol, thumbnail, chat: the group it comes from, if that is another chat}
     property var reply: null
@@ -233,6 +235,7 @@ QtObject {
         if (drawer === "receipts")
             Core.send({ do: "receipts", message: "" })
         drawer = ""
+        composerFocusRequested()
     }
 
     function menu(entries, item, x, y, header) {

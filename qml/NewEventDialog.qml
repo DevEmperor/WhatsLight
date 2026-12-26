@@ -11,7 +11,7 @@ Dialog {
     title: qsTr("Create event")
     confirm: qsTr("Send")
     ready: name.text.trim() !== "" && start.valid && (!end.visible || end.seconds > start.seconds)
-    onOpened: {
+    onAboutToShow: {
         // The next full hour, or noon of the day that was clicked
         const hour = Math.ceil(Date.now() / 3600000 + 1) * 3600
         const from = given.start && given.start * 1000 > Date.now() ? given.start : hour

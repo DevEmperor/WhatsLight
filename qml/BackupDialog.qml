@@ -16,7 +16,7 @@ Dialog {
               : qsTr("All messages of this account go into one file, without photos and other files. Only this password opens it, and nobody can recover it.")
     confirm: old ? qsTr("Restore") : qsTr("Choose a place")
     ready: !waiting && password.text.length > 0 && (old || again.text.length > 0)
-    onOpened: password.forceActiveFocus()
+    onAboutToShow: password.forceActiveFocus()
 
     function accept() {
         if (!ready)

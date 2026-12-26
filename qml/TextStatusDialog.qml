@@ -12,7 +12,7 @@ Dialog {
     title: qsTr("Text status")
     confirm: qsTr("Post")
     ready: words.text.trim() !== ""
-    onOpened: words.forceActiveFocus()
+    onAboutToShow: words.forceActiveFocus()
     onConfirmed: Core.send({ do: "status_text", text: words.text.trim(), background: colours.number, font: font_ })
 
     Rectangle {

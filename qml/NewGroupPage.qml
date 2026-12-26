@@ -60,13 +60,8 @@ Item {
         choosing: true
         without: Core.state.me ? { [Core.state.me.id]: true } : ({})
     }
-    IconButton {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-        width: 48
-        height: 48
+    PageButton {
         visible: !page.naming && people.chosenIds.length
-        fill: Theme.accent
-        tint: Theme.contentOnAccent
         iconName: "arrow-forward"
         hint: qsTr("Next")
         onClicked: { page.naming = true; name.forceActiveFocus() }
@@ -139,15 +134,10 @@ Item {
             }
         }
     }
-    IconButton {
+    PageButton {
         id: create
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-        width: 48
-        height: 48
         visible: page.naming
         enabled: name.text.trim() && !page.waiting
-        fill: Theme.accent
-        tint: Theme.contentOnAccent
         iconName: "check"
         hint: qsTr("Create group")
         onClicked: {

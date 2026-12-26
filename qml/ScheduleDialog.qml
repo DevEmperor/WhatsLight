@@ -12,7 +12,7 @@ Dialog {
     text: qsTr("WhatsApp sends it at the chosen time, up to 14 days ahead. You can cancel it until then.")
     confirm: qsTr("Schedule")
     ready: moment.valid && moment.seconds < latest
-    onOpened: moment.set(Math.ceil(Date.now() / 3600000 + 1) * 3600)
+    onAboutToShow: moment.set(Math.ceil(Date.now() / 3600000 + 1) * 3600)
     onConfirmed: {
         Core.send({ do: "schedule", chat: given.chat, text: given.text, at: moment.seconds })
         given.done()

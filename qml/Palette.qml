@@ -50,8 +50,7 @@ Popup {
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
     background: Card { radius: 20 }
     onVisibleChanged: Ui.covers += visible ? 1 : -1
-    onAboutToShow: { field.clear(); refresh() }
-    onOpened: field.forceActiveFocus()
+    onAboutToShow: { field.clear(); refresh(); field.forceActiveFocus() }
 
     readonly property real room: parent ? parent.height - Math.min(120, parent.height * 0.12) - 110 : 440
 

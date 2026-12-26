@@ -17,7 +17,7 @@ Dialog {
     confirm: qsTr("Send")
     ready: question.text.trim() !== "" && filled.length > 1 && new Set(filled).size === filled.length
            && (!quiz || correct >= 0 && (options[correct] || "").trim() !== "") && (!until.visible || until.valid)
-    onOpened: { until.set(Math.ceil(Date.now() / 3600000 + 24) * 3600); question.forceActiveFocus() }
+    onAboutToShow: { until.set(Math.ceil(Date.now() / 3600000 + 24) * 3600); question.forceActiveFocus() }
     onConfirmed: Core.send({
         do: "send_poll_with", chat: Ui.chat.id, question: question.text.trim(), options: filled, several: !quiz && several.on,
         until: until.visible ? until.seconds : null, hide_voters: hidden.on, correct: quiz ? filled.indexOf(options[correct].trim()) : null

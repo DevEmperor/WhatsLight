@@ -40,7 +40,7 @@ Dialog {
         id: people
         x: -20
         width: parent.width + 40
-        height: 420
+        height: dialog.fitting(420)
         opacity: dialog.loaded ? 1 : 0.5
         choosing: true
         without: Core.state.me ? { [Core.state.me.id]: true } : {}

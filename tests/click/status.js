@@ -14,7 +14,7 @@ click("Post", 600)
 holds("the text is posted", () => mine().length === 1)
 
 dialog("photoStatus", { path: cake })
-sees("it says who sees it", "Shared with your contacts")
+reach("Shared with your contacts", window.width / 2, window.height / 2)
 picture("status-photo")
 click("Post", 600)
 holds("the photo too", () => mine().length === 2)

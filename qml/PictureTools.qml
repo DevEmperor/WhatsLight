@@ -13,7 +13,9 @@ Item {
     // Only a square can be cut out
     property bool square: false
     readonly property bool changed: editor.canUndo
-    readonly property int barHeight: options.visible ? 96 : 48
+    // Room for a button of the owner beside the tools
+    property int inset: 0
+    readonly property int barHeight: options.visible ? options.y + options.height + 6 : 48
     readonly property var inks: ["#ffffff", "#000000", "#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#1daa61", "#00a5f4", "#7f66ff", "#ff2e74"]
 
     // Applies what is open, and gives the changed file
@@ -206,10 +208,12 @@ Item {
         id: bar
         anchors.horizontalCenter: parent.horizontalCenter
         y: 4
-        spacing: 4
+        readonly property real room: (tools.width - 2 * tools.inset) / 9
+        spacing: room < 44 ? 0 : 4
         visible: editor.ready
         component Tool: IconButton {
             property bool on: false
+            width: Math.min(40, Math.floor(bar.room))
             fill: on ? Theme.accent : "transparent"
             tint: on ? Theme.contentOnAccent : Theme.content
             iconSize: 22
@@ -225,73 +229,85 @@ Item {
         Tool { visible: tools.mode !== ""; iconName: "check"; hint: qsTr("Done"); onClicked: tools.settle() }
     }
 
-    Row {
+    // In a narrow window they stand in several lines
+    Flow {
         id: options
         anchors.horizontalCenter: parent.horizontalCenter
         y: 50
-        height: 40
-        spacing: 2
+        width: Math.min(parent.width, (tools.mode === "draw" ? kinds.width + sizes.width + 2 * spacing : 0) + hues.width)
+        spacing: 12
         visible: tools.mode === "draw" || tools.mode === "text"
-        Repeater {
-            model: tools.mode === "draw" ? [
-                { kind: "pen", icon: "edit", text: qsTr("Pen") }, { kind: "marker", icon: "marker", text: qsTr("Marker") },
-                { kind: "blur", icon: "blur", text: qsTr("Make unreadable") }, { kind: "line", icon: "line", text: qsTr("Line") },
-                { kind: "arrow", icon: "arrow-line", text: qsTr("Arrow") }, { kind: "box", icon: "box", text: qsTr("Rectangle") },
-                { kind: "circle", icon: "circle", text: qsTr("Circle") }
-            ] : []
-            IconButton {
-                required property var modelData
-                width: 36
-                height: 36
-                anchors.verticalCenter: parent.verticalCenter
-                iconName: modelData.icon
-                iconSize: 20
-                hint: modelData.text
-                fill: tools.kind === modelData.kind ? Theme.surfacePressed : "transparent"
-                onClicked: tools.kind = modelData.kind
-            }
-        }
-        Item { width: 10; height: 1 }
-        Repeater {
-            model: tools.mode === "draw" ? 3 : 0
-            Item {
-                id: dot
-                required property int index
-                width: 30
-                height: 40
-                Accessible.role: Accessible.RadioButton
-                Accessible.name: [qsTr("Thin"), qsTr("Medium"), qsTr("Thick")][index]
-                Accessible.checked: tools.size === index
-                Accessible.onPressAction: tools.size = index
-                Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: Theme.surfacePressed; visible: tools.size === dot.index }
-                Rectangle { anchors.centerIn: parent; width: 6 + dot.index * 5; height: width; radius: width / 2; color: Theme.content }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: tools.size = dot.index }
-            }
-        }
-        Item { width: 10; height: 1 }
-        Repeater {
-            model: tools.inks
-            Item {
-                id: colour
-                required property color modelData
-                required property int index
-                width: 28
-                height: 40
-                Accessible.role: Accessible.RadioButton
-                Accessible.name: qsTr("Color %1").arg(index + 1)
-                Accessible.checked: tools.ink === modelData
-                Accessible.onPressAction: tools.ink = modelData
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: tools.ink === colour.modelData ? 26 : 20
-                    height: width
-                    radius: width / 2
-                    color: colour.modelData
-                    border { width: tools.ink === colour.modelData ? 3 : 1; color: tools.ink === colour.modelData ? Theme.accent : Theme.outline }
+        Row {
+            id: kinds
+            height: 40
+            spacing: 2
+            visible: tools.mode === "draw"
+            Repeater {
+                model: [
+                    { kind: "pen", icon: "edit", text: qsTr("Pen") }, { kind: "marker", icon: "marker", text: qsTr("Marker") },
+                    { kind: "blur", icon: "blur", text: qsTr("Make unreadable") }, { kind: "line", icon: "line", text: qsTr("Line") },
+                    { kind: "arrow", icon: "arrow-line", text: qsTr("Arrow") }, { kind: "box", icon: "box", text: qsTr("Rectangle") },
+                    { kind: "circle", icon: "circle", text: qsTr("Circle") }
+                ]
+                IconButton {
+                    required property var modelData
+                    width: 36
+                    height: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    iconName: modelData.icon
+                    iconSize: 20
+                    hint: modelData.text
+                    fill: tools.kind === modelData.kind ? Theme.surfacePressed : "transparent"
+                    onClicked: tools.kind = modelData.kind
                 }
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: tools.ink = colour.modelData }
+            }
+        }
+        Row {
+            id: sizes
+            visible: tools.mode === "draw"
+            Repeater {
+                model: 3
+                Item {
+                    id: dot
+                    required property int index
+                    width: 32
+                    height: 40
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: [qsTr("Thin"), qsTr("Medium"), qsTr("Thick")][index]
+                    Accessible.checked: tools.size === index
+                    Accessible.onPressAction: tools.size = index
+                    Rectangle { anchors.centerIn: parent; width: 28; height: 28; radius: 14; color: Theme.surfacePressed; visible: tools.size === dot.index }
+                    Rectangle { anchors.centerIn: parent; width: 6 + dot.index * 5; height: width; radius: width / 2; color: Theme.content }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: tools.size = dot.index }
+                }
+            }
+        }
+        Row {
+            id: hues
+            Repeater {
+                model: tools.inks
+                Item {
+                    id: colour
+                    required property color modelData
+                    required property int index
+                    width: Math.min(30, Math.floor(tools.width / tools.inks.length))
+                    height: 40
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: qsTr("Color %1").arg(index + 1)
+                    Accessible.checked: tools.ink === modelData
+                    Accessible.onPressAction: tools.ink = modelData
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: tools.ink === colour.modelData ? 26 : 20
+                        height: width
+                        radius: width / 2
+                        color: colour.modelData
+                        border { width: tools.ink === colour.modelData ? 3 : 1; color: tools.ink === colour.modelData ? Theme.accent : Theme.outline }
+                    }
+                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: tools.ink = colour.modelData }
+                }
             }
         }
     }

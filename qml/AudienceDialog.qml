@@ -30,5 +30,5 @@ Dialog {
     Choice { text: qsTr("My contacts"); checked: dialog.mode === "contacts"; onClicked: dialog.mode = "contacts" }
     Choice { text: qsTr("My contacts except…"); checked: dialog.mode === "except"; onClicked: dialog.mode = "except" }
     Choice { text: qsTr("Only share with…"); checked: dialog.mode === "only"; onClicked: dialog.mode = "only" }
-    PeopleList { id: people; x: -20; width: parent.width + 40; height: 300; visible: dialog.mode !== "contacts"; choosing: true; without: Core.state.me ? { [Core.state.me.id]: true } : ({}) }
+    PeopleList { id: people; x: -20; width: parent.width + 40; height: dialog.fitting(300, 3 * 48); visible: dialog.mode !== "contacts"; choosing: true; without: Core.state.me ? { [Core.state.me.id]: true } : ({}) }
 }

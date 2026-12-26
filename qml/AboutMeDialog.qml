@@ -17,7 +17,7 @@ Dialog {
     title: qsTr("About")
     confirm: qsTr("Save")
     ready: field.text.trim() !== "" || emoji !== ""
-    onOpened: { field.text = given.text || ""; field.forceActiveFocus() }
+    onAboutToShow: { field.text = given.text || ""; field.forceActiveFocus() }
     onConfirmed: Core.send({ do: "about", text: field.text.trim(), emoji: emoji, seconds: seconds })
 
     Item {

@@ -70,6 +70,18 @@ hand.press("Escape")
 open("Book club 📚")
 row("120363000000000004-6").showMenu(30, 30, row("120363000000000004-6"))
 heard("the menu of a message", "MenuItem: Reply", "Button: React with 👍")
+// By keys, and the same once more
+for (const times of ["once", "twice"]) {
+    hand.press("End")
+    hand.press("Up")
+    hand.press("End")
+    hand.press("Return")
+    sees("the last entry " + times, "Delete for everyone")
+    hand.press("Escape")
+    until(() => Ui.covers === 0)
+    row("120363000000000004-6").showMenu(30, 30, row("120363000000000004-6"))
+    hand.wait(200)
+}
 hand.press("Escape")
 until(() => Ui.covers === 0)
 Ui.go("status")

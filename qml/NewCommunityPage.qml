@@ -20,14 +20,9 @@ Item {
         id: groups
         anchors { top: fields.bottom; topMargin: 6; left: parent.left; right: parent.right; bottom: create.top; bottomMargin: 12 }
     }
-    IconButton {
+    PageButton {
         id: create
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 18 }
-        width: 48
-        height: 48
         enabled: name.text.trim() !== ""
-        fill: Theme.accent
-        tint: Theme.contentOnAccent
         iconName: "check"
         hint: qsTr("Create community")
         onClicked: {

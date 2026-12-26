@@ -19,6 +19,8 @@ public:
     bool failed() const { return m_failed > 0; }
 
     Q_INVOKABLE void wait(int milliseconds);
+    // Waits until the window was painted, which takes longer while the computer is busy
+    Q_INVOKABLE void painted();
     Q_INVOKABLE void move(qreal x, qreal y);
     Q_INVOKABLE void click(qreal x, qreal y, bool right = false);
     Q_INVOKABLE void drag(qreal x, qreal y, qreal toX, qreal toY);
@@ -40,10 +42,8 @@ public:
     Q_INVOKABLE void check(const QString &name, bool passed);
 
 private:
-    // Waits until the window was painted, which takes longer while the computer is busy
-    void painted();
     QQuickWindow *shown() const;
-    QQuickItem *search(const QString &text) const;
+    QQuickItem *search(const QString &text, bool hints = true) const;
     QPointF middle(QQuickItem *item) const;
 
     QQuickWindow *m_window;

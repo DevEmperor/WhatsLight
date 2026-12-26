@@ -34,7 +34,7 @@ Dialog {
     // The proxy may only be out of reach at the moment
     confirm: !address || works === address ? qsTr("Save") : trying ? qsTr("Trying…") : error ? qsTr("Save anyway") : qsTr("Try and save")
     ready: !trying && address !== (Ui.settings.proxy || "")
-    onOpened: { field.text = Ui.settings.proxy || ""; field.forceActiveFocus() }
+    onAboutToShow: { field.text = Ui.settings.proxy || ""; field.forceActiveFocus() }
 
     Connections {
         target: Core

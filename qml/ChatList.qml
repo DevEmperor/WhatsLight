@@ -124,8 +124,14 @@ Item {
         anchors { top: header.bottom; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
         placeholderText: qsTr("Search or start a new chat")
         onTextChanged: searchTimer.restart()
-        busy: page.searching
-        onCleared: { page.endSearch(); focus = false }
+        // Escape leaves the search first and not the chat
+        busy: page.searching || activeFocus && !!Ui.chat
+        onCleared: {
+            page.endSearch()
+            focus = false
+            if (Ui.chat)
+                Ui.composerFocusRequested()
+        }
         Keys.onDownPressed: page.step(1)
         Keys.onReturnPressed: {
             for (let i = 0; i < Core.chats.count; ++i) {

@@ -19,15 +19,17 @@ using namespace Qt::StringLiterals;
 
 namespace {
 // Children in the order they are painted, the one on top last
-void collect(QQuickItem *item, QList<QQuickItem *> &found)
+void collect(QQuickItem *item, QList<QQuickItem *> &found, bool hints)
 {
     if (!item->isVisible() || item->opacity() == 0)
+        return;
+    if (!hints && item->parent() && item->parent()->inherits("QQuickToolTip"))
         return;
     found.append(item);
     QList<QQuickItem *> children = item->childItems();
     std::stable_sort(children.begin(), children.end(), [](QQuickItem *a, QQuickItem *b) { return a->z() < b->z(); });
     for (QQuickItem *child : std::as_const(children))
-        collect(child, found);
+        collect(child, found, hints);
 }
 
 // Whether a list that cuts off its content hides this point of the item
@@ -84,10 +86,10 @@ QQuickWindow *Hand::shown() const
     return m_window;
 }
 
-QQuickItem *Hand::search(const QString &text) const
+QQuickItem *Hand::search(const QString &text, bool hints) const
 {
     QList<QQuickItem *> items;
-    collect(shown()->contentItem(), items);
+    collect(shown()->contentItem(), items, hints);
     // What is on top counts, whole matches before parts
     for (const bool whole : {true, false}) {
         for (auto it = items.crbegin(); it != items.crend(); ++it) {
@@ -164,7 +166,8 @@ void Hand::wheel(qreal x, qreal y, int notches)
 
 bool Hand::clickOn(const QString &text, bool right)
 {
-    QQuickItem *item = search(text);
+    // Not the hint of a button the pointer still rests on
+    QQuickItem *item = search(text, false);
     if (!item) {
         qWarning().noquote() << "script: nothing to click with" << text;
         return false;
@@ -174,7 +177,7 @@ bool Hand::clickOn(const QString &text, bool right)
     for (int i = 0, same = 0; i < 40 && same < 2; ++i) {
         wait(25);
         painted();
-        item = search(text);
+        item = search(text, false);
         if (!item)
             break;
         same = middle(item) == at ? same + 1 : 0;
@@ -250,7 +253,7 @@ QStringList Hand::spoken()
 
     // What takes a click but says nothing about it is not in the tree at all
     QList<QQuickItem *> items;
-    collect(shown()->contentItem(), items);
+    collect(shown()->contentItem(), items, true);
     for (QQuickItem *item : std::as_const(items)) {
         const bool clicked = std::ranges::any_of(item->children(), [](const QObject *child) {
             return child->inherits("QQuickTapHandler") && child->property("enabled").toBool()

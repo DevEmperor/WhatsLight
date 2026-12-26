@@ -19,6 +19,13 @@ Item {
         return Math.round(Math.max(320, Math.min(width, 566, face.width * 0.5)))
     }
     function notice(text, error) { toasts.show(text, error) }
+    // Keys nobody wanted: with an open chat they belong into its message
+    function typed(event) {
+        if (!keys || !chat || files.visible || statuses.visible || event.text < " " || event.text === "\u007f"
+                || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+            return
+        event.accepted = pane.composer.typed(event.text)
+    }
 
     Component.onCompleted: {
         // Counts from the beginning, whatever was open the last time
@@ -136,19 +143,6 @@ Item {
             width: face.clamp(dragged || face.settings && face.settings.list_width || face.width * 0.3)
             height: parent.height
         }
-        // Drag the line between the columns
-        MouseArea {
-            x: sidebar.x + sidebar.width - 3
-            z: 2
-            width: 6
-            height: parent.height
-            cursorShape: Qt.SplitHCursor
-            property real from: 0
-            onPressed: mouse => from = mapToItem(main, mouse.x, 0).x - sidebar.width
-            onPositionChanged: mouse => { if (pressed) sidebar.dragged = mapToItem(main, mouse.x, 0).x - from }
-            onReleased: if (sidebar.dragged) { Ui.set("list_width", sidebar.width); sidebar.dragged = 0 }
-            onDoubleClicked: Ui.set("list_width", 0)
-        }
         Item {
             id: middle
             anchors { left: sidebar.right; right: drawer.covers ? parent.right : drawer.left; top: parent.top; bottom: parent.bottom }
@@ -170,6 +164,18 @@ Item {
             width: !Ui.drawer ? 0 : covers ? room : wide
             visible: width > 0
         }
+        // Drag the line between the columns. It lies above both, but below what covers the whole window.
+        MouseArea {
+            x: sidebar.x + sidebar.width - 3
+            width: 6
+            height: parent.height
+            cursorShape: Qt.SplitHCursor
+            property real from: 0
+            onPressed: mouse => from = mapToItem(main, mouse.x, 0).x - sidebar.width
+            onPositionChanged: mouse => { if (pressed) sidebar.dragged = mapToItem(main, mouse.x, 0).x - from }
+            onReleased: if (sidebar.dragged) { Ui.set("list_width", sidebar.width); sidebar.dragged = 0 }
+            onDoubleClicked: Ui.set("list_width", 0)
+        }
         VoiceBar { anchors { horizontalCenter: middle.horizontalCenter; top: parent.top; topMargin: Theme.headerHeight + 8 } }
         CornerVideo {}
         MediaViewer { id: viewer; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
@@ -188,7 +194,7 @@ Item {
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Loading your chats"); size: 15; dim: true }
     }
 
-    Toasts { id: toasts; anchors { left: parent.left; bottom: parent.bottom; leftMargin: Theme.navWidth + 20; bottomMargin: 20 } }
+    Toasts { id: toasts; anchors { left: parent.left; bottom: parent.bottom; leftMargin: Theme.navWidth + 20; bottomMargin: Ui.pageButtons ? 84 : 20 } }
     PopupMenu { id: menu }
     Dialogs { id: dialogs; anchors.fill: parent; property bool inviting: false }
     LockScreen { id: lock }

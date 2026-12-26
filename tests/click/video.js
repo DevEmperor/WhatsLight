@@ -39,7 +39,7 @@ hand.wait(700)
 picture("video-note-plays")
 
 open("Weekend hike 🥾")
-for (let i = 0; i < 8 && !hand.sees("Live"); ++i) { hand.wheel(900, 400, 3); hand.wait(150) }
+seek("Live")
 const playing = () => find(pane, "finished")
 holds("the photo stands still", () => (!playing()))
 click("Live", 900)
@@ -47,7 +47,7 @@ holds("the photo moves", () => (!!playing() && playing().path.endsWith(".mp4")))
 picture("video-live")
 
 open("City choir")
-for (let i = 0; i < 12 && !hand.sees("Play sound"); ++i) { hand.wheel(900, 400, 3); hand.wait(150) }
+seek("Play sound")
 click("Play sound", 600)
 holds("the sticker is heard", () => !!playing() && playing().sound)
 picture("video-sticker")

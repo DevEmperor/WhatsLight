@@ -19,8 +19,24 @@ Item {
     property bool restoring: false
 
     height: column.height + 10
+    // The cursor stays in the text, so a screen reader has to be told
+    onSuggestionChanged: tellSuggestion()
+    onSuggestionsChanged: tellSuggestion()
+    function tellSuggestion() {
+        const chosen = suggestions[suggestion]
+        if (chosen && Desktop.readAloud)
+            field.Accessible.announce(chosen.name || chosen.emoji)
+    }
 
     function focusField() { field.forceActiveFocus() }
+    // Letters typed while nothing has the cursor
+    function typed(text) {
+        if (!field.visible || recordingHere)
+            return false
+        focusField()
+        insert(text)
+        return true
+    }
     function insert(text) {
         field.remove(field.selectionStart, field.selectionEnd)
         field.insert(field.cursorPosition, text)
@@ -243,6 +259,10 @@ Item {
                     height: 44
                     radius: 10
                     color: index === composer.suggestion || suggestedHover.hovered ? Theme.surfaceHighlight : "transparent"
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: modelData.name || modelData.emoji || ""
+                    Accessible.selected: index === composer.suggestion
+                    Accessible.onPressAction: composer.take(modelData)
                     Avatar { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 30; visible: !suggested.modelData.emoji; person: suggested.modelData.id || ""; group: suggested.modelData.name === "all" }
                     Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: suggested.modelData.emoji || ""; font.pointSize: Theme.points(22); renderType: Text.NativeRendering }
                     Label { x: 54; anchors.verticalCenter: parent.verticalCenter; text: suggested.modelData.name || ""; size: 14.5 }

@@ -565,7 +565,17 @@ impl Demo {
 
     pub fn due(&mut self) -> Option<Event> {
         self.waiting.first().filter(|(at, _)| *at <= Instant::now())?;
-        Some(self.waiting.remove(0).1)
+        let mut event = self.waiting.remove(0).1;
+        // Its ticks were planned when it was sent, it may have been edited since
+        if let Event::MessageUpdated(message) = &mut event {
+            let (chat, id) = (message.chat.clone(), message.id.clone());
+            if let Some(known) = self.message_mut(&chat, &id) {
+                let status = message.status;
+                **message = known.clone();
+                message.status = status;
+            }
+        }
+        Some(event)
     }
 
     fn message_mut(&mut self, chat: &str, id: &str) -> Option<&mut Message> {

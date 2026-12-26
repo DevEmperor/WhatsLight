@@ -21,7 +21,7 @@ Dialog {
     confirm: given.ask ? qsTr("Open") : given.remove ? qsTr("Turn off") : qsTr("Save")
     danger: !!given.remove
     ready: !waiting && (fresh ? code.text.length > 0 && again.text.length > 0 && (!known || old.text.length > 0) : old.text.length > 0)
-    onOpened: (old.visible ? old : code).forceActiveFocus()
+    onAboutToShow: (old.visible ? old : code).forceActiveFocus()
 
     // Stays open until the core has looked at the code
     function accept() {

@@ -16,5 +16,5 @@ Dialog {
         }
         Core.send({ do: "send_cards", chat: Ui.chat.id, people: cards })
     }
-    PeopleList { id: people; x: -20; width: parent.width + 40; height: 420; choosing: true }
+    PeopleList { id: people; x: -20; width: parent.width + 40; height: fitting(420); choosing: true }
 }

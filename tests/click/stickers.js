@@ -48,6 +48,9 @@ holds("a GIF was kept", () => (Ui.settings.gifs.length === 1))
 hand.press("Escape")
 
 open("City choir")
+pane.view.showEnd() // a small window starts at the unread messages above
+hand.wait(300)
+seek("View sticker pack")
 click("View sticker pack", 900)
 sees("the pack is shown", "Add to my stickers")
 picture("stickers-pack")

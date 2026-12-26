@@ -25,6 +25,9 @@ const choose = (text, entry, wait) => {
     if (!hand.clickOn(text, true))
         hand.check("menu of " + text, false)
     hand.wait(250)
+    // In a low window the menu scrolls
+    if (entry && !hand.sees(entry))
+        hand.press("End")
     if (entry)
         click(entry, wait || 400)
 }
@@ -33,6 +36,7 @@ const gone = (what, text) => hand.check(what, until(() => !hand.sees(text || wha
 const holds = (what, test) => hand.check(what, until(test))
 // Scrolls at a place of the window until the text comes up there
 const reach = (text, x, y) => {
+    y = Math.min(y, window.height - 60)
     for (let i = 0; i < 40 && !hand.sees(text); ++i) {
         hand.wheel(x, y, -2)
         hand.wait(80)
@@ -40,6 +44,22 @@ const reach = (text, x, y) => {
     // A click while the page still rolls only stops it
     hand.wait(400)
     hand.check("reaches " + text, hand.sees(text))
+}
+// No message lies on another one
+const tidy = what => holds(what, () => {
+    for (let i = 1; i < pane.view.source.count; ++i) {
+        const above = pane.view.itemAtRow(i - 1), below = pane.view.itemAtRow(i)
+        if (above && below && above.y + above.implicitHeight > below.y + 1)
+            return false
+    }
+    return true
+})
+// Goes back in the chat until the text comes up
+const seek = text => {
+    for (let i = 0; i < 40 && !hand.sees(text); ++i) {
+        hand.wheel(window.width - 200, 300, window.height > 700 ? 3 : 1)
+        hand.wait(150)
+    }
 }
 // The same in the drawer on the right, and clicks it
 const drawer = (text, wait) => { reach(text, window.width - 200, 600); click(text, wait) }

@@ -252,7 +252,7 @@ Item {
             wide: 420
             margin: 12
             cancel: ""
-            EmojiGrid { width: parent.width; height: 360; onChosen: emoji => { Core.send({ do: "react", message: dialog.given.message, emoji: emoji }); dialog.close() } }
+            EmojiGrid { width: parent.width; height: dialog.fitting(360); onChosen: emoji => { Core.send({ do: "react", message: dialog.given.message, emoji: emoji }); dialog.close() } }
         }
     }
     Component {
@@ -273,7 +273,7 @@ Item {
                 Ui.stopSelecting()
             }
             Connections { target: Core; function onHappened(name, data) { if (name === "forward_limit") dialog.most = data.limit } }
-            PeopleList { id: people; x: -20; width: parent.width + 40; height: 380; choosing: true; chats: true; most: dialog.most }
+            PeopleList { id: people; x: -20; width: parent.width + 40; height: dialog.fitting(380, dialog.ready ? words.height + 6 : 0); choosing: true; chats: true; most: dialog.most }
             LineField { id: words; width: parent.width; visible: dialog.ready; placeholderText: qsTr("Add a message (optional)") }
         }
     }
@@ -334,7 +334,7 @@ Item {
             text: given.phone || ""
             confirm: qsTr("Save")
             ready: contactName.text.trim() !== ""
-            onOpened: contactName.forceActiveFocus()
+            onAboutToShow: contactName.forceActiveFocus()
             onConfirmed: Core.send({ do: "save_contact", id: given.id, name: contactName.text.trim(), phone: sync.on })
             LineField { id: contactName; width: parent.width; text: given.name || ""; placeholderText: qsTr("Name") }
             SettingRow { id: sync; margin: -16; title: qsTr("Sync contact to phone"); toggles: true; onClicked: on = !on }
@@ -380,7 +380,7 @@ Item {
             text: given.note || ""
             confirm: qsTr("Save")
             ready: !!given.empty || field.text.trim() !== ""
-            onOpened: { field.text = given.text || ""; field.forceActiveFocus() }
+            onAboutToShow: { field.text = given.text || ""; field.forceActiveFocus() }
             onConfirmed: given.run(field.text)
             LineField { id: field; width: parent.width; maximumLength: given.most || 32767; placeholderText: given.hint || "" }
         }
@@ -397,7 +397,7 @@ Item {
                     Core.send({ do: "send_text", chat: chat, text: given.text })
                 Ui.toast(receivers.chosenIds.length === 1 ? qsTr("Sent to 1 chat") : qsTr("Sent to %1 chats").arg(receivers.chosenIds.length))
             }
-            PeopleList { id: receivers; x: -20; width: parent.width + 40; height: 380; choosing: true; chats: true; most: 5 }
+            PeopleList { id: receivers; x: -20; width: parent.width + 40; height: fitting(380); choosing: true; chats: true; most: 5 }
         }
     }
     Component {
@@ -451,7 +451,7 @@ Item {
             text: qsTr("Paste the link of a channel to see it and to follow it.")
             confirm: qsTr("Find")
             ready: channelLink.text.trim() !== ""
-            onOpened: channelLink.forceActiveFocus()
+            onAboutToShow: channelLink.forceActiveFocus()
             onConfirmed: Core.send({ do: "find_channel", link: channelLink.text.trim() })
             LineField { id: channelLink; width: parent.width; placeholderText: "https://whatsapp.com/channel/…" }
         }
@@ -464,7 +464,7 @@ Item {
             text: qsTr("Everybody can find and follow a channel. Followers see neither your phone number nor each other.")
             confirm: qsTr("Create channel")
             ready: channelName.text.trim() !== ""
-            onOpened: channelName.forceActiveFocus()
+            onAboutToShow: channelName.forceActiveFocus()
             onConfirmed: Core.send({ do: "create_channel", name: channelName.text.trim(), text: channelText.text.trim() })
             LineField { id: channelName; width: parent.width; maximumLength: 100; placeholderText: qsTr("Channel name") }
             LineField { id: channelText; width: parent.width; maximumLength: 2048; placeholderText: qsTr("Description (optional)") }
@@ -525,7 +525,7 @@ Item {
             confirm: qsTr("Add")
             ready: memberList.chosenIds.length > 0
             onConfirmed: Core.send({ do: "add_members", chat: given.chat, members: memberList.chosenIds, history: history.checked })
-            PeopleList { id: memberList; x: -20; width: parent.width + 40; height: 380; choosing: true; without: (given.members || []).reduce((all, id) => { all[id] = true; return all }, {}) }
+            PeopleList { id: memberList; x: -20; width: parent.width + 40; height: fitting(380, history.visible ? history.height + 6 : 0); choosing: true; without: (given.members || []).reduce((all, id) => { all[id] = true; return all }, {}) }
             Choice { id: history; visible: !!given.history; box: true; text: qsTr("Send them the latest messages of the group"); onClicked: checked = !checked }
         }
     }
@@ -655,7 +655,7 @@ Item {
             title: qsTr("Join with a link")
             confirm: qsTr("Join")
             ready: callAddress.text.trim() !== ""
-            onOpened: callAddress.forceActiveFocus()
+            onAboutToShow: callAddress.forceActiveFocus()
             onConfirmed: Core.send({ do: "open_link", link: callAddress.text.trim() })
             LineField { id: callAddress; width: parent.width; placeholderText: "https://call.whatsapp.com/…" }
         }
@@ -719,7 +719,7 @@ Item {
             PeopleList {
                 x: -20
                 width: parent.width + 40
-                height: 420
+                height: dialog.fitting(420)
                 chats: !!dialog.given.chats
                 numbers: true
                 onPicked: person => { dialog.close(); dialog.given.run(person) }
@@ -736,7 +736,7 @@ Item {
             PeopleList {
                 x: -20
                 width: parent.width + 40
-                height: 420
+                height: dialog.fitting(420)
                 chats: true
                 numbers: true
                 onPicked: person => {

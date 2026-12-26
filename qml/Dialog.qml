@@ -42,6 +42,9 @@ Popup {
     onVisibleChanged: { Ui.covers += visible ? 1 : -1; level = Ui.covers }
     onClosed: destroy(200)
 
+    // So high can a list be with so much beside it, before the dialog itself has to scroll
+    function fitting(wanted, others) { return Math.max(200, Math.min(wanted, scroll.room - (others || 0))) }
+
     contentItem: Item {
         implicitHeight: column.implicitHeight + 2 * dialog.margin
         // A menu above the dialog keeps the clicks, see Main.qml

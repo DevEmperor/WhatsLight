@@ -146,6 +146,7 @@ Rectangle {
         PictureTools {
             id: tools
             anchors.fill: parent
+            inset: 16 // for the button that closes
             visible: panel.editable
             path: panel.editable ? panel.file.path : ""
         }

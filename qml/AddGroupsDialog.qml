@@ -13,5 +13,5 @@ Dialog {
     ready: groups.chosenIds.length > 0
     onConfirmed: Core.send({ do: "link_groups", community: given.community, groups: groups.chosenIds })
 
-    GroupChooser { id: groups; x: -20; width: parent.width + 40; height: 320 }
+    GroupChooser { id: groups; x: -20; width: parent.width + 40; height: fitting(320) }
 }

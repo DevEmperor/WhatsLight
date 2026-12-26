@@ -38,7 +38,7 @@ Popup {
     background: Rectangle { color: Theme.surface }
     exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 120 } }
     onVisibleChanged: Ui.covers += visible ? 1 : -1
-    onOpened: code.forceActiveFocus()
+    onAboutToShow: code.forceActiveFocus()
 
     Connections {
         target: Core

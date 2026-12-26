@@ -1,22 +1,31 @@
 // Offers the speech model, turns voice messages and videos into text and jumps to words
 open("Emma Clarke")
-for (let i = 0; i < 3; ++i)
-    pane.view.scrollBy(-60)
-hand.wait(600)
-const voices = () => {
-    const found = []
+const voice = () => {
     for (let i = pane.view.source.count - 1; i >= 0; --i) {
         const item = pane.view.itemAtRow(i)
         const one = item && find(item, "transcribing")
         // 11 is a voice message, see app/timeline/message.h
-        if (one && one.message && !one.message.outgoing && one.message.kind === 11) found.push(one)
+        if (one && one.message && !one.message.outgoing && one.message.kind === 11)
+            return one
     }
-    return found
+    return null
 }
-holds("a voice message", () => voices().length > 0)
-const spoken = voices()[0]
-const id = spoken.message.messageId
-const at = spoken.mapToItem(null, 250, 30)
+for (let i = 0; i < 40 && !voice(); ++i) {
+    pane.view.scrollBy(-60)
+    hand.painted()
+}
+holds("a voice message", () => voice() !== null)
+const id = voice().message.messageId
+pane.view.showRow(Core.timeline.rowOf(id))
+let place = 0
+until(() => {
+    const before = place
+    hand.wait(150)
+    place = voice() ? voice().mapToItem(null, 0, 0).y : 0
+    return place > 90 && place === before
+})
+const spoken = voice()
+const at = spoken.mapToItem(null, pane.width / 2, 30)
 hand.move(at.x, at.y)
 hand.wait(400)
 click("transcribe", 500)
