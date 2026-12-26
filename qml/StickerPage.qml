@@ -26,6 +26,13 @@ Item {
         const entries = []
         if (Ui.chat && pack.stickers.length)
             entries.push({ icon: "send", text: qsTr("Send pack to this chat"), run: () => Core.send({ do: "send_pack", chat: Ui.chat.id, dir: pack.dir }) })
+        const order = stickers.packs.map(known => known.dir)
+        const place = order.indexOf(pack.dir)
+        const move = to => { order.splice(to, 0, order.splice(place, 1)[0]); Ui.set("pack_order", order) }
+        if (place > 0)
+            entries.push({ icon: "chevron-up", text: qsTr("Move up"), run: () => move(place - 1) })
+        if (place < order.length - 1)
+            entries.push({ icon: "chevron-down", text: qsTr("Move down"), run: () => move(place + 1) })
         entries.push({ icon: "delete", text: qsTr("Delete pack"), danger: true, run: () => Core.send({ do: "delete_pack", dir: pack.dir }) })
         Ui.menu(entries, item, x, y)
     }

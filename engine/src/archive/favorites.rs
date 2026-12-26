@@ -107,6 +107,31 @@ impl Archive {
         Ok(changed)
     }
 
+    /// Puts the favorites into this order, those not named stay behind them as they were. The queue only knows who is
+    /// a favorite, so one of them is queued again to send the whole list. Returns whether anything changed.
+    pub fn order_favorites(&self, chats: &[String]) -> Result<bool> {
+        let before = self.favorites()?;
+        let mut after = before.clone();
+        let place = |chat: &str| chats.iter().position(|wanted| wanted == chat).unwrap_or(usize::MAX);
+        after.sort_by_key(|favorite| place(&favorite.chat));
+        let Some(first) = after.first().filter(|_| after != before) else {
+            return Ok(false);
+        };
+        let transaction = super::Batch::begin(&self.connection)?;
+        for (position, favorite) in after.iter().enumerate() {
+            self.connection.execute(
+                "UPDATE favorites SET position = ?2 WHERE chat = ?1",
+                params![favorite.chat, position as i64],
+            )?;
+        }
+        self.connection.execute(
+            "INSERT INTO favorite_changes (chat, favorite) VALUES (?1, 1)",
+            params![first.chat],
+        )?;
+        transaction.commit()?;
+        Ok(true)
+    }
+
     /// The newest queued change, when any wait for the phone.
     pub fn pending_favorites(&self) -> Result<Option<i64>> {
         self.connection
@@ -243,6 +268,19 @@ mod tests {
         assert_eq!(chats(&archive), ["c", "b"]);
         assert!(touched.contains(&"a".to_owned()), "a lost its mark");
         assert_eq!(archive.favorites_synced_at().unwrap(), Some(20));
+    }
+
+    #[test]
+    fn a_new_order_waits_for_the_phone() {
+        let archive = Archive::in_memory().unwrap();
+        archive
+            .apply_phone_favorites(&[favorite("a"), favorite("b"), favorite("c")], 10)
+            .unwrap();
+        assert!(!archive.order_favorites(&["a".into(), "b".into()]).unwrap());
+        assert!(archive.pending_favorites().unwrap().is_none());
+        assert!(archive.order_favorites(&["c".into(), "a".into()]).unwrap());
+        assert_eq!(chats(&archive), ["c", "a", "b"]);
+        assert!(archive.pending_favorites().unwrap().is_some());
     }
 
     #[test]

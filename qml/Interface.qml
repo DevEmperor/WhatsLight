@@ -48,6 +48,8 @@ Item {
             palette.close()
             if (viewer.visible)
                 viewer.close()
+            if (paper.visible)
+                paper.close()
             if (statuses.visible)
                 statuses.close()
             lock.open_()
@@ -71,6 +73,7 @@ Item {
             case "show": pane.show(data.message); break
             case "gallery": viewer.showGallery(data); break
             case "file": viewer.arrived(data.message, data.path); break
+            case "paper": paper.show(data); break
             case "files": files.add(data.paths, !!data.documents, data.caption || ""); break
             case "picture_full": if (face.wantedPicture === data.id) { viewer.showPicture(data.path, face.wantedName); face.wantedPicture = "" } break
             case "reactions": dialogs.show("reactions", data); break
@@ -140,8 +143,20 @@ Item {
             id: sidebar
             x: nav.width
             property real dragged: 0
-            width: face.clamp(dragged || face.settings && face.settings.list_width || face.width * 0.3)
+            // Pulled further than it can shrink, the list hides
+            readonly property bool pushed: dragged > 0 && dragged < 200
+            hidden: dragged ? pushed : !!face.settings && face.settings.list_hidden
+            width: narrow ? 90 : face.clamp(dragged || face.settings && face.settings.list_width || face.width * 0.3)
             height: parent.height
+            function settle() {
+                if (!dragged)
+                    return
+                if (!pushed)
+                    Ui.set("list_width", width)
+                if (pushed !== face.settings.list_hidden)
+                    Ui.set("list_hidden", pushed)
+                dragged = 0
+            }
         }
         Item {
             id: middle
@@ -172,13 +187,14 @@ Item {
             cursorShape: Qt.SplitHCursor
             property real from: 0
             onPressed: mouse => from = mapToItem(main, mouse.x, 0).x - sidebar.width
-            onPositionChanged: mouse => { if (pressed) sidebar.dragged = mapToItem(main, mouse.x, 0).x - from }
-            onReleased: if (sidebar.dragged) { Ui.set("list_width", sidebar.width); sidebar.dragged = 0 }
-            onDoubleClicked: Ui.set("list_width", 0)
+            onPositionChanged: mouse => { if (pressed) sidebar.dragged = Math.max(1, mapToItem(main, mouse.x, 0).x - from) }
+            onReleased: sidebar.settle()
+            onDoubleClicked: face.settings.list_hidden ? Ui.set("list_hidden", false) : Ui.set("list_width", 0)
         }
         VoiceBar { anchors { horizontalCenter: middle.horizontalCenter; top: parent.top; topMargin: Theme.headerHeight + 8 } }
         CornerVideo {}
         MediaViewer { id: viewer; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
+        PdfViewer { id: paper; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
         StatusViewer { id: statuses; anchors.fill: parent }
     }
 
@@ -201,7 +217,7 @@ Item {
     Palette { id: palette }
 
     // A bubble picture, the files to send and the like have their own keys
-    readonly property bool keys: frame.ready && Ui.covers === 0 && !viewer.visible
+    readonly property bool keys: frame.ready && Ui.covers === 0 && !viewer.visible && !paper.visible
     Commands { sidebar: sidebar; pane: pane; active: face.keys && !files.visible && !statuses.visible; onPaletteWanted: palette.open() }
     Shortcut {
         sequence: "Escape"

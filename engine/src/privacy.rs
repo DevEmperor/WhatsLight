@@ -23,11 +23,13 @@ pub enum PrivacyKind {
     GroupAdd,
     ReadReceipts,
     CallAdd,
+    /// Many messages from accounts we do not know are held back.
+    Messages,
 }
 
 impl PrivacyKind {
     /// Every category, in the phone's order.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::LastSeen,
         Self::Online,
         Self::Profile,
@@ -35,6 +37,7 @@ impl PrivacyKind {
         Self::GroupAdd,
         Self::ReadReceipts,
         Self::CallAdd,
+        Self::Messages,
     ];
 
     pub fn label(self, locale: Locale) -> Cow<'static, str> {
@@ -46,6 +49,7 @@ impl PrivacyKind {
             Self::GroupAdd => pgettext(locale, "privacy", "Groups"),
             Self::ReadReceipts => pgettext(locale, "privacy", "Read receipts"),
             Self::CallAdd => pgettext(locale, "privacy", "Calls"),
+            Self::Messages => pgettext(locale, "privacy", "Block unknown account messages"),
         }
     }
 
@@ -58,6 +62,9 @@ impl PrivacyKind {
             Self::GroupAdd => gettext(locale, "Who can add you to groups."),
             Self::ReadReceipts => {
                 gettext(locale, "For your whole account. Groups always send them.")
+            }
+            Self::Messages => {
+                gettext(locale, "Holds back messages from unknown accounts once there are very many")
             }
         }
     }
@@ -72,7 +79,7 @@ impl PrivacyKind {
                 PrivacyChoice::Contacts,
                 PrivacyChoice::Nobody,
             ],
-            Self::GroupAdd => &[PrivacyChoice::Everyone, PrivacyChoice::Contacts],
+            Self::GroupAdd | Self::Messages => &[PrivacyChoice::Everyone, PrivacyChoice::Contacts],
             Self::Online => &[PrivacyChoice::Everyone, PrivacyChoice::SameAsLastSeen],
             Self::ReadReceipts => &[PrivacyChoice::Everyone, PrivacyChoice::Nobody],
             Self::CallAdd => &[PrivacyChoice::Everyone, PrivacyChoice::Known],
@@ -94,6 +101,7 @@ impl PrivacyKind {
             Self::GroupAdd => "groupadd",
             Self::ReadReceipts => "readreceipts",
             Self::CallAdd => "calladd",
+            Self::Messages => "messages",
         }
     }
 
@@ -106,9 +114,8 @@ impl PrivacyKind {
             PrivacyCategory::GroupAdd => Some(Self::GroupAdd),
             PrivacyCategory::ReadReceipts => Some(Self::ReadReceipts),
             PrivacyCategory::CallAdd => Some(Self::CallAdd),
-            PrivacyCategory::Messages
-            | PrivacyCategory::DefenseMode
-            | PrivacyCategory::Other(_) => None,
+            PrivacyCategory::Messages => Some(Self::Messages),
+            PrivacyCategory::DefenseMode | PrivacyCategory::Other(_) => None,
         }
     }
 
@@ -121,6 +128,7 @@ impl PrivacyKind {
             Self::GroupAdd => PrivacyCategory::GroupAdd,
             Self::ReadReceipts => PrivacyCategory::ReadReceipts,
             Self::CallAdd => PrivacyCategory::CallAdd,
+            Self::Messages => PrivacyCategory::Messages,
         }
     }
 }
@@ -263,6 +271,7 @@ impl Snapshot {
                 (PrivacyKind::GroupAdd, PrivacyChoice::Contacts),
                 (PrivacyKind::ReadReceipts, PrivacyChoice::Everyone),
                 (PrivacyKind::CallAdd, PrivacyChoice::Everyone),
+                (PrivacyKind::Messages, PrivacyChoice::Everyone),
             ],
             false,
         );
@@ -369,6 +378,7 @@ mod tests {
                 (PrivacyKind::Online, PrivacyChoice::SameAsLastSeen),
                 (PrivacyKind::ReadReceipts, PrivacyChoice::Nobody),
                 (PrivacyKind::GroupAdd, PrivacyChoice::Nobody),
+                (PrivacyKind::Messages, PrivacyChoice::Contacts),
             ]
         );
     }

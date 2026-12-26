@@ -188,6 +188,58 @@ fn the_history_tells_who_was_added() {
 }
 
 #[test]
+fn a_comment_answers_its_announcement() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(GROUP, "Announcements").unwrap();
+    let original = wa::Message::text("The path is closed");
+    let row = message(GROUP, "news", false, Delivery::None, Content::text("The path is closed"));
+    worker.archive.insert_message(&row, Some(&original.encode_to_vec())).unwrap();
+    let mut target = wa::MessageKey::default();
+    target.id = Some("news".into());
+    target.participant = Some(PEER.into());
+    let mut info = MessageInfo::default();
+    info.id = "comment".to_owned().into();
+    info.source.chat = GROUP.parse().unwrap();
+    info.source.sender = PEER.parse().unwrap();
+    info.source.is_group = true;
+    let mut said = wa::Message::default();
+    said.conversation = Some("Also for bikes?".into());
+    let comment = worker.comment(&said, &info, &target);
+    worker.ingest(&Arc::new(comment), &info);
+    let filed = worker.archive.message(GROUP, "comment").unwrap().expect("filed");
+    assert_eq!(filed.content.summary(), "Also for bikes?");
+    let quoted = filed.quoted.expect("quotes the announcement");
+    assert_eq!((quoted.id.as_str(), quoted.sender.as_str(), quoted.summary.as_str()), ("news", PEER, "The path is closed"));
+
+    worker.commented(GROUP, "news", "Thanks", "mine");
+    let mine = worker.archive.message(GROUP, "mine").unwrap().expect("filed");
+    assert!(mine.from_me);
+    assert_eq!(mine.quoted.expect("quotes it too").id, "news");
+}
+
+#[test]
+fn passed_on_messages_leave_a_notice() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.privacy_ready = true;
+    worker.archive.ensure_chat(GROUP, "Fixture").unwrap();
+    let mut facts = wa::message::MessageHistoryMetadata::default();
+    facts.history_receivers = vec!["2@s.whatsapp.net".into()];
+    let mut notice = wa::message::MessageHistoryNotice::default();
+    notice.message_history_metadata = MessageField::some(facts);
+    let mut message = wa::Message::default();
+    message.message_history_notice = MessageField::some(notice);
+    let mut info = MessageInfo::default();
+    info.id = "h".to_owned().into();
+    info.source.chat = GROUP.parse().unwrap();
+    info.source.sender = PEER.parse().unwrap();
+    worker.history_shared(&message, &info);
+    let filed = worker.archive.notices(GROUP).unwrap();
+    assert_eq!((filed[0].kind.as_str(), filed[0].who.as_str()), ("history", PEER));
+    assert_eq!(filed[0].whom, ["2@s.whatsapp.net"]);
+}
+
+#[test]
 fn notices_come_with_the_chat() {
     let (mut worker, events, _inbox, _wa) = worker();
     worker.privacy_ready = true;

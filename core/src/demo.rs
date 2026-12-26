@@ -35,6 +35,8 @@ const HIKE: &str = "120363000000000001@g.us";
 const FAMILY: &str = "120363000000000002@g.us";
 const CHOIR: &str = "120363000000000003@g.us";
 const VILLAGE: &str = "120363000000000010@g.us";
+/// Of a community somebody else runs, so we can only comment there
+const ANNOUNCEMENTS: &str = "120363000000000013@g.us";
 const NEWS: &str = "120363000000000020@newsletter";
 
 const PEOPLE: [(&str, &str, &str); 8] = [
@@ -408,6 +410,21 @@ impl Demo {
                 chat.unread = 12;
                 chat.ephemeral_expiration = Some(604_800);
                 chat.parent_group_jid = Some(VILLAGE.into());
+            },
+        );
+        self.add(
+            ANNOUNCEMENTS,
+            "Hillside school",
+            |s| {
+                s.say(4 * 1440 + 300, OLIVIA, "The gate at the back stays closed until Friday, please use the main entrance");
+                let last = quote(&s.messages[s.messages.len() - 1]);
+                s.say(4 * 1440 + 220, NOAH, "Can bikes still go to the shed?").quoted = Some(last);
+            },
+            |chat| {
+                chat.participants = [OLIVIA, NOAH, LIAM, ME].map(str::to_owned).to_vec();
+                chat.read_only = true;
+                chat.is_default_sub_group = true;
+                chat.group_settings = Some(GroupSettings { announce: true, super_admins: vec![OLIVIA.into()], ..GroupSettings::default() });
             },
         );
         self.add(

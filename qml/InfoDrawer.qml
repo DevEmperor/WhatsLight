@@ -12,6 +12,8 @@ Item {
     readonly property bool isPerson: !info.group && !info.channel
     readonly property bool known: Core.chats.find(info.id) >= 0 || (!!Ui.chat && Ui.chat.id === info.id)
     readonly property var channel: info.channel ? info.channelInfo || null : null
+    // Only WhatsApp's people of a channel get to know them
+    readonly property var followers: channel && channel.people || []
     readonly property bool runs: !!channel && (channel.role === "owner" || channel.role === "admin")
     readonly property var exporting: Ui.more.exporting && Ui.more.exporting.id === info.id ? Ui.more.exporting : null
 
@@ -210,6 +212,7 @@ Item {
                         Ui.menu([
                             { icon: "eye", text: qsTr("View photo"), run: view },
                             { icon: "image", text: qsTr("Change photo"), run: () => own ? channelPicture.open() : Core.send({ do: "group_picture", chat: id }) },
+                            { icon: "emoji", text: qsTr("Use an emoji"), run: () => Ui.dialog("emojiPicture", { run: path => Core.send(own ? { do: "channel_picture", chat: id, path: path } : { do: "group_picture", chat: id, path: path }) }) },
                             { icon: "delete", text: qsTr("Remove photo"), danger: true, run: () => Core.send(own ? { do: "channel_picture", chat: id } : { do: "group_picture", chat: id, remove: true }) }
                         ], this, 100, 100)
                     }
@@ -300,6 +303,25 @@ Item {
                 title: qsTr("Copy channel link")
                 text: drawer.channel ? drawer.channel.link || "" : ""
                 onClicked: { Desktop.copy(drawer.channel.link); Ui.toast(qsTr("Link copied")) }
+            }
+            SettingTitle { visible: drawer.followers.length > 0; text: qsTr("Followers") }
+            Repeater {
+                model: drawer.followers
+                PersonRow {
+                    required property var modelData
+                    readonly property bool dismissable: modelData.role === "Admin" && drawer.channel.role === "owner"
+                    width: parent.width
+                    person: modelData.id
+                    title: modelData.name
+                    text: modelData.text || ""
+                    note: modelData.role
+                    onClicked: if (modelData.name !== qsTr("You")) Ui.openChat(modelData.id)
+                    onMenuWanted: (x, y, from) => {
+                        const id = drawer.info.id
+                        if (dismissable)
+                            Ui.menu([{ icon: "person-remove", text: qsTr("Dismiss as admin"), danger: true, run: () => Core.send({ do: "dismiss_channel_admin", chat: id, person: modelData.id }) }], from, x, y)
+                    }
+                }
             }
             EditableLine { id: editName; visible: !!drawer.info.group && !!drawer.info.canEdit; title: qsTr("Group subject"); text: drawer.info.title || ""; onSaved: text => Core.send({ do: "group_name", chat: drawer.info.id, name: text }) }
             EditableLine {

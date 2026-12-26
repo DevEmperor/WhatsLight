@@ -10,6 +10,8 @@ Item {
     property string text
     property string note // on the right, for example "Group admin"
     property bool group: false
+    property alias symbol: avatar.symbol // for somebody without a picture
+    property bool verified: false
     property bool choosing: false
     property bool checked: false
     property string iconName // instead of a picture, for "New group" and the like
@@ -67,7 +69,12 @@ Item {
         Column {
             anchors { left: avatar.right; leftMargin: 14; right: note.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
             spacing: 1
-            Label { width: parent.width; text: item.title; size: 16 }
+            Item {
+                width: parent.width
+                height: name.height
+                Label { id: name; width: Math.min(implicitWidth, parent.width - (item.verified ? 22 : 0)); text: item.title; size: 16 }
+                Icon { anchors { left: name.right; leftMargin: 5; verticalCenter: name.verticalCenter } visible: item.verified; iconName: "verified"; size: 16; color: Theme.accent }
+            }
             Label { width: parent.width; visible: text; text: item.text; size: 13.5; dim: true }
         }
         Rectangle {

@@ -114,7 +114,8 @@ pub(crate) enum Request {
     Download { message: String },
     /// The clip of a photo or the sound of a sticker
     Motion { message: String },
-    Open { message: String },
+    /// PDFs are read in the window, unless another program is asked for
+    Open { message: String, #[serde(default)] outside: bool },
     ShowInFolder { message: String },
     SaveAs { message: String },
     OpenLink { link: String },
@@ -181,7 +182,8 @@ pub(crate) enum Request {
     CreateGroup { name: String, members: Vec<String>, #[serde(default)] picture: Option<PathBuf> },
     GroupName { chat: String, name: String },
     GroupDescription { chat: String, text: String },
-    GroupPicture { chat: String, #[serde(default)] remove: bool },
+    /// Asks for a picture, unless there is one already
+    GroupPicture { chat: String, #[serde(default)] remove: bool, #[serde(default)] path: Option<PathBuf> },
     PickGroupPicture,
     AddMembers {
         chat: String,
@@ -626,10 +628,14 @@ impl App {
                 self.change_motion(&chat, &message, |motion| motion.state = MediaState::Downloading);
                 self.send(Command::DownloadMotion { chat, message });
             }
-            Request::Open { message } => {
+            Request::Open { message, outside } => {
                 let Some((chat, path)) = self.file_of(&message) else { return self.download(&message, true) };
                 if !path.exists() {
                     return self.send(Command::AttachmentMissing { chat, message, card: None, path });
+                }
+                if !outside && path.extension().is_some_and(|ending| ending.eq_ignore_ascii_case("pdf")) {
+                    let name = self.file_name(&message, &path);
+                    return self.out.event("paper", json!({ "message": message, "path": path, "name": name }));
                 }
                 if !engine::safety::can_open_attachment(&path) {
                     // Programs and scripts are shown in their folder and never started from here
@@ -792,10 +798,11 @@ impl App {
             Request::GroupDescription { chat, text } => {
                 self.send(Command::SetGroupDescription { chat, description: text.trim().to_owned() });
             }
-            Request::GroupPicture { chat, remove } => self.send(if remove {
-                Command::SetGroupPicture { chat, jpeg: None }
-            } else {
-                Command::PickGroupPicture(chat)
+            Request::GroupPicture { chat, remove, path } => self.send(match path.map(std::fs::read) {
+                _ if remove => Command::SetGroupPicture { chat, jpeg: None },
+                Some(Ok(jpeg)) => Command::SetGroupPicture { chat, jpeg: Some(jpeg) },
+                Some(Err(_)) => return self.fail("This picture can't be read"),
+                None => Command::PickGroupPicture(chat),
             }),
             Request::PickGroupPicture => self.send(Command::PickNewGroupPicture),
             Request::AddMembers { chat, members, history } => {
@@ -1003,6 +1010,9 @@ impl App {
             "keep_archived" => self.send(Command::SetKeepChatsArchived(self.settings.keep_archived)),
             "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
             "full_history" => self.ask(Ask::FullHistory { on: self.settings.full_history }),
+            "fill_archive" => {
+                self.send(Command::SetHistoryPrefetch { on: self.settings.fill_archive, focused: self.open_chat.clone() });
+            }
             "devices" => self.tell_devices(),
             "speech_model" => self.continue_speech(),
             "folders" => self.tell_folders(),
@@ -1057,7 +1067,7 @@ impl App {
             self.open_chat = Some(chat.clone());
             self.ensure_loaded(&chat);
             self.place_divider(&chat);
-            self.send(Command::SetHistoryPrefetch { on: true, focused: Some(chat.clone()) });
+            self.send(Command::SetHistoryPrefetch { on: self.settings.fill_archive, focused: Some(chat.clone()) });
             self.send(Command::LoadPins(chat.clone()));
             if chat.ends_with("@newsletter") {
                 self.ask(Ask::LoadChannelPosts { chat: chat.clone(), older: false });
@@ -1126,6 +1136,7 @@ impl App {
         known.unread = 0;
         known.marked_unread = false;
         known.unread_mention = None;
+        self.more.announced.remove(chat);
         if self.settings.filter == "unread" {
             self.kept_unread.insert(chat.to_owned());
         }

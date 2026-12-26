@@ -76,9 +76,12 @@ impl App {
 
     pub(crate) fn stickers_view(&self) -> Value {
         let known = &self.stickers;
+        let order = &self.settings.pack_order;
+        let mut packs: Vec<_> = known.packs.iter().collect();
+        packs.sort_by_key(|pack| order.iter().position(|dir| pack.dir.as_os_str() == dir.as_str()).unwrap_or(usize::MAX));
         json!({
             "favorites": known.favorites, "recent": known.recent, "received": known.received,
-            "packs": known.packs.iter().map(|pack| {
+            "packs": packs.into_iter().map(|pack| {
                 json!({ "name": pack.name, "stickers": pack.stickers, "dir": pack.dir, "own": pack.local })
             }).collect::<Vec<_>>(),
             // What each sticker shows, to search for it

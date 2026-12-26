@@ -131,6 +131,19 @@ impl Worker {
         }
     }
 
+    pub(super) fn order_favorite_chats(&mut self, chats: &[String]) {
+        match self.archive.order_favorites(chats) {
+            Ok(true) => {
+                for favorite in self.archive.favorites().unwrap_or_default() {
+                    self.emit_chat(&favorite.chat);
+                }
+                self.pump_favorite_chats();
+            }
+            Ok(false) => {}
+            Err(error) => self.emit(Event::Error(error.to_string())),
+        }
+    }
+
     /// The list to send and the newest queued change it holds, when the
     /// phone's list is known and something waits for it.
     pub(super) fn favorites_to_send(&self) -> Option<(i64, Vec<Favorite>)> {

@@ -57,6 +57,10 @@ pub(crate) struct More {
     pub tags: HashMap<String, Value>,
     pub people: HashMap<String, Value>,
     pub channels: HashMap<String, Value>,
+    /// Who follows the channels of ours
+    pub followers: HashMap<String, Value>,
+    /// When a group was last in a notification, until it is read
+    pub announced: HashMap<String, i64>,
     pub account: Value,
     pub username: Value,
     pub limits: Value,
@@ -206,8 +210,17 @@ impl App {
                 }
             }
             "channel" => {
+                if let Some(id) = value["id"].as_str().map(str::to_owned) {
+                    let looking = self.info.as_ref().is_some_and(|info| info.chat == id);
+                    if looking && matches!(value["role"].as_str(), Some("owner" | "admin")) {
+                        self.ask(Ask::LoadFollowers { chat: id.clone() });
+                    }
+                    self.more.channels.insert(id, value);
+                }
+            }
+            "followers" => {
                 if let Some(id) = value["id"].as_str() {
-                    self.more.channels.insert(id.to_owned(), value);
+                    self.more.followers.insert(id.to_owned(), value["people"].clone());
                 }
             }
             "tags" => {
@@ -248,6 +261,14 @@ impl App {
             "channel_found" => {
                 value["count"] = json!(crate::timeline::short_number(value["followers"].as_u64().unwrap_or_default()));
                 self.out.event("channel_found", value);
+            }
+            "channels_found" => {
+                for channel in value["channels"].as_array_mut().into_iter().flatten() {
+                    channel["count"] = json!(crate::timeline::short_number(channel["followers"].as_u64().unwrap_or_default()));
+                    let followed = channel["id"].as_str().and_then(|id| self.chat(id)).is_some_and(|chat| !chat.left);
+                    channel["role"] = json!(if followed { "follower" } else { "" });
+                }
+                self.out.event("channels_found", value);
             }
             "username_found" => {
                 if let Some(id) = value["id"].as_str() {
@@ -330,7 +351,7 @@ impl App {
             "pinLimit": self.more.pin_limit.max(3),
             "locked": self.locks.app, "lockedOpen": self.locks.chats_open, "quiet": self.quiet_now(), "quietText": quiet,
             "exporting": self.exporting.as_ref().map(|(_, view)| view),
-            "ownGroups": self.own_groups(), "backup": self.more.backup,
+            "ownGroups": self.own_groups(), "favorites": self.favorites(), "backup": self.more.backup,
             "backedUp": self.settings.backed_up.get(&self.out.account).map(|at| util::moment_stamp(LOCALE, *at)),
         })
     }
@@ -359,6 +380,13 @@ impl App {
             [one] => one.clone(),
             [first @ .., last] => format!("{} and {last}", first.join(", ")),
         }
+    }
+
+    /// The favorites in their order.
+    fn favorites(&self) -> Vec<Value> {
+        let mut chats: Vec<_> = self.chats.iter().filter(|chat| chat.favorite && !chat.is_channel() && !chat.locked).collect();
+        chats.sort_by_key(|chat| chat.favorite_position);
+        chats.into_iter().map(|chat| json!({ "id": chat.id, "title": self.title(chat), "group": chat.is_group() })).collect()
     }
 
     /// A change in a chat in words, nothing if it stays out of sight.
@@ -401,6 +429,8 @@ impl App {
             "security" => format!("Your security code with {} changed. Click to learn more", self.names(&[notice.who.clone()])),
             "number" => format!("{who} changed {they} phone number"),
             "delete" => format!("{who} deleted this group"),
+            "history" if notice.whom.is_empty() => format!("{who} sent message history to new members"),
+            "history" => format!("{who} sent {} message history", self.names(&notice.whom)),
             _ => return None,
         })
     }

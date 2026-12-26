@@ -1,7 +1,7 @@
 //! Proxy support for the WhatsApp connection, media, and update checks.
 //!
-//! The proxy comes from Settings, or from `ALL_PROXY` / `HTTPS_PROXY` when
-//! the setting is empty. `http://`, `socks5://`, and `socks5h://` proxies
+//! The proxy comes from Settings, or from `ALL_PROXY` / `HTTPS_PROXY` and
+//! then Plasma's settings when it is empty. `http://`, `socks5://`, and `socks5h://` proxies
 //! are supported, with an optional `user:password@`.
 
 use std::sync::{OnceLock, RwLock};
@@ -331,7 +331,49 @@ fn bypassed(host: &str, no_proxy: &str) -> bool {
     })
 }
 
-pub(crate) fn from_env(host: &str) -> Option<Proxy> {
+/// The proxy set in Plasma's settings, from the lines of `kioslaverc`. It
+/// writes `httpsProxy=http://proxy.lan 3128`, with a space before the port.
+fn from_plasma(lines: &str, host: &str) -> Option<Proxy> {
+    let mut inside = false;
+    let (mut manual, mut web, mut socks) = (false, None, None);
+    for line in lines.lines().map(str::trim) {
+        if line.starts_with('[') {
+            inside = line == "[Proxy Settings]";
+            continue;
+        }
+        let Some((name, value)) = line.split_once('=').filter(|_| inside) else { continue };
+        match name.trim() {
+            "ProxyType" => manual = value.trim() == "1",
+            "NoProxyFor" if bypassed(host, value) => return None,
+            "httpsProxy" => web = Some(value.trim()),
+            "socksProxy" => socks = Some(value.trim()),
+            _ => {}
+        }
+    }
+    let chosen = web
+        .filter(|value| !value.is_empty())
+        .or(socks.filter(|value| !value.is_empty()))
+        .filter(|_| manual)?;
+    Proxy::parse(&chosen.split_whitespace().collect::<Vec<_>>().join(":")).ok()
+}
+
+fn from_desktop(host: &str) -> Option<Proxy> {
+    let folder = std::env::var_os("XDG_CONFIG_HOME")
+        .map(std::path::PathBuf::from)
+        .filter(|folder| folder.is_absolute())
+        .or_else(|| Some(std::path::PathBuf::from(std::env::var_os("HOME")?).join(".config")))?;
+    from_plasma(&std::fs::read_to_string(folder.join("kioslaverc")).ok()?, host)
+}
+
+/// The proxy of the environment, then the one of the desktop.
+pub(crate) fn from_surroundings(host: &str) -> Option<Proxy> {
+    if ENV_VARS.iter().any(|name| std::env::var(name).is_ok_and(|value| !value.trim().is_empty())) {
+        return from_env(host);
+    }
+    from_desktop(host)
+}
+
+fn from_env(host: &str) -> Option<Proxy> {
     let no_proxy = std::env::var("NO_PROXY")
         .or_else(|_| std::env::var("no_proxy"))
         .unwrap_or_default();
@@ -388,21 +430,23 @@ pub fn from_settings() -> Option<Proxy> {
         .flatten()
 }
 
-/// The proxy for the WhatsApp connection: Settings, then the environment.
+/// The proxy for the WhatsApp connection: Settings, then the environment, then the desktop.
 pub fn for_whatsapp() -> Option<Proxy> {
-    from_settings().or_else(|| from_env("web.whatsapp.com"))
+    from_settings().or_else(|| from_surroundings("web.whatsapp.com"))
 }
 
-/// The ureq proxy: Settings, then the environment's proxy variables.
+/// The ureq proxy: Settings, then the environment's proxy variables, then the desktop.
 pub fn ureq_proxy() -> Option<ureq::Proxy> {
-    match from_settings().map(|proxy| ureq::Proxy::new(&proxy.url)) {
-        Some(Ok(proxy)) => Some(proxy),
-        Some(Err(error)) => {
-            log::warn!("the proxy is not usable for downloads: {error}");
-            None
-        }
-        None => ureq::Proxy::try_from_env(),
+    let chosen = from_settings();
+    if chosen.is_none()
+        && let Some(proxy) = ureq::Proxy::try_from_env()
+    {
+        return Some(proxy);
     }
+    let proxy = chosen.or_else(|| from_desktop("web.whatsapp.com"))?;
+    ureq::Proxy::new(&proxy.url)
+        .inspect_err(|error| log::warn!("the proxy is not usable for downloads: {error}"))
+        .ok()
 }
 
 /// A shared HTTP agent that uses [`ureq_proxy`].
@@ -426,12 +470,6 @@ pub fn agent() -> ureq::Agent {
 /// provider installed earlier stays.
 pub fn https_ready() {
     let _ = rustls::crypto::ring::default_provider().install_default();
-}
-
-/// The Settings proxy as a reqwest proxy. reqwest reads the environment
-/// itself when this is `None`.
-pub fn reqwest_proxy() -> Option<reqwest::Proxy> {
-    from_settings().and_then(|proxy| reqwest::Proxy::all(&proxy.url).ok())
 }
 
 /// Opens the WhatsApp WebSocket through a proxy.
@@ -504,6 +542,20 @@ mod tests {
         assert!(bypassed("web.whatsapp.com", "web.whatsapp.com"));
         assert!(!bypassed("web.whatsapp.com", "app.com,,"));
         assert!(!bypassed("web.whatsapp.com", ""));
+    }
+
+    #[test]
+    fn the_settings_of_plasma_count() {
+        let written = |kind: &str, web: &str, socks: &str| {
+            format!("[$Version]\nProxyType=1\n\n[Proxy Settings]\nNoProxyFor=localhost,.lan\nProxyType={kind}\nhttpsProxy={web}\nsocksProxy={socks}\n[Other]\nhttpsProxy=http://no.lan 1\n")
+        };
+        let found = |lines: &str, host: &str| from_plasma(lines, host).map(|proxy| proxy.url);
+        let both = written("1", "http://proxy.lan 3128", "socks://proxy.lan 1080");
+        assert_eq!(found(&both, "web.whatsapp.com").as_deref(), Some("http://proxy.lan:3128"));
+        assert_eq!(found(&both, "nas.lan"), None);
+        assert_eq!(found(&written("1", "", "socks://proxy.lan 1080"), "web.whatsapp.com").as_deref(), Some("socks5://proxy.lan:1080"));
+        assert_eq!(found(&written("0", "http://proxy.lan 3128", ""), "web.whatsapp.com"), None);
+        assert_eq!(found("", "web.whatsapp.com"), None);
     }
 
     #[tokio::test]

@@ -195,6 +195,8 @@ pub enum Ask {
     /// Shows messages to the admins of a group
     ReportToAdmins { chat: ChatId, messages: Vec<String> },
     Hunt(Hunt),
+    /// Answers an announcement of a community, where only admins write messages
+    Comment { chat: ChatId, id: String, text: String },
 
     // What can be sent
     /// Adds a pack of stickers from a .wastickers or .zip file
@@ -229,6 +231,7 @@ pub enum Ask {
     SaveList { #[serde(default)] id: String, name: String, chats: Vec<ChatId> },
     DeleteList { id: String },
     OrderLists { ids: Vec<String> },
+    OrderFavorites { ids: Vec<ChatId> },
     PutInList { id: String, chat: ChatId, on: bool },
     /// Empties a chat but keeps what is starred
     ClearChatKeeping { chat: ChatId },
@@ -277,7 +280,25 @@ pub enum Ask {
 
     // Channels
     FindChannel { link: String },
+    /// The directory of WhatsApp: channels with these words, or those it
+    /// recommends in our country
+    BrowseChannels {
+        #[serde(default)]
+        text: String,
+        /// "RECOMMENDED", "TRENDING", "POPULAR" or "NEW"
+        #[serde(default)]
+        view: String,
+        /// Like "NEWS", or nothing for all
+        #[serde(default)]
+        category: String,
+        /// Where the page before has ended
+        #[serde(default)]
+        after: Option<String>,
+    },
     FollowChannel { id: ChatId },
+    /// Who follows a channel of ours, and who runs it
+    LoadFollowers { chat: ChatId },
+    DismissChannelAdmin { chat: ChatId, person: ChatId },
     ChannelReact { chat: ChatId, id: String, emoji: String },
     LoadChannelPosts { chat: ChatId, #[serde(default)] older: bool },
     CreateChannel { name: String, #[serde(default)] text: String },
@@ -373,6 +394,8 @@ pub enum Ask {
     /// A post of our own has a new text, or is gone without one
     #[serde(skip)]
     PostChanged { chat: ChatId, id: String, text: Option<String> },
+    #[serde(skip)]
+    Commented { chat: ChatId, id: String, text: String, comment: String },
     #[serde(skip)]
     ChannelRenamed { chat: ChatId, name: String },
     #[serde(skip)]

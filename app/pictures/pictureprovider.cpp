@@ -1,5 +1,6 @@
 #include "pictureprovider.h"
 
+#include "paper.h"
 #include "whatslight_core.h"
 
 #include <QImageReader>
@@ -124,6 +125,8 @@ QImage picture(const QString &id, QSize size)
     const QString kind = id.section(u'/', 0, 0);
     const int radius = id.section(u'/', 1, 1).toInt();
     const QString name = QUrl::fromPercentEncoding(id.section(u'/', 3).toUtf8());
+    if (kind == "sheet"_L1)
+        return Paper::draw(name, id.section(u'/', 2, 2).toInt(), size.width());
     if (kind == "qr"_L1)
         return qrCode(name.section(u',', 1), QColor(name.section(u',', 0, 0)), size);
     if (kind == "tile"_L1)
@@ -228,6 +231,11 @@ QString Pictures::preview(const QString &key, int radius)
 QString Pictures::page(const QString &key, int radius)
 {
     return key.isEmpty() ? QString() : address("page", radius, 0, key);
+}
+
+QString Pictures::sheet(const QString &path, int number)
+{
+    return path.isEmpty() ? QString() : address("sheet", 0, number, path);
 }
 
 QString Pictures::tile(const QColor &color)

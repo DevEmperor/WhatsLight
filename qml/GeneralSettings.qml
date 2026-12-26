@@ -21,6 +21,7 @@ Column {
             }
         })
     }
+    SettingRow { title: qsTr("Own title bar"); text: qsTr("In the colors of WhatsLight instead of the one of your desktop"); toggles: true; on: settings.own_frame; onClicked: Ui.set("own_frame", !on) }
     SettingRow {
         title: qsTr("Global shortcuts")
         text: qsTr("Show the window, mute, accept or end a call from any program")

@@ -36,6 +36,26 @@ click("Delete list", 600)
 holds("the list is gone", () => !lists().includes("Music"))
 holds("and its filter too", () => list.filter === "all")
 
+// The favorites have an order too
+const favorites = () => (Ui.more.favorites || []).map(chat => chat.title)
+for (const title of ["Noah Bennett", "City choir"])
+    if (!favorites().includes(title))
+        Core.send({ do: "favorite", chat: chats().find(row => row.title === title).id, on: true })
+holds("there are favorites", () => favorites().length >= 2)
+hand.wheel(300, 127, 9)
+hand.wait(300)
+choose(("Favorites " + (Core.state.counts.favorites || "")).trim(), "Change the order")
+opened()
+picture("lists-favorites")
+const second = favorites()[1]
+click("Move " + second + " up", 500)
+holds("the order of the favorites changed", () => favorites()[0] === second)
+const many = favorites().length
+click("Remove " + second + " from favorites", 500)
+holds("one less", () => favorites().length === many - 1 && !favorites().includes(second))
+hand.press("Escape")
+hand.wait(300)
+
 hand.clickOn("Noah Bennett", true)
 hand.wait(300)
 click("Select chats")

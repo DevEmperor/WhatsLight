@@ -87,10 +87,14 @@ pub(crate) struct Settings {
     pub doodles: bool,
     /// The chat list gives its room to the open chat
     pub list_hidden: bool,
+    /// WhatsLight draws the title bar itself
+    pub own_frame: bool,
 
     /// No notification and no sound before this moment, -1 until it is turned off
     pub quiet_until: i64,
     pub notify_groups: bool,
+    /// After a notification a group stays quiet for a while
+    pub calm_groups: bool,
     pub notify_reactions: bool,
     pub notify_calls: bool,
     /// Calls of people who are not in the contacts do not ring
@@ -148,6 +152,8 @@ pub(crate) struct Settings {
     pub speech_language: String,
     pub speech_languages: BTreeMap<String, String>,
     pub recent_emoji: Vec<String>,
+    /// Folders of sticker packs in the order they are shown, others follow
+    pub pack_order: Vec<String>,
     /// 0 is yellow, 1 to 5 are the skin tones
     pub skin_tone: u8,
     pub giphy_key: String,
@@ -156,6 +162,8 @@ pub(crate) struct Settings {
     pub security_notices: bool,
     /// The phone is asked for all chats when it links this computer
     pub full_history: bool,
+    /// The phone is asked for older messages now and then, although nobody scrolled that far
+    pub fill_archive: bool,
     pub proxy: String,
     pub devices: engine::settings::DevicePreferences,
     pub filter: String,
@@ -181,8 +189,10 @@ impl Default for Settings {
             looks: BTreeMap::new(),
             doodles: true,
             list_hidden: false,
+            own_frame: false,
             quiet_until: 0,
             notify_groups: true,
+            calm_groups: false,
             notify_reactions: true,
             notify_calls: true,
             silence_unknown: false,
@@ -218,11 +228,13 @@ impl Default for Settings {
             speech_language: String::new(),
             speech_languages: BTreeMap::new(),
             recent_emoji: Vec::new(),
+            pack_order: Vec::new(),
             skin_tone: 0,
             giphy_key: String::new(),
             gifs: Vec::new(),
             security_notices: false,
             full_history: false,
+            fill_archive: false,
             proxy: String::new(),
             devices: Default::default(),
             filter: "all".into(),

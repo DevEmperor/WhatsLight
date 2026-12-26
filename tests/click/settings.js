@@ -25,7 +25,7 @@ hand.type("font")
 sees("words that are not in the title find it", "Zoom")
 picture("settings-search")
 click("Zoom", 700)
-sees("the page opens", "Start with the desktop")
+sees("the page opens where the setting is", "Own title bar") // the row below it
 click("Zoom", 400)
 opened()
 click("110 %", 400)

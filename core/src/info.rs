@@ -420,6 +420,27 @@ impl App {
         let channel = self.more.channels.get(&info.chat).map(|channel| {
             let mut channel = channel.clone();
             channel["count"] = json!(short_number(channel["followers"].as_u64().unwrap_or_default()));
+            let role = |role: Option<&str>| match role {
+                Some("owner") => "Owner",
+                Some("admin") => "Admin",
+                _ => "",
+            };
+            channel["people"] = json!(self.more.followers.get(&info.chat).and_then(Value::as_array).map(|people| {
+                let mut people: Vec<Value> = people.iter().map(|person| {
+                    let id = person["id"].as_str().unwrap_or_default();
+                    json!({
+                        "id": id, "name": self.person(id, person["name"].as_str()), "role": role(person["role"].as_str()),
+                        "text": person["since"].as_i64().and_then(util::day_key)
+                            .map(|day| format!("Follows since {}", util::short_date(LOCALE, day))),
+                    })
+                }).collect();
+                people.sort_by_key(|person| match person["role"].as_str() {
+                    Some("Owner") => 0,
+                    Some("Admin") => 1,
+                    _ => 2,
+                });
+                people
+            }));
             channel["created"] = json!(channel["created"].as_i64().and_then(util::day_key).map(|day| util::short_date(LOCALE, day)));
             channel
         });

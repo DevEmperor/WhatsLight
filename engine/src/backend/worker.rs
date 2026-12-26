@@ -5138,6 +5138,12 @@ impl Worker {
             E::Messages(batch) => {
                 for inbound in batch.messages.iter() {
                     self.resolve_lid_chat(&inbound.info.source.chat).await;
+                    if let Some(target) = &inbound.comment_target {
+                        let comment = self.comment(&inbound.message, &inbound.info, target);
+                        self.ingest(&Arc::new(comment), &inbound.info);
+                        continue;
+                    }
+                    self.history_shared(&inbound.message, &inbound.info);
                     self.ingest(&inbound.message, &inbound.info);
                 }
             }

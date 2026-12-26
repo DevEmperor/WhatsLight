@@ -9,14 +9,33 @@ use crate::more::Post;
 
 const POSTS: u32 = 50;
 
-fn described(channel: &NewsletterMetadata) -> Value {
-    use whatsapp_rust::{NewsletterRole, NewsletterVerification};
-    let role = match channel.role {
-        Some(NewsletterRole::Owner) => "owner",
-        Some(NewsletterRole::Admin) => "admin",
-        Some(NewsletterRole::Subscriber) => "follower",
+/// As many as WhatsApp Web shows at most
+const FOLLOWERS: u32 = 500;
+
+const DIRECTORY_PAGE: u32 = 50;
+
+fn role_name(role: Option<&whatsapp_rust::NewsletterRole>) -> &'static str {
+    use whatsapp_rust::NewsletterRole as Role;
+    match role {
+        Some(Role::Owner) => "owner",
+        Some(Role::Admin) => "admin",
+        Some(Role::Subscriber) => "follower",
         _ => "",
-    };
+    }
+}
+
+fn follower(person: &whatsapp_rust::NewsletterFollower) -> Value {
+    json!({
+        "id": person.phone_jid.as_ref().unwrap_or(&person.jid).to_non_ad_string(),
+        "name": person.display_name,
+        "role": role_name(person.role.as_ref()),
+        "since": person.follow_time,
+    })
+}
+
+fn described(channel: &NewsletterMetadata) -> Value {
+    use whatsapp_rust::NewsletterVerification;
+    let role = role_name(channel.role.as_ref());
     json!({
         "id": channel.jid.to_string(),
         "name": channel.name,
@@ -27,6 +46,45 @@ fn described(channel: &NewsletterMetadata) -> Value {
         "link": channel.invite_code.as_ref().map(|code| format!("https://whatsapp.com/channel/{code}")),
         "created": channel.creation_time,
     })
+}
+
+/// A page of the directory. WhatsApp sends numbers as words now and then, so nothing is taken for granted.
+fn directory(answer: &Value, page: &str) -> (Vec<Value>, Option<String>) {
+    let number = |value: &Value| value.as_u64().or_else(|| value.as_str()?.parse().ok());
+    let found = answer[page]["result"].as_array().map(Vec::as_slice).unwrap_or_default();
+    let channels = found
+        .iter()
+        .filter_map(|channel| {
+            let about = &channel["thread_metadata"];
+            let id = channel["id"].as_str().filter(|id| id.ends_with("@newsletter"))?;
+            Some(json!({
+                "id": id,
+                "name": about["name"]["text"].as_str().filter(|name| !name.is_empty())?,
+                "text": about["description"]["text"],
+                "followers": number(&about["subscribers_count"]).unwrap_or_default(),
+                "verified": about["verification"] == "VERIFIED",
+                "link": about["invite"].as_str().map(|code| format!("https://whatsapp.com/channel/{code}")),
+            }))
+        })
+        .collect();
+    let end = &answer[page]["page_info"];
+    let more = end["hasNextPage"] == true || end["hasNextPage"] == "true";
+    let next = end["endCursor"].as_str().filter(|_| more).filter(|cursor| !cursor.is_empty());
+    (channels, next.map(str::to_owned))
+}
+
+/// What WhatsApp Web asks the directory for
+fn directory_question(look: &Value, region: Option<String>) -> Value {
+    let categories: Vec<&str> = look["category"].as_str().filter(|category| !category.is_empty()).into_iter().collect();
+    let mut input = json!({ "limit": DIRECTORY_PAGE, "start_cursor": look["after"] });
+    if look["text"] == "" {
+        input["view"] = look["view"].clone();
+        input["filters"] = json!({ "country_codes": region.into_iter().collect::<Vec<_>>(), "categories": categories });
+    } else {
+        input["search_text"] = look["text"].clone();
+        input["categories"] = json!(categories);
+    }
+    json!({ "input": input, "fetch_status_metadata": false })
 }
 
 fn post_of(message: &NewsletterMessage) -> Option<Post> {
@@ -67,12 +125,74 @@ impl Worker {
         });
     }
 
+    /// `look` has the words, view, category and place that were asked for. The answer repeats them, because
+    /// somebody may have typed on meanwhile.
+    pub(super) fn browse_channels(&mut self, mut look: Value) {
+        use whatsapp_rust::wacore::iq::mex_operations as known;
+        let voice = self.voice();
+        let Some(client) = self.connected_client() else {
+            look["failed"] = json!(true);
+            return self.tell(Tell::Event("channels_found", look));
+        };
+        let me = self.me();
+        let region = crate::model::phone_of(&me).and_then(crate::util::home_region).map(|region| region.as_ref().to_owned());
+        let question = directory_question(&look, region);
+        tokio::spawn(async move {
+            let searched = look["text"] != "";
+            let answer = if searched {
+                let search = whatsapp_rust::mex_operation!(known::fetch_newsletter_directory_search_results);
+                client.mex().execute(search.raw_request(question)).await
+            } else {
+                let list = whatsapp_rust::mex_operation!(known::fetch_newsletter_directory_list);
+                client.mex().execute(list.raw_request(question)).await
+            };
+            match answer.map(|answer| answer.data) {
+                Ok(Some(data)) => {
+                    let page = if searched { "xwa2_newsletters_directory_search" } else { "xwa2_newsletters_directory_list" };
+                    let (channels, next) = directory(&data, page);
+                    look["channels"] = json!(channels);
+                    look["next"] = json!(next);
+                }
+                Ok(None) => look["failed"] = json!(true),
+                Err(error) => {
+                    log::warn!("the channel directory did not answer: {error}");
+                    look["failed"] = json!(true);
+                }
+            }
+            voice.tell(Tell::Event("channels_found", look));
+        });
+    }
+
     pub(super) fn load_channel(&mut self, chat: &str) {
         let Some((client, jid)) = self.line_to(chat) else { return };
         let voice = self.voice();
         self.in_background("Could not load the channel", async move {
             let channel = client.newsletter().get_metadata(&jid).await?;
             voice.tell(Tell::Event("channel", described(&channel)));
+            Ok::<_, whatsapp_rust::NewsletterError>(())
+        });
+    }
+
+    /// WhatsApp only tells the people who run a channel.
+    pub(super) fn load_followers(&mut self, chat: &str) {
+        let Some((client, jid)) = self.line_to(chat) else { return };
+        let voice = self.voice();
+        let chat = chat.to_owned();
+        self.in_background("Could not load the followers", async move {
+            let followers = client.newsletter().get_followers(&jid, FOLLOWERS).await?;
+            let people: Vec<Value> = followers.iter().map(follower).collect();
+            voice.tell(Tell::Event("followers", json!({ "id": chat, "people": people })));
+            Ok::<_, whatsapp_rust::NewsletterError>(())
+        });
+    }
+
+    pub(super) fn dismiss_channel_admin(&mut self, chat: ChatId, person: &str) {
+        let Some((client, jid)) = self.line_to(&chat) else { return };
+        let Some(person) = Self::jid_of(person) else { return };
+        let voice = self.voice();
+        self.in_background("Could not dismiss the admin", async move {
+            client.newsletter().demote_admin(&jid, &person).await?;
+            voice.ask(Ask::LoadFollowers { chat });
             Ok::<_, whatsapp_rust::NewsletterError>(())
         });
     }
@@ -394,7 +514,40 @@ impl Worker {
 
 #[cfg(test)]
 mod tests {
-    use super::invite_code;
+    use super::{directory, directory_question, invite_code};
+    use serde_json::json;
+
+    #[test]
+    fn the_directory_is_asked_like_whatsapp_web_does() {
+        assert_eq!(crate::util::home_region("447400123456").map(|region| region.as_ref().to_owned()).as_deref(), Some("GB"));
+        let look = json!({ "text": "", "view": "TRENDING", "category": "NEWS", "after": null });
+        let asked = directory_question(&look, Some("DE".into()));
+        assert_eq!(asked["input"]["view"], "TRENDING");
+        assert_eq!(asked["input"]["filters"], json!({ "country_codes": ["DE"], "categories": ["NEWS"] }));
+        let look = json!({ "text": "weather", "view": "TRENDING", "category": "", "after": "abc" });
+        let asked = directory_question(&look, Some("DE".into()));
+        assert_eq!(asked["input"], json!({ "search_text": "weather", "categories": [], "limit": 50, "start_cursor": "abc" }));
+    }
+
+    #[test]
+    fn a_page_of_the_directory_is_read() {
+        let about = |name: &str, count: serde_json::Value| {
+            json!({ "name": { "text": name }, "description": { "text": "News" }, "subscribers_count": count, "verification": "VERIFIED", "invite": "0029Va" })
+        };
+        let answer = json!({ "list": {
+            "page_info": { "hasNextPage": "true", "endCursor": "next" },
+            "result": [
+                { "id": "1@newsletter", "thread_metadata": about("Mountain weather", json!("1200")) },
+                { "id": "2@newsletter", "thread_metadata": about("", json!(5)) },
+                { "id": "3@newsletter", "thread_metadata": about("City museum", json!(42)) },
+                { "thread_metadata": {} },
+            ],
+        }});
+        let (channels, next) = directory(&answer, "list");
+        assert_eq!(channels.iter().map(|channel| channel["followers"].as_u64()).collect::<Vec<_>>(), [Some(1200), Some(42)]);
+        assert_eq!((channels[0]["verified"].clone(), next.as_deref()), (json!(true), Some("next")));
+        assert_eq!(directory(&json!({}), "list"), (Vec::new(), None));
+    }
 
     #[test]
     fn a_channel_link_ends_with_its_code() {

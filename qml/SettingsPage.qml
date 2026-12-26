@@ -18,11 +18,11 @@ Item {
 
     // The titles as the pages show them. The test "settings" compares them.
     readonly property var entries: ({
-        general: [qsTr("Start with the desktop"), qsTr("Keep running in the tray"), qsTr("Start without a window"), qsTr("Zoom")].concat(GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("GIPHY key")]),
+        general: [qsTr("Start with the desktop"), qsTr("Keep running in the tray"), qsTr("Start without a window"), qsTr("Zoom"), qsTr("Own title bar")].concat(GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("GIPHY key")]),
         privacy: [qsTr("Default message timer"), qsTr("Link previews"), qsTr("Show when I am typing"), qsTr("Security notifications"), qsTr("App lock"), qsTr("Privacy screen"),
                   qsTr("Hide locked chats"), qsTr("Blocked contacts")].concat(((Core.state.privacy || {}).rows || []).map(row => row.label)),
-        chats: [qsTr("Theme"), qsTr("Default chat theme"), qsTr("Enter is send"), qsTr("Replace text with emoji"), qsTr("Send photos in HD"), qsTr("Stickers"), qsTr("GIFs"), qsTr("Keep chats archived")],
-        notifications: [qsTr("Show notifications"), qsTr("Do not disturb"), qsTr("Groups"), qsTr("Reactions"), qsTr("Incoming calls"), qsTr("Show previews"), qsTr("Tone for messages"), qsTr("Tone for groups"),
+        chats: [qsTr("Theme"), qsTr("Default chat theme"), qsTr("Enter is send"), qsTr("Replace text with emoji"), qsTr("Send photos in HD"), qsTr("Stickers"), qsTr("GIFs"), qsTr("Load them in the background"), qsTr("Keep chats archived")],
+        notifications: [qsTr("Show notifications"), qsTr("Do not disturb"), qsTr("Groups"), qsTr("Quieter groups"), qsTr("Reactions"), qsTr("Incoming calls"), qsTr("Show previews"), qsTr("Tone for messages"), qsTr("Tone for groups"),
                         qsTr("Sent messages"), qsTr("Ringtone")],
         calls: [qsTr("Microphone"), qsTr("Speaker"), qsTr("Camera"), qsTr("Noise suppression"), qsTr("Pause other players"), qsTr("Always in front"), qsTr("Silence unknown callers")],
         speech: [],
@@ -35,6 +35,7 @@ Item {
         [qsTr("Tone for messages")]: qsTr("sound"), [qsTr("Tone for groups")]: qsTr("sound"), [qsTr("Send photos in HD")]: qsTr("quality resolution pictures"),
         [qsTr("Start with the desktop")]: qsTr("autostart login"), [qsTr("Privacy screen")]: qsTr("blur hide"), [qsTr("Microphone")]: qsTr("audio device input"),
         [qsTr("Speaker")]: qsTr("audio device output"), [qsTr("Folder for saved files")]: qsTr("downloads"), [qsTr("Upper limit")]: qsTr("storage space cache delete"),
+        [qsTr("Own title bar")]: qsTr("window frame decoration border"), [qsTr("Load them in the background")]: qsTr("older messages history"), [qsTr("Quieter groups")]: qsTr("mute calm"),
         [qsTr("Back up chats")]: qsTr("backup export save"), [qsTr("Restore backup")]: qsTr("backup import")
     })
     readonly property var found: {

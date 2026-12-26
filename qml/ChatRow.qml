@@ -10,6 +10,7 @@ Item {
     property bool plain: false // without menu
     property bool choosing: false
     property bool chosen: false
+    property bool narrow: false // only the picture and what is unread
     signal clicked()
 
     readonly property bool heading: row.kind === "heading"
@@ -44,15 +45,27 @@ Item {
         CheckMark { x: 12; anchors.verticalCenter: parent.verticalCenter; visible: item.choosing; checked: item.chosen }
         Avatar {
             id: avatar
-            x: item.choosing ? 44 : 10
+            x: item.narrow ? (parent.width - width) / 2 : item.choosing ? 44 : 10
             anchors.verticalCenter: parent.verticalCenter
             person: item.heading ? "" : item.row.id || ""
             group: !!item.row.group
             symbol: item.row.channel ? "channels" : group ? "group-filled" : "person-filled"
         }
 
+        Rectangle {
+            visible: item.narrow && (item.row.unread > 0 || !!item.row.marked)
+            anchors { right: avatar.right; rightMargin: -6; top: avatar.top; topMargin: -4 }
+            width: Math.max(20, few.implicitWidth + 11)
+            height: 20
+            radius: 10
+            color: item.row.muted ? Theme.contentDisabled : Theme.accent
+            border { width: 2; color: Theme.surface }
+            Label { id: few; anchors.centerIn: parent; text: item.row.unread > 99 ? "99+" : item.row.unread || ""; size: 11; strong: true; color: Theme.contentOnAccent }
+        }
+
         Item {
             id: words
+            visible: !item.narrow
             anchors { left: avatar.right; leftMargin: 14; right: parent.right; rightMargin: 14; top: parent.top; bottom: parent.bottom }
 
             Label {
@@ -103,6 +116,7 @@ Item {
                     color: item.row.symbol && item.row.symbol.endsWith("missed") ? Theme.negative : Theme.contentDim
                 }
                 Label {
+                    id: last
                     anchors.verticalCenter: parent.verticalCenter
                     width: line.width - x
                     text: item.row.activity ? item.row.activity
@@ -170,6 +184,27 @@ Item {
         }
 
         HoverHandler { id: hover }
+        // What does not fit into the line, for somebody who does not want to open the chat yet
+        Loader {
+            id: preview
+            anchors.fill: parent
+            // Inside, "item" is what the loader has loaded
+            readonly property bool beside: item.narrow
+            readonly property string title: item.row.title || ""
+            readonly property string text: [item.row.sender, String(item.row.text || "").slice(0, 600)].filter(part => part).join(" ")
+            active: hover.hovered && item.row.kind === "chat" && (beside || last.truncated && !item.row.activity)
+            sourceComponent: Item {
+                Timer { running: true; interval: preview.beside ? 400 : 900; onTriggered: details.shown = Qt.binding(() => Ui.covers === 0) }
+                Hint {
+                    id: details
+                    text: preview.beside ? preview.title + (preview.text ? "\n" + preview.text : "") : preview.text
+                    delay: 0
+                    widest: 360
+                    x: preview.beside ? preview.width + 4 : avatar.x + avatar.width + 14
+                    y: preview.beside ? 8 : preview.height - 8
+                }
+            }
+        }
         TapHandler { enabled: !item.heading; onTapped: item.clicked() }
         TapHandler {
             enabled: !item.plain && !item.choosing && item.row.kind === "chat"

@@ -15,6 +15,13 @@ Item {
     readonly property var usual: ({ info: true, send: true, add: true, link: false, history: false, approve: false })
     property var rights: usual
 
+    function choosePicture(from) {
+        Ui.menu([
+            { icon: "image", text: qsTr("Choose a photo"), run: () => Core.send({ do: "pick_group_picture" }) },
+            { icon: "emoji", text: qsTr("Use an emoji"), run: () => Ui.dialog("emojiPicture", { run: path => page.picture = path }) },
+            page.picture ? { icon: "delete", text: qsTr("Remove photo"), danger: true, run: () => page.picture = "" } : null
+        ].filter(entry => entry), from, from.width / 2 - 100, from.height - 20)
+    }
     function allow(name) { rights = Object.assign({}, rights, { [name]: !rights[name] }) }
     // The group has to exist before it can be set up
     function setUp(chat) {
@@ -86,9 +93,9 @@ Item {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: page.picture ? qsTr("Change group icon") : qsTr("Add group icon")
-                Accessible.onPressAction: Core.send({ do: "pick_group_picture" })
-                Keys.onReturnPressed: Core.send({ do: "pick_group_picture" })
-                Keys.onSpacePressed: Core.send({ do: "pick_group_picture" })
+                Accessible.onPressAction: page.choosePicture(this)
+                Keys.onReturnPressed: page.choosePicture(this)
+                Keys.onSpacePressed: page.choosePicture(this)
                 border { width: activeFocus ? 2 : 0; color: Theme.accent }
                 color: Theme.surfaceEmphasized
                 Image {
@@ -104,7 +111,7 @@ Item {
                     Label { width: 120; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: qsTr("Add group icon"); size: 13; dim: true }
                 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: Core.send({ do: "pick_group_picture" }) }
+                TapHandler { onTapped: page.choosePicture(parent) }
             }
             LineField { id: name; x: 28; width: parent.width - 56; maximumLength: 100; placeholderText: qsTr("Group subject"); onAccepted: create.clicked() }
             Label { x: 28; width: parent.width - 56; visible: page.error; text: page.error; wrapMode: Text.Wrap; size: 13; color: Theme.negative }

@@ -11,10 +11,18 @@ Item {
     readonly property string filter: Ui.settings ? Ui.settings.filter : "all"
     readonly property var lists: Ui.more.lists
     readonly property bool searching: kind === "chats" && (search.text !== "" || searchKind !== "" || search.activeFocus)
+    // Only the pictures are left when somebody has hidden the list. The search gets its room as long as it is in use.
+    property bool narrow: false
+    property bool sought: false
+    onSearchingChanged: if (!searching) sought = false
 
     function focusSearch() {
+        sought = true
         search.forceActiveFocus()
         search.selectAll()
+    }
+    function favoritesMenu(item) {
+        Ui.menu([{ icon: "drag", text: qsTr("Change the order"), run: () => Ui.dialog("favorites") }], item, 0, item.height + 4)
     }
     function runSearch() {
         searchTimer.stop()
@@ -66,9 +74,27 @@ Item {
     // A filter whose list was deleted on the phone shows nothing
     onListsChanged: if (filter.startsWith("list ") && !lists.some(list => "list " + list.id === filter)) Ui.set("filter", "all")
 
+    Column {
+        id: rail
+        visible: page.narrow
+        width: parent.width
+        topPadding: 12
+        spacing: 4
+        IconButton { anchors.horizontalCenter: parent.horizontalCenter; iconName: "list-show"; hint: qsTr("Show chat list"); onClicked: Ui.set("list_hidden", false) }
+        IconButton { anchors.horizontalCenter: parent.horizontalCenter; iconName: "search"; hint: qsTr("Search"); onClicked: page.focusSearch() }
+        Icon {
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: notice.wanted
+            iconName: notice.syncing ? "refresh" : "cloud-off"
+            size: 22
+            Accessible.role: Accessible.StaticText
+            Accessible.name: notice.syncing ? qsTr("Your chats are on their way") : qsTr("Not connected")
+        }
+    }
+
     PageHeader {
         id: header
-        visible: !Ui.picking
+        visible: !Ui.picking && !page.narrow
         title: page.kind === "archived" ? qsTr("Archived") : page.kind === "locked" ? qsTr("Locked chats") : page.kind === "channels" ? qsTr("Channels") : qsTr("Chats")
         back: page.kind === "archived" || page.kind === "locked"
         onBackClicked: Ui.pop()
@@ -90,6 +116,7 @@ Item {
                     { icon: "list", text: qsTr("Lists"), run: () => Ui.dialog("lists") },
                     { icon: "mail-read", text: qsTr("Mark all as read"), run: () => Ui.dialog("markAllRead") },
                     { icon: "archive", text: qsTr("Archived"), run: () => Ui.push("archived") },
+                    { icon: "list-hide", text: qsTr("Hide chat list"), run: () => Ui.set("list_hidden", true) },
                     { separator: true },
                     { icon: "lock", text: qsTr("Lock WhatsLight"), run: () => Ui.settings.app_lock ? Core.send({ do: "lock" }) : Ui.dialog("code", { kind: "app_lock" }) },
                     { icon: "logout", text: qsTr("Log out"), danger: true, run: () => Ui.dialog("unlink") }
@@ -100,7 +127,8 @@ Item {
                 iconName: "add"
                 hint: qsTr("Add channel")
                 onClicked: Ui.menu([
-                    { icon: "search", text: qsTr("Find a channel by its link"), run: () => Ui.dialog("findChannel") },
+                    { icon: "search", text: qsTr("Find channels"), run: () => Ui.push("findChannels") },
+                    { icon: "link", text: qsTr("Open a channel by its link"), run: () => Ui.dialog("findChannel") },
                     { icon: "add", text: qsTr("Create channel"), run: () => Ui.dialog("newChannel") }
                 ], this, width, height + 4)
             },
@@ -120,7 +148,7 @@ Item {
 
     SearchField {
         id: search
-        visible: page.kind === "chats"
+        visible: page.kind === "chats" && !page.narrow
         anchors { top: header.bottom; left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 }
         placeholderText: qsTr("Search or start a new chat")
         onTextChanged: searchTimer.restart()
@@ -157,7 +185,7 @@ Item {
 
     Flickable {
         id: chips
-        visible: page.kind === "chats"
+        visible: page.kind === "chats" && !page.narrow
         anchors { top: search.bottom; topMargin: visible ? 10 : 0; left: parent.left; right: parent.right }
         height: visible ? 32 : 0
         contentWidth: (page.searching ? kindRow.width : chipRow.width) + 40
@@ -181,10 +209,12 @@ Item {
                     { name: "groups", text: qsTr("Groups"), count: page.counts ? page.counts.groups : 0 }
                 ]
                 FilterChip {
+                    id: chip
                     required property var modelData
                     text: modelData.text + (modelData.count ? " " + modelData.count : "")
                     chosen: page.filter === modelData.name
                     onClicked: Ui.set("filter", modelData.name)
+                    onMenuRequested: if (modelData.name === "favorites") page.favoritesMenu(chip)
                 }
             }
             Repeater {
@@ -224,6 +254,7 @@ Item {
 
     ConnectionNotice {
         id: notice
+        visible: wanted && !page.narrow
         anchors { top: page.kind === "chats" ? chips.bottom : header.bottom; topMargin: wanted ? 10 : 0; left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20 }
         height: wanted ? implicitHeight : 0
     }
@@ -255,13 +286,19 @@ Item {
     }
     Column {
         id: folders
-        readonly property bool wanted: page.kind === "chats" && !page.searching && page.filter === "all" && !!page.counts && !Ui.picking
+        readonly property bool wanted: page.kind === "chats" && !page.searching && page.filter === "all" && !!page.counts && !Ui.picking && !page.narrow
         anchors { top: notice.bottom; topMargin: 6; left: parent.left; right: parent.right }
         FolderRow {
             visible: folders.wanted && page.counts.lockedChats > 0 && !Ui.settings.locked_hidden
             iconName: "lock"
             text: qsTr("Locked chats")
             onClicked: page.showLocked()
+        }
+        FolderRow {
+            visible: page.kind === "channels"
+            iconName: "channels"
+            text: qsTr("Find channels")
+            onClicked: Ui.push("findChannels")
         }
         FolderRow {
             visible: folders.wanted && page.counts.archivedChats > 0
@@ -274,10 +311,11 @@ Item {
 
     SmoothList {
         id: list
-        anchors { top: folders.bottom; topMargin: 2; left: parent.left; right: parent.right; bottom: parent.bottom }
+        anchors { top: page.narrow ? rail.bottom : folders.bottom; topMargin: page.narrow ? 8 : 2; left: parent.left; right: parent.right; bottom: parent.bottom }
         model: Core.chats
         delegate: ChatRow {
             width: ListView.view.width
+            narrow: page.narrow
             choosing: Ui.picking
             chosen: !!Ui.picked[row.id]
             onClicked: page.open(row)
@@ -289,7 +327,7 @@ Item {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 72 }
             width: parent.width - 60
             spacing: 8
-            visible: !Core.chats.count
+            visible: !Core.chats.count && !page.narrow
             Paragraph {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter

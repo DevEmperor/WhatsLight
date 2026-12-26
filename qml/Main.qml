@@ -26,6 +26,11 @@ Window {
     minimumHeight: 512
     title: accounts && accounts.messages ? "(" + accounts.messages + ") WhatsLight" : "WhatsLight"
     color: Theme.surface
+    // Only as a choice, the frame of the system is what most people know
+    readonly property bool ownFrame: !!settings && settings.own_frame
+    flags: ownFrame ? Qt.Window | Qt.FramelessWindowHint : Qt.Window
+    TitleBar { id: titleBar; frame: window; width: parent.width; visible: window.ownFrame && window.visibility !== Window.FullScreen }
+    ResizeEdges { anchors.fill: parent; z: 1; frame: window; visible: window.ownFrame && window.visibility === Window.Windowed }
 
     onSettingsChanged: {
         applyTheme()
@@ -56,7 +61,7 @@ Window {
     onVisibleChanged: if (visible) inside.active = true
     Loader {
         id: inside
-        anchors.fill: parent
+        anchors { fill: parent; topMargin: titleBar.visible ? titleBar.height : 0 }
         focus: true
         active: false
         sourceComponent: Interface { frame: window }

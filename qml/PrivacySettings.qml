@@ -24,7 +24,7 @@ Column {
     Label { x: 26; width: parent.width - 52; topPadding: 20; visible: !page.privacy.loaded; text: qsTr("Loading"); size: 14.5; dim: true }
     SettingTitle { text: qsTr("Who can see my personal info"); visible: !!page.privacy.loaded }
     Repeater {
-        model: page.privacy.rows || []
+        model: (page.privacy.rows || []).filter(row => row.kind !== "messages")
         SettingRow {
             required property var modelData
             title: modelData.label
@@ -52,6 +52,16 @@ Column {
         toggles: true
         on: !Ui.more.noPreviews
         onClicked: Core.send({ do: "link_previews", on: !on })
+    }
+    SettingRow {
+        readonly property var row: (page.privacy.rows || []).find(row => row.kind === "messages") || ({})
+        visible: !!row.chosen
+        title: row.label || ""
+        text: qsTr("If unknown accounts send very many messages, WhatsApp holds them back")
+        toggles: true
+        available: !!page.privacy.editable && !row.saving
+        on: row.chosen === "Contacts"
+        onClicked: Core.send({ do: "privacy", kind: row.kind, choice: on ? "Everyone" : "Contacts" })
     }
     SettingRow { title: qsTr("Show when I am typing"); toggles: true; on: page.settings.typing; onClicked: Ui.set("typing", !on) }
     SettingRow { title: qsTr("Security notifications"); text: qsTr("Tells you in the chat when the security code of a contact changes"); toggles: true; on: page.settings.security_notices; onClicked: Ui.set("security_notices", !on) }

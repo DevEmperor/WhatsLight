@@ -92,6 +92,7 @@ qt_add_qml_module(whatslight_ui
         app/desktop/placesearch.cpp app/desktop/placesearch.h
         app/pictures/animatedpicture.cpp app/pictures/animatedpicture.h
         app/pictures/callvideo.cpp app/pictures/callvideo.h
+        app/pictures/paper.cpp app/pictures/paper.h
         app/pictures/personpicture.cpp app/pictures/personpicture.h
         app/pictures/pictureprovider.cpp app/pictures/pictureprovider.h
         app/timeline/livetimeline.cpp app/timeline/livetimeline.h

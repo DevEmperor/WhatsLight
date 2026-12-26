@@ -601,7 +601,7 @@ fn client(url: &reqwest::Url) -> Option<reqwest::Client> {
     let proxied = if let Some(proxy) = crate::proxy::from_settings() {
         builder = builder.proxy(reqwest::Proxy::all(proxy_url_for_preview(proxy.url())).ok()?);
         true
-    } else if let Some(proxy) = url.host_str().and_then(crate::proxy::from_env) {
+    } else if let Some(proxy) = url.host_str().and_then(crate::proxy::from_surroundings) {
         builder = builder.proxy(reqwest::Proxy::all(proxy_url_for_preview(proxy.url())).ok()?);
         true
     } else {

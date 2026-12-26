@@ -60,6 +60,7 @@ Item {
         { group: "chats", text: qsTr("Next chat"), keys: ["Ctrl+Tab", "Ctrl+]", "Alt+Down"], palette: false, run: () => sidebar.step(1) },
         { group: "chats", text: qsTr("Previous chat"), keys: ["Ctrl+Shift+Tab", "Ctrl+[", "Alt+Up"], palette: false, run: () => sidebar.step(-1) },
         { group: "chats", text: qsTr("Open chat 1 to 9"), keys: ["Ctrl+1…9"], elsewhere: true },
+        { group: "chats", text: settings.list_hidden ? qsTr("Show chat list") : qsTr("Hide chat list"), icon: settings.list_hidden ? "list-show" : "list-hide", keys: ["Alt+H"], run: () => Ui.set("list_hidden", !settings.list_hidden) },
         { group: "chats", text: qsTr("Close chat"), icon: "close", keys: ["Ctrl+W", "Ctrl+F4"], when: () => !!chat, run: () => Ui.closeChat() },
         { group: "chats", text: qsTr("Archive chat"), icon: "archive", keys: ["Ctrl+Shift+A"], when: () => !!chat && !chat.channel, run: () => onChat({ do: "archive", on: !chat.archived }) },
         { group: "chats", text: qsTr("Mute notifications"), icon: "mute", keys: ["Ctrl+Shift+M"], when: () => !!chat, run: () => chat.muted ? onChat({ do: "mute" }) : Ui.dialog("mute", { chat: chat.id, title: chat.title }) },

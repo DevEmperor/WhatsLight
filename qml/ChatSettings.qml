@@ -29,6 +29,9 @@ Column {
     SettingRow { title: qsTr("Stickers"); text: qsTr("Otherwise they only move under the pointer"); toggles: true; on: page.settings.animations; onClicked: Ui.set("animations", !on) }
     SettingRow { title: qsTr("GIFs"); text: qsTr("They play as soon as you see them"); toggles: true; on: page.settings.auto_gifs; onClicked: Ui.set("auto_gifs", !on) }
 
+    SettingTitle { text: qsTr("Older messages") }
+    SettingRow { title: qsTr("Load them in the background"); text: qsTr("Asks your phone for a few of them every 5 minutes, so the search finds more"); toggles: true; on: page.settings.fill_archive; onClicked: Ui.set("fill_archive", !on) }
+
     SettingTitle { text: qsTr("Archive") }
     SettingRow { title: qsTr("Keep chats archived"); text: qsTr("Archived chats stay archived when a new message arrives"); toggles: true; on: page.settings.keep_archived; onClicked: Ui.set("keep_archived", !on) }
 }

@@ -896,6 +896,12 @@ impl App {
             if chat.can_send() {
                 can.push("reply");
                 can.push("react");
+            } else if chat.is_default_sub_group && !chat.left {
+                can.push("react");
+                // A comment belongs to an announcement, not to another comment
+                if message.quoted.is_none() {
+                    can.push("comment");
+                }
             }
             if message.private_reply_recipient().is_some_and(|sender| phone_of(sender).is_some()) {
                 can.push("private");

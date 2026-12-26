@@ -6,6 +6,7 @@ use whatsapp_rust::prelude::MessageField;
 
 mod calls;
 mod channels;
+mod comments;
 mod details;
 mod groups;
 mod lists;
@@ -164,6 +165,8 @@ impl Worker {
             Ask::Report { chat, messages } => self.report(&chat, &messages),
             Ask::ReportToAdmins { chat, messages } => self.report_to_admins(&chat, messages),
             Ask::Hunt(hunt) => self.hunt(hunt),
+            Ask::Comment { chat, id, text } => self.send_comment(chat, id, text),
+            Ask::Commented { chat, id, text, comment } => self.commented(&chat, &id, &text, &comment),
 
             Ask::SendCards { chat, people } => self.send_cards(&chat, &people),
             Ask::SendPollWith { chat, poll } => self.send_poll_with(&chat, poll),
@@ -204,6 +207,7 @@ impl Worker {
             Ask::SaveList { id, name, chats } => self.save_list(id, &name, &chats),
             Ask::DeleteList { id } => self.delete_list(id),
             Ask::OrderLists { ids } => self.order_lists(&ids),
+            Ask::OrderFavorites { ids } => self.order_favorite_chats(&ids),
             Ask::PutInList { id, chat, on } => self.put_in_list(id, chat, on),
             Ask::ClearChatKeeping { chat } => self.clear_chat_keeping(chat),
             Ask::ClearedKeeping { chat, through } => self.cleared_keeping(&chat, through),
@@ -246,7 +250,12 @@ impl Worker {
             }
 
             Ask::FindChannel { link } => self.find_channel(&link),
+            Ask::BrowseChannels { text, view, category, after } => {
+                self.browse_channels(serde_json::json!({ "text": text, "view": view, "category": category, "after": after }));
+            }
             Ask::FollowChannel { id } => self.follow_channel(&id),
+            Ask::LoadFollowers { chat } => self.load_followers(&chat),
+            Ask::DismissChannelAdmin { chat, person } => self.dismiss_channel_admin(chat, &person),
             Ask::ChannelFollowed { chat, name } => self.channel_followed(chat, &name),
             Ask::ChannelReact { chat, id, emoji } => self.channel_react(chat, id, emoji),
             Ask::ChannelReacted { chat, id, emoji } => self.channel_reacted(&chat, &id, &emoji),

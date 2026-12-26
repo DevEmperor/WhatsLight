@@ -8,6 +8,10 @@ Rectangle {
     color: Theme.surface
     clip: true
 
+    // Somebody has hidden the list. Everything that needs room still gets it.
+    property bool hidden: false
+    readonly property bool narrow: hidden && !cover.active && !over.active && !Ui.picking && !chats.sought && !chats.searching
+
     function focusSearch() {
         Ui.go("chats")
         chats.focusSearch()
@@ -19,6 +23,7 @@ Rectangle {
     ChatList {
         id: chats
         anchors.fill: parent
+        narrow: sidebar.narrow
         visible: !cover.active && !over.active
     }
 
@@ -58,6 +63,7 @@ Rectangle {
             case "newContact": return newContactPage
             case "newCommunity": return newCommunityPage
             case "community": return communityPage
+            case "findChannels": return findChannelsPage
             case "settings": return Ui.top.name === "large" ? largeFiles : settingsPart
             }
             return null
@@ -88,5 +94,6 @@ Rectangle {
     Component { id: newGroupPage; NewGroupPage {} }
     Component { id: newContactPage; NewContactPage {} }
     Component { id: newCommunityPage; NewCommunityPage {} }
+    Component { id: findChannelsPage; FindChannelsPage {} }
     Component { id: communityPage; CommunityPage { community: Ui.top ? Ui.top.id || "" : "" } }
 }

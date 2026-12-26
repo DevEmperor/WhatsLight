@@ -76,6 +76,8 @@ Item {
             entries.push({ icon: "info", text: qsTr("Message info"), run: () => { Core.send({ do: "receipts", message: id }); Ui.drawer = "receipts" } })
         if (can.includes("reply"))
             entries.push({ icon: "undo", text: qsTr("Reply"), run: () => Ui.answer(reply) })
+        if (can.includes("comment"))
+            entries.push({ icon: "chats", text: qsTr("Comment"), run: () => Ui.dialog("input", { title: qsTr("Comment on this announcement"), hint: qsTr("Everybody in the community can read it"), confirm: qsTr("Send"), run: text => Core.send({ do: "comment", chat: chat, id: id, text: text.trim() }) }) })
         if (can.includes("private")) {
             const sender = message.sender
             const quote = quoted()

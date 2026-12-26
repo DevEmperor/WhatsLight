@@ -1,0 +1,23 @@
+// Announcements of a community somebody else runs: nobody can write there, but everybody can comment
+open("Hillside school")
+sees("the announcement", "The gate at the back stays closed until Friday, please use the main entrance")
+sees("a comment shows what it belongs to", "Can bikes still go to the shed?")
+sees("nothing to write in", "Only admins can send messages")
+picture("comments")
+const announcement = Array.from({ length: pane.view.source.count }, (_, at) => pane.view.itemAtRow(at)).find(row => row && row.message && row.message.text.startsWith("The gate"))
+const at = announcement.mapToItem(null, 120, announcement.height / 2)
+hand.click(at.x, at.y, true)
+hand.wait(300)
+click("Comment", 400)
+opened()
+hand.type("Thanks for telling us")
+picture("comments-write")
+click("Send", 700)
+holds("my comment answers it", () => last().text === "Thanks for telling us" && last().quoteId === announcement.message.messageId)
+picture("comments-sent")
+
+// Messages passed on to a new member leave a note in the group
+open("Family")
+seek("message history")
+sees("the note says who got them", "message history")
+picture("comments-history")

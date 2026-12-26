@@ -10,6 +10,19 @@ use super::*;
 
 pub(super) const BOOKS: &str = "120363000000000004@g.us";
 const NEWS_LINK: &str = "https://whatsapp.com/channel/0029VaDemoNews";
+/// Channels to be found: id, name, description, category, followers
+const DIRECTORY: [(&str, &str, &str, &str, u64); 9] = [
+    ("120363000000000020@newsletter", "Mountain weather", "The outlook for hikers, every morning", "NEWS", 48_200),
+    ("120363000000000050@newsletter", "City museum", "Exhibitions, tours and late openings", "ORGANIZATIONS", 12_840),
+    ("120363000000000051@newsletter", "Harbour radio", "Music and news from the coast", "ENTERTAINMENT", 1_310_000),
+    ("120363000000000052@newsletter", "Twenty minute meals", "One recipe a day with few ingredients", "LIFESTYLE", 964_000),
+    ("120363000000000053@newsletter", "Lakeside Railway", "Timetables and changes on all lines", "BUSINESS", 7_120),
+    ("120363000000000054@newsletter", "Northern league", "Results and line-ups of the second division", "SPORTS", 218_000),
+    ("120363000000000055@newsletter", "Old maps", "A map a week and what it tells", "PEOPLE", 33_900),
+    ("120363000000000056@newsletter", "Garden calendar", "What to sow, plant and harvest now", "LIFESTYLE", 152_000),
+    ("120363000000000057@newsletter", "Night sky", "What can be seen without a telescope", "NEWS", 87_500),
+];
+
 /// How the ids of channels made in the demo begin
 const OWN_CHANNEL: &str = "12036300000000093";
 const HOUR: i64 = 3600;
@@ -19,6 +32,8 @@ pub(super) struct Extra {
     details: HashMap<String, Value>,
     kept: HashMap<String, Vec<String>>,
     notices: HashMap<String, Vec<Notice>>,
+    /// The other admin of our channel is a follower again
+    dismissed: bool,
     scheduled: Vec<Scheduled>,
     lists: Vec<Label>,
     asking: Vec<(String, i64)>,
@@ -62,6 +77,13 @@ impl Demo {
             CHOIR.into(),
             vec![Notice {
                 id: "c1".into(), at: now - 9 * 86_400, kind: "add".into(), who: STRANGER.into(), whom: vec![ME.into()],
+                ..Notice::default()
+            }],
+        );
+        self.extra.notices.insert(
+            FAMILY.into(),
+            vec![Notice {
+                id: "f1".into(), at: now - 390 * 60, kind: "history".into(), who: GRACE.into(), whom: vec![SAM.into()],
                 ..Notice::default()
             }],
         );
@@ -559,6 +581,12 @@ impl Demo {
                 self.extra.lists.sort_by_key(|list| ids.iter().position(|id| *id == list.id));
                 self.lists_changed();
             }
+            Ask::OrderFavorites { ids } => {
+                for (place, id) in ids.iter().enumerate() {
+                    self.change_chat(id, |chat| chat.favorite_position = place as u32);
+                }
+            }
+            Ask::Comment { chat, id, text } => self.send(&chat, Content::text(text), Some(id)),
             Ask::PutInList { id, chat, on } => self.change_chat(&chat, |chat| {
                 chat.labels.retain(|known| *known != id);
                 if on {
@@ -709,9 +737,25 @@ impl Demo {
                 (channel["id"], channel["name"], channel["role"]) = (json!("120363000000000021@newsletter"), json!("City museum"), json!(""));
                 self.tell(200, Tell::Event("channel_found", channel));
             }
+            Ask::BrowseChannels { text, view, category, after } => {
+                let words = text.to_lowercase();
+                let channels: Vec<_> = DIRECTORY
+                    .iter()
+                    .filter(|(_, name, about, kind, _)| {
+                        (category.is_empty() || category == *kind) && (words.is_empty() || format!("{name} {about}").to_lowercase().contains(&words))
+                    })
+                    .map(|(id, name, about, _, followers)| {
+                        json!({ "id": id, "name": name, "text": about, "followers": followers, "verified": *followers > 900_000,
+                                "link": "https://whatsapp.com/channel/0029VaDemo" })
+                    })
+                    .collect();
+                let found = json!({ "text": text, "view": view, "category": category, "after": after, "channels": channels, "failed": words == "offline" });
+                self.tell(150, Tell::Event("channels_found", found));
+            }
             Ask::FollowChannel { id } => {
                 let now = util::now();
-                self.add(&id, "City museum", |s| {
+                let name = DIRECTORY.iter().find(|channel| channel.0 == id).map_or("City museum", |channel| channel.1);
+                self.add(&id, name, |s| {
                     s.say(600, &id, "The new exhibition opens on Friday. Entry is free for the first week");
                 }, |chat| {
                     chat.kind = ChatKind::Broadcast;
@@ -764,6 +808,20 @@ impl Demo {
             Ask::LoadChannel { chat } => {
                 let channel = self.channel(&chat);
                 self.tell(60, Tell::Event("channel", channel));
+            }
+            Ask::LoadFollowers { chat } => {
+                let now = util::now();
+                let role = if self.extra.dismissed { "follower" } else { "admin" };
+                let people = json!([
+                    { "id": ME, "role": "owner", "since": now - 40 * 86_400 },
+                    { "id": OLIVIA, "role": role, "since": now - 30 * 86_400 },
+                    { "id": GRACE, "role": "follower", "since": now - 86_400 },
+                ]);
+                self.tell(80, Tell::Event("followers", json!({ "id": chat, "people": people })));
+            }
+            Ask::DismissChannelAdmin { chat, .. } => {
+                self.extra.dismissed = true;
+                self.answer_more(Ask::LoadFollowers { chat });
             }
             Ask::CreateChannel { name, .. } => {
                 self.count += 1;

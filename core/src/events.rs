@@ -15,6 +15,8 @@ use crate::names::LOCALE;
 
 /// Older messages than this arrive after a time offline and notify nobody.
 const FRESH: i64 = 60;
+/// How long a group stays quiet after a notification, if it should.
+const CALM: i64 = 600;
 
 impl App {
     pub(crate) fn event(&mut self, event: Event) {
@@ -819,6 +821,13 @@ impl App {
         let wanted = self.settings.notifications && !self.quiet_now() && (!group || for_us || self.settings.notify_groups);
         if quiet || reading || (chat.muted(now) && !for_us) || !wanted {
             return;
+        }
+        if group && self.settings.calm_groups {
+            let told = self.more.announced.get(id).copied().unwrap_or_default();
+            if !for_us && now - told < CALM {
+                return;
+            }
+            self.more.announced.insert(id.to_owned(), now);
         }
         let mut body = self.plain(message);
         if group {

@@ -378,7 +378,7 @@ Item {
             property var given: ({})
             title: given.title
             text: given.note || ""
-            confirm: qsTr("Save")
+            confirm: given.confirm || qsTr("Save")
             ready: !!given.empty || field.text.trim() !== ""
             onAboutToShow: { field.text = given.text || ""; field.forceActiveFocus() }
             onConfirmed: given.run(field.text)

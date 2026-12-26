@@ -8,6 +8,7 @@ Item {
     signal chosen(string emoji)
     readonly property var icons: ["schedule", "emoji", "emoji-nature", "emoji-food", "emoji-activity", "emoji-travel", "emoji-objects", "emoji-symbols", "emoji-flags"]
 
+    function focusSearch() { field.forceActiveFocus() }
     function choose(emoji) {
         Core.send({ do: "used_emoji", emoji: emoji })
         chosen(emoji)

@@ -49,8 +49,11 @@ impl Demo {
                 let link = InviteLink::new(format!("https://chat.whatsapp.com/Demo{}Link", self.people.links));
                 self.later(200, Event::GroupInviteLink { chat, reset, result: Ok(link.expect("a valid link")) });
             }
-            Command::SetGroupPicture { chat, .. } => {
-                self.later(80, Event::Avatar { id: chat, full: false, path: None, changed: true });
+            Command::SetGroupPicture { chat, jpeg } => {
+                self.people.links += 1;
+                let file = self.folder.join(format!("group-{}.jpg", self.people.links));
+                let path = jpeg.filter(|jpeg| std::fs::write(&file, jpeg).is_ok()).map(|_| file);
+                self.later(80, Event::Avatar { id: chat, full: false, path, changed: true });
             }
             Command::PickGroupPicture(chat) => {
                 let path = Some(self.folder.join("lake.jpg"));
