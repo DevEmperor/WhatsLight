@@ -20,6 +20,7 @@ find_package(KF6Notifications REQUIRED)
 find_package(KF6StatusNotifierItem REQUIRED)
 find_package(KF6WindowSystem REQUIRED)
 find_package(KF6DBusAddons REQUIRED)
+find_package(KF6GlobalAccel REQUIRED)
 find_package(KF6Sonnet REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(NATIVE REQUIRED IMPORTED_TARGET wayland-client libwebp libwebpdemux libwebpmux libpipewire-0.3 alsa)
@@ -83,6 +84,7 @@ qt_add_qml_module(whatslight_ui
         app/desktop/callsession.cpp app/desktop/callsession.h
         app/desktop/composerformat.cpp app/desktop/composerformat.h
         app/desktop/desktop.cpp app/desktop/desktop.h
+        app/desktop/globalkeys.cpp app/desktop/globalkeys.h
         app/desktop/guard.cpp app/desktop/guard.h
         app/desktop/mediakeys.cpp app/desktop/mediakeys.h
         app/desktop/outbox.cpp app/desktop/outbox.h
@@ -104,7 +106,7 @@ qt_add_qml_module(whatslight_ui
 target_include_directories(whatslight_ui PUBLIC app app/core app/desktop app/pictures app/timeline)
 target_link_libraries(whatslight_ui PUBLIC
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Multimedia
-    KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::SonnetCore
+    KF6::GlobalAccel KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::SonnetCore
     whatslight_core
 )
 target_precompile_headers(whatslight_ui PRIVATE <QtCore/QtCore> <QtQml/QtQml>)
@@ -131,11 +133,12 @@ if(WHATSLIGHT_DEVELOPMENT)
     qt_add_executable(whatslight-desktop-test
         tests/desktop.cpp
         app/desktop/callsession.cpp app/desktop/callsession.h
+        app/desktop/globalkeys.cpp app/desktop/globalkeys.h
         app/desktop/guard.cpp app/desktop/guard.h
         app/desktop/mediakeys.cpp app/desktop/mediakeys.h
     )
     target_include_directories(whatslight-desktop-test PRIVATE app/desktop)
-    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Test)
+    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Widgets Qt6::Qml Qt6::Test KF6::GlobalAccel)
 endif()
 
 install(TARGETS whatslight RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})

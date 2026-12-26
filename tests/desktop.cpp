@@ -2,6 +2,7 @@
 // Run it with: tools/headless.sh ~/.cache/whatslight-dev/app/whatslight-desktop-test
 
 #include "callsession.h"
+#include "globalkeys.h"
 #include "guard.h"
 #include "mediakeys.h"
 
@@ -290,6 +291,37 @@ private Q_SLOTS:
         bus.send(locked);
         QTest::qWait(100);
         QCOMPARE(expired.size(), 2);
+    }
+
+    // KWin brings the service along. Its settings are those of the invisible screen, see tools/headless.sh.
+    void globalKeysAreOfferedWithoutAKey()
+    {
+        QVERIFY(qEnvironmentVariable("XDG_CONFIG_HOME").startsWith(qEnvironmentVariable("XDG_RUNTIME_DIR")));
+        const auto ask = [](const QString &path, const QString &interface, const QString &method, const QVariantList &arguments) {
+            QDBusMessage message = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, path, interface, method);
+            message.setArguments(arguments);
+            return QDBusConnection::sessionBus().call(message, QDBus::BlockWithGui);
+        };
+        const QString path = u"/component/net_devemperor_whatslight"_s;
+        const QString component = u"org.kde.kglobalaccel.Component"_s;
+        const auto names = [&] { return QDBusReply<QStringList>(ask(path, component, u"shortcutNames"_s, {})).value(); };
+
+        GlobalKeys keys;
+        QTRY_VERIFY(keys.available());
+        QVERIFY(names().isEmpty());
+        keys.setWanted(true);
+        QTRY_COMPARE(names().size(), 4);
+        for (const QString &name : {u"show"_s, u"mute"_s, u"accept"_s, u"end"_s}) {
+            QVERIFY(names().contains(name));
+            const QStringList id = {u"net.devemperor.whatslight"_s, name, {}, {}};
+            const auto taken = qdbus_cast<QList<int>>(
+                ask(u"/kglobalaccel"_s, u"org.kde.KGlobalAccel"_s, u"shortcut"_s, {id}).arguments().value(0));
+            QVERIFY(std::ranges::all_of(taken, [](int key) { return key == 0; }));
+        }
+        QSignalSpy pressed(&keys, &GlobalKeys::pressed);
+        ask(path, component, u"invokeShortcut"_s, {u"mute"_s});
+        QTRY_COMPARE(pressed.size(), 1);
+        QCOMPARE(pressed.first().first().toString(), u"mute"_s);
     }
 
     void aWindowStaysInFront()

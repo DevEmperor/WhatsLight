@@ -18,7 +18,7 @@ Item {
 
     // The titles as the pages show them. The test "settings" compares them.
     readonly property var entries: ({
-        general: [qsTr("Start with the desktop"), qsTr("Keep running in the tray"), qsTr("Start without a window"), qsTr("Zoom"), qsTr("Proxy"), qsTr("GIPHY key")],
+        general: [qsTr("Start with the desktop"), qsTr("Keep running in the tray"), qsTr("Start without a window"), qsTr("Zoom")].concat(GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("GIPHY key")]),
         privacy: [qsTr("Default message timer"), qsTr("Link previews"), qsTr("Show when I am typing"), qsTr("Security notifications"), qsTr("App lock"), qsTr("Privacy screen"),
                   qsTr("Hide locked chats"), qsTr("Blocked contacts")].concat(((Core.state.privacy || {}).rows || []).map(row => row.label)),
         chats: [qsTr("Theme"), qsTr("Default chat theme"), qsTr("Enter is send"), qsTr("Replace text with emoji"), qsTr("Send photos in HD"), qsTr("Stickers"), qsTr("GIFs"), qsTr("Keep chats archived")],
@@ -30,7 +30,7 @@ Item {
     })
     // Other words people look for
     readonly property var words: ({
-        [qsTr("Zoom")]: qsTr("size font text scale"), [qsTr("App lock")]: qsTr("password code pin"), [qsTr("Default message timer")]: qsTr("disappearing messages"),
+        [qsTr("Zoom")]: qsTr("size font text scale"), [qsTr("Global shortcuts")]: qsTr("keys keyboard hotkey"), [qsTr("App lock")]: qsTr("password code pin"), [qsTr("Default message timer")]: qsTr("disappearing messages"),
         [qsTr("Default chat theme")]: qsTr("wallpaper background color colour doodles"), [qsTr("Theme")]: qsTr("dark light mode"), [qsTr("Do not disturb")]: qsTr("mute quiet silent"),
         [qsTr("Tone for messages")]: qsTr("sound"), [qsTr("Tone for groups")]: qsTr("sound"), [qsTr("Send photos in HD")]: qsTr("quality resolution pictures"),
         [qsTr("Start with the desktop")]: qsTr("autostart login"), [qsTr("Privacy screen")]: qsTr("blur hide"), [qsTr("Microphone")]: qsTr("audio device input"),

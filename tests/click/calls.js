@@ -20,6 +20,13 @@ holds("is muted", () => call().muted)
 hand.clickOn("mic-off")
 holds("speaks again", () => !call().muted)
 
+// The same with keys that work in every window
+window.globalKey("mute")
+holds("a global key mutes", () => call().muted)
+window.globalKey("accept")
+window.globalKey("mute")
+holds("and once more", () => !call().muted && call().active)
+
 // The menu beside the microphone
 const arrow = () => { stir(); hand.clickOn("chevron-down") }
 arrow()

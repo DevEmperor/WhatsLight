@@ -238,7 +238,7 @@ QStringList Hand::spoken()
         const QString more = from->text(QAccessible::Description);
         const bool usable = from->actionInterface() && !from->actionInterface()->actionNames().isEmpty()
             && from->role() != QAccessible::ScrollBar && from->role() != QAccessible::Separator && from->role() != QAccessible::StaticText;
-        if (!name.isEmpty() || from->state().passwordEdit && !more.isEmpty()) {
+        if (!name.isEmpty() || (from->state().passwordEdit && !more.isEmpty())) {
             found.append(role + u": "_s + name + (more.isEmpty() ? QString() : u" ("_s + more + u')'));
         } else if (usable) {
             found.append(nameless(role, from->object(), from->rect().topLeft()));

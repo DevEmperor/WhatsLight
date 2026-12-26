@@ -32,6 +32,7 @@ EOF
 # One after the other, each as soon as the one before was dealt with
 cat >"$work/run.sh" <<'EOF'
 app=$1 work=$2
+export XDG_CONFIG_HOME=$work
 "$app" --demo --outside --size 1200x800 --theme light --script "$work/script.js" >"$work/log" 2>&1 &
 first=$!
 reached() { for _ in {1..150}; do grep -qF "ok      $1" "$work/log" && return; sleep 0.1; done; echo "never reached: $1"; exit 1; }
@@ -62,7 +63,7 @@ EOF
 status=0
 mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
-XDG_CONFIG_HOME=$work timeout 90 "$root/tools/headless.sh" 1200x800 bash "$work/run.sh" "$app" "$work" >"$work/outer" 2>&1 || status=$?
+timeout 90 "$root/tools/headless.sh" 1200x800 bash "$work/run.sh" "$app" "$work" >"$work/outer" 2>&1 || status=$?
 grep -E "^ok|FAILED|^script|qml:|qrc:" "$work/log" || true
 if [[ $status -ne 0 ]] || grep -q FAILED "$work/log" || ! grep -q "and opens after it" "$work/log"; then
     echo "✗ command line"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs a program on an invisible screen with the real graphics card, separate from the desktop session.
-# It gets its own XDG_RUNTIME_DIR and D-Bus, so nothing it starts can reach the user's session.
+# It gets its own XDG_RUNTIME_DIR, settings and D-Bus, so nothing it starts can reach the user's session.
 # Usage: tools/headless.sh [WIDTHxHEIGHT] <command …>
 #        SOUND=1 tools/headless.sh …  with a silent speaker and microphone
 set -euo pipefail
@@ -19,7 +19,11 @@ trap cleanup EXIT
 export SOUND_SERVER=
 [[ -n ${SOUND:-} ]] && SOUND_SERVER=$(dirname "$(realpath "$0")")/sound-server.sh
 
-env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$runtime" XDG_CURRENT_DESKTOP=Test QT_FORCE_STDERR_LOGGING=1 \
+# Never the settings of the user: KWin stores its screens and the shortcuts of programs there, and several at once
+# overwrite the file with the real screens
+mkdir "$runtime/config" "$runtime/state"
+env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" \
+    XDG_STATE_HOME="$runtime/state" XDG_CURRENT_DESKTOP=Test QT_FORCE_STDERR_LOGGING=1 \
     QT_NO_XDG_DESKTOP_PORTAL=1 dbus-run-session -- bash -c '
         kwin_wayland --virtual --no-lockscreen --width "${1%x*}" --height "${1#*x}" --socket whatslight-test \
             >"$XDG_RUNTIME_DIR/kwin.log" 2>&1 &

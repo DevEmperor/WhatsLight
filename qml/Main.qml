@@ -113,6 +113,31 @@ Window {
         }
     }
 
+    // Keys that work in every window
+    Binding { target: GlobalKeys; property: "wanted"; value: Desktop.real }
+    Connections { target: GlobalKeys; function onPressed(what) { window.globalKey(what) } }
+    function globalKey(what) {
+        const call = window.call && window.call.live ? window.call : null
+        const waiting = !!call && (call.incoming || !!call.second)
+        switch (what) {
+        case "show":
+            window.visible && window.active ? window.hide() : Desktop.raise()
+            break
+        case "mute":
+            if (call && !call.incoming)
+                Core.send({ do: "mute_call", on: !call.muted })
+            break
+        case "accept":
+            if (waiting)
+                Core.send(call.second ? { do: "second_call", on: true } : { do: "answer_call" })
+            break
+        case "end":
+            if (call)
+                Core.send(call.second ? { do: "second_call", on: false } : { do: waiting ? "decline_call" : "hang_up" })
+            break
+        }
+    }
+
     // What the desktop wants waits for the code, and for the phone to be linked
     readonly property bool locked: !!Ui.more.locked
     readonly property bool ready: linked && !locked
