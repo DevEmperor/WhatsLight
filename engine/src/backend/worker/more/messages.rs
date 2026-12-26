@@ -42,7 +42,7 @@ impl Worker {
     }
 
     /// Sends a message whose content is what we would read from it.
-    fn send_as_read(&mut self, chat: &str, message: wa::Message) -> Option<String> {
+    pub(super) fn send_as_read(&mut self, chat: &str, message: wa::Message) -> Option<String> {
         let content = classify(&message)?;
         self.send_own(chat, message, content)
     }

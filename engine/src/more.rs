@@ -296,8 +296,17 @@ pub enum Ask {
         after: Option<String>,
     },
     FollowChannel { id: ChatId },
+    /// How many people a channel of ours reaches
+    LoadInsights { chat: ChatId },
+    /// Asks people to run a channel together with us
+    InviteChannelAdmins { chat: ChatId, name: String, people: Vec<ChatId>, #[serde(default)] text: String },
+    /// Says yes to such a request
+    AcceptChannelAdmin { chat: ChatId },
     /// Who follows a channel of ours, and who runs it
     LoadFollowers { chat: ChatId },
+    /// The request is known to WhatsApp and goes out as a message now
+    #[serde(skip)]
+    SendAdminInvite { chat: ChatId, name: String, person: ChatId, text: String, expires: i64 },
     DismissChannelAdmin { chat: ChatId, person: ChatId },
     ChannelReact { chat: ChatId, id: String, emoji: String },
     LoadChannelPosts { chat: ChatId, #[serde(default)] older: bool },

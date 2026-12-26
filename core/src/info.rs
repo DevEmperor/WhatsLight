@@ -441,6 +441,23 @@ impl App {
                 });
                 people
             }));
+            channel["insights"] = self.more.insights.get(&info.chat).filter(|known| !known.is_null()).map_or(Value::Null, |known| {
+                let reached = known["reached"].as_u64().unwrap_or_default();
+                let net = known["net"].as_i64().unwrap_or_default();
+                let sign = if net > 0 { "+" } else if net < 0 { "-" } else { "" };
+                let days = known["days"].as_array().map(Vec::as_slice).unwrap_or_default();
+                let countries = known["countries"].as_array().map(Vec::as_slice).unwrap_or_default();
+                json!({
+                    "reached": short_number(reached), "net": format!("{sign}{}", short_number(net.unsigned_abs())),
+                    "days": days.iter().map(|day| json!({
+                        "day": day[0].as_i64().and_then(util::day_key).map(|day| util::short_date(LOCALE, day)),
+                        "follows": day[1], "unfollows": day[2],
+                    })).collect::<Vec<_>>(),
+                    "countries": countries.iter().map(|country| json!({
+                        "code": country[0], "share": country[1].as_f64().unwrap_or_default() / reached.max(1) as f64,
+                    })).collect::<Vec<_>>(),
+                })
+            });
             channel["created"] = json!(channel["created"].as_i64().and_then(util::day_key).map(|day| util::short_date(LOCALE, day)));
             channel
         });

@@ -21,12 +21,11 @@ Item {
         if (words.includes("whatsapp.com/channel/"))
             return Core.send({ do: "find_channel", link: words })
         typing.stop()
+        // What is there stays until the answer comes, so the list does not flicker with every letter
         loading = true
         failed = false
-        if (!after) {
-            channels = []
+        if (!after)
             next = ""
-        }
         Core.send({ do: "browse_channels", text: words, view: view, category: category, after: after || null })
     }
     Component.onCompleted: load()
@@ -45,7 +44,9 @@ Item {
             if (name === "channels_found" && data.text === search.text.trim() && data.view === page.view && data.category === page.category) {
                 // A page may bring some of the one before again
                 const known = data.after ? page.channels : []
-                page.channels = known.concat((data.channels || []).filter(channel => !known.some(other => other.id === channel.id)))
+                const all = known.concat((data.channels || []).filter(channel => !known.some(other => other.id === channel.id)))
+                if (JSON.stringify(all) !== JSON.stringify(page.channels))
+                    page.channels = all
                 page.next = data.next || ""
                 page.failed = !!data.failed
                 page.loading = false
@@ -112,7 +113,7 @@ Item {
                 width: parent.width - 60
                 visible: text !== ""
                 horizontalAlignment: Text.AlignHCenter
-                text: page.failed ? qsTr("The channels can't be loaded right now, please try again later") : page.loading ? qsTr("Loading") : page.channels.length ? "" : qsTr("No channels found")
+                text: page.failed ? qsTr("The channels can't be loaded right now, please try again later") : page.channels.length ? "" : page.loading ? qsTr("Loading") : qsTr("No channels found")
                 size: 14.5
                 dim: true
             }

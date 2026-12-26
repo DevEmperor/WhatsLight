@@ -30,7 +30,7 @@ Item {
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
         speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
-        newCallLink: newCallLink, clearCalls: clearCalls
+        newCallLink: newCallLink, clearCalls: clearCalls, inviteAdmins: inviteAdmins, acceptAdmin: acceptAdmin
     })
 
     Component {
@@ -527,6 +527,32 @@ Item {
             onConfirmed: Core.send({ do: "add_members", chat: given.chat, members: memberList.chosenIds, history: history.checked })
             PeopleList { id: memberList; x: -20; width: parent.width + 40; height: fitting(380, history.visible ? history.height + 6 : 0); choosing: true; without: (given.members || []).reduce((all, id) => { all[id] = true; return all }, {}) }
             Choice { id: history; visible: !!given.history; box: true; text: qsTr("Send them the latest messages of the group"); onClicked: checked = !checked }
+        }
+    }
+    Component {
+        id: inviteAdmins
+        Dialog {
+            property var given: ({}) // {chat, title, admins}
+            title: qsTr("Invite admins")
+            confirm: qsTr("Invite")
+            ready: helpers.chosenIds.length > 0
+            onConfirmed: {
+                const words = inviteText.text.trim() || qsTr("Accept this invitation to be an admin for my WhatsApp channel, %1").arg(given.title)
+                Core.send({ do: "invite_channel_admins", chat: given.chat, name: given.title, people: helpers.chosenIds, text: words })
+                Ui.toast(helpers.chosenIds.length === 1 ? qsTr("Invitation sent") : qsTr("Invitations sent"))
+            }
+            PeopleList { id: helpers; x: -20; width: parent.width + 40; height: fitting(360, inviteText.height + 6); choosing: true; without: (given.admins || []).reduce((all, id) => { all[id] = true; return all }, {}) }
+            LineField { id: inviteText; width: parent.width; maximumLength: 1024; placeholderText: qsTr("Add a message (optional)") }
+        }
+    }
+    Component {
+        id: acceptAdmin
+        Dialog {
+            property var given: ({}) // {chat, title}
+            title: qsTr("Become an admin of %1?").arg(given.title)
+            text: qsTr("You can post in this channel and change its name, photo and description. The other admins see your name and phone number.")
+            confirm: qsTr("Accept invitation")
+            onConfirmed: Core.send({ do: "accept_channel_admin", chat: given.chat })
         }
     }
     Component {

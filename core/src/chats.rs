@@ -114,9 +114,10 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
         ("Unsupported message", "deleted"),
     ];
     // What the engine cannot show by itself has cards of our own
-    const CARDS: [(&str, &str, &str); 6] = [
+    const CARDS: [(&str, &str, &str); 7] = [
         ("event", "calendar", "Event"),
         ("group invite", "group", "Group invite"),
+        ("channel invite", "channels", "Channel admin invite"),
         ("product", "storefront", "Product"),
         ("payment", "deleted", "Payment"),
         ("call", "call", "Scheduled call"),

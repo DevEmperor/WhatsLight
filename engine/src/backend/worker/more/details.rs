@@ -161,6 +161,18 @@ fn card(base: &wa::Message) -> Option<(&'static str, Value)> {
             }),
         ));
     }
+    if let Some(invite) = base.newsletter_admin_invite_message.as_option() {
+        return Some((
+            "invite",
+            json!({
+                "jid": invite.newsletter_jid,
+                "channel": true,
+                "expires": invite.invite_expiration,
+                "name": invite.newsletter_name,
+                "text": invite.caption,
+            }),
+        ));
+    }
     if let Some(call) = base.scheduled_call_creation_message.as_option() {
         use wa::message::scheduled_call_creation_message::CallType;
         return Some((

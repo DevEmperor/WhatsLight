@@ -454,6 +454,9 @@ impl Demo {
         }, |_| {});
         for (index, (id, _, _)) in PEOPLE.iter().enumerate().skip(3).take(4) {
             self.add(id, "", |s| {
+                if *id == SAM {
+                    s.show(10 * 1440, SAM, more::unsupported("channel invite"));
+                }
                 s.say((6 + index as i64) * 1440, id, "Thanks, talk to you soon");
             }, |chat| chat.archived = *id == SAM);
         }

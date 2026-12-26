@@ -771,7 +771,12 @@ impl App {
             invite["admin"] = json!(message.sender);
             invite["expired"] = json!(invite["expires"].as_i64().is_some_and(|expires| expires > 0 && expires < now));
             let group = invite["jid"].as_str().unwrap_or_default();
-            let member = self.chat(group).is_some_and(|chat| !chat.left);
+            let member = if invite["channel"] == true {
+                // Following is not enough, the invitation is to run it
+                self.more.channels.get(group).is_some_and(|channel| matches!(channel["role"].as_str(), Some("owner" | "admin")))
+            } else {
+                self.chat(group).is_some_and(|chat| !chat.left)
+            };
             invite["member"] = json!(member);
             row.extra = invite;
         } else if let Some((what, mut offer)) =

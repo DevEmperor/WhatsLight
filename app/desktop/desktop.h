@@ -107,6 +107,8 @@ public:
     Q_INVOKABLE void restart();
     bool restarting() const { return m_restarting; }
     Q_INVOKABLE static QString formatSize(qint64 bytes);
+    // "Germany" for "DE"
+    Q_INVOKABLE static QString country(const QString &code);
 
 Q_SIGNALS:
     void autostartChanged();

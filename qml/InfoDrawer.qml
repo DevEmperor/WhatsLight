@@ -304,7 +304,15 @@ Item {
                 text: drawer.channel ? drawer.channel.link || "" : ""
                 onClicked: { Desktop.copy(drawer.channel.link); Ui.toast(qsTr("Link copied")) }
             }
+            ChannelInsights { width: parent.width; known: drawer.runs && drawer.channel.insights || null }
             SettingTitle { visible: drawer.followers.length > 0; text: qsTr("Followers") }
+            SettingRow {
+                visible: drawer.runs && drawer.channel.role === "owner"
+                iconName: "person-add"
+                title: qsTr("Invite admins")
+                text: qsTr("They can post and change name, photo and description")
+                onClicked: Ui.dialog("inviteAdmins", { chat: drawer.info.id, title: drawer.info.title, admins: drawer.followers.filter(person => person.role).map(person => person.id) })
+            }
             Repeater {
                 model: drawer.followers
                 PersonRow {

@@ -179,6 +179,9 @@ QtObject {
 
     // With an account it is a chat of that one, which is shown then
     function openChat(id, message, account) {
+        // In a narrow window the details would hide the chat somebody wants to see
+        if (drawerCovers)
+            closeDrawer()
         const request = { do: "open_chat", chat: id }
         if (message)
             request.message = message

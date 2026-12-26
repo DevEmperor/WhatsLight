@@ -584,3 +584,9 @@ QString Desktop::formatSize(qint64 bytes)
 {
     return QLocale(QLocale::English).formattedDataSize(bytes, bytes < 1'000'000 ? 0 : 1, QLocale::DataSizeSIFormat);
 }
+
+QString Desktop::country(const QString &code)
+{
+    const auto territory = QLocale::codeToTerritory(code);
+    return territory == QLocale::AnyTerritory ? code : QLocale::territoryToString(territory);
+}

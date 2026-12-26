@@ -25,8 +25,9 @@ Item {
     default property alias content: contentItem.data
     readonly property alias bubble: bubble
     readonly property real metaWidth: meta.width
-    readonly property int side: 63
-    readonly property real maximumBubbleWidth: Math.floor((width - 2 * side) * 0.65)
+    // Smaller windows leave less room beside the bubbles, in the steps of WhatsApp Web
+    readonly property int side: width < 460 ? 42 : 63
+    readonly property real maximumBubbleWidth: Math.floor((width - 2 * side) * (Window.width > 1300 ? 0.65 : Window.width > 1024 ? 0.75 : 0.85))
     readonly property real maximumContentWidth: maximumBubbleWidth - paddingLeft - paddingRight
     readonly property bool hasQuote: message.quoteId.length > 0
     readonly property bool selected: Ui.selecting && !!Ui.selected[message.messageId]

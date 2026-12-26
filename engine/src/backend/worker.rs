@@ -15295,6 +15295,9 @@ fn classify_base(base: &wa::Message) -> Option<Content> {
     if base.group_invite_message.is_set() {
         return unsupported("group invite");
     }
+    if base.newsletter_admin_invite_message.is_set() {
+        return unsupported("channel invite");
+    }
     if base.event_message.is_set() {
         return unsupported("event");
     }

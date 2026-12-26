@@ -59,6 +59,7 @@ pub(crate) struct More {
     pub channels: HashMap<String, Value>,
     /// Who follows the channels of ours
     pub followers: HashMap<String, Value>,
+    pub insights: HashMap<String, Value>,
     /// When a group was last in a notification, until it is read
     pub announced: HashMap<String, i64>,
     pub account: Value,
@@ -214,13 +215,21 @@ impl App {
                     let looking = self.info.as_ref().is_some_and(|info| info.chat == id);
                     if looking && matches!(value["role"].as_str(), Some("owner" | "admin")) {
                         self.ask(Ask::LoadFollowers { chat: id.clone() });
+                        self.ask(Ask::LoadInsights { chat: id.clone() });
                     }
+                    // An invitation to run it may be on the screen
+                    self.timeline_changed = true;
                     self.more.channels.insert(id, value);
                 }
             }
             "followers" => {
                 if let Some(id) = value["id"].as_str() {
                     self.more.followers.insert(id.to_owned(), value["people"].clone());
+                }
+            }
+            "insights" => {
+                if let Some(id) = value["id"].as_str() {
+                    self.more.insights.insert(id.to_owned(), value["insights"].clone());
                 }
             }
             "tags" => {

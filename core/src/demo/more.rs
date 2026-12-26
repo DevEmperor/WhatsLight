@@ -34,6 +34,8 @@ pub(super) struct Extra {
     notices: HashMap<String, Vec<Notice>>,
     /// The other admin of our channel is a follower again
     dismissed: bool,
+    /// Channels of others I run too
+    runs: Vec<String>,
     scheduled: Vec<Scheduled>,
     lists: Vec<Label>,
     asking: Vec<(String, i64)>,
@@ -51,7 +53,7 @@ pub(super) struct Extra {
     pub(super) gone: HashMap<String, PathBuf>,
 }
 
-fn unsupported(what: &str) -> Content {
+pub(super) fn unsupported(what: &str) -> Content {
     Content::Unsupported { what: what.into() }
 }
 
@@ -148,6 +150,10 @@ impl Demo {
                 "link": "https://example.org/lamp", "seller": HARBOUR,
             } })),
             (id(5), json!({ "planned_call": { "at": start + 24 * HOUR, "video": true, "title": "Call with the author" } })),
+            ("447700900106-0".to_owned(), json!({ "invite": {
+                "jid": "120363000000000056@newsletter", "channel": true, "expires": now + 5 * 86_400, "name": "Garden calendar",
+                "text": "Would you like to help me with the winter posts?",
+            } })),
             ("120363000000000020-0".to_owned(), json!({ "views": 18_420, "reactions": [["👍", 312], ["☀️", 95], ["❤️", 41]], "mine": "" })),
             ("120363000000000020-1".to_owned(), json!({ "views": 12_100, "reactions": [], "mine": "", "votes": [210, 780, 455], "vote": [] })),
         ];
@@ -272,7 +278,8 @@ impl Demo {
         let name = self.chats.iter().find(|chat| chat.id == id).map_or("Mountain weather", |chat| chat.name.as_str());
         json!({
             "id": id, "name": name, "text": if own { "" } else { "Forecasts for walkers, every morning and evening" }, "followers": if own { 1 } else { 48_210 },
-            "verified": !own, "role": if own { "owner" } else { "follower" }, "link": NEWS_LINK, "created": 1_700_000_000,
+            "verified": !own, "link": NEWS_LINK, "created": 1_700_000_000,
+            "role": if own { "owner" } else if self.extra.runs.iter().any(|chat| chat == id) { "admin" } else { "follower" },
         })
     }
 
@@ -818,6 +825,26 @@ impl Demo {
                     { "id": GRACE, "role": "follower", "since": now - 86_400 },
                 ]);
                 self.tell(80, Tell::Event("followers", json!({ "id": chat, "people": people })));
+            }
+            Ask::LoadInsights { chat } => {
+                let today = util::now() / 86_400 * 86_400;
+                let days: Vec<_> = (0..30_i64).map(|day| (today - (29 - day) * 86_400, 3 + day * 7 % 11 + day / 4, day * 5 % 4)).collect();
+                let net: i64 = days.iter().map(|day| day.1 - day.2).sum();
+                let insights = json!({ "reached": 1_840, "net": net, "days": days, "countries": [["GB", 1_120], ["IE", 310], ["DE", 96], ["PT", 41]] });
+                self.tell(90, Tell::Event("insights", json!({ "id": chat, "insights": insights })));
+            }
+            Ask::InviteChannelAdmins { chat, name, people, text } => {
+                for person in people {
+                    self.send(&person, unsupported("channel invite"), None);
+                    self.put_details(format!("sent-{}", self.count), json!({ "invite": {
+                        "jid": chat, "channel": true, "expires": util::now() + 7 * 86_400, "name": name, "text": text,
+                    } }));
+                }
+            }
+            Ask::AcceptChannelAdmin { chat } => {
+                self.extra.runs.push(chat.clone());
+                self.answer_more(Ask::FollowChannel { id: chat.clone() });
+                self.answer_more(Ask::LoadChannel { chat });
             }
             Ask::DismissChannelAdmin { chat, .. } => {
                 self.extra.dismissed = true;

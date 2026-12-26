@@ -14,6 +14,9 @@ const FOLLOWERS: u32 = 500;
 
 const DIRECTORY_PAGE: u32 = 50;
 
+/// The insights of a channel cover this many days
+const INSIGHT_DAYS: u32 = 30;
+
 fn role_name(role: Option<&whatsapp_rust::NewsletterRole>) -> &'static str {
     use whatsapp_rust::NewsletterRole as Role;
     match role {
@@ -85,6 +88,53 @@ fn directory_question(look: &Value, region: Option<String>) -> Value {
         input["categories"] = json!(categories);
     }
     json!({ "input": input, "fetch_status_metadata": false })
+}
+
+fn insight_question(chat: &str) -> Value {
+    let days = json!({ "number_of_days": INSIGHT_DAYS });
+    let day = json!({ "number_of_days": 1 });
+    let country = json!({ "number_of_days": INSIGHT_DAYS, "country": true });
+    // The numbers are those WhatsApp Web gives them, the answer names them again
+    json!({ "input": { "newsletter_id": chat, "metrics": [
+        { "id": 1, "type": "UNIQUE_VISITORS", "group_by": days },
+        { "id": 3, "type": "NET_FOLLOWS", "group_by": days },
+        { "id": 5, "type": "UNIQUE_VISITORS", "group_by": country, "limit": 10 },
+        { "id": 8, "type": "FOLLOWS", "group_by": day, "limit": INSIGHT_DAYS },
+        { "id": 9, "type": "UNFOLLOWS", "group_by": day, "limit": INSIGHT_DAYS },
+    ] } })
+}
+
+/// {reached, net, days: [[time, new, gone]], countries: [[code, reached]]}, or nothing as long as WhatsApp has none
+fn insights(answer: &Value) -> Value {
+    let number = |value: &Value| value.as_i64().or_else(|| value.as_str()?.parse().ok());
+    let all = &answer["xwa2_newsletter_admin_insights"];
+    let values = |id: i64| -> &[Value] {
+        let of = all["result"].as_array().and_then(|all| all.iter().find(|metric| number(&metric["id"]) == Some(id)));
+        of.and_then(|metric| metric["values"].as_array()).map(Vec::as_slice).unwrap_or_default()
+    };
+    let total = |id| values(id).first().and_then(|value| number(&value["value"]));
+    if all["metrics_status"] != "OK" || total(1).is_none() {
+        return Value::Null;
+    }
+    let mut days = std::collections::BTreeMap::<i64, (i64, i64)>::new();
+    for (id, gone) in [(8, false), (9, true)] {
+        for value in values(id) {
+            let (Some(at), Some(count)) = (number(&value["timestamp"]), number(&value["value"])) else { continue };
+            let day = days.entry(at).or_default();
+            *if gone { &mut day.1 } else { &mut day.0 } = count;
+        }
+    }
+    let mut countries: Vec<(String, i64)> = values(5)
+        .iter()
+        .filter_map(|value| Some((value["country"].as_str()?.to_uppercase(), number(&value["value"])?)))
+        // WhatsApp Web leaves out countries with so few people that they could be known
+        .filter(|(_, count)| *count >= 10)
+        .collect();
+    countries.sort_by_key(|(_, count)| -count);
+    json!({
+        "reached": total(1), "net": total(3), "countries": countries,
+        "days": days.into_iter().map(|(at, (new, gone))| (at, new, gone)).collect::<Vec<_>>(),
+    })
 }
 
 fn post_of(message: &NewsletterMessage) -> Option<Post> {
@@ -183,6 +233,68 @@ impl Worker {
             let people: Vec<Value> = followers.iter().map(follower).collect();
             voice.tell(Tell::Event("followers", json!({ "id": chat, "people": people })));
             Ok::<_, whatsapp_rust::NewsletterError>(())
+        });
+    }
+
+    pub(super) fn load_insights(&mut self, chat: &str) {
+        let Some((client, _)) = self.line_to(chat) else { return };
+        let voice = self.voice();
+        let chat = chat.to_owned();
+        tokio::spawn(async move {
+            let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::fetch_newsletter_insights);
+            match client.mex().execute(ask.raw_request(insight_question(&chat))).await {
+                Ok(answer) => {
+                    let insights = insights(&answer.data.unwrap_or_default());
+                    voice.tell(Tell::Event("insights", json!({ "id": chat, "insights": insights })));
+                }
+                // The page simply goes without them
+                Err(error) => log::warn!("no insights of the channel: {error}"),
+            }
+        });
+    }
+
+    pub(super) fn invite_channel_admins(&mut self, chat: &str, name: &str, people: &[ChatId], text: &str) {
+        let Some((client, jid)) = self.line_to(chat) else { return };
+        for person in people {
+            let Some(target) = Self::jid_of(person) else { continue };
+            let (client, voice, jid) = (client.clone(), self.voice(), jid.clone());
+            let (chat, name, person, text) = (chat.to_owned(), name.to_owned(), person.clone(), text.to_owned());
+            self.in_background("Could not invite the admin", async move {
+                // WhatsApp knows admins by their privacy id only
+                let target = super::presence_target(&client, target).await;
+                let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::create_newsletter_admin_invite);
+                let who = json!({ "newsletter_id": jid.to_string(), "user_id": target.to_string() });
+                let answer = client.mex().execute(ask.raw_request(who)).await?.data.unwrap_or_default();
+                let until = &answer["xwa2_newsletter_admin_invite_create"]["invite_expiration_time"];
+                let expires = until.as_i64().or_else(|| until.as_str()?.parse().ok()).unwrap_or_default();
+                voice.ask(Ask::SendAdminInvite { chat, name, person, text, expires });
+                Ok::<_, whatsapp_rust::MexError>(())
+            });
+        }
+    }
+
+    pub(super) fn send_admin_invite(&mut self, chat: ChatId, name: String, person: &str, text: String, expires: i64) {
+        let mut invite = wa::message::NewsletterAdminInviteMessage::default();
+        invite.newsletter_jid = Some(chat);
+        invite.newsletter_name = Some(name);
+        invite.caption = Some(text).filter(|text| !text.is_empty());
+        invite.invite_expiration = Some(expires);
+        let mut message = wa::Message::default();
+        message.newsletter_admin_invite_message = MessageField::some(invite);
+        self.ensure_chat(person, None);
+        self.send_as_read(person, message);
+    }
+
+    pub(super) fn accept_channel_admin(&mut self, chat: &str) {
+        let Some((client, jid)) = self.line_to(chat) else { return };
+        let voice = self.voice();
+        self.in_background("Could not accept the invitation", async move {
+            let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::accept_newsletter_admin_invite);
+            client.mex().execute(ask.raw_request(json!({ "newsletter_id": jid.to_string() }))).await?;
+            // An admin follows the channel too, and joining again does no harm
+            voice.ask(Ask::FollowChannel { id: jid.to_string() });
+            voice.ask(Ask::LoadChannel { chat: jid.to_string() });
+            Ok::<_, whatsapp_rust::MexError>(())
         });
     }
 
@@ -514,7 +626,7 @@ impl Worker {
 
 #[cfg(test)]
 mod tests {
-    use super::{directory, directory_question, invite_code};
+    use super::{directory, directory_question, insight_question, insights, invite_code};
     use serde_json::json;
 
     #[test]
@@ -527,6 +639,23 @@ mod tests {
         let look = json!({ "text": "weather", "view": "TRENDING", "category": "", "after": "abc" });
         let asked = directory_question(&look, Some("DE".into()));
         assert_eq!(asked["input"], json!({ "search_text": "weather", "categories": [], "limit": 50, "start_cursor": "abc" }));
+    }
+
+    #[test]
+    fn insights_are_read_by_their_numbers() {
+        let metric = |id: serde_json::Value, values: serde_json::Value| json!({ "id": id, "values": values });
+        let answer = json!({ "xwa2_newsletter_admin_insights": { "metrics_status": "OK", "result": [
+            metric(json!("1"), json!([{ "value": "1200" }])),
+            metric(json!(3), json!([{ "value": -4 }])),
+            metric(json!(5), json!([{ "country": "gb", "value": "40" }, { "country": "de", "value": "900" }, { "country": "fr", "value": 3 }])),
+            metric(json!(8), json!([{ "timestamp": "200", "value": "5" }, { "timestamp": "100", "value": "2" }])),
+            metric(json!(9), json!([{ "timestamp": "200", "value": "1" }])),
+        ] } });
+        assert_eq!(insights(&answer), json!({
+            "reached": 1200, "net": -4, "countries": [["DE", 900], ["GB", 40]], "days": [[100, 2, 0], [200, 5, 1]],
+        }));
+        assert_eq!(insights(&json!({ "xwa2_newsletter_admin_insights": { "metrics_status": "MISSING" } })), json!(null));
+        assert_eq!(insight_question("1@newsletter")["input"]["metrics"][0]["group_by"]["number_of_days"], 30);
     }
 
     #[test]

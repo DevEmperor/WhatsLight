@@ -254,6 +254,10 @@ impl Worker {
                 self.browse_channels(serde_json::json!({ "text": text, "view": view, "category": category, "after": after }));
             }
             Ask::FollowChannel { id } => self.follow_channel(&id),
+            Ask::LoadInsights { chat } => self.load_insights(&chat),
+            Ask::InviteChannelAdmins { chat, name, people, text } => self.invite_channel_admins(&chat, &name, &people, &text),
+            Ask::SendAdminInvite { chat, name, person, text, expires } => self.send_admin_invite(chat, name, &person, text, expires),
+            Ask::AcceptChannelAdmin { chat } => self.accept_channel_admin(&chat),
             Ask::LoadFollowers { chat } => self.load_followers(&chat),
             Ask::DismissChannelAdmin { chat, person } => self.dismiss_channel_admin(chat, &person),
             Ask::ChannelFollowed { chat, name } => self.channel_followed(chat, &name),
