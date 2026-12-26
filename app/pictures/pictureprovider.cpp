@@ -3,10 +3,12 @@
 #include "whatslight_core.h"
 
 #include <QImageReader>
+#include <QMutex>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QUrl>
 #include <cmath>
+#include <memory>
 
 using namespace Qt::StringLiterals;
 
@@ -83,14 +85,89 @@ QImage pattern(const QColor &color, QSize wanted)
     return image;
 }
 
-class Response : public QQuickImageResponse, public QRunnable
+// Pages keep their upper edge, everything else its middle
+QImage cut(QImage image, QSize size, int radius, bool fromTop)
+{
+    const QSize scaled = image.size().scaled(size, Qt::KeepAspectRatioByExpanding);
+    QImage result(size, QImage::Format_ARGB32_Premultiplied);
+    result.fill(Qt::transparent);
+    QPainter painter(&result);
+    painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+    if (scaled.width() * 2 < image.width())
+        image = image.scaled(scaled, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    const double y = fromTop ? 0 : (size.height() - scaled.height()) / 2.0;
+    const QRectF target(QPointF((size.width() - scaled.width()) / 2.0, y), scaled);
+    if (radius) {
+        // A brush draws smooth edges, a clip would leave steps
+        QBrush brush(image);
+        QTransform transform;
+        transform.translate(target.x(), target.y());
+        transform.scale(target.width() / image.width(), target.height() / image.height());
+        brush.setTransform(transform);
+        painter.setPen(Qt::NoPen);
+        painter.setBrush(brush);
+        const QRectF all(QPointF(), size);
+        if (radius < 0)
+            painter.drawEllipse(all);
+        else
+            painter.drawRoundedRect(all, radius, radius);
+    } else {
+        painter.drawImage(target, image);
+    }
+    painter.end();
+    return result;
+}
+
+// The address is kind / radius / version / name
+QImage picture(const QString &id, QSize size)
+{
+    const QString kind = id.section(u'/', 0, 0);
+    const int radius = id.section(u'/', 1, 1).toInt();
+    const QString name = QUrl::fromPercentEncoding(id.section(u'/', 3).toUtf8());
+    if (kind == "qr"_L1)
+        return qrCode(name.section(u',', 1), QColor(name.section(u',', 0, 0)), size);
+    if (kind == "tile"_L1)
+        return pattern(QColor(name), size);
+    const QImage image = kind == "preview"_L1 || kind == "page"_L1 ? preview(name) : read(name, size, kind == "whole"_L1);
+    if (kind == "whole"_L1 || image.isNull() || size.isEmpty())
+        return image;
+    return cut(image, size, radius, kind == "page"_L1);
+}
+
+class Response : public QQuickImageResponse
 {
 public:
-    Response(const QString &id, const QSize &size)
-        : m_id(id)
-        , m_size(size)
+    // What the thread that decodes knows of its response. Qt deletes a response in its own thread, as soon as it has
+    // heard that it is finished, which can be before the signal has returned. So the signal is sent from there too.
+    struct Link {
+        QMutex mutex;
+        Response *response;
+    };
+
+    Response()
+        : m_link(std::make_shared<Link>())
     {
-        setAutoDelete(false);
+        m_link->response = this;
+    }
+
+    ~Response() override
+    {
+        const QMutexLocker locker(&m_link->mutex);
+        m_link->response = nullptr;
+    }
+
+    std::shared_ptr<Link> link() const { return m_link; }
+
+    static void finish(const std::shared_ptr<Link> &link, const QImage &image)
+    {
+        const QMutexLocker locker(&link->mutex);
+        Response *response = link->response;
+        if (!response)
+            return;
+        QMetaObject::invokeMethod(response, [response, image] {
+            response->m_image = image;
+            Q_EMIT response->finished();
+        }, Qt::QueuedConnection);
     }
 
     QQuickTextureFactory *textureFactory() const override
@@ -100,60 +177,8 @@ public:
 
     QString errorString() const override { return m_image.isNull() ? u"no picture"_s : QString(); }
 
-    void run() override
-    {
-        // kind / radius / version / name
-        const QString kind = m_id.section(u'/', 0, 0);
-        const int radius = m_id.section(u'/', 1, 1).toInt();
-        const QString name = QUrl::fromPercentEncoding(m_id.section(u'/', 3).toUtf8());
-        if (kind == "qr"_L1) {
-            m_image = qrCode(name.section(u',', 1), QColor(name.section(u',', 0, 0)), m_size);
-        } else if (kind == "tile"_L1) {
-            m_image = pattern(QColor(name), m_size);
-        } else {
-            m_image = kind == "preview"_L1 || kind == "page"_L1 ? preview(name) : read(name, m_size, kind == "whole"_L1);
-            if (kind != "whole"_L1 && !m_image.isNull() && !m_size.isEmpty())
-                cut(radius, kind == "page"_L1);
-        }
-        Q_EMIT finished();
-    }
-
 private:
-    // Pages keep their upper edge, everything else its middle
-    void cut(int radius, bool fromTop)
-    {
-        const QSize scaled = m_image.size().scaled(m_size, Qt::KeepAspectRatioByExpanding);
-        QImage result(m_size, QImage::Format_ARGB32_Premultiplied);
-        result.fill(Qt::transparent);
-        QPainter painter(&result);
-        painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
-        if (scaled.width() * 2 < m_image.width())
-            m_image = m_image.scaled(scaled, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-        const double y = fromTop ? 0 : (m_size.height() - scaled.height()) / 2.0;
-        const QRectF target(QPointF((m_size.width() - scaled.width()) / 2.0, y), scaled);
-        if (radius) {
-            // A brush draws smooth edges, a clip would leave steps
-            QBrush brush(m_image);
-            QTransform transform;
-            transform.translate(target.x(), target.y());
-            transform.scale(target.width() / m_image.width(), target.height() / m_image.height());
-            brush.setTransform(transform);
-            painter.setPen(Qt::NoPen);
-            painter.setBrush(brush);
-            const QRectF all(QPointF(), m_size);
-            if (radius < 0)
-                painter.drawEllipse(all);
-            else
-                painter.drawRoundedRect(all, radius, radius);
-        } else {
-            painter.drawImage(target, m_image);
-        }
-        painter.end();
-        m_image = result;
-    }
-
-    QString m_id;
-    QSize m_size;
+    std::shared_ptr<Link> m_link;
     QImage m_image;
 };
 
@@ -180,8 +205,8 @@ void PictureProvider::stop()
 
 QQuickImageResponse *PictureProvider::requestImageResponse(const QString &id, const QSize &requestedSize)
 {
-    auto *response = new Response(id, requestedSize);
-    m_threads.start(response);
+    auto *response = new Response;
+    m_threads.start([link = response->link(), id, requestedSize] { Response::finish(link, picture(id, requestedSize)); });
     return response;
 }
 
