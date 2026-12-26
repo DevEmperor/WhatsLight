@@ -18,6 +18,21 @@ licenses of the Rust libraries are collected by `tools/licenses.py` and installe
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Transcription | Apache-2.0 |
 | [ONNX Runtime](https://onnxruntime.ai) by Microsoft | Transcription | MIT |
 
+## Programs it starts
+
+They come with the system and stay programs of their own.
+
+| Program | Used for | License |
+|---|---|---|
+| [Poppler](https://poppler.freedesktop.org), `pdfinfo` and `pdftoppm` | Pages of PDFs | GPL-2.0 or later |
+| [FFmpeg](https://ffmpeg.org), `ffmpeg` | Trimming and converting videos | LGPL-2.1 or later, GPL with some options |
+
+## Services
+
+Searching for a place asks [Nominatim](https://nominatim.org), with data of the
+[OpenStreetMap](https://www.openstreetmap.org/copyright) contributors under the ODbL. This happens only when somebody
+types into that search.
+
 ## Speech models
 
 They are not part of WhatsLight. It downloads one when the user asks for it.

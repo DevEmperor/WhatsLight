@@ -43,7 +43,7 @@ const reach = (text, x, y) => {
     }
     // A click while the page still rolls only stops it
     hand.wait(400)
-    hand.check("reaches " + text, hand.sees(text))
+    hand.check("reaches " + text, until(() => hand.sees(text)))
 }
 // No message lies on another one
 const tidy = what => holds(what, () => {

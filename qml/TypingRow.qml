@@ -9,9 +9,11 @@ Item {
 
     implicitHeight: 46
 
-    Avatar { x: 25; size: 28; visible: Ui.chat !== null && Ui.chat.group; person: row.message.sender }
+    readonly property int side: width < 460 ? 42 : 63 // as beside the bubbles
+
+    Avatar { x: row.side - 38; size: 28; visible: Ui.chat !== null && Ui.chat.group; person: row.message.sender }
     Rectangle {
-        x: 63
+        x: row.side
         width: 62
         height: 34
         radius: Theme.bubbleRadius
