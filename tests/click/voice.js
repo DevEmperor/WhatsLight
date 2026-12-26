@@ -24,3 +24,18 @@ picture("voice-sent")
 click("mic", 600)
 click("Delete", 300)
 holds("deleted", () => (!voice()))
+
+// A recording that does not get through is not lost
+const sent = last().messageId
+Core.send({ do: "lose" })
+click("Voice message", 1500)
+hand.move(700, 400) // away from the button, its hint has the same text
+hand.wait(300)
+click("Send", 600)
+sees("The connection was lost")
+hand.check("nothing went out", !!sent && last().messageId === sent)
+picture("voice-lost")
+click("Try again", 600)
+gone("The connection was lost")
+holds("went out the second time", () => last().messageId !== sent && Ui.spoken(last()).includes("Voice message"))
+hand.check("nothing waits any more", Ui.more.failed.length === 0)

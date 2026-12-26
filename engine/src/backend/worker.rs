@@ -13434,7 +13434,8 @@ impl Worker {
                 mentions: mentions.clone(),
                 quoting: quoting.clone().filter(|_| index == 0),
             };
-            let failed = self.upload_failed(again, &path);
+            let shown = path.file_name().map(|name| name.to_string_lossy().into_owned());
+            let failed = self.upload_failed(again, shown.unwrap_or_default());
 
             tokio::spawn(async move {
                 let outcome = async {
@@ -13655,7 +13656,13 @@ impl Worker {
         let commands = self.commands.clone();
         let dir = self.dirs.media_cache_dir();
         let me = self.me();
-        let locale = self.locale;
+        let again = Command::SendVoice {
+            chat: chat.clone(),
+            samples: samples.clone(),
+            view_once,
+            quoting,
+        };
+        let failed = self.upload_failed(again, "Voice message".to_owned());
 
         tokio::spawn(async move {
             let outcome = async {
@@ -13687,19 +13694,7 @@ impl Worker {
                         turn: None,
                     });
                 }
-                Err(error) => {
-                    let _ = commands.send(Command::Sent {
-                        chat,
-                        id: String::new(),
-                        error: Some(
-                            crate::i18n::gettext(
-                                locale,
-                                "Could not send the voice message: {error}",
-                            )
-                            .replace("{error}", &failure_text(locale, &error.to_string())),
-                        ),
-                    });
-                }
+                Err(error) => failed(error),
             }
         });
     }
@@ -13758,7 +13753,12 @@ impl Worker {
         let commands = self.commands.clone();
         let dir = self.dirs.media_cache_dir();
         let me = self.me();
-        let locale = self.locale;
+        let again = Command::SendSticker {
+            chat: chat.clone(),
+            path: path.clone(),
+            quoting,
+        };
+        let failed = self.upload_failed(again, "Sticker".to_owned());
 
         tokio::spawn(async move {
             let outcome = async {
@@ -13778,16 +13778,7 @@ impl Worker {
                         turn: None,
                     });
                 }
-                Err(error) => {
-                    let _ = commands.send(Command::Sent {
-                        chat,
-                        id: String::new(),
-                        error: Some(
-                            crate::i18n::gettext(locale, "Could not send the sticker: {error}")
-                                .replace("{error}", &failure_text(locale, &error.to_string())),
-                        ),
-                    });
-                }
+                Err(error) => failed(error),
             }
         });
     }
@@ -13808,7 +13799,12 @@ impl Worker {
         let commands = self.commands.clone();
         let dir = self.dirs.media_cache_dir();
         let me = self.me();
-        let locale = self.locale;
+        let again = Command::SendGif {
+            chat: chat.clone(),
+            gif: gif.clone(),
+            quoting,
+        };
+        let failed = self.upload_failed(again, "GIF".to_owned());
 
         tokio::spawn(async move {
             let outcome = async {
@@ -13844,16 +13840,7 @@ impl Worker {
                         turn: None,
                     });
                 }
-                Err(error) => {
-                    let _ = commands.send(Command::Sent {
-                        chat,
-                        id: String::new(),
-                        error: Some(
-                            crate::i18n::gettext(locale, "Could not send the GIF: {error}")
-                                .replace("{error}", &failure_text(locale, &error.to_string())),
-                        ),
-                    });
-                }
+                Err(error) => failed(error),
             }
         });
     }

@@ -241,6 +241,8 @@ pub(crate) enum Request {
     ClearCache,
     /// The demo gets a call
     Ring,
+    /// The next file or recording of the demo does not reach WhatsApp
+    Lose,
 
     /// See `extra.rs`
     #[serde(untagged)]
@@ -940,6 +942,11 @@ impl App {
             Request::Ring => {
                 if let Some(demo) = &mut self.demo {
                     demo.ring();
+                }
+            }
+            Request::Lose => {
+                if let Some(demo) = &mut self.demo {
+                    demo.lose = true;
                 }
             }
             Request::Extra(request) => self.extra(request),

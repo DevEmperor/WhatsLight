@@ -70,6 +70,8 @@ pub(crate) struct Demo {
     mentions: Vec<engine::model::MentionRef>,
     running: Option<CallUpdate>,
     second: Option<CallUpdate>,
+    /// The next file or recording does not get through
+    pub lose: bool,
     kind: Kind,
     extra: more::Extra,
     shelf: stickers::Shelf,
@@ -199,6 +201,7 @@ impl Demo {
             mentions: Vec::new(),
             running: None,
             second: None,
+            lose: false,
             kind,
             extra: more::Extra::default(),
             shelf: stickers::Shelf::default(),
@@ -769,6 +772,21 @@ impl Demo {
     }
 
     pub fn answer(&mut self, command: Command) {
+        if self.lose {
+            let lost = match &command {
+                Command::SendFiles { chat, .. } => Some((chat, "A file")),
+                Command::SendVoice { chat, .. } => Some((chat, "Voice message")),
+                Command::SendGif { chat, .. } => Some((chat, "GIF")),
+                Command::SendSticker { chat, .. } => Some((chat, "Sticker")),
+                _ => None,
+            };
+            if let Some((chat, name)) = lost {
+                self.lose = false;
+                let (chat, name, error) = (chat.clone(), name.to_owned(), "The connection was lost".to_owned());
+                let lost = engine::more::Tell::UploadFailed { files: Box::new(command), chat, name, error };
+                return self.later(300, Event::More(lost));
+            }
+        }
         match command {
             Command::LoadChat { chat, before } => {
                 let messages = self.messages.get(&chat).cloned().unwrap_or_default();

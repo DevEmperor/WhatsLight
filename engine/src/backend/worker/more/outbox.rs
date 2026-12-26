@@ -97,16 +97,21 @@ impl Worker {
         });
     }
 
-    /// What to say when a file does not reach WhatsApp. The window can then ask for the same command again.
+    /// What to say when a file or recording does not reach WhatsApp. The window can then ask for the same command again.
     pub(in crate::backend::worker) fn upload_failed(
         &self,
         again: Command,
-        path: &Path,
+        name: String,
     ) -> impl FnOnce(String) + Send + 'static {
         let voice = self.voice();
-        let name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
         move |error| {
-            let chat = if let Command::SendFiles { chat, .. } = &again { chat.clone() } else { ChatId::new() };
+            let chat = match &again {
+                Command::SendFiles { chat, .. }
+                | Command::SendVoice { chat, .. }
+                | Command::SendGif { chat, .. }
+                | Command::SendSticker { chat, .. } => chat.clone(),
+                _ => ChatId::new(),
+            };
             let error = failure_text(voice.locale, &error);
             voice.tell(Tell::UploadFailed { files: Box::new(again), chat, name, error });
         }

@@ -3,6 +3,7 @@
 # It gets its own XDG_RUNTIME_DIR, settings and D-Bus, so nothing it starts can reach the user's session.
 # Usage: tools/headless.sh [WIDTHxHEIGHT] <command …>
 #        SOUND=1 tools/headless.sh …  with a silent speaker and microphone
+#        OWN_HOME=1 tools/headless.sh …  only where HOME is already a folder made for the test
 set -euo pipefail
 size=1400x900
 if [[ ${1:-} =~ ^[0-9]+x[0-9]+$ ]]; then
@@ -21,9 +22,11 @@ export SOUND_SERVER=
 
 # Never the settings of the user: KWin stores its screens and the shortcuts of programs there, and several at once
 # overwrite the file with the real screens
-mkdir "$runtime/config" "$runtime/state"
-env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$runtime" XDG_CONFIG_HOME="$runtime/config" \
-    XDG_STATE_HOME="$runtime/state" XDG_CURRENT_DESKTOP=Test QT_FORCE_STDERR_LOGGING=1 \
+if [[ -z ${OWN_HOME:-} ]]; then
+    mkdir "$runtime/config" "$runtime/state"
+    export XDG_CONFIG_HOME=$runtime/config XDG_STATE_HOME=$runtime/state
+fi
+env -u DISPLAY -u WAYLAND_DISPLAY -u PIPEWIRE_REMOTE XDG_RUNTIME_DIR="$runtime" XDG_CURRENT_DESKTOP=Test QT_FORCE_STDERR_LOGGING=1 \
     QT_NO_XDG_DESKTOP_PORTAL=1 dbus-run-session -- bash -c '
         kwin_wayland --virtual --no-lockscreen --width "${1%x*}" --height "${1#*x}" --socket whatslight-test \
             >"$XDG_RUNTIME_DIR/kwin.log" 2>&1 &
