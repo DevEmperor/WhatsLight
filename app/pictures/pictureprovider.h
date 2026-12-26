@@ -35,8 +35,11 @@ public:
     Q_INVOKABLE static QString still(const QString &path, int radius = 0);
     // Keeps the whole picture
     Q_INVOKABLE static QString whole(const QString &path);
+    // Which corners are round, for a picture that fills one side of a box
+    enum Corners { All, Top, Right };
+    Q_ENUM(Corners)
     // The small preview of a message, by its key
-    Q_INVOKABLE static QString preview(const QString &key, int radius = 0);
+    Q_INVOKABLE static QString preview(const QString &key, int radius = 0, Pictures::Corners corners = All);
     // The same for the first page of a document, cut at the bottom
     Q_INVOKABLE static QString page(const QString &key, int radius = 0);
     // A page of a PDF, counted from 1

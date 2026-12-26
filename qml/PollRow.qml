@@ -104,7 +104,7 @@ Bubble {
             }
         }
     }
-    Rectangle { x: -9; y: parent.height - 38; width: parent.width + 18; height: 1; color: Theme.divider }
+    Divider { x: -9; y: parent.height - 38; width: parent.width + 18 }
     Item {
         y: parent.height - 38
         width: parent.width

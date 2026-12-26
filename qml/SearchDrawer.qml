@@ -49,6 +49,8 @@ Item {
             onPicked: day => { drawer.day = day; drawer.search() }
         }
     }
+    EdgeFade { row: chips; z: 1 }
+    EdgeFade { row: chips; z: 1; atStart: true }
     Flickable {
         id: chips
         anchors { top: field.bottom; topMargin: 10; left: parent.left; right: parent.right }

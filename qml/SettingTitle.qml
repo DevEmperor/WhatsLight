@@ -17,5 +17,5 @@ Label {
     Accessible.role: Accessible.Heading
     Accessible.name: text
 
-    Rectangle { x: -title.x; y: 9; width: title.width + 52; height: 1; visible: title.line; color: Theme.divider }
+    Divider { x: -title.x; y: 9; width: title.width + 52; visible: title.line }
 }

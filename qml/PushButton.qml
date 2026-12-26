@@ -14,21 +14,25 @@ AbstractButton {
     property color ink: flat || outlined ? (danger ? Theme.negative : Theme.link)
                                          : (danger ? "white" : Theme.contentOnAccent)
 
+    // Not while a menu above disables everything
+    readonly property bool off: !enabled && !(parent && !parent.enabled)
+    readonly property bool plain: flat || outlined
+    readonly property color shown: off && !plain ? Theme.contentDim : ink
+
     // A click leaves the cursor in the text field
     focusPolicy: Qt.TabFocus
     implicitHeight: 40
     implicitWidth: row.implicitWidth + (flat ? 28 : 48)
-    // Not dim while a menu above disables everything
-    opacity: enabled || parent && !parent.enabled ? 1 : 0.4
+    opacity: off ? (plain ? 0.4 : 0.7) : 1
 
     background: Rectangle {
         radius: height / 2
-        color: button.flat || button.outlined ? "transparent" : button.main
+        color: button.plain ? "transparent" : button.off ? Theme.surfaceHighlight : button.main
         border { width: button.outlined ? 1 : 0; color: Theme.outline }
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: button.down ? Theme.surfacePressed : button.flat || button.outlined ? Theme.surfaceHighlight : Qt.rgba(0, 0, 0, 0.08)
+            color: button.down ? Theme.surfacePressed : button.plain ? Theme.surfaceHighlight : Qt.rgba(0, 0, 0, 0.08)
             visible: button.down || button.hovered || button.visualFocus
         }
     }
@@ -42,13 +46,13 @@ AbstractButton {
                 visible: button.iconName
                 iconName: button.iconName
                 size: 20
-                color: button.ink
+                color: button.shown
             }
             Label {
                 text: button.text
                 size: 14
                 strong: true
-                color: button.ink
+                color: button.shown
             }
         }
     }

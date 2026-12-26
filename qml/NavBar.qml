@@ -129,7 +129,7 @@ Rectangle {
             width: Theme.navWidth
             height: 13
             visible: Ui.otherAccounts.length > 0
-            Rectangle { anchors.centerIn: parent; width: 32; height: 1; color: Theme.divider }
+            Divider { anchors.centerIn: parent; width: 32 }
         }
         Entry { name: "media"; iconName: "image"; filled: false; text: qsTr("Media"); onClicked: Ui.go("media") }
         Entry { name: "settings"; iconName: "settings"; text: qsTr("Settings"); onClicked: Ui.go("settings") }

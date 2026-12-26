@@ -44,7 +44,7 @@ Bubble {
         id: video
         anchors.fill: parent
         active: false
-        sourceComponent: InlineVideo { path: row.message.media; sound: true; round: true; onFinished: video.active = false }
+        sourceComponent: InlineVideo { path: row.message.media; sound: true; radius: width / 2; onFinished: video.active = false }
     }
     TransferButton {
         anchors.centerIn: parent
@@ -52,6 +52,7 @@ Bubble {
         here: row.message.media.length > 0
         play: true
         state_: row.message.mediaState
+        error: row.message.mediaError
         percent: row.message.percent
         onDownload: Core.send({ do: "download", message: row.message.messageId })
         onActivated: video.active = true

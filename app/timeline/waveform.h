@@ -14,6 +14,8 @@ class Waveform : public QQuickItem
     Q_PROPERTY(qreal progress READ progress WRITE setProgress NOTIFY changed)
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY changed)
     Q_PROPERTY(QColor playedColor READ playedColor WRITE setPlayedColor NOTIFY changed)
+    // Where it lies in the window. The bars are fitted to the pixels there, so it has to hear of a change
+    Q_PROPERTY(qreal place READ place WRITE setPlace NOTIFY changed)
 
 public:
     explicit Waveform(QQuickItem *parent = nullptr);
@@ -26,6 +28,8 @@ public:
     void setColor(const QColor &color) { set(m_color, color); }
     QColor playedColor() const { return m_playedColor; }
     void setPlayedColor(const QColor &color) { set(m_playedColor, color); }
+    qreal place() const { return m_place; }
+    void setPlace(qreal place) { set(m_place, place); }
 
 Q_SIGNALS:
     void changed();
@@ -46,6 +50,7 @@ private:
 
     QByteArray m_samples;
     qreal m_progress = 0;
+    qreal m_place = 0;
     QColor m_color;
     QColor m_playedColor;
 };

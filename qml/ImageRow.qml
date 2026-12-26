@@ -15,21 +15,19 @@ Bubble {
 
     // What is said in a video
     readonly property bool film: message.kind === MessageKind.Video
-    readonly property bool transcribing: film && message.extra.transcribing !== undefined
-    readonly property bool written: film && message.extra.transcript !== undefined
-    readonly property string transcript: transcribing ? qsTr("Transcribing") + (message.extra.transcribing ? " " + message.extra.transcribing + " %" : "…")
-                                       : film && message.extra.transcript || (written ? qsTr("No words recognized") : "")
+    readonly property bool written: film && (message.extra.transcribing !== undefined || message.extra.transcript !== undefined)
     readonly property int captionHeight: hasCaption ? 7 + caption.implicitHeight + moreHeight - 3 : 0
-    canTranscribe: film && !written && !transcribing && !!Core.state.speech && Core.state.speech.available
+    canTranscribe: film && !written && !!Core.state.speech && Core.state.speech.available
 
     paddingTop: 3
     paddingRight: 3
-    paddingBottom: hasCaption || transcript ? 8 : 3
+    paddingBottom: hasCaption || written ? 8 : 3
     paddingLeft: 3
-    metaBottom: hasCaption || transcript ? 3 : 6
-    lightMeta: !hasCaption && !transcript
+    metaBottom: hasCaption || written ? 3 : 6
+    lightMeta: !hasCaption && !written
+    pictureCorner: true
     contentWidth: pictureWidth
-    contentHeight: pictureHeight + captionHeight + (transcript ? spoken.height + 24 : 0)
+    contentHeight: pictureHeight + captionHeight + (written ? spoken.height + 24 : 0)
 
     // Files that belong to the chat on the screen are fetched without a click
     function want() {
@@ -73,7 +71,14 @@ Bubble {
         id: gif
         anchors.fill: picture
         active: false
-        sourceComponent: InlineVideo { path: row.message.media; onFinished: gif.active = false }
+        sourceComponent: InlineVideo { path: row.message.media; radius: picture.radius; onFinished: gif.active = false }
+    }
+    // The clip lies on the shade of the picture
+    Lazy {
+        anchors.fill: picture
+        wanted: (gif.active || live.active) && picture.shade
+        z: 1
+        sourceComponent: Item { Shade { radius: picture.radius } }
     }
     TransferButton {
         anchors.centerIn: picture
@@ -81,6 +86,7 @@ Bubble {
         here: row.message.media.length > 0
         play: row.moving
         state_: row.message.mediaState
+        error: row.message.mediaError
         percent: row.message.percent
         size_: Desktop.formatSize(row.message.fileSize)
         onDownload: Core.send({ do: "download", message: row.message.messageId })
@@ -101,7 +107,8 @@ Bubble {
             radius: 13
             color: Qt.rgba(0, 0, 0, 0.5)
             onMotionChanged: if (live.awaited === row.shown && motion.path) { live.awaited = ""; live.active = true }
-            Icon { x: 8; anchors.verticalCenter: parent.verticalCenter; iconName: badge.motion.loading ? "refresh" : "circle"; size: 16; color: "white" }
+            Icon { x: 8; anchors.verticalCenter: parent.verticalCenter; visible: !badge.motion.loading; iconName: "circle"; size: 16; color: "white" }
+            Ring { x: 9; anchors.verticalCenter: parent.verticalCenter; visible: !!badge.motion.loading; size: 14; thickness: 1.8; color: "white" }
             Label { id: liveText; x: 28; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Live"); size: 12.5; color: "white" }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             Accessible.role: Accessible.Button
@@ -123,12 +130,13 @@ Bubble {
         property string awaited // the message whose clip is on its way
         anchors.fill: picture
         active: false
-        sourceComponent: InlineVideo { path: row.message.extra.motion ? row.message.extra.motion.path || "" : ""; once: true; onFinished: live.active = false }
+        sourceComponent: InlineVideo { path: row.message.extra.motion ? row.message.extra.motion.path || "" : ""; radius: picture.radius; once: true; onFinished: live.active = false }
     }
     Lazy {
         x: 9
         y: row.pictureHeight - 21
-        wanted: row.moving && !row.hasCaption || row.moving
+        z: 1
+        wanted: row.moving
         sourceComponent: Row {
             spacing: 4
             Icon { iconName: row.message.kind === MessageKind.Gif ? "gif" : "video-filled"; size: 16; color: "white"; anchors.verticalCenter: parent.verticalCenter }
@@ -166,12 +174,9 @@ Bubble {
         y: row.pictureHeight + row.captionHeight + 6
         width: parent.width - 12
         height: visible && item ? item.implicitHeight : 0
-        wanted: row.transcript !== ""
-        sourceComponent: Transcript {
-            message: row.message.messageId
-            text: row.transcript
-            times: row.message.extra.times || []
-            working: row.transcribing || !row.message.extra.transcript
+        wanted: row.written
+        sourceComponent: Spoken {
+            message: row.message
             onWordClicked: seconds => { Ui.resumeAt = seconds * 1000; Ui.viewerRequested(row.message.messageId) }
         }
     }

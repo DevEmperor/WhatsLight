@@ -86,7 +86,7 @@ Item {
                 Item {
                     width: parent.width
                     height: 17
-                    Rectangle { y: 8; width: parent.width; height: 1; color: Theme.divider }
+                    Divider { y: 8; width: parent.width }
                 }
                 SettingRow { iconName: "keyboard"; title: qsTr("Keyboard shortcuts"); onClicked: Ui.dialog("shortcuts") }
                 SettingRow { iconName: "help"; title: qsTr("About WhatsLight"); text: qsTr("Version %1").arg(Desktop.version); onClicked: Ui.dialog("about") }

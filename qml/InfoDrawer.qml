@@ -43,7 +43,7 @@ Item {
         const chat = info.id
         Ui.dialog("input", {
             title: qsTr("Member tag"), text: info.myTag || "", hint: qsTr("For example Goalkeeper or Anna's father"), empty: true, most: 30,
-            note: qsTr("Everyone in this group sees your tag next to your name."),
+            note: qsTr("Everyone in this group sees your tag next to your name"),
             run: text => Core.send({ do: "member_tag", chat: chat, text: text.trim() })
         })
     }

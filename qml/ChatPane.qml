@@ -69,13 +69,7 @@ Item {
             height: 36
             radius: 18
             color: Theme.composer
-            Icon {
-                anchors.centerIn: parent
-                iconName: "refresh"
-                size: 20
-                color: Theme.accent
-                RotationAnimation on rotation { running: loading.visible; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
-            }
+            Ring { anchors.centerIn: parent; size: 20; thickness: 2.2; color: Theme.accent }
         }
 
         // Files dropped on the chat

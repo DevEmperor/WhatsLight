@@ -24,12 +24,17 @@ Rectangle {
     color: syncing ? Theme.accentDim : Theme.surfaceEmphasized
 
     Icon {
-        id: sign
         x: 16
         anchors.verticalCenter: parent.verticalCenter
-        iconName: notice.syncing ? "refresh" : notice.restricted || notice.outdated || notice.refused ? "error" : "cloud-off"
-        color: notice.syncing ? Theme.accentEmphasized : Theme.contentDim
-        RotationAnimation on rotation { running: notice.syncing; from: 0; to: 360; duration: 1400; loops: Animation.Infinite; onStopped: sign.rotation = 0 }
+        visible: !notice.syncing
+        iconName: notice.restricted || notice.outdated || notice.refused ? "error" : "cloud-off"
+        color: Theme.contentDim
+    }
+    Lazy {
+        x: 16
+        anchors.verticalCenter: parent.verticalCenter
+        wanted: notice.syncing
+        sourceComponent: Ring { size: 24; thickness: 2.6; percent: notice.link.percent || -1; color: Theme.accentEmphasized }
     }
     Column {
         id: words

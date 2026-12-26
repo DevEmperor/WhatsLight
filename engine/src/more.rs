@@ -501,6 +501,8 @@ pub enum Tell {
     Files(Vec<StoredFile>),
     /// These messages have no file any more
     FilesDeleted(Vec<(ChatId, String)>),
+    /// WhatsApp's servers do not have the file of a message any more, so the phone is asked for it
+    AskingPhone(String),
     BackedUp(Result<PathBuf, String>),
     /// The account has to start anew to show what was added
     Restored(Result<crate::archive::Added, String>),

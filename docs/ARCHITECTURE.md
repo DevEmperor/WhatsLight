@@ -135,6 +135,13 @@ Most of it uses functions of whatsapp-rust. Where the library has none, the requ
 JavaScript of WhatsApp Web: as GraphQL (directory and numbers of channels, username) or as a plain query (exception lists
 of the privacy settings, account reports). These places break first when WhatsApp changes something.
 
+### Old files
+
+WhatsApp's servers keep a file for some weeks. `engine/src/backend/worker/reupload.rs` then asks the phone to send its copy
+again, at most three at once, and waits 25 seconds, or 45 if somebody clicked. A phone that did not answer is left alone for
+three minutes unless somebody clicks. Every attempt ends with the file or with a reason that the window shows. Some phones
+encrypt their copy with a key they never tell. Such a file opens nowhere else, not even on WhatsApp Web.
+
 ### Search
 
 `engine/src/archive/index.rs` keeps an FTS5 table in the encrypted archive that knows for every three letters in a row
@@ -219,7 +226,7 @@ tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight-benchmark
 | Videos to send | `app/desktop/outbox.cpp` trims and converts them with FFmpeg before they are handed over |
 | Text while typing | `app/desktop/composerformat.cpp`: formatting, mentions, spelling with Sonnet |
 | Place search | `app/desktop/placesearch.cpp` asks OpenStreetMap, only when somebody types into it |
-| Keys for the whole desktop | `app/desktop/globalkeys.cpp` through KDE's service, none is set from the start |
+| Keys for the whole desktop | `app/desktop/globalkeys.cpp` through KDE's service, none is set from the start. An installed WhatsLight leaves them to `packaging/net.devemperor.whatslight.window.desktop`, whose actions call `whatslight --toggle` and `--call`. So the settings of the desktop have one entry, and the keys work without a running WhatsLight |
 | Media keys | `app/desktop/mediakeys.cpp`, only while there is a voice message to hear |
 | Lock after a while and with the screen | `app/desktop/guard.cpp` |
 | Suspicious links | `engine/src/odd_links.rs`: mixed alphabets, names made of letters that look Latin, copies of well-known names |
@@ -234,8 +241,9 @@ click test with `ALOUD=1` fails when something that can be reached has no name.
 |---|---|
 | Speech to text | sherpa-onnx with Cohere Transcribe 2 Nano (517 MB, 4.2 % word errors in German) or Fluid Speech Pro (729 MB, 4.7 %, 25 languages) |
 | Model | Not part of the app. Downloaded only when the user asks for it, continues after an interruption, checked by its hash, can be deleted again |
-| Helper | `core/src/speech.rs` starts `whatslight-ai` with a click on Transcribe and ends it after three idle minutes. Sound goes in as numbers, text comes back as JSON lines |
+| Helper | `core/src/speech.rs` starts `whatslight-ai` with a click on Transcribe and ends it after some idle minutes, three unless the settings say otherwise. Sound goes in as numbers, text comes back as JSON lines |
 | Long messages | Cut at pauses, at most 28 or 110 seconds depending on the model |
+| Progress | The helper says which part it begins. How far it is within that part is worked out from the time the parts before took |
 | Results | In the encrypted archive, part of the search |
 
 The word error rates were measured for the Dictate keyboard with the FLEURS test set.
@@ -253,13 +261,13 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | Test | What it checks |
 |---|---|
 | `cargo test`, through `tools/isolated.sh` | Engine, core and the made-up chats |
-| `tools/click.sh [test …]` | The interface: 41 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
+| `tools/click.sh [test …]` | The interface: 42 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
-| `tests/command-line.sh` | What a second start with a link, a page or files does |
+| `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |
 | `tests/notifications.sh` | One notification for every message, gone once the chat is read |
 | `tests/tray.sh` | The tray icon in green and in one colour, installed and not |
-| `tests/window.sh` | Size and position of the window over a restart |
+| `tests/window.sh` | Size and position of the window over a restart, and the keys of the desktop |
 | `tools/screen.sh` | A shared screen from PipeWire to the picture |
 
 All of them run on an invisible screen with their own settings and D-Bus: `tools/headless.sh` starts a KWin of its own. It

@@ -17,7 +17,6 @@ Row {
     }
 
     spacing: 2
-    bottomPadding: 6
 
     Repeater {
         model: bar.other ? bar.quick.concat([bar.message.mine]) : bar.quick
@@ -31,14 +30,7 @@ Row {
             Accessible.name: qsTr("React with %1").arg(modelData)
             Accessible.onPressAction: bar.react(modelData)
             color: modelData === bar.message.mine ? Theme.surfaceSelected : hover.hovered ? Theme.surfaceHighlight : "transparent"
-            Text {
-                anchors.centerIn: parent
-                text: choice.modelData
-                font.pointSize: Theme.points(23)
-                renderType: Text.NativeRendering
-                scale: hover.hovered ? 1.15 : 1
-                Behavior on scale { NumberAnimation { duration: 90 } }
-            }
+            Emoji { anchors.centerIn: parent; text: choice.modelData; grown: hover.hovered }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: bar.react(choice.modelData) }
         }

@@ -98,7 +98,7 @@ struct Message {
     QString myReaction;
     QString thumbnail; // key of the small preview
     QString media;     // file on this computer
-    QString mediaState; // "", "loading" or "failed"
+    QString mediaState; // "", "loading", "asking" for the phone or "failed"
     QString mediaError;
     QList<TextSpan> spans;
     QByteArray waveform; // one byte per bar, 0 to 100

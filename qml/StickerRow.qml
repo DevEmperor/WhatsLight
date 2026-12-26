@@ -74,6 +74,7 @@ Bubble {
         anchors.centerIn: parent
         here: row.message.media.length > 0
         state_: row.message.mediaState
+        error: row.message.mediaError
         percent: row.message.percent
         onDownload: Core.send({ do: "download", message: row.message.messageId })
     }

@@ -10,6 +10,7 @@ Item {
     property string preview
     property int radius: 6
     property bool shade: false // behind a white time
+    property bool dimmed: false // darker, for a number on it. Something dark in front would leave a bright edge
     readonly property bool ready: image.status === Image.Ready
 
     readonly property size pixels: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
@@ -18,12 +19,13 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: root.radius
-        color: Theme.bubbleOverlay
-        visible: !root.ready
+        color: root.dimmed ? "black" : Theme.bubbleOverlay
+        visible: !root.ready || root.dimmed
     }
     Image {
         anchors.fill: parent
         visible: !root.ready
+        opacity: image.opacity
         source: root.ready ? "" : Pictures.preview(root.preview, root.pixelRadius)
         sourceSize: root.pixels
         asynchronous: true
@@ -31,19 +33,10 @@ Item {
     Image {
         id: image
         anchors.fill: parent
+        opacity: root.dimmed ? 0.55 : 1
         source: root.film ? Pictures.still(root.path, root.pixelRadius) : Pictures.file(root.path, root.pixelRadius)
         sourceSize: root.pixels
         asynchronous: true
     }
-    Rectangle {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: 28
-        bottomLeftRadius: root.radius
-        bottomRightRadius: root.radius
-        visible: root.shade
-        gradient: Gradient {
-            GradientStop { position: 0; color: "transparent" }
-            GradientStop { position: 1; color: Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.5) }
-        }
-    }
+    Shade { radius: root.radius; visible: root.shade }
 }

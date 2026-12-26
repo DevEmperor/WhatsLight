@@ -4,6 +4,7 @@
 # session. Nothing stays behind: all programs and files of it go when the command ends, also when it is stopped.
 # Usage: tools/headless.sh [WIDTHxHEIGHT] <command …>
 #        SOUND=1 tools/headless.sh …  with a silent speaker and microphone
+#        SCALE=1.25 tools/headless.sh …  on a screen with larger things, as many laptops have it
 #        OWN_HOME=1 tools/headless.sh …  only where HOME is already a folder made for the test
 set -euo pipefail
 [[ -n ${GENTLE:-} ]] || exec "$(dirname "$(realpath "$0")")/gently.sh" "$0" "$@"
@@ -64,6 +65,7 @@ bwrap --dev-bind / / --proc /proc --unshare-pid --die-with-parent \
             [[ -S $XDG_RUNTIME_DIR/whatslight-test ]] && break
             sleep 0.05
         done
+        [[ ${SCALE:-1} == 1 ]] || WAYLAND_DISPLAY=whatslight-test QT_QPA_PLATFORM=wayland kscreen-doctor "output.Virtual-0.scale.$SCALE"
         shift
         status=0
         WAYLAND_DISPLAY=whatslight-test QT_QPA_PLATFORM=wayland "$@" || status=$?

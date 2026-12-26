@@ -1,6 +1,7 @@
 // The title bar of WhatsLight's own
 const bar = find(window.contentItem, "inUse") && Array.from(window.contentItem.children).find(item => item.frame && item.large !== undefined)
-const nav = () => find(window.contentItem, "composer").mapToItem(null, 0, 0).y
+// Everything lies a tiny bit off the grid, see Theme.nudge
+const nav = () => Math.round(find(window.contentItem, "composer").mapToItem(null, 0, 0).y)
 hand.check("usually there is none", !bar.visible && nav() === 0)
 
 Ui.set("own_frame", true)

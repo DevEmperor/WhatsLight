@@ -18,13 +18,7 @@ Item {
         radius: 6
         color: Theme.bubbleOverlay
     }
-    Rectangle {
-        width: 4
-        height: parent.height
-        topLeftRadius: 6
-        bottomLeftRadius: 6
-        color: Theme.person(quote.message.quoteColor)
-    }
+    Stripe { height: parent.height; color: Theme.person(quote.message.quoteColor) }
     Text {
         id: name
         x: 12
@@ -72,10 +66,8 @@ Item {
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
         width: 58
         visible: quote.pictured
-        source: Pictures.preview(quote.message.quoteThumbnail)
-        sourceSize: Qt.size(58 * Screen.devicePixelRatio, 58 * Screen.devicePixelRatio)
-        fillMode: Image.PreserveAspectCrop
-        clip: true
+        source: Pictures.preview(quote.message.quoteThumbnail, Math.round(6 * Screen.devicePixelRatio), Pictures.Right)
+        sourceSize: Qt.size(Math.round(58 * Screen.devicePixelRatio), Math.round(quote.implicitHeight * Screen.devicePixelRatio))
         asynchronous: true
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

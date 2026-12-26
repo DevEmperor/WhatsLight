@@ -8,6 +8,7 @@ Popup {
 
     property var entries: []
     property var header: null
+    readonly property bool alone: header !== null && entries.length === 0
     property int current: -1
     property bool elsewhere: false // in another window than the one with the chats
 
@@ -66,7 +67,7 @@ Popup {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 }
         NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 90 }
     }
-    background: Card {}
+    background: Card { radius: menu.alone ? height / 2 : 16 }
 
     contentItem: SmoothPage {
         id: page
@@ -96,6 +97,8 @@ Popup {
                 visible: active
                 sourceComponent: ReactionBar {
                     message: menu.header
+                    // Only before entries, alone it has the same room on every side
+                    bottomPadding: menu.alone ? 0 : 6
                     onDone: menu.close()
                 }
             }
@@ -118,12 +121,10 @@ Popup {
                     width: Math.max(implicitWidth, menu.availableWidth)
                     implicitHeight: modelData.separator ? 13 : modelData.heading ? 32 : 40
 
-                    Rectangle {
+                    Divider {
                         visible: !!entry.modelData.separator
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
-                        height: 1
-                        color: Theme.divider
                     }
                     Rectangle {
                         anchors.fill: parent

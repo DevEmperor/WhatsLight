@@ -42,7 +42,7 @@ Column {
         width: parent.width - 52
         height: 84
         visible: insights.days.length > 1
-        Rectangle { y: Math.round(insights.most * chart.unit); width: parent.width; height: 1; color: Theme.divider }
+        Divider { y: Math.round(insights.most * chart.unit); width: parent.width }
         Row {
             anchors.fill: parent
             Repeater {

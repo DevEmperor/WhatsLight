@@ -114,7 +114,7 @@ QImage pattern(const QColor &color, QSize wanted)
 }
 
 // Pages keep their upper edge, everything else its middle
-QImage cut(QImage image, QSize size, int radius, bool fromTop)
+QImage cut(QImage image, QSize size, int radius, Pictures::Corners corners, bool fromTop)
 {
     const QSize scaled = image.size().scaled(size, Qt::KeepAspectRatioByExpanding);
     QImage result(size, QImage::Format_ARGB32_Premultiplied);
@@ -137,8 +137,8 @@ QImage cut(QImage image, QSize size, int radius, bool fromTop)
         const QRectF all(QPointF(), size);
         if (radius < 0)
             painter.drawEllipse(all);
-        else
-            painter.drawRoundedRect(all, radius, radius);
+        else // The corners that stay lie outside
+            painter.drawRoundedRect(all.adjusted(corners == Pictures::Right ? -radius : 0, 0, 0, corners == Pictures::Top ? radius : 0), radius, radius);
     } else {
         painter.drawImage(target, image);
     }
@@ -146,7 +146,7 @@ QImage cut(QImage image, QSize size, int radius, bool fromTop)
     return result;
 }
 
-// The address is kind / radius / version / name
+// The address is kind / radius / version / name. Previews have no versions, there the place names the round corners.
 QImage picture(const QString &id, QSize size)
 {
     const QString kind = id.section(u'/', 0, 0);
@@ -163,7 +163,8 @@ QImage picture(const QString &id, QSize size)
                                                                    : read(name, size, kind == "whole"_L1);
     if (kind == "whole"_L1 || image.isNull() || size.isEmpty())
         return image;
-    return cut(image, size, radius, kind == "page"_L1);
+    const auto corners = kind == "preview"_L1 ? Pictures::Corners(id.section(u'/', 2, 2).toInt()) : Pictures::All;
+    return cut(image, size, radius, corners, kind == "page"_L1);
 }
 
 class Response : public QQuickImageResponse
@@ -257,9 +258,9 @@ QString Pictures::whole(const QString &path)
     return path.isEmpty() ? QString() : address("whole", 0, 0, path);
 }
 
-QString Pictures::preview(const QString &key, int radius)
+QString Pictures::preview(const QString &key, int radius, Corners corners)
 {
-    return key.isEmpty() ? QString() : address("preview", radius, 0, key);
+    return key.isEmpty() ? QString() : address("preview", radius, corners, key);
 }
 
 QString Pictures::page(const QString &key, int radius)

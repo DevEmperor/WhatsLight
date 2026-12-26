@@ -7,7 +7,7 @@ Rectangle {
 
     color: Theme.surface
 
-    Rectangle { width: 1; height: parent.height; color: Theme.divider; z: 5 }
+    Divider { height: parent.height; z: 5 }
     Loader {
         anchors { fill: parent; leftMargin: 1 }
         sourceComponent: Ui.drawer === "info" ? info : Ui.drawer === "search" ? search : Ui.drawer === "receipts" ? receipts : null

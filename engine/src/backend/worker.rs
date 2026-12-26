@@ -36,7 +36,6 @@ use whatsapp_rust::wacore::iq::abprops;
 use whatsapp_rust::wacore::store::DevicePropsOverride;
 use whatsapp_rust::wacore_binary::jid::JidExt;
 use whatsapp_rust::waproto::protobuf::Message as _;
-use whatsapp_rust::{MediaRetryResult, MediaReuploadRequest};
 
 mod archive_chats;
 mod blocking;
@@ -64,6 +63,7 @@ mod new_group;
 mod poll_history;
 mod polls;
 mod prefetch;
+mod reupload;
 #[cfg(test)]
 mod sample;
 mod star_recovery;
@@ -563,43 +563,6 @@ async fn download_attachment(
     limit: u64,
 ) -> Result<PathBuf, String> {
     fetch_attachment(client, downloadable, dir, path, limit, false, None, None).await
-}
-
-/// Asks the phone to re-upload media whose download failed with `error`
-/// because the server no longer has it, and returns its new direct path.
-/// Any other failure comes back as `error`.
-async fn request_reupload(
-    client: &Client,
-    chat: &Jid,
-    id: &str,
-    participant: Option<&Jid>,
-    is_from_me: bool,
-    media_key: &[u8],
-    error: String,
-) -> Result<String, String> {
-    let expired = ["403", "404", "410"]
-        .iter()
-        .any(|code| error.contains(code));
-    let target = whatsapp_rust::MessageId::new(id)
-        .and_then(|id| whatsapp_rust::MessageRef::new(chat, id, participant, is_from_me));
-    let (true, Ok(target), Ok(media_key)) = (expired, target, <&[u8; 32]>::try_from(media_key))
-    else {
-        return Err(error);
-    };
-    let request = MediaReuploadRequest { target, media_key };
-    match client.media_reupload().request(&request).await {
-        Ok(MediaRetryResult::Success { direct_path, .. }) => Ok(direct_path),
-        Ok(_) => Err("No longer available on WhatsApp's servers".to_owned()),
-        // The phone is already fetching another file of this message, such
-        // as a sticker's picture while its sound is asked for.
-        Err(whatsapp_rust::MediaReuploadError::Conflict(_)) => {
-            Err("Still fetching from your phone. Try again in a moment".to_owned())
-        }
-        Err(_error) => {
-            log::info!("media re-upload was not granted");
-            Err("No longer available on WhatsApp's servers".to_owned())
-        }
-    }
 }
 
 /// [`download_attachment`], and with `keep_others` a file already at `path`
@@ -1446,6 +1409,7 @@ pub async fn run(
         pending_older: HashMap::new(),
         older_warned: HashSet::new(),
         phone_silence_shown: false,
+        phone: Default::default(),
         pending_avatars: HashMap::new(),
         channel_pictures: Default::default(),
         sticker_fetches: HashSet::new(),
@@ -2125,6 +2089,8 @@ struct Worker {
     /// Whether the window shows the phone-silence warning. Any page from the
     /// phone takes it back, so it outlives `older_warned`'s resets.
     phone_silence_shown: bool,
+    /// Files the servers do not have any more come from there.
+    phone: reupload::Phone,
     /// Deferred profile-picture requests and how to retry them.
     pending_avatars: HashMap<(String, bool), PendingAvatar>,
     /// Followed channels' pictures, which no profile-picture lookup finds.
@@ -11960,29 +11926,6 @@ impl Worker {
             ATTACHMENT_DOWNLOAD_LIMIT
         };
         let deadline = attachment_deadline(downloadable.file_length());
-        // Keep metadata needed for one media re-upload request and retry.
-        let media_key = base
-            .image_message
-            .as_option()
-            .and_then(|media| media.media_key.clone())
-            .or_else(|| {
-                base.video_message
-                    .as_option()
-                    .or(base.ptv_message.as_option())
-                    .and_then(|media| media.media_key.clone())
-            })
-            .or_else(|| {
-                base.audio_message
-                    .as_option()
-                    .and_then(|media| media.media_key.clone())
-            })
-            .or_else(|| {
-                base.document_message
-                    .as_option()
-                    .and_then(|media| media.media_key.clone())
-            })
-            .or_else(|| sticker_of(&base).and_then(|media| media.media_key.clone()))
-            .unwrap_or_default();
         // A sticker only the picker wanted is not worth a re-upload request:
         // the picker fetches in the background, and each request counts
         // toward the server's rate limit (#405). A click on its bubble asks.
@@ -11994,56 +11937,8 @@ impl Worker {
             (Some(jid), Some(row)) if jid.is_group() => Self::jid_of(&row.sender),
             _ => None,
         };
-        let mut fresh_base = base;
-        let mut refreshed = move |direct: String| -> Option<Box<dyn Downloadable>> {
-            if let Some(media) = fresh_base.image_message.as_option_mut() {
-                media.direct_path = Some(direct);
-                media.url = None;
-                return Some(Box::new(media.clone()));
-            }
-            if let Some(media) = fresh_base
-                .video_message
-                .as_option_mut()
-                .or(fresh_base.ptv_message.as_option_mut())
-            {
-                media.direct_path = Some(direct);
-                media.url = None;
-                return Some(Box::new(media.clone()));
-            }
-            if let Some(media) = fresh_base.audio_message.as_option_mut() {
-                media.direct_path = Some(direct);
-                media.url = None;
-                return Some(Box::new(media.clone()));
-            }
-            if let Some(media) = fresh_base.document_message.as_option_mut() {
-                media.direct_path = Some(direct);
-                media.url = None;
-                return Some(Box::new(media.clone()));
-            }
-            if let Some(media) = fresh_base.sticker_message.as_option_mut() {
-                media.direct_path = Some(direct);
-                media.url = None;
-                return Some(Box::new(media.clone()));
-            }
-            if let Some(media) = [
-                &mut fresh_base.lottie_sticker_message,
-                &mut fresh_base.audio_sticker_message,
-            ]
-            .into_iter()
-            .find_map(|wrapper| {
-                wrapper
-                    .as_option_mut()?
-                    .message
-                    .as_option_mut()?
-                    .sticker_message
-                    .as_option_mut()
-            }) {
-                media.direct_path = Some(direct);
-                media.url = None;
-                return Some(Box::new(media.clone()));
-            }
-            None
-        };
+        let phone = self.phone.clone();
+        let (events, waker) = (self.events.clone(), self.waker.clone());
         let dir = self.download_dir(&chat);
         let cache = self.dirs.media_cache_dir();
         // In the reader's own folder a document keeps the name it was sent
@@ -12082,55 +11977,48 @@ impl Worker {
                 .and_then(|name| named_media_path(&dir, &mime, name));
             let keep_others = named.is_some();
             let path = named.unwrap_or_else(|| unnamed(&dir));
-            let result = with_attachment_deadline(deadline, async {
-                match fetch_attachment(
+            let fetch = async |file: &dyn Downloadable| {
+                let transfer = fetch_attachment(
                     &client,
-                    &*downloadable,
+                    file,
                     &dir,
                     &path,
                     limit,
                     keep_others,
                     Some(&cache_path),
                     progress.clone(),
-                )
-                .await
-                {
-                    Ok(path) => Ok(path),
-                    Err(error) => {
-                        let text = error.to_string();
-                        let Some(jid) = jid.as_ref().filter(|_| reupload) else {
-                            return Err(text);
-                        };
-                        let direct_path = request_reupload(
-                            &client,
-                            jid,
-                            &id,
-                            participant.as_ref(),
-                            is_from_me,
-                            &media_key,
-                            text.clone(),
-                        )
-                        .await?;
-                        match refreshed(direct_path) {
-                            Some(again) => {
-                                fetch_attachment(
-                                    &client,
-                                    &*again,
-                                    &dir,
-                                    &path,
-                                    limit,
-                                    keep_others,
-                                    Some(&cache_path),
-                                    progress,
-                                )
-                                .await
+                );
+                with_attachment_deadline(deadline, transfer).await
+            };
+            let mut result = fetch(&*downloadable).await;
+            if let Err(error) = &result
+                && let Some(jid) = jid.as_ref().filter(|_| reupload)
+                && downloadable.media_key().is_some()
+                && reupload::is_lost(error)
+            {
+                let _ = events.send(Event::More(crate::more::Tell::AskingPhone(id.clone())));
+                waker.wake();
+                let lost = reupload::Lost {
+                    chat: jid,
+                    id: &id,
+                    author: participant.as_ref(),
+                    from_me: is_from_me,
+                    file: &*downloadable,
+                };
+                result = match phone.ask(&client, &lost, manual).await {
+                    Ok(copies) => {
+                        let mut last = Err(reupload::GONE.to_owned());
+                        for copy in &copies {
+                            last = fetch(copy).await;
+                            if last.is_ok() {
+                                break;
                             }
-                            None => Err(text),
                         }
+                        last.map_err(reupload::reason)
                     }
-                }
-            })
-            .await;
+                    Err(error) => Err(error),
+                };
+            }
             let _ = commands.send(Command::Downloaded {
                 card,
                 chat,
@@ -12212,41 +12100,37 @@ impl Worker {
         };
         let dir = self.dirs.media_cache_dir();
         let commands = self.commands.clone();
+        let phone = self.phone.clone();
         tokio::spawn(async move {
             let path = derived_media_path(&dir, &chat, &id, suffix, &mime);
-            let result = with_attachment_deadline(attachment_deadline(size), async {
-                let error = match download_attachment(
-                    &client,
-                    &*video,
-                    &dir,
-                    &path,
-                    ATTACHMENT_DOWNLOAD_LIMIT,
-                )
-                .await
-                {
-                    Ok(path) => return Ok(path),
-                    Err(error) => error,
+            let deadline = attachment_deadline(size);
+            let limit = ATTACHMENT_DOWNLOAD_LIMIT;
+            let transfer = download_attachment(&client, &*video, &dir, &path, limit);
+            let mut result = with_attachment_deadline(deadline, transfer).await;
+            if let (Err(error), Some(jid), Some(audio)) = (&result, &jid, &sound)
+                && reupload::is_lost(error)
+            {
+                let lost = reupload::Lost {
+                    chat: jid,
+                    id: &id,
+                    author: participant.as_ref(),
+                    from_me: is_from_me,
+                    file: audio,
                 };
-                let (Some(jid), Some(mut audio)) = (jid, sound) else {
-                    return Err(error);
-                };
-                let media_key = audio.media_key.clone().unwrap_or_default();
-                audio.direct_path = Some(
-                    request_reupload(
-                        &client,
-                        &jid,
-                        &id,
-                        participant.as_ref(),
-                        is_from_me,
-                        &media_key,
-                        error,
-                    )
-                    .await?,
-                );
-                audio.url = None;
-                download_attachment(&client, &audio, &dir, &path, ATTACHMENT_DOWNLOAD_LIMIT).await
-            })
-            .await;
+                match phone.ask(&client, &lost, true).await {
+                    Ok(copies) => {
+                        for copy in &copies {
+                            let transfer = download_attachment(&client, copy, &dir, &path, limit);
+                            result = with_attachment_deadline(deadline, transfer).await;
+                            if result.is_ok() {
+                                break;
+                            }
+                        }
+                        result = result.map_err(reupload::reason);
+                    }
+                    Err(error) => result = Err(error),
+                }
+            }
             let _ = commands.send(Command::MotionDownloaded { chat, id, result });
         });
     }
@@ -23660,6 +23544,7 @@ mod receipt_tests {
             pending_older: HashMap::new(),
             older_warned: HashSet::new(),
             phone_silence_shown: false,
+            phone: Default::default(),
             pending_avatars: HashMap::new(),
             channel_pictures: Default::default(),
             sticker_fetches: HashSet::new(),

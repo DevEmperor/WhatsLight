@@ -135,6 +135,7 @@ Q_SIGNALS:
     // From the command line, the file manager or the entry in the application menu
     void sendRequested(const QStringList &files);
     void pageRequested(const QString &page);
+    void callKeyPressed(const QString &what);
 
 private:
     void accessibilityActiveChanged(bool) override { Q_EMIT readAloudChanged(); }

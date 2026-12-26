@@ -41,7 +41,7 @@ Item {
                         title: community.modelData.name
                         onClicked: community.show()
                     }
-                    Rectangle { x: 83; width: parent.width - 103; height: 1; color: Theme.divider }
+                    Divider { x: 83; width: parent.width - 103 }
                     Repeater {
                         model: community.modelData.groups.filter(group => group.row).slice(0, 3)
                         CommunityGroup {

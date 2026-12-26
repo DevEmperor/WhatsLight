@@ -19,8 +19,8 @@ use sha2::{Digest, Sha256};
 use crate::Input;
 use crate::app::App;
 
-/// The helper takes several hundred megabytes, so it goes when nobody needs it
-const IDLE: Duration = Duration::from_secs(180);
+/// How long a model takes for a second of sound, until it was measured here
+const PACE: f32 = 0.15;
 const RATE: usize = 16_000;
 /// Longer recordings are cut here
 const LONGEST: Duration = Duration::from_secs(90 * 60);
@@ -182,6 +182,27 @@ struct Helper {
     set_up: (&'static str, &'static str),
 }
 
+/// The part of a message the model listens to. It tells nothing before it is through, so the window moves the bar from
+/// `from` to `to` in the time the parts before took.
+struct Work {
+    from: f32,
+    to: f32,
+    /// Of sound
+    seconds: f32,
+    since: Instant,
+    /// The same moment for the window, in milliseconds since 1970
+    clock: u64,
+    expected: Duration,
+}
+
+impl Work {
+    fn new((from, to): (f32, f32), seconds: f32, pace: f32) -> Self {
+        let clock = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+        let expected = Duration::from_secs_f32((seconds * pace).clamp(0.2, 3600.0));
+        Self { from, to, seconds, since: Instant::now(), clock: clock.as_millis() as u64, expected }
+    }
+}
+
 /// What goes on for whichever account is shown.
 pub(crate) struct Passed {
     download: Option<Download>,
@@ -211,7 +232,8 @@ pub(crate) struct Speech {
     runs: u64,
     /// The first one is being worked on
     waiting: VecDeque<Waiting>,
-    percent: usize,
+    /// Missing while the model is loaded
+    work: Option<Work>,
     /// Since when the helper has nothing to do
     idle: Option<Instant>,
     /// Models the demo only claims to have
@@ -229,7 +251,7 @@ impl Speech {
             helper: None,
             runs: 0,
             waiting: VecDeque::new(),
-            percent: 0,
+            work: None,
             idle: None,
             pretended: Vec::new(),
         }
@@ -262,14 +284,23 @@ impl Speech {
         self.pretended.contains(&model.id) || model.installed(&self.folder)
     }
 
-    /// How far a message is, in percent, if it waits or is worked on.
-    pub fn progress(&self, message: &str) -> Option<usize> {
+    /// How far a message is, if it waits or is worked on.
+    pub fn progress(&self, message: &str) -> Option<Value> {
         let at = self.waiting.iter().position(|waiting| waiting.message == message)?;
-        Some(if at == 0 { self.percent } else { 0 })
+        Some(match &self.work {
+            _ if self.waiting[at].file.is_none() => json!({ "stage": "file" }),
+            _ if at > 0 => json!({ "stage": "waiting" }),
+            None => json!({ "stage": "model" }),
+            Some(work) => json!({
+                "stage": "listening", "from": work.from, "to": work.to,
+                "since": work.clock, "expected": work.expected.as_millis() as u64,
+            }),
+        })
     }
 
-    pub fn pause(&self) -> Option<Duration> {
-        self.idle.map(|since| IDLE.saturating_sub(since.elapsed()))
+    /// Until the helper goes, which rests for `rest` before.
+    pub fn pause(&self, rest: Option<Duration>) -> Option<Duration> {
+        Some(rest?.saturating_sub(self.idle?.elapsed()))
     }
 
     fn start(&mut self, model: &'static Model, set_up: (&'static str, &'static str)) -> std::io::Result<()> {
@@ -323,6 +354,7 @@ impl Speech {
 
     fn stop(&mut self) {
         self.idle = None;
+        self.work = None;
         if let Some(mut helper) = self.helper.take() {
             drop(helper.messages);
             let _ = helper.child.kill();
@@ -379,8 +411,15 @@ impl App {
     pub(crate) fn spoken_view(&self, message: &str) -> Option<Value> {
         match self.transcripts.get(message) {
             Some(spoken) => Some(json!({ "transcript": spoken.text, "times": spoken.times })),
-            None => self.speech.progress(message).map(|percent| json!({ "transcribing": percent })),
+            None => self.speech.progress(message).map(|progress| json!({ "transcribing": progress })),
         }
+    }
+
+    /// How long the model stays in memory after a message. It takes several hundred megabytes, but loading it again
+    /// takes seconds.
+    pub(crate) fn speech_rest(&self) -> Option<Duration> {
+        let minutes = u64::try_from(self.settings.speech_unload).ok()?;
+        Some(Duration::from_secs(minutes * 60))
     }
 
     /// The language somebody chose for the voice messages of a chat, or for all of them.
@@ -407,15 +446,29 @@ impl App {
         self.continue_speech();
     }
 
+    /// Somebody changed their mind. The helper cannot stop in the middle, so it starts anew for the next one.
+    pub(crate) fn stop_transcribing(&mut self, id: &str) {
+        let Some(at) = self.speech.waiting.iter().position(|waiting| waiting.message == id) else { return };
+        self.speech.waiting.remove(at);
+        if at == 0 && self.speech.idle.is_none() {
+            self.speech.stop();
+        }
+        if let Some(demo) = &mut self.demo {
+            demo.stop_transcribing(id);
+        }
+        self.timeline_changed = true;
+        self.continue_speech();
+    }
+
     /// The file of a voice message is there now, or cannot be had.
-    pub(crate) fn speech_file(&mut self, message: &str, file: Option<&Path>) {
+    pub(crate) fn speech_file(&mut self, message: &str, file: Result<&Path, &String>) {
         let Some(at) = self.speech.waiting.iter().position(|waiting| waiting.message == message) else { return };
         match file {
-            Some(file) => self.speech.waiting[at].file = Some(file.to_owned()),
-            None => {
+            Ok(file) => self.speech.waiting[at].file = Some(file.to_owned()),
+            Err(why) => {
                 self.speech.waiting.remove(at);
                 self.timeline_changed = true;
-                self.fail("This message could not be downloaded");
+                self.fail(why.clone());
             }
         }
         self.continue_speech();
@@ -429,7 +482,10 @@ impl App {
         }
         let Some(waiting) = self.speech.waiting.front() else { return };
         if let Some(demo) = &mut self.demo {
-            return demo.transcribe(&waiting.message);
+            demo.transcribe(&waiting.message);
+            self.speech.work = Some(Work::new((0.0, 1.0), 2.0, 1.0));
+            self.timeline_changed = true;
+            return;
         }
         let Some(file) = waiting.file.clone() else { return };
         let message = waiting.message.clone();
@@ -448,7 +504,7 @@ impl App {
         if self.speech.idle.take().is_some()
             && let Some(helper) = &self.speech.helper
         {
-            self.speech.percent = 0;
+            self.speech.work = None;
             let _ = helper.messages.send((message, file));
         }
     }
@@ -513,13 +569,22 @@ impl App {
             }
             return;
         };
-        if let (Some(part), Some(of)) = (answer["part"].as_u64(), answer["of"].as_u64()) {
-            self.speech.percent = (part * 100 / of.max(1)) as usize;
+        let model = self.model().id;
+        // The part before is through, which tells how fast this computer is
+        if let Some(work) = self.speech.work.take().filter(|work| work.seconds > 1.0 && answer["error"].is_null()) {
+            let pace = work.since.elapsed().as_secs_f32() / work.seconds;
+            let pace = self.settings.speech_paces.get(model).map_or(pace, |known| (known + pace) / 2.0);
+            let mut paces = self.settings.speech_paces.clone();
+            paces.insert(model.to_owned(), (pace * 1000.0).round() / 1000.0);
+            self.change_setting("speech_paces", json!(paces));
+        }
+        if let (Some(from), Some(to), Some(seconds)) = (answer["from"].as_f64(), answer["to"].as_f64(), answer["seconds"].as_f64()) {
+            let pace = self.settings.speech_paces.get(model).copied().unwrap_or(PACE);
+            self.speech.work = Some(Work::new((from as f32, to as f32), seconds as f32, pace));
             self.timeline_changed = true;
             return;
         }
         self.speech.idle = Some(Instant::now());
-        self.speech.percent = 0;
         self.timeline_changed = true;
         let done = self.speech.waiting.pop_front_if(|waiting| waiting.message == id);
         match (answer["text"].as_str(), done) {
@@ -593,6 +658,10 @@ impl App {
     /// Transcripts from the archive, or from the demo.
     pub(crate) fn speech_done(&mut self, list: &[(String, Spoken)]) {
         self.speech.waiting.retain(|waiting| list.iter().all(|(message, _)| *message != waiting.message));
+        if self.demo.is_some() {
+            self.speech.work = None;
+            self.continue_speech();
+        }
     }
 
     pub(crate) fn forget_waiting(&mut self) {
@@ -603,7 +672,7 @@ impl App {
     }
 
     pub(crate) fn tick_speech(&mut self) {
-        if self.speech.idle.is_some_and(|since| since.elapsed() >= IDLE) {
+        if self.speech.pause(self.speech_rest()).is_some_and(|left| left.is_zero()) {
             self.speech.stop();
         }
     }
@@ -895,6 +964,39 @@ mod tests {
         assert_eq!(voice.len(), 16_000);
         assert!((loudest(voice) - 1.0).abs() < 0.02);
         assert!(loudest(lower(&tone(10_500.0))) < 0.02);
+    }
+
+    #[test]
+    fn every_message_says_how_far_it_is() {
+        let folder = tempfile::tempdir().unwrap();
+        let (inputs, _received) = std::sync::mpsc::channel();
+        let mut speech = Speech::new(folder.path(), "1", inputs);
+        for (message, file) in [("first", Some(PathBuf::from("a.ogg"))), ("second", Some("b.ogg".into())), ("third", None)] {
+            speech.waiting.push_back(Waiting { chat: "chat".into(), message: message.into(), file });
+        }
+        let stage = |speech: &Speech, message| speech.progress(message).map(|progress| progress["stage"].clone());
+        assert_eq!(stage(&speech, "first"), Some("model".into()));
+        assert_eq!(stage(&speech, "second"), Some("waiting".into()));
+        assert_eq!(stage(&speech, "third"), Some("file".into()));
+        assert_eq!(stage(&speech, "fourth"), None);
+
+        // Thirty seconds of sound at a fifth of the time they last
+        speech.work = Some(Work::new((0.25, 0.5), 30.0, 0.2));
+        let progress = speech.progress("first").unwrap();
+        assert_eq!((&progress["stage"], &progress["from"], &progress["to"]), (&json!("listening"), &json!(0.25), &json!(0.5)));
+        assert_eq!(progress["expected"], 6000);
+    }
+
+    #[test]
+    fn the_model_goes_after_its_rest() {
+        let folder = tempfile::tempdir().unwrap();
+        let (inputs, _received) = std::sync::mpsc::channel();
+        let mut speech = Speech::new(folder.path(), "1", inputs);
+        assert_eq!(speech.pause(Some(Duration::from_secs(60))), None, "it works or was never there");
+        speech.idle = Some(Instant::now());
+        assert_eq!(speech.pause(None), None, "it stays for good");
+        assert_eq!(speech.pause(Some(Duration::ZERO)), Some(Duration::ZERO));
+        assert!(speech.pause(Some(Duration::from_secs(60))).unwrap() > Duration::from_secs(50));
     }
 
     #[test]

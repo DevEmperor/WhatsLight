@@ -9,7 +9,7 @@ Dialog {
     property string mode: "contacts"
 
     title: qsTr("Status privacy")
-    text: qsTr("Changes don't affect status updates you've already sent.")
+    text: qsTr("Changes don't affect status updates you've already sent")
     confirm: qsTr("Save")
     ready: mode === "contacts" || people.chosenIds.length > 0
     onOpened: Core.send({ do: "load_status_audience" })

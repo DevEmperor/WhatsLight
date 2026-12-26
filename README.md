@@ -3,8 +3,8 @@
 A native WhatsApp client for Linux. It should look and work like WhatsApp Web, but start fast, stay light and fit
 into the desktop.
 
-**Status: 0.3, in daily use by one person.** Chats, groups, communities, status, channels and calls are built and tested with
-made-up chats. What is missing is listed under [Version 0.3](docs/FEATURES.md#version-03).
+**Status: 0.4, in daily use by one person.** Chats, groups, communities, status, channels and calls are built and tested with
+made-up chats. What is missing is listed under [Version 0.4](docs/FEATURES.md#version-04).
 
 ![WhatsLight](docs/whatslight.png)
 
@@ -31,7 +31,8 @@ Building needs cargo, cmake, ninja and clang. On first start, WhatsLight shows a
 ## Transcription
 
 WhatsLight can turn voice messages into text, on this computer and only when asked to. It needs a speech model of about
-500 MB, which it offers to download with the first click on **Transcribe**.
+500 MB, which it offers to download with the first click on **Transcribe**. A while after the last message the model leaves the
+memory again, **Settings → Transcription** says when.
 
 ## GIFs
 

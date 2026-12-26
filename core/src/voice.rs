@@ -201,6 +201,15 @@ impl App {
         }
     }
 
+    /// The file of a message that should have been played cannot be had.
+    pub(crate) fn voice_lost(&mut self, message: &str) {
+        if self.voice.wanted.as_deref() == Some(message) {
+            self.voice.wanted = None;
+            self.voice.current = None;
+            self.changes.side = true;
+        }
+    }
+
     /// The sender sees that we listened to it, once.
     fn tell_played(&mut self, id: &str) {
         let Some(message) = self.find(id) else { return };

@@ -28,7 +28,7 @@ Bubble {
         }
         Label { width: parent.width; text: row.first.phone; size: 13; dim: true }
     }
-    Rectangle { y: 70; width: parent.width; height: 1; color: Theme.divider }
+    Divider { y: 70; width: parent.width }
     Row {
         y: 71
         width: parent.width
@@ -44,7 +44,7 @@ Bubble {
                 height: 39
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData
-                Rectangle { visible: action.index > 0; width: 1; height: parent.height; color: Theme.divider }
+                Divider { visible: action.index > 0; height: parent.height }
                 Label { anchors.centerIn: parent; text: action.modelData; size: 14; strong: true; color: Theme.chatLink }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler {

@@ -37,7 +37,7 @@ Item {
         function choose() { days.chosen = field.day; days.open() }
         Icon { anchors.verticalCenter: parent.verticalCenter; iconName: "calendar"; size: 20; color: parent.activeFocus ? Theme.accent : Theme.contentDim }
         Label { x: 32; anchors.verticalCenter: parent.verticalCenter; text: field.day.toLocaleDateString(Ui.locale, "ddd, d MMMM yyyy"); size: 15.5 }
-        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 1; color: Theme.outline }
+        Divider { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } color: Theme.outline }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: parent.choose() }
         DayPicker { id: days; y: 44; earliest: field.past ? null : new Date(); onPicked: day => field.day = day }

@@ -39,8 +39,10 @@ Rectangle {
         forceActiveFocus()
     }
     function load() {
-        if (item && !item.path)
-            Core.send({ do: "download", message: item.message })
+        if (!item || item.path)
+            return
+        change(item.message, { error: "", asking: false })
+        Core.send({ do: "download", message: item.message, quiet: true })
     }
     function change(message, values) {
         const at = items.findIndex(item => item.message === message)
@@ -50,7 +52,6 @@ Rectangle {
         next[at] = Object.assign({}, next[at], values)
         items = next
     }
-    function arrived(message, file) { change(message, { path: file }) }
     function step(by) {
         if (current + by < 0 || current + by >= items.length)
             return
@@ -184,13 +185,37 @@ Rectangle {
                 }
             }
         }
-        Icon {
+        // The file is on its way, or cannot be had any more
+        Column {
+            id: missing
             anchors.centerIn: parent
-            visible: viewer.visible && !viewer.path
-            iconName: "refresh"
-            size: 40
-            color: Theme.accent
-            RotationAnimation on rotation { running: viewer.visible && !viewer.path; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+            visible: !viewer.path
+            width: Math.min(460, parent.width)
+            spacing: 14
+            TransferButton {
+                anchors.horizontalCenter: parent.horizontalCenter
+                state_: !viewer.item ? "" : viewer.item.error ? "failed" : viewer.item.asking ? "asking" : "loading"
+                error: viewer.item && viewer.item.error || ""
+                onDownload: viewer.load()
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: reason.text !== ""
+                width: reason.width + 28
+                height: reason.implicitHeight + 16
+                radius: 12
+                color: Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.7)
+                Paragraph {
+                    id: reason
+                    x: 14
+                    y: 8
+                    width: Math.min(implicitWidth, missing.width - 28)
+                    text: !viewer.item ? "" : viewer.item.error || (viewer.item.asking ? qsTr("Asking your phone…") : "")
+                    horizontalAlignment: Text.AlignHCenter
+                    size: 14
+                    color: "white"
+                }
+            }
         }
     }
 
@@ -255,7 +280,7 @@ Rectangle {
                     Accessible.name: qsTr("React with %1").arg(modelData)
                     Accessible.onPressAction: viewer.react(modelData)
                     color: viewer.item && modelData === viewer.item.reaction ? Theme.surfaceSelected : choiceHover.hovered ? Theme.surfaceHighlight : "transparent"
-                    Text { anchors.centerIn: parent; text: choice.modelData; font.pointSize: Theme.points(23); renderType: Text.NativeRendering }
+                    Emoji { anchors.centerIn: parent; text: choice.modelData; grown: choiceHover.hovered }
                     HoverHandler { id: choiceHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: viewer.react(choice.modelData) }
                 }
@@ -294,6 +319,7 @@ Rectangle {
             Accessible.onPressAction: viewer.step(index - viewer.current)
             opacity: viewer.current === index ? 1 : 0.55
             RoundedImage { anchors { fill: parent; margins: viewer.current === small.index ? 0 : 3 } path: small.item.path || ""; film: !!small.item.video; preview: small.item.thumbnail || ""; radius: 6 }
+            Icon { anchors.centerIn: parent; visible: !small.item.path && !small.item.thumbnail && !small.item.video; iconName: "image"; size: 26; color: Theme.contentDim }
             Icon { anchors.centerIn: parent; visible: !!small.item.video; iconName: "play"; size: 26; color: "white" }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: viewer.step(small.index - viewer.current) }

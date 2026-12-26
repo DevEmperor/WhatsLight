@@ -8,7 +8,7 @@ Dialog {
     property var given: ({}) // {id, name, chats}, all of it optional
 
     title: given.id ? qsTr("Edit list") : qsTr("New list")
-    text: given.id ? "" : qsTr("A list you create becomes a filter at the top of your chats.")
+    text: given.id ? "" : qsTr("A list you create becomes a filter at the top of your chats")
     confirm: given.id ? qsTr("Save") : qsTr("Create list")
     ready: name.text.trim() !== "" && people.chosenIds.length > 0
     onAboutToShow: {

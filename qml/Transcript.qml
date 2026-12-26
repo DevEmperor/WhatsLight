@@ -8,7 +8,7 @@ Item {
     property string message
     property string text
     property var times: []  // start of every word in tenths of a second
-    property bool working: false
+    property bool dim: false
     signal wordClicked(real seconds)
 
     readonly property int most: 420
@@ -35,7 +35,7 @@ Item {
         wrapMode: TextEdit.Wrap
         readOnly: true
         selectByMouse: false
-        color: root.working ? Theme.contentDim : Theme.content
+        color: root.dim ? Theme.contentDim : Theme.content
         font.pointSize: Theme.points(14)
         renderType: Text.NativeRendering
     }

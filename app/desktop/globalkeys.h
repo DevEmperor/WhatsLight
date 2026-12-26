@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <functional>
 #include <qqmlregistration.h>
 
 // Keys that work in every window. The desktop stores and shows them in its settings, none is set from the start.
@@ -32,6 +33,8 @@ Q_SIGNALS:
 
 private:
     void offer();
+    void handOver(const QString &before, const QString &name, const QString &text);
+    void ask(const QString &method, const QVariantList &arguments, const std::function<void(const QVariantList &)> &then);
 
     bool m_wanted = false;
     bool m_offered = false;

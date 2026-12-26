@@ -72,11 +72,7 @@ Rectangle {
         NumberAnimation { id: slide; target: over; property: "x"; from: -60; to: 0; duration: 140; easing.type: Easing.OutCubic }
     }
 
-    Rectangle {
-        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-        width: 1
-        color: Theme.divider
-    }
+    Divider { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } }
 
     Component { id: archivedPage; ChatList { kind: "archived" } }
     Component { id: lockedPage; ChatList { kind: "locked" } }

@@ -590,6 +590,14 @@ impl App {
                         state.refresh_needed = true;
                         state.refreshing = false;
                     }
+                    // What failed without a connection is worth another try
+                    if !self.lost.contains_key(&message.id)
+                        && let Some(media) = message.content.media_mut()
+                        && matches!(media.state, MediaState::Failed(_))
+                    {
+                        media.state = MediaState::Idle;
+                        self.timeline_changed = true;
+                    }
                 }
                 if let Some(chat) = self.open_chat.clone() {
                     self.ensure_loaded(&chat);
@@ -774,8 +782,44 @@ impl App {
         }
     }
 
+    /// The phone was asked for a file that WhatsApp's servers do not have any more.
+    pub(crate) fn asking_phone(&mut self, id: &str) {
+        self.downloads.remove(id);
+        for message in self.conversations.values_mut().filter_map(|known| known.get_mut(id)) {
+            if let Some(media) = message.content.media_mut().filter(|media| media.state == MediaState::Downloading) {
+                media.state = MediaState::Asking;
+            }
+        }
+        self.out.event("file", json!({ "message": id, "asking": true }));
+        self.timeline_changed = true;
+    }
+
     fn file_arrived(&mut self, chat: &str, id: &str, card: Option<usize>, result: Result<PathBuf, String>) {
         self.downloads.remove(id);
+        let result = result.map_err(|error| {
+            // What the library writes about a server helps nobody in the window
+            if error.contains("MediaFailure") {
+                log::warn!("a file could not be downloaded: {error}");
+                return "The file could not be downloaded. Check the connection and try again".into();
+            }
+            error
+        });
+        let clicked = self.clicked.remove(id);
+        match &result {
+            Err(error) => {
+                if error.contains("phone") {
+                    self.lost.insert(id.to_owned(), (Instant::now(), error.clone()));
+                }
+                let speaks = self.speech.progress(id).is_some();
+                self.voice_lost(id);
+                if clicked && !speaks {
+                    self.fail(error.clone());
+                }
+            }
+            Ok(_) => {
+                self.lost.remove(id);
+            }
+        }
         let put = |media: &mut Media| match &result {
             Ok(path) => {
                 media.path = Some(path.clone());
@@ -804,12 +848,16 @@ impl App {
                 *seen = Some(path.clone());
             }
         }
-        if let Ok(path) = &result {
-            self.out.event("file", json!({ "message": id, "path": path }));
-            self.voice_arrived(id);
-            self.trim_files(false);
+        match &result {
+            Ok(path) => {
+                self.out.event("file", json!({ "message": id, "path": path }));
+                self.voice_arrived(id);
+                self.trim_files(false);
+            }
+            Err(error) if card.is_none() => self.out.event("file", json!({ "message": id, "error": error })),
+            Err(_) => {}
         }
-        self.speech_file(id, result.as_deref().ok());
+        self.speech_file(id, result.as_deref());
         self.timeline_changed = true;
     }
 

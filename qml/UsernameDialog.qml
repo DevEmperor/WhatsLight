@@ -28,18 +28,18 @@ Dialog {
     function wrong(name) {
         const small = name.toLowerCase()
         if (/[^a-z0-9_.]/.test(small))
-            return qsTr("Usernames can only have a-z, 0-9, periods and underscores.")
+            return qsTr("Usernames can only have a-z, 0-9, periods and underscores")
         if (name.length < 3 || name.length > 35)
-            return qsTr("Use between %1-%2 characters for your username.").arg(3).arg(35)
+            return qsTr("Use between %1-%2 characters for your username").arg(3).arg(35)
         if (!/[a-z]/.test(small))
-            return qsTr("Choose a username with at least one letter.")
+            return qsTr("Choose a username with at least one letter")
         if (/^\.|\.$|\.\./.test(name))
-            return qsTr("Usernames can't start or end with a period or have 2 periods in a row.")
+            return qsTr("Usernames can't start or end with a period or have 2 periods in a row")
         if (small.startsWith("www."))
             return qsTr("Usernames can't start with www.")
         if (/\.(com|org|net|int|edu|gov|mil|arpa|html|htm|txt|xml)$/.test(small))
-            return qsTr("Usernames can't end with a domain.")
-        return /whatsapp|instagram|facebook|oculus/.test(small) ? qsTr("This username is not available.") : ""
+            return qsTr("Usernames can't end with a domain")
+        return /whatsapp|instagram|facebook|oculus/.test(small) ? qsTr("This username is not available") : ""
     }
     function changed() {
         free = false
@@ -66,7 +66,7 @@ Dialog {
                 return
             if (event === "username_checked") {
                 dialog.free = !!data.free
-                dialog.problem = data.error || (data.free ? "" : qsTr("This username is not available."))
+                dialog.problem = data.error || (data.free ? "" : qsTr("This username is not available"))
             } else if (event === "username_saved") {
                 dialog.busy = false
                 dialog.problem = data.error || ""
@@ -100,7 +100,7 @@ Dialog {
     Label {
         width: parent.width
         height: Math.max(20, implicitHeight)
-        text: dialog.problem || (dialog.free ? qsTr("This username is available.") : pause.running || dialog.busy ? qsTr("One moment…") : "")
+        text: dialog.problem || (dialog.free ? qsTr("This username is available") : pause.running || dialog.busy ? qsTr("One moment…") : "")
         size: 13.5
         color: dialog.problem ? Theme.negative : dialog.free ? Theme.link : Theme.contentDim
         wrapMode: Text.Wrap

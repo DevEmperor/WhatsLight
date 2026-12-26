@@ -74,6 +74,40 @@ A page with nothing on it shows `qml/EmptyNote.qml`: an icon, what is missing, a
 `qml/Badge.qml` for everything unread, `qml/CentredLabel.qml` for other numbers in a round shape. Both go by the drawn digits,
 not by the line of text: `anchors.centerIn` puts digits more than a pixel too high.
 
+## Sharp at every scale
+
+Desktops scale by 125 or 150 %, and the zoom in the settings multiplies that. Then hardly anything lies on whole pixels by
+itself. These parts take care of it, new pages should use them:
+
+| Part | What it does |
+|---|---|
+| `Theme.nudge` | Every window lies 0.004 px off the grid. At a scale such as 137.5 % text would otherwise lie exactly between two pixels, and letters lose a row or have a step in them |
+| `Divider.qml` | Lines between rows, one pixel of the screen everywhere |
+| `Emoji.qml` | Emoji that grow under the pointer, drawn once in the largest size |
+| `Icon.qml` | Upright icons are not smoothed a second time |
+| `Stripe.qml` | The coloured edge of a quote, as round as its box |
+| `EdgeFade.qml` | A row that scrolls sideways fades out instead of being cut through |
+| `Rounded.qml` | Round corners for videos and cameras. `clip` only cuts straight |
+| `Pictures.file`, `.preview` | Round corners for pictures, all four or the ones at the top or the right |
+
+To look at a page as on a laptop: `SCALE=1.25 QT_SCALE_FACTOR=1.1 tools/headless.sh …`.
+
+## Waiting
+
+`Ring.qml` for a file or a page on its way: an arc that runs around, or a ring that fills once it is known how far it is.
+`ProgressLine.qml` where a text beside it says what happens. A file that cannot be had shows an arrow to try again and says
+why, in the hint and in the large view. Nothing turns without an end.
+
+## Voice messages
+
+The knob, the played part and the microphone have the accent colour. WhatsApp's blue does not go with an accent of one's own.
+Bars start and end on whole pixels, so all are equally wide.
+
+## Menu of a message
+
+The arrow appears with the pointer and never covers anything: on a picture it is white on a dark disc, in a bubble of one line
+it stands above the time, and beside longer text the text fades out below it.
+
 ## Spacing, radius, type
 
 | Name | Value |

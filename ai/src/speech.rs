@@ -61,15 +61,18 @@ impl Recognizer {
         Ok(Self { recognizer, longest, raises_quiet, silence })
     }
 
-    pub fn text(&self, samples: &[f32], progress: impl Fn(usize, usize)) -> Result<Heard, String> {
+    /// `begins` hears of every part before the model does: where it starts and ends as shares of the whole, and its
+    /// length in seconds.
+    pub fn text(&self, samples: &[f32], begins: impl Fn(f32, f32, f32)) -> Result<Heard, String> {
         let raised = if self.raises_quiet { raise(samples) } else { None };
         let samples = raised.as_deref().unwrap_or(samples);
         let parts = parts(samples, self.longest * RATE);
         let mut texts = Vec::new();
         let mut times = Vec::new();
         let mut before = 0;
-        for (at, part) in parts.iter().enumerate() {
-            progress(at, parts.len());
+        for part in &parts {
+            let share = |sample: usize| sample as f32 / samples.len().max(1) as f32;
+            begins(share(before), share(before + part.len()), part.len() as f32 / RATE as f32);
             let mut heard = part.to_vec();
             heard.resize(part.len() + (part.len() as f32 * self.silence) as usize, 0.0);
             let stream = self.recognizer.create_stream();

@@ -126,14 +126,7 @@ Rectangle {
                     source: Pictures.qr(qr.bits || "", "#122e31")
                     sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
                 }
-                Icon {
-                    anchors.centerIn: parent
-                    visible: !code.source.toString()
-                    iconName: "refresh"
-                    size: 36
-                    color: Theme.accent
-                    RotationAnimation on rotation { running: !code.source.toString() && page.visible; from: 0; to: 360; duration: 1200; loops: Animation.Infinite }
-                }
+                Ring { anchors.centerIn: parent; visible: !code.source.toString(); size: 48; thickness: 4; color: Theme.accent }
                 Rectangle {
                     anchors.centerIn: parent
                     visible: !!code.source.toString()

@@ -88,7 +88,7 @@ Rectangle {
             IconButton { iconName: "download"; hint: qsTr("Save as…"); onClicked: Core.send({ do: "save_as", message: viewer.message }) }
             IconButton { iconName: "close"; hint: qsTr("Close"); onClicked: viewer.close() }
         }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider }
+        Divider { anchors.bottom: parent.bottom; width: parent.width }
     }
 
     SmoothList {

@@ -18,6 +18,7 @@ Bubble {
     paddingLeft: 3
     metaBottom: hasCaption ? 3 : 6
     lightMeta: !hasCaption
+    pictureCorner: true
     contentWidth: edge
     contentHeight: gridHeight + (hasCaption ? 7 + caption.implicitHeight - 3 : 0)
 
@@ -44,19 +45,15 @@ Bubble {
             Accessible.onPressAction: if (here) Ui.viewerRequested(item.id)
             Component.onCompleted: if (!here && item.id) Core.send({ do: "want", message: item.id })
 
-            Rectangle {
-                anchors.fill: parent
-                radius: 6
-                visible: tile.index === 3 && row.items.length > 4
-                color: Qt.rgba(0, 0, 0, 0.45)
-                Label { anchors.centerIn: parent; text: "+" + (row.items.length - 3); size: 30; color: "white" }
-            }
+            dimmed: index === 3 && row.items.length > 4
+            Label { anchors.centerIn: parent; visible: tile.dimmed; text: "+" + (row.items.length - 3); size: 30; color: "white" }
             TransferButton {
                 anchors.centerIn: parent
                 visible: (!here || play) && !(tile.index === 3 && row.items.length > 4)
                 here: tile.here
                 play: !!tile.item.video
                 state_: tile.file.state || ""
+                error: tile.file.error || ""
                 percent: tile.file.percent === undefined ? -1 : tile.file.percent
                 onDownload: Core.send({ do: "download", message: tile.item.id })
                 onActivated: Ui.viewerRequested(tile.item.id)

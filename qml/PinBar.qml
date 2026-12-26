@@ -20,7 +20,7 @@ Rectangle {
         current = (current + 1) % pins.length
     }
 
-    Rectangle { width: parent.width; height: 1; color: Theme.divider }
+    Divider { width: parent.width }
     Column {
         x: 12
         anchors.verticalCenter: parent.verticalCenter

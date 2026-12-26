@@ -20,6 +20,7 @@ Window {
     property bool peopleShown: false
     property real level: 0
     property bool full: visibility === Window.FullScreen
+    contentItem { x: Theme.nudge; y: Theme.nudge }
 
     // The last state stays for a moment, so the window can say why the call ended
     onLatestChanged: {
@@ -350,7 +351,7 @@ Window {
                         height: 40
                         radius: 20
                         color: emojiHover.hovered ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
-                        Label { anchors.centerIn: parent; text: emoji.modelData; size: 23 }
+                        Emoji { anchors.centerIn: parent; text: emoji.modelData; grown: emojiHover.hovered }
                         HoverHandler { id: emojiHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { Core.send({ do: "call_reaction", emoji: emoji.modelData }); tray.visible = false } }
                     }

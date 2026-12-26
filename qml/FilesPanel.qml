@@ -208,7 +208,7 @@ Rectangle {
         id: strip
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: 92
-        Rectangle { width: parent.width; height: 1; color: Theme.divider }
+        Divider { width: parent.width }
         ListView {
             id: list
             anchors { left: parent.left; right: send.left; margins: 20; verticalCenter: parent.verticalCenter }

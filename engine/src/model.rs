@@ -2215,6 +2215,8 @@ pub enum MediaState {
     #[default]
     Idle,
     Downloading,
+    /// WhatsApp's servers do not have it any more, the phone was asked to send it again
+    Asking,
     Failed(String),
 }
 

@@ -9,7 +9,7 @@ Bubble {
     contentHeight: text.implicitHeight
 
     Icon {
-        y: 1
+        y: -1
         iconName: row.message.kind === MessageKind.Deleted ? "deleted"
                   : row.message.kind === MessageKind.Phone ? (row.message.extra.once ? "view-once" : "phone") : "help"
         size: 18

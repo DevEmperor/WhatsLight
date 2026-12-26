@@ -157,6 +157,10 @@ pub(crate) struct Settings {
     pub speech_model: String,
     pub speech_language: String,
     pub speech_languages: BTreeMap<String, String>,
+    /// Minutes after which an unused model leaves the memory, 0 is right after every message, -1 keeps it
+    pub speech_unload: i32,
+    /// How long every model takes here for a second of sound
+    pub speech_paces: BTreeMap<String, f32>,
     pub recent_emoji: Vec<String>,
     /// Folders of sticker packs in the order they are shown, others follow
     pub pack_order: Vec<String>,
@@ -237,6 +241,8 @@ impl Default for Settings {
             speech_model: "cohere-transcribe-2-nano".into(),
             speech_language: String::new(),
             speech_languages: BTreeMap::new(),
+            speech_unload: 3,
+            speech_paces: BTreeMap::new(),
             recent_emoji: Vec::new(),
             pack_order: Vec::new(),
             skin_tone: 0,

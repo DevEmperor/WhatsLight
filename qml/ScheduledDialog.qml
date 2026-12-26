@@ -38,7 +38,7 @@ Dialog {
                 hint: qsTr("Cancel message")
                 onClicked: Core.send({ do: "unschedule", chat: entry.modelData.chat, id: entry.modelData.id })
             }
-            Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider }
+            Divider { anchors.bottom: parent.bottom; width: parent.width }
         }
     }
 }

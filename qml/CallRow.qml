@@ -13,6 +13,7 @@ Bubble {
     paddingLeft: 3
     metaBottom: 9
     metaRight: 12
+    boxCorner: true
     contentWidth: Math.min(maximumContentWidth, 250)
     contentHeight: 58
 

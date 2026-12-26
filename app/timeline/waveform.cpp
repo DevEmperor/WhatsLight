@@ -1,24 +1,37 @@
 #include "waveform.h"
 
+#include <QQuickWindow>
 #include <QSGGeometryNode>
 #include <QSGVertexColorMaterial>
+#include <array>
 #include <cmath>
 
 namespace {
-constexpr double barWidth = 2;
-constexpr double barDistance = 4;
-constexpr int slices = 4; // steps of a rounded bar end
+// Of a bar and from one to the next, before they are fitted to the pixels of the screen
+constexpr double usualWidth = 2;
+constexpr double usualDistance = 4;
+constexpr int slices = 6;                // steps of a rounded bar end
+constexpr int around = 2 * (slices + 1); // points of an outline
 
 struct Tint {
-    uchar r, g, b, a;
+    float r, g, b, a;
 };
 
 // Vertex colours are expected premultiplied
 Tint tint(const QColor &color)
 {
     const float alpha = color.alphaF();
-    return {uchar(color.red() * alpha), uchar(color.green() * alpha), uchar(color.blue() * alpha),
-            uchar(color.alpha())};
+    return {color.redF() * alpha, color.greenF() * alpha, color.blueF() * alpha, alpha};
+}
+Tint mix(const Tint &a, const Tint &b, float share)
+{
+    const auto between = [share](float x, float y) { return x + (y - x) * share; };
+    return {between(a.r, b.r), between(a.g, b.g), between(a.b, b.b), between(a.a, b.a)};
+}
+void put(QSGGeometry::ColoredPoint2D *&vertex, double x, double y, const Tint &c, float strength = 1)
+{
+    const auto byte = [strength](float value) { return uchar(std::lround(value * strength * 255)); };
+    (vertex++)->set(float(x), float(y), byte(c.r), byte(c.g), byte(c.b), byte(c.a));
 }
 } // namespace
 
@@ -31,13 +44,21 @@ Waveform::Waveform(QQuickItem *parent)
 QSGNode *Waveform::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
 {
     auto *node = static_cast<QSGGeometryNode *>(old);
+    // Bars of whole pixels at whole pixels, otherwise some look wider or paler than others
+    const double scale = window() ? window()->effectiveDevicePixelRatio() : 1;
+    const double pixel = 1 / scale;
+    const double barWidth = std::max(1.0, std::round(usualWidth * scale)) * pixel;
+    const double barDistance = std::max(barWidth + pixel, std::round(usualDistance * scale) * pixel);
+    const double place = mapToScene({}).x() * scale;
+    const double shift = (std::round(place) - place) * pixel;
     const int bars = m_samples.isEmpty() ? 0 : int((width() + barDistance - barWidth) / barDistance);
     if (bars <= 0) {
         delete node;
         return nullptr;
     }
-    // Every bar is a strip of quads: a round end, the straight part, a round end
-    constexpr int quads = 2 * slices + 1;
+    // Every bar is a fan with a soft edge of one pixel around it
+    constexpr int points = 1 + 2 * around;
+    constexpr int triangles = 3 * around;
     if (!node) {
         node = new QSGGeometryNode;
         auto *geometry =
@@ -48,37 +69,37 @@ QSGNode *Waveform::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         node->setFlags(QSGNode::OwnsGeometry | QSGNode::OwnsMaterial);
     }
     QSGGeometry *geometry = node->geometry();
-    geometry->allocate(bars * (quads + 1) * 2, bars * quads * 6);
+    geometry->allocate(bars * points, bars * triangles * 3);
     auto *vertex = geometry->vertexDataAsColoredPoint2D();
     quint16 *index = geometry->indexDataAsUShort();
     const Tint normal = tint(m_color);
     const Tint played = tint(m_playedColor);
-    constexpr double radius = barWidth / 2;
-    int first = 0;
+    const double radius = barWidth / 2;
+    std::array<QPointF, around> ways; // from the middle of a round end to its edge
+    for (int i = 0; i <= slices; ++i) {
+        const double angle = M_PI * i / slices;
+        ways[size_t(i)] = {-std::cos(angle), -std::sin(angle)};
+        ways[size_t(slices + 1 + i)] = {std::cos(angle), std::sin(angle)};
+    }
     for (int bar = 0; bar < bars; ++bar) {
-        const double left = bar * barDistance;
+        const double left = bar * barDistance + shift;
         const int sample = qBound<int>(0, m_samples[int(qint64(bar) * m_samples.size() / bars)], 100);
-        const double barHeight = qMax(barWidth, height() * sample / 100);
-        const double top = (height() - barHeight) / 2;
-        const Tint c = (left + radius) / width() < m_progress ? played : normal;
-        const auto edge = [&](double y, double half) {
-            (vertex++)->set(float(left + radius - half), float(y), c.r, c.g, c.b, c.a);
-            (vertex++)->set(float(left + radius + half), float(y), c.r, c.g, c.b, c.a);
-        };
-        for (int i = 0; i <= slices; ++i) {
-            const double angle = M_PI_2 * i / slices;
-            edge(top + radius * (1 - std::cos(angle)), radius * std::sin(angle));
+        const double half = std::max(barWidth, height() * sample / 100) / 2;
+        const double share = (m_progress * width() - bar * barDistance) / barWidth;
+        const Tint c = mix(normal, played, float(qBound(0.0, share, 1.0)));
+        const QPointF middle(left + radius, height() / 2);
+        const quint16 first = quint16(bar * points);
+        put(vertex, middle.x(), middle.y(), c);
+        for (int at = 0; at < around; ++at) {
+            const QPointF &way = ways[size_t(at)];
+            const double end = middle.y() + (at <= slices ? radius - half : half - radius);
+            put(vertex, middle.x() + way.x() * (radius - pixel / 2), end + way.y() * (radius - pixel / 2), c);
+            put(vertex, middle.x() + way.x() * (radius + pixel / 2), end + way.y() * (radius + pixel / 2), c, 0);
+            const quint16 inner = quint16(first + 1 + 2 * at);
+            const quint16 next = quint16(first + 1 + 2 * ((at + 1) % around));
+            for (const quint16 corner : {first, inner, next, inner, quint16(inner + 1), next, next, quint16(inner + 1), quint16(next + 1)})
+                *index++ = corner;
         }
-        for (int i = slices; i >= 0; --i) {
-            const double angle = M_PI_2 * i / slices;
-            edge(top + barHeight - radius * (1 - std::cos(angle)), radius * std::sin(angle));
-        }
-        for (int quad = 0; quad < quads; ++quad) {
-            const quint16 a = quint16(first + quad * 2);
-            for (const int corner : {0, 1, 2, 1, 3, 2})
-                *index++ = quint16(a + corner);
-        }
-        first += (quads + 1) * 2;
     }
     node->markDirty(QSGNode::DirtyGeometry);
     return node;

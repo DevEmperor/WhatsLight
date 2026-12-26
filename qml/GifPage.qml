@@ -57,7 +57,7 @@ Item {
             Loader {
                 anchors { fill: parent; rightMargin: 6; bottomMargin: 6 }
                 active: hover.hovered && !!gif.modelData.animated
-                sourceComponent: InlineVideo { path: gif.modelData.animated }
+                sourceComponent: InlineVideo { path: gif.modelData.animated; radius: 8 }
             }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) Core.send({ do: "gif_preview", id: gif.modelData.id }) }
             TapHandler { onTapped: point => { if (point.position.x < gif.width - 42 || point.position.y > 38) page.chosen(gif.modelData.id) } }

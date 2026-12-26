@@ -61,5 +61,5 @@ Rectangle {
             onClicked: Ui.menu(Ui.chatEntries(header.chat, true), this, width, height + 4)
         }
     }
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider; visible: Theme.dark }
+    Divider { anchors.bottom: parent.bottom; width: parent.width; visible: Theme.dark }
 }

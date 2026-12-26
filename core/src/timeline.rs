@@ -123,7 +123,7 @@ struct Quote {
 struct File {
     #[serde(skip_serializing_if = "Option::is_none")]
     path: Option<PathBuf>,
-    /// "", "loading" or "failed"
+    /// "", "loading", "asking" for the phone that sends it again, or "failed"
     state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     percent: Option<u8>,
@@ -256,6 +256,7 @@ fn file(media: &Media, percent: Option<u8>) -> File {
     let (state, error) = match &media.state {
         MediaState::Idle => ("", String::new()),
         MediaState::Downloading => ("loading", String::new()),
+        MediaState::Asking => ("asking", String::new()),
         MediaState::Failed(error) => ("failed", error.clone()),
     };
     File {

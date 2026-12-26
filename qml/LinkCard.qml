@@ -24,10 +24,8 @@ Item {
         width: parent.width
         height: card.thumbnail ? 150 : 0
         visible: card.thumbnail
-        source: Pictures.preview(card.thumbnail)
-        sourceSize: Qt.size(340 * Screen.devicePixelRatio, 150 * Screen.devicePixelRatio)
-        fillMode: Image.PreserveAspectCrop
-        clip: true
+        source: Pictures.preview(card.thumbnail, Math.round(6 * Screen.devicePixelRatio), Pictures.Top)
+        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(150 * Screen.devicePixelRatio))
         asynchronous: true
     }
     Column {

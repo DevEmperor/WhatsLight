@@ -153,6 +153,7 @@ impl App {
             }
             Tell::Files(files) => self.files_measured(files),
             Tell::FilesDeleted(files) => self.files_deleted(&files),
+            Tell::AskingPhone(id) => self.asking_phone(&id),
             Tell::BackedUp(result) => self.backed_up(result),
             Tell::Restored(result) => self.restored(result),
             Tell::Found { hunt, messages } => {

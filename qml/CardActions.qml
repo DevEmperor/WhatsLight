@@ -9,7 +9,7 @@ Item {
 
     height: 39
 
-    Rectangle { width: parent.width; height: 1; color: Theme.divider }
+    Divider { width: parent.width }
     Row {
         y: 1
         Repeater {
@@ -23,7 +23,7 @@ Item {
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.text
                 Accessible.onPressAction: if (!modelData.off) modelData.run(action)
-                Rectangle { visible: action.index > 0; width: 1; height: parent.height; color: Theme.divider }
+                Divider { visible: action.index > 0; height: parent.height }
                 Label {
                     anchors.centerIn: parent
                     width: Math.min(implicitWidth, parent.width - 16)

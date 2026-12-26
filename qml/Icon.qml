@@ -9,4 +9,6 @@ IconImage {
     source: iconName ? Qt.resolvedUrl("../icons/" + iconName + ".svg") : ""
     sourceSize: Qt.size(size, size)
     color: Theme.contentDim
+    // Drawn for exactly its pixels, so it stays sharp between two of them. Only a turning one needs to be smoothed.
+    smooth: rotation % 180 !== 0
 }

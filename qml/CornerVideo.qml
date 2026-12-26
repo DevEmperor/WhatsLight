@@ -31,7 +31,7 @@ Rectangle {
         id: player
         anchors.fill: parent
         active: corner.visible
-        sourceComponent: VideoPlayer { path: corner.film ? corner.film.path : ""; start: corner.film ? corner.film.position : 0; small: true }
+        sourceComponent: VideoPlayer { path: corner.film ? corner.film.path : ""; start: corner.film ? corner.film.position : 0; small: true; radius: corner.radius }
     }
     Row {
         anchors { right: parent.right; top: parent.top; margins: 6 }

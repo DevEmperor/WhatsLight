@@ -26,6 +26,7 @@ Window {
     minimumHeight: 512
     title: accounts && accounts.messages ? "(" + accounts.messages + ") WhatsLight" : "WhatsLight"
     color: Theme.surface
+    contentItem { x: Theme.nudge; y: Theme.nudge }
     // Only as a choice, the frame of the system is what most people know
     readonly property bool ownFrame: !!settings && settings.own_frame
     flags: ownFrame ? Qt.Window | Qt.FramelessWindowHint : Qt.Window
@@ -109,6 +110,7 @@ Window {
         function onDeclineCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: false } : { do: "decline_call" }) }
         function onQuitRequested() { Qt.quit() }
         function onToggleRequested() { window.visible && window.active ? window.hide() : Desktop.raise() }
+        function onCallKeyPressed(what) { if (what !== "show") window.globalKey(what) }
         function onQuietRequested(on) { Ui.set("quiet_until", on ? -1 : 0) }
         function onLockRequested() { if (window.settings && window.settings.app_lock) Core.send({ do: "lock" }) }
         function onSendRequested(files) {

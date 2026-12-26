@@ -152,6 +152,20 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
     ("", summary.to_owned())
 }
 
+/// Brings the words that were found into the visible part of a long message. It begins a word or two before them, in a
+/// narrow list there is not much room.
+fn excerpt(text: String, query: &str) -> String {
+    let lower = text.to_lowercase();
+    match lower.find(&query.to_lowercase()) {
+        Some(at) if at > 20 && lower.len() == text.len() && text.is_char_boundary(at) => {
+            let from = text[..at].char_indices().rev().nth(13).map_or(0, |(index, _)| index);
+            let from = text[from..at].find(' ').map_or(from, |space| from + space + 1);
+            format!("…{}", &text[from..])
+        }
+        _ => text,
+    }
+}
+
 /// Where words of a search are in a text, ignoring case.
 fn occurrences(text: &str, query: &str) -> Vec<(usize, usize)> {
     let lower = text.to_lowercase();
@@ -387,16 +401,7 @@ impl App {
             .map(|spoken| &spoken.text)
             .filter(|spoken| !query.is_empty() && spoken.to_lowercase().contains(&query.to_lowercase()));
         let symbol = if spoken.is_some() { "mic" } else { "" };
-        let mut text = spoken.cloned().unwrap_or_else(|| self.plain(hit));
-        // Bring the found words into the visible part of a long message
-        if let Some((at, _)) = text.to_lowercase().match_indices(&query.to_lowercase()).next()
-            && at > 40
-            && text.is_char_boundary(at)
-            && text.len() == text.to_lowercase().len()
-        {
-            let from = text[..at].char_indices().rev().nth(24).map_or(0, |(index, _)| index);
-            text = format!("…{}", &text[from..]);
-        }
+        let text = excerpt(spoken.cloned().unwrap_or_else(|| self.plain(hit)), query);
         let sender = if hit.from_me {
             "You:".into()
         } else if chat.is_some_and(Chat::is_group) {
@@ -591,5 +596,14 @@ mod tests {
     fn found_words_are_marked_in_utf16() {
         assert_eq!(occurrences("😀 Lake and lake", "lake"), [(3, 4), (12, 4)]);
         assert!(occurrences("text", "").is_empty());
+    }
+
+    #[test]
+    fn found_words_come_into_view() {
+        let cut = |text: &str, query| excerpt(text.to_owned(), query);
+        assert_eq!(cut("Lunch at the lake", "lake"), "Lunch at the lake");
+        assert_eq!(cut("10:30 summit, 13:00 lunch at the Lake, 17:20 train", "lake"), "…lunch at the Lake, 17:20 train");
+        assert_eq!(cut("Straßenbahnhaltestellenschild", "schild"), "…hnhaltestellenschild");
+        assert_eq!(cut("A long text without the word", "boat"), "A long text without the word");
     }
 }

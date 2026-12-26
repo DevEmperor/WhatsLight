@@ -20,6 +20,9 @@ Item {
     property bool background: true
     property bool lightMeta: false // white time on a picture
     property bool metaChip: false  // time on its own ground, for stickers
+    // What lies in the upper right corner, where the menu opens: a picture or a box in a darker shade
+    property bool pictureCorner: false
+    property bool boxCorner: false
     property bool canTranscribe: false
 
     default property alias content: contentItem.data
@@ -410,23 +413,45 @@ Item {
             z: 2
             wanted: hover.hovered && !Ui.selecting && row.message.can.length > 0
             sourceComponent: Item {
+                id: opener
+                // Three grounds: a dark disc on pictures, none above the time of a single line, otherwise the text fades out
+                readonly property bool above: bubble.contentTop < 12
+                readonly property bool onPicture: !row.background || above && (row.lightMeta || row.pictureCorner)
+                readonly property bool low: !onPicture && bubble.height < 40
+                readonly property bool onBox: above && row.boxCorner || quote.visible && bubble.quoteTop < 12
+                readonly property color ground: onBox ? Qt.tint(surface.color, Theme.bubbleOverlay) : surface.color
+
                 width: 34
-                height: 28
+                height: low ? 20 : 28
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Menu")
                 Accessible.onPressAction: row.showMenu(0, 30, this)
                 Rectangle {
-                    anchors { right: parent.right; top: parent.top; rightMargin: 3; topMargin: 3 }
+                    anchors { right: parent.right; top: parent.top; rightMargin: 5; topMargin: 5 }
                     width: 24
                     height: 24
                     radius: 12
-                    color: !row.background || row.lightMeta ? Qt.rgba(0, 0, 0, 0.35) : surface.color
-                    Icon {
-                        anchors.centerIn: parent
-                        iconName: "chevron-down"
-                        size: 20
-                        color: !row.background || row.lightMeta ? "white" : Theme.contentDim
+                    color: Qt.rgba(0, 0, 0, 0.4)
+                    visible: opener.onPicture
+                }
+                Rectangle {
+                    anchors { right: parent.right; top: parent.top; rightMargin: opener.onBox ? 4 : 0; topMargin: opener.onBox ? 4 : 0 }
+                    width: 52
+                    height: 26
+                    topRightRadius: opener.onBox ? 6 : surface.topRightRadius
+                    visible: !opener.onPicture && !opener.low
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Qt.alpha(opener.ground, 0) }
+                        GradientStop { position: 0.5; color: opener.ground }
                     }
+                }
+                Icon {
+                    x: parent.width - (opener.onPicture ? 27 : 25)
+                    y: opener.onPicture ? 7 : opener.low ? -1 : 5
+                    iconName: "chevron-down"
+                    size: 20
+                    color: opener.onPicture ? "white" : Theme.contentDim
                 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: point => row.showMenu(point.position.x, 30, parent) }
@@ -462,7 +487,7 @@ Item {
         sourceComponent: SideButton {
             iconName: "emoji"
             hint: qsTr("React")
-            onClicked: Ui.menu([], this, row.message.outgoing ? -330 : 0, -58, { id: row.message.messageId, mine: row.message.myReaction })
+            onClicked: Ui.menu([], this, row.message.outgoing ? -330 : 0, -60, { id: row.message.messageId, mine: row.message.myReaction })
         }
     }
 

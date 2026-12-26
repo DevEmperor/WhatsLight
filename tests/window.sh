@@ -18,7 +18,7 @@ if [[ ${1:-} != inside ]]; then
     cat >"$work/home/.config/kglobalshortcutsrc" <<'EOF'
 [net.devemperor.whatslight]
 _k_friendly_name=WhatsLight
-mute=none,none,Turn the microphone on or off in a call
+mute=Meta+Ctrl+M,none,Turn the microphone on or off in a call
 show=Meta+Ctrl+W,none,Show or hide the window
 EOF
     export work HOME=$work/home XDG_CONFIG_HOME=$work/home/.config XDG_STATE_HOME=$work/home/.state XDG_DATA_HOME=$work/home/.local
@@ -27,7 +27,7 @@ EOF
     [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
     result=$(WHATSLIGHT_DEV=$(dirname "$(dirname "$app")") timeout 80 "$root/tools/headless.sh" 1600x1000 "$0" inside 2>"$work/err") || true
     echo "$result"
-    if grep -q FAILED <<<"$result" || [[ $(grep -c "^ok" <<<"$result") != 9 ]]; then
+    if grep -q FAILED <<<"$result" || [[ $(grep -c "^ok" <<<"$result") != 12 ]]; then
         echo "✗ window"
         grep -v "portal\|dbus-daemon\|^$\|statusnotifier" "$work/err" | tail -8
         exit 1
@@ -71,9 +71,17 @@ for _ in {1..80}; do
 done
 taken=$(call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel shortcutKeys as 4 net.devemperor.whatslight.window.desktop toggle "" "")
 [[ $taken == "a(ai) 1 4 "[1-9]* ]] && echo "ok      the key is taken over" || echo "FAILED  the key is taken over: $taken"
+listed() { call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel allComponents | grep -o "whatslight[a-z_]*" | sort | tr '\n' ' '; }
+names=$(call org.kde.kglobalaccel /component/net_devemperor_whatslight_window_desktop org.kde.kglobalaccel.Component shortcutNames)
+[[ $names == *accept* && $names == *end* && $names == *mute* && $names == *toggle* ]] && echo "ok      with the keys for calls" || echo "FAILED  with the keys for calls: $names"
 expect "nothing runs" none
 key
 expect "the key starts it" "160 86 1280 828 0 true"
+sleep 0.5
+# The entry of the time before would stand in the settings beside the new one
+[[ $(listed) == "whatslight_window_desktop " ]] && echo "ok      one entry in the settings" || echo "FAILED  one entry in the settings: $(listed)"
+taken=$(call org.kde.kglobalaccel /kglobalaccel org.kde.KGlobalAccel shortcutKeys as 4 net.devemperor.whatslight.window.desktop mute "" "")
+[[ $taken == "a(ai) 1 4 "[1-9]* ]] && echo "ok      the key to mute is taken over" || echo "FAILED  the key to mute is taken over: $taken"
 kwin "w.frameGeometry = {x: 210, y: 130, width: 940, height: 640}"
 expect "moved" "210 130 940 640 0 true"
 sleep 1

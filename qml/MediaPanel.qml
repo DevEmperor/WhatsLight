@@ -50,11 +50,10 @@ Item {
             sourceComponent: StickerPage { onChosen: path => panel.send({ do: "send_sticker", path: path }) }
         }
 
-        Rectangle {
+        Item {
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 46
-            color: Theme.surfaceElevated
-            Rectangle { width: parent.width; height: 1; color: Theme.divider }
+            Divider { width: parent.width }
             Row {
                 anchors.centerIn: parent
                 spacing: 8

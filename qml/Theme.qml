@@ -85,6 +85,10 @@ QtObject {
     readonly property int textLineHeight: 20
     readonly property real bubbleRadius: 7.5
 
+    // Every window lies this much off the grid. With a scale such as 125 or 137 % much would otherwise lie exactly
+    // between two pixels of the screen, where the corners of a letter round to different sides and it loses a row.
+    readonly property real nudge: 0.004
+
     readonly property int headerHeight: 64
     readonly property int navWidth: 64
     readonly property int slide: 200

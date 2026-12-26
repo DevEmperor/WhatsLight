@@ -1,6 +1,6 @@
 # Local Arch package, built straight from the project folder: packaging/build.sh
 pkgname=whatslight
-pkgver=0.3.0 # taken from the VERSION file (pkgver())
+pkgver=0.4.0 # taken from the VERSION file (pkgver())
 pkgrel=1
 pkgdesc="Fast, native WhatsApp client for Linux in the look of WhatsApp Web"
 arch=('x86_64')

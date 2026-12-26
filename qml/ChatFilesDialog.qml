@@ -13,7 +13,7 @@ Dialog {
     readonly property var kinds: Object.keys(chosen).filter(kind => chosen[kind])
 
     title: qsTr("Files from %1").arg(given.title)
-    text: !files ? qsTr("Loading") : !row ? qsTr("No files of this chat are on this computer.")
+    text: !files ? qsTr("Loading") : !row ? qsTr("No files of this chat are on this computer")
           : qsTr("They are loaded again when you open them, as long as your phone still has them. Messages stay.")
     confirm: row ? qsTr("Delete") : ""
     cancel: row ? qsTr("Cancel") : qsTr("Close")

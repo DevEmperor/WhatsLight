@@ -19,8 +19,7 @@ Item {
         anchors { fill: parent; rightMargin: 46 }
         radius: 10
         color: Theme.bubbleOverlay
-        clip: true
-        Rectangle { width: 4; height: parent.height; topLeftRadius: 10; bottomLeftRadius: 10; color: bar.editing ? Theme.accent : Theme.person(bar.colour) }
+        Stripe { height: parent.height; radius: ground.radius; color: bar.editing ? Theme.accent : Theme.person(bar.colour) }
         Column {
             x: 16
             width: parent.width - x - (picture.visible ? 66 : 12)
@@ -41,8 +40,8 @@ Item {
             width: 58
             height: 58
             visible: bar.thumbnail
-            source: Pictures.preview(bar.thumbnail)
-            sourceSize: Qt.size(58 * Screen.devicePixelRatio, 58 * Screen.devicePixelRatio)
+            source: Pictures.preview(bar.thumbnail, Math.round(ground.radius * Screen.devicePixelRatio), Pictures.Right)
+            sourceSize: Qt.size(Math.round(58 * Screen.devicePixelRatio), Math.round(58 * Screen.devicePixelRatio))
         }
     }
     IconButton {

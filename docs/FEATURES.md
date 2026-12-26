@@ -11,14 +11,15 @@ Sources, all read on 2026-12-24:
 - Issue trackers of both projects
 
 The list comes from reading source code, so "exists" means "the code is there", not "proven to work". What of it is
-built stands in [Version 0.3](#version-03).
+built stands in [Version 0.4](#version-04).
 
-## Version 0.3
+## Version 0.4
 
 All stages are built, except for what the table below names. Every feature was clicked through with made-up chats, in the
-light and the dark theme and in three window sizes. Version 0.3 is the first one with changes from daily use: an accent
-colour, communities and settings closer to WhatsApp Web, faster and softer scrolling, pictures for videos, a window that
-comes back where it was, and a tray icon in one colour.
+light and the dark theme and in three window sizes. Versions 0.3 and 0.4 bring changes from daily use: an accent colour,
+communities and settings closer to WhatsApp Web, faster and softer scrolling, pictures for videos, a window that comes back
+where it was, and a tray icon in one colour. Version 0.4 is about looks: sharp text and lines at every scale of the desktop,
+round corners everywhere, new signs of waiting, and a transcription that shows how far it is.
 
 What does not work, or only in part:
 
@@ -268,15 +269,15 @@ search from the desktop, other package formats, other languages.
 | Play | Waveform, drag to any position, 1×, 1.5×, 2× with unchanged pitch, picture of the sender | Z+ | 1 |
 | Speed | Remembered for all chats or per chat | Z | 2 |
 | Keep playing | Next voice message follows, playback continues when changing chats, with a bar to pause and jump back | Z | 2 |
-| Played mark | Blue microphone, sent only when really played | Z | 1 |
+| Played mark | Microphone in the accent colour, sent only when really played | Z | 1 |
 | Record | Waveform, pause, listen before sending, discard. ZapFast has no pause and no preview | Z+ | 1, pause 2 |
-| **Transcribe** | Button in the bubble, only on click, runs on this computer, nothing leaves it | N | 2 |
+| **Transcribe** | Button in the bubble, only on click, runs on this computer, nothing leaves it. Shows how far it is and can be stopped | N | 2 |
 | **Optional download** | The app comes without a speech model. The first click on Transcribe or the settings offer the download, with size, progress and a way to delete it | N | 2 |
 | **Text in the bubble** | Under the waveform, foldable, can be copied; click a word to jump there | N | 2 |
 | **Search** | Transcripts are found by the normal search | N | 2 |
 | **Languages** | Recognised automatically or fixed per chat | N | 2 |
 | **Stored safely** | Transcripts live in the encrypted archive, deleted together with the message | N | 2 |
-| **Memory** | Models run in a separate process that starts on demand and quits when idle | N | 2 |
+| **Memory** | Models run in a separate process that starts on demand and quits when idle, after a time that can be set | N | 2 |
 | Transcribe audio files and videos | Same function for other sound | N | 5 |
 
 Transcribing never marks a message as played.
@@ -292,7 +293,7 @@ Transcribing never marks a message as played.
 | Automatic download | Separately for photos, audio, videos, documents | Z+ | 2 |
 | Animated pictures | Autoplay for GIFs, stickers and emoji can be switched off | N | 2 |
 | Download folder | Own folder per account and chat, no file is overwritten | Z | 2 |
-| Expired media | Asked from the phone again | Z | 1 |
+| Expired media | Asked from the phone again, and a reason if it cannot send them | Z+ | 1 |
 | Hardware decoding | Video through the graphics card where possible | N | 3 |
 | Storage | Use per chat and type, delete large files, upper limit | Z+ | 4 |
 
@@ -386,7 +387,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Date and time | In the format of the system | Q | 1 |
 | Share to WhatsLight | From the file manager: "Send with WhatsLight" | N | 5 |
 | Media keys | Control voice messages, other players pause meanwhile | Z+ | 2 |
-| Global shortcuts | Show window, mute in a call. The first one also starts WhatsLight | N | 5 |
+| Global shortcuts | Show or hide the window; accept, end or mute a call. The first one also starts WhatsLight | N | 5 |
 | Standby | Saves before, reconnects after | Z | 1 |
 | File dialogs, open, show in folder | Of the desktop | Z | 1 |
 | Search from the desktop | Find chats in KRunner | N | – |

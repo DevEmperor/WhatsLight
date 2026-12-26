@@ -13,6 +13,7 @@ Bubble {
     paddingBottom: named ? 8 : 3
     paddingLeft: 3
     metaBottom: named ? 3 : 6
+    pictureCorner: true
     contentWidth: Math.min(maximumContentWidth, 330)
     contentHeight: 130 + (named ? words.implicitHeight + 22 : 0)
 
@@ -42,6 +43,13 @@ Bubble {
             iconName: "location-filled"
             size: 42
             color: row.place.live ? Theme.accent : Theme.negative
+        }
+        // Clipping knows no round corners, so the frame of the bubble lies on the ends of the streets
+        Rectangle {
+            anchors { fill: parent; margins: -6 }
+            radius: 12
+            color: "transparent"
+            border { width: 6; color: row.message.outgoing ? Theme.bubbleOutgoing : Theme.bubbleIncoming }
         }
     }
     Column {

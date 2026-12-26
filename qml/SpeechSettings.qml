@@ -45,6 +45,21 @@ Column {
         }
     }
 
+    SettingRow {
+        readonly property var times: ({ 0: qsTr("Right away"), 1: qsTr("1 minute"), 3: qsTr("3 minutes"), 5: qsTr("5 minutes"), 10: qsTr("10 minutes"),
+                                        30: qsTr("30 minutes"), 60: qsTr("1 hour"), "-1": qsTr("Never") })
+        iconName: "schedule"
+        title: qsTr("Unload the model")
+        text: qsTr("After this time without use")
+        value: times[Ui.settings.speech_unload] || ""
+        arrow: true
+        onClicked: Ui.dialog("choose", {
+            title: title, chosen: String(Ui.settings.speech_unload),
+            choices: Object.keys(times).map(key => ({ key: key, label: times[key] })),
+            run: key => Ui.set("speech_unload", Number(key))
+        })
+    }
+
     SettingTitle { visible: page.speech.languages.length > 0; text: qsTr("Language") }
     SettingRow {
         visible: page.speech.languages.length > 0

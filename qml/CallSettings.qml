@@ -66,7 +66,6 @@ Column {
             height: width * 9 / 16
             radius: 12
             color: "black"
-            clip: true
             MediaDevices { id: cameras }
             CaptureSession {
                 videoOutput: output
@@ -75,7 +74,11 @@ Column {
                     cameraDevice: cameras.videoInputs.find(device => device.description === page.chosen.camera_name) || cameras.defaultVideoInput
                 }
             }
-            VideoOutput { id: output; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectCrop; transform: Scale { origin.x: output.width / 2; xScale: -1 } }
+            Rounded {
+                anchors.fill: parent
+                radius: 12
+                VideoOutput { id: output; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectCrop; transform: Scale { origin.x: output.width / 2; xScale: -1 } }
+            }
             Label { anchors.centerIn: parent; visible: !Desktop.real || !cameras.videoInputs.length; text: qsTr("No camera found"); size: 15; color: "white" }
         }
     }

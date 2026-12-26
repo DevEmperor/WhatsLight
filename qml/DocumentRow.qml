@@ -22,6 +22,8 @@ Bubble {
     paddingRight: 3
     paddingBottom: hasCaption ? 8 : 22
     paddingLeft: 3
+    pictureCorner: cardTop > 0
+    boxCorner: cardTop === 0
     contentWidth: Math.min(maximumContentWidth, 330)
     contentHeight: cardTop + 62 + (hasCaption ? 6 + caption.implicitHeight : 0)
 
@@ -72,13 +74,14 @@ Bubble {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 1
             Label { width: parent.width; text: row.file.name || qsTr("Document"); size: 14.2; elide: Text.ElideMiddle }
-            Label { width: parent.width; text: row.message.mediaError || row.details; size: 12; color: row.message.mediaError ? Theme.negative : Theme.contentDim }
+            Label { width: parent.width; text: row.message.mediaState === "asking" ? qsTr("Asking your phone…") : row.message.mediaError || row.details; size: 12; color: row.message.mediaError ? Theme.negative : Theme.contentDim }
         }
         TransferButton {
             anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
             here: row.here
             onPicture: false
             state_: row.message.mediaState
+            error: row.message.mediaError
             percent: row.message.percent
             onDownload: Core.send({ do: "download", message: row.message.messageId })
         }

@@ -243,7 +243,7 @@ Rectangle {
                     Accessible.name: qsTr("React with %1").arg(modelData)
                     Accessible.onPressAction: viewer.react(modelData)
                     color: viewer.item && viewer.reacted[viewer.item.id] === modelData ? Qt.rgba(1, 1, 1, 0.4) : quickHover.hovered ? Qt.rgba(1, 1, 1, 0.25) : Qt.rgba(0, 0, 0, 0.35)
-                    Text { anchors.centerIn: parent; text: quick.modelData; font.pointSize: Theme.points(24); renderType: Text.NativeRendering }
+                    Emoji { anchors.centerIn: parent; text: quick.modelData; size: 24; grown: quickHover.hovered }
                     HoverHandler { id: quickHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: { viewer.react(quick.modelData); viewer.forceActiveFocus() } }
                 }

@@ -1149,13 +1149,19 @@ impl Demo {
                 }
             }
             Command::Download { chat, message, .. } => {
-                let path = self.extra.gone.remove(&message);
+                let lost = self.extra.gone.contains_key(&message) && std::mem::take(&mut self.lose);
+                let path = if lost { None } else { self.extra.gone.remove(&message) };
                 let known = self.messages.values_mut().flatten().find(|known| known.id == message);
                 if let Some(media) = known.and_then(|known| known.content.media_mut()) {
                     media.path = path.clone().or(media.path.take());
                 }
-                let result = path.ok_or_else(|| "This file is no longer on the phone".into());
-                self.later(700, Event::Media { card: None, chat, message, result });
+                // Without a file it is one that WhatsApp's servers forgot, and the phone too
+                let wait = if path.is_none() { 2500 } else { 700 };
+                if path.is_none() {
+                    self.later(300, Event::More(engine::more::Tell::AskingPhone(message.clone())));
+                }
+                let result = path.ok_or_else(|| "No longer available on WhatsApp's servers or on your phone".into());
+                self.later(wait, Event::Media { card: None, chat, message, result });
             }
             Command::ClearMediaCache { token } => {
                 for message in self.messages.values_mut().flatten() {
@@ -1197,7 +1203,11 @@ impl Demo {
                     We would be at the station by twenty to ten, that leaves plenty of time for a coffee before we \
                     start. Let me know if that works for you.";
         let times = (0..text.split_whitespace().count() as u32).map(|at| at * 4).collect();
-        self.later(600, Event::Transcripts(vec![(id.to_owned(), Spoken { text: text.to_owned(), times })]));
+        self.later(2000, Event::Transcripts(vec![(id.to_owned(), Spoken { text: text.to_owned(), times })]));
+    }
+
+    pub fn stop_transcribing(&mut self, id: &str) {
+        self.waiting.retain(|(_, event)| !matches!(event, Event::Transcripts(list) if list.iter().any(|(known, _)| known == id)));
     }
 
     /// A friend calls, for pictures of the call window.

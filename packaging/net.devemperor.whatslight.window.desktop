@@ -1,12 +1,31 @@
 [Desktop Entry]
 Type=Application
-# For the shortcuts of KDE, which starts this itself. So the key also works while WhatsLight does not run.
+# For the shortcuts of KDE, which starts this itself. So the key for the window also works while WhatsLight does not
+# run. The other keys are for a call and do nothing then.
 Name=WhatsLight
 Icon=net.devemperor.whatslight
-Actions=toggle;
+Actions=toggle;mute;accept;end;
 
 [Desktop Action toggle]
 Name=Show or hide the window
 Icon=net.devemperor.whatslight
 Exec=whatslight --toggle
 X-KDE-Migrate-Shortcut=net.devemperor.whatslight,show
+
+[Desktop Action mute]
+Name=Turn the microphone on or off in a call
+Icon=net.devemperor.whatslight
+Exec=whatslight --call mute
+X-KDE-Migrate-Shortcut=net.devemperor.whatslight,mute
+
+[Desktop Action accept]
+Name=Accept a call
+Icon=net.devemperor.whatslight
+Exec=whatslight --call accept
+X-KDE-Migrate-Shortcut=net.devemperor.whatslight,accept
+
+[Desktop Action end]
+Name=Decline or end a call
+Icon=net.devemperor.whatslight
+Exec=whatslight --call end
+X-KDE-Migrate-Shortcut=net.devemperor.whatslight,end

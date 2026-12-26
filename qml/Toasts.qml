@@ -55,15 +55,7 @@ Column {
         height: 48
         radius: 12
         color: Theme.surfaceInverse
-        Icon {
-            id: wheel
-            x: 16
-            anchors.verticalCenter: parent.verticalCenter
-            iconName: "refresh"
-            size: 20
-            color: Theme.accent
-            RotationAnimation on rotation { running: Desktop.preparing > 0; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
-        }
+        Ring { x: 16; anchors.verticalCenter: parent.verticalCenter; size: 20; thickness: 2.2; color: Theme.accent }
         Label { x: 48; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Preparing files…"); size: 14; color: Theme.contentInverse }
     }
     Repeater {
@@ -76,14 +68,13 @@ Column {
             radius: 12
             color: Theme.surfaceInverse
             Label { x: 16; y: 9; width: parent.width - 70; text: upload.modelData.name; size: 13.5; color: Theme.contentInverse; elide: Text.ElideMiddle }
-            Rectangle {
+            ProgressLine {
                 x: 16
                 y: 36
                 width: parent.width - 74
-                height: 4
-                radius: 2
-                color: Qt.rgba(0.5, 0.5, 0.5, 0.5)
-                Rectangle { width: parent.width * upload.modelData.percent / 100; height: 4; radius: 2; color: Theme.accent }
+                progress: upload.modelData.percent / 100
+                ground: Qt.rgba(0.5, 0.5, 0.5, 0.5)
+                Behavior on progress { NumberAnimation { duration: 200 } }
             }
             IconButton { anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter } iconName: "close"; iconSize: 20; tint: Theme.contentInverse; hint: qsTr("Cancel"); onClicked: Core.send({ do: "cancel_upload", id: upload.modelData.id }) }
         }

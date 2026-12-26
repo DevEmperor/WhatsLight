@@ -234,7 +234,7 @@ void Desktop::refreshTray()
         if (!file.open(QIODevice::ReadOnly))
             return;
         const bool dark = qGuiApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-        QByteArray drawing = file.readAll().replace("#232629", dark ? "#fcfcfc" : "#232629");
+        QByteArray drawing = file.readAll().replace("currentColor", dark ? "#fcfcfc" : "#232629");
         QSvgRenderer renderer(drawing);
         for (const int size : {22, 32, 44, 64}) {
             QPixmap picture(size, size);

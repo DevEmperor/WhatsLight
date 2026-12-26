@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use engine::backend::Command;
 use engine::group_admin::{MemberChange, Permission};
@@ -19,6 +19,9 @@ use crate::names::LOCALE;
 use crate::settings::KeptGif;
 use crate::stickers::StickerRequest;
 use crate::timeline::{Divider, caption, caption_mut};
+
+/// How long a file that nobody had is not asked for again without a click
+const LOST: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct OutFile {
@@ -115,7 +118,12 @@ pub(crate) enum Request {
     Receipts { message: String },
     Reactions { message: String },
     Votes { message: String },
-    Download { message: String },
+    Download {
+        message: String,
+        /// Whoever asks says it if nothing comes
+        #[serde(default)]
+        quiet: bool,
+    },
     /// The clip of a photo or the sound of a sticker
     Motion { message: String },
     /// PDFs are read in the window, unless another program is asked for
@@ -134,6 +142,7 @@ pub(crate) enum Request {
     /// The next of the usual speeds, or one step faster (1) or slower (-1)
     Speed { #[serde(default)] by: i32 },
     Transcribe { message: String },
+    StopTranscribing { message: String },
     /// Goes on with what waited for the model
     LoadModel { model: String },
     CancelModel,
@@ -639,7 +648,12 @@ impl App {
                     .collect();
                 self.out.event("votes", json!({ "question": question, "options": options }));
             }
-            Request::Download { message } => self.download(&message, true),
+            Request::Download { message, quiet } => {
+                self.download(&message, true);
+                if quiet {
+                    self.clicked.remove(&message);
+                }
+            }
             Request::Motion { message } => {
                 let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
                 self.change_motion(&chat, &message, |motion| motion.state = MediaState::Downloading);
@@ -693,6 +707,7 @@ impl App {
             }
             Request::Speed { by } => self.next_speed(by),
             Request::Transcribe { message } => self.transcribe(&message),
+            Request::StopTranscribing { message } => self.stop_transcribing(&message),
             Request::LoadModel { model } => self.load_model(&model),
             Request::CancelModel => self.cancel_model(),
             Request::DeleteModel { model } => self.delete_model(&model),
@@ -1281,6 +1296,19 @@ impl App {
             return;
         }
         let Some(media) = found.content.media() else { return };
+        // Nobody had it a moment ago, asking for every look at the chat would only keep the phone busy
+        if media.path.is_none()
+            && let Some((since, why)) = self.lost.get(message)
+            && since.elapsed() < LOST
+        {
+            let (chat, why) = (found.chat.clone(), why.clone());
+            let known = self.conversations.get_mut(&chat).and_then(|known| known.get_mut(message));
+            if let Some(media) = known.and_then(|known| known.content.media_mut()) {
+                media.state = MediaState::Failed(why);
+                self.timeline_changed = true;
+            }
+            return;
+        }
         let needed = media.path.is_none() && media.state == MediaState::Idle && media.is_within_download_limit();
         let small = matches!(found.content, Content::Sticker { .. });
         let wanted = match found.content {
@@ -1302,13 +1330,16 @@ impl App {
 
     pub(crate) fn download(&mut self, message: &str, manual: bool) {
         let Some(chat) = self.chat_of(message) else { return };
+        if manual {
+            self.clicked.insert(message.to_owned());
+        }
         if let Some(media) = self
             .conversations
             .get_mut(&chat)
             .and_then(|conversation| conversation.get_mut(message))
             .and_then(|found| found.content.media_mut())
         {
-            if media.state == MediaState::Downloading {
+            if matches!(media.state, MediaState::Downloading | MediaState::Asking) {
                 return;
             }
             media.state = MediaState::Downloading;

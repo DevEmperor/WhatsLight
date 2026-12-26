@@ -141,6 +141,10 @@ pub(crate) struct App {
     pub stars: HashMap<String, HashSet<String>>,
     pub pins: HashMap<String, Vec<Pinned>>,
     pub downloads: HashMap<String, u8>,
+    /// Files somebody clicked on, who wants to know why one does not come
+    pub clicked: HashSet<String>,
+    /// Files neither WhatsApp nor the phone had, and since when. Only a click asks for them again soon
+    pub lost: HashMap<String, (Instant, String)>,
     pub uploads: Vec<Upload>,
     /// Voice messages as text, by the id of the message
     pub transcripts: HashMap<String, Spoken>,
@@ -272,6 +276,8 @@ impl App {
             stars: HashMap::new(),
             pins: HashMap::new(),
             downloads: HashMap::new(),
+            clicked: HashSet::new(),
+            lost: HashMap::new(),
             uploads: Vec::new(),
             transcripts: HashMap::new(),
             speech,
@@ -434,7 +440,7 @@ impl App {
         if let Some(due) = self.demo.as_ref().and_then(Demo::next) {
             pause = pause.min(due);
         }
-        for own in [self.voice.pause(), self.speech.pause(), self.more.pause(), self.pause_extra()].into_iter().flatten() {
+        for own in [self.voice.pause(), self.speech.pause(self.speech_rest()), self.more.pause(), self.pause_extra()].into_iter().flatten() {
             pause = pause.min(own);
         }
         pause

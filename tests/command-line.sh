@@ -28,6 +28,12 @@ hand.press("Return")
 holds("and opens after it", () => Ui.page === "calls")
 holds("--toggle hides", () => !window.visible)
 holds("--toggle shows", () => window.visible && window.active)
+const call = () => Core.state.call
+Core.send({ do: "ring" })
+holds("somebody calls", () => !!call() && call().incoming)
+holds("--call accept", () => !!call() && call().active)
+holds("--call mute", () => !!call() && call().muted)
+holds("--call end", () => !call() || !call().live)
 EOF
 } >"$work/script.js"
 
@@ -58,6 +64,13 @@ reached "--toggle hides"
 sleep 0.5
 second --toggle
 reached "--toggle shows"
+reached "somebody calls"
+second --call accept
+reached "--call accept"
+second --call mute
+reached "--call mute"
+second --call end
+reached "--call end"
 wait "$first"
 
 "$app" --demo --outside --size 1200x800 >>"$work/outer-quit" 2>&1 &
@@ -73,7 +86,7 @@ mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
 timeout 90 "$root/tools/headless.sh" 1200x800 bash "$work/run.sh" "$app" "$work" >"$work/outer" 2>&1 || status=$?
 grep -E "^ok|FAILED|^script|qml:|qrc:" "$work/log" || true
-if [[ $status -ne 0 ]] || grep -q FAILED "$work/log" || ! grep -q -e "--toggle shows" "$work/log"; then
+if [[ $status -ne 0 ]] || grep -q FAILED "$work/log" || ! grep -q -e "--call end" "$work/log"; then
     echo "✗ command line"
     grep -v "dbus-daemon\|portal\|^$\|Gtk-WARNING" "$work/outer" | tail -20
     exit 1

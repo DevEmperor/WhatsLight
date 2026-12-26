@@ -10,6 +10,7 @@ Item {
     // In the corner of the window there is only room for the most important ones
     property bool small: false
     property bool full: false
+    property real radius: 0
     property real start: 0
     readonly property bool playing: player.playing
     readonly property alias position: player.position
@@ -42,7 +43,11 @@ Item {
             }
         }
     }
-    VideoOutput { id: output; anchors.fill: parent }
+    Rounded {
+        anchors.fill: parent
+        radius: root.radius
+        VideoOutput { id: output; anchors.fill: parent }
+    }
     HoverHandler {
         id: hover
         property bool resting: false

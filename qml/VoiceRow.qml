@@ -13,20 +13,20 @@ Bubble {
     readonly property bool running: playing !== null && (playing.state === "playing" || playing.state === "loading")
     readonly property real progress: playing && playing.total > 0 ? playing.position / playing.total : 0
     readonly property bool here: message.media.length > 0
-    readonly property bool transcribing: message.extra.transcribing !== undefined
-    readonly property bool written: message.extra.transcript !== undefined
-    readonly property string transcript: transcribing ? qsTr("Transcribing") + (message.extra.transcribing ? " " + message.extra.transcribing + " %" : "…")
-                                       : message.extra.transcript || (written ? qsTr("No words recognized") : "")
+    readonly property string transcript: words.text
+    // Bars and lines that were not heard yet
+    readonly property color rest: Theme.dark ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(0, 0, 0, 0.25)
 
-    canTranscribe: !written && !transcribing && !!Core.state.speech && Core.state.speech.available
+    pictureCorner: !message.outgoing && !running
+    canTranscribe: !words.shown && !!Core.state.speech && Core.state.speech.available
     paddingTop: 6
     paddingRight: 6
     paddingBottom: 6
     paddingLeft: 6
     metaBottom: 4
-    metaRight: message.outgoing || transcript ? 7 : 85
+    metaRight: message.outgoing || words.shown ? 7 : 85
     contentWidth: Math.min(maximumContentWidth, 324)
-    contentHeight: 55 + (transcript ? words.implicitHeight + 24 : 0)
+    contentHeight: 55 + (words.shown ? words.implicitHeight + 24 : 0)
 
     // A message that rests starts first and jumps as soon as it plays
     property real jump: -1
@@ -92,13 +92,22 @@ Bubble {
             TapHandler { onTapped: Core.send({ do: "speed" }) }
         }
     }
+    // In front of the picture, so it has a rim and lets nothing shine through
     Icon {
+        id: badge
+        readonly property color ground: row.message.outgoing ? Theme.bubbleOutgoing : Theme.bubbleIncoming
         x: row.message.outgoing ? avatar.x + 41 : avatar.x - 6
         y: 34
         visible: !row.file && !row.running
-        iconName: "mic-badge"
+        iconName: "mic-badge-rim"
         size: 20
-        color: row.message.played ? Theme.read : row.message.outgoing ? Theme.contentDim : Theme.accent
+        color: ground
+        Icon {
+            iconName: "mic-badge"
+            size: 20
+            // A new one calls for attention, one of our own tells that it was heard
+            color: row.message.played === row.message.outgoing ? Theme.accent : Qt.tint(badge.ground, Theme.contentDim)
+        }
     }
     Item {
         id: player
@@ -124,6 +133,7 @@ Bubble {
             here: row.here
             onPicture: false
             state_: row.message.mediaState
+            error: row.message.mediaError
             percent: row.message.percent
             onDownload: Core.send({ do: "download", message: row.message.messageId })
         }
@@ -136,8 +146,9 @@ Bubble {
             visible: !row.file
             samples: row.message.waveform
             progress: row.progress
-            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(0, 0, 0, 0.25)
-            playedColor: row.message.played ? Theme.read : Theme.contentDim
+            color: row.rest
+            playedColor: Theme.accent
+            place: row.bubble.x + player.x
         }
         Rectangle {
             x: 46
@@ -146,7 +157,7 @@ Bubble {
             height: 3
             radius: 1.5
             visible: row.file
-            color: Theme.dark ? Qt.rgba(1, 1, 1, 0.35) : Qt.rgba(0, 0, 0, 0.25)
+            color: row.rest
             Rectangle { width: parent.width * row.progress; height: 3; radius: 1.5; color: Theme.accent }
         }
         Rectangle {
@@ -156,7 +167,7 @@ Bubble {
             height: 12
             radius: 6
             visible: row.here
-            color: row.message.played || row.message.outgoing ? Theme.read : Theme.accent
+            color: Theme.accent
         }
         MouseArea {
             x: bars.x
@@ -173,23 +184,20 @@ Bubble {
         Text {
             x: 46
             y: 42
-            text: Ui.clock(row.playing ? row.playing.position / 1000 : row.message.duration)
+            text: row.message.mediaState === "asking" ? qsTr("Asking your phone…")
+                                                      : Ui.clock(row.playing ? row.playing.position / 1000 : row.message.duration)
             color: Theme.contentDim
             font.pointSize: Theme.metaSize
             renderType: Text.NativeRendering
         }
     }
-    Transcript {
+    Spoken {
         id: words
         x: 6
         y: 62
         width: parent.width - 12
         height: implicitHeight
-        visible: row.transcript !== ""
-        message: row.message.messageId
-        text: row.transcript
-        times: row.message.extra.times || []
-        working: row.transcribing || !row.message.extra.transcript
+        message: row.message
         onWordClicked: seconds => row.playFrom(seconds)
     }
 }

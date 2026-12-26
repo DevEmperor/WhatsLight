@@ -29,6 +29,7 @@ Window {
     maximumHeight: height
     title: call ? call.title : ""
     color: "#0b1014"
+    contentItem { x: Theme.nudge; y: Theme.nudge }
     visible: false
     flags: Qt.Dialog
     onClosing: if (ringing) Core.send({ do: "decline_call" })

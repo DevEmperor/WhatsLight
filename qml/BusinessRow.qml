@@ -9,6 +9,7 @@ Bubble {
     readonly property var buttons: card ? card.buttons || [] : []
     readonly property var image: card && card.image ? card.image : null
 
+    pictureCorner: image !== null
     contentWidth: buttons.length || image ? Math.min(maximumContentWidth, 330) : body.implicitWidth
     contentHeight: (image ? 176 : 0) + body.implicitHeight + (buttons.length ? 6 + buttons.length * 40 : 0)
     paddingBottom: buttons.length ? 0 : 8
@@ -46,7 +47,7 @@ Bubble {
                 Accessible.role: Accessible.Button
                 Accessible.name: modelData.label
                 opacity: row.card.sending || !modelData.action ? 0.5 : 1
-                Rectangle { width: parent.width; height: 1; color: Theme.divider }
+                Divider { width: parent.width }
                 Row {
                     anchors.centerIn: parent
                     spacing: 6

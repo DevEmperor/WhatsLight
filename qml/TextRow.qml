@@ -9,6 +9,8 @@ Bubble {
     readonly property real cardHeight: card.visible && card.item ? card.item.implicitHeight + 6 : 0
     readonly property int moreHeight: message.folded ? 22 : 0
 
+    pictureCorner: wide
+    boxCorner: link !== null
     contentWidth: link ? Math.max(body.implicitWidth, Math.min(maximumContentWidth, wide ? 330 : 300)) : body.implicitWidth
     contentHeight: cardHeight + body.implicitHeight + moreHeight
 

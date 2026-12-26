@@ -86,6 +86,7 @@ int main(int argc, char *argv[])
     const QCommandLineOption send(u"send"_s, u"Send files, the window asks to whom"_s);
     const QCommandLineOption lock(u"lock"_s, u"Lock WhatsLight, if it has a code"_s);
     const QCommandLineOption toggle(u"toggle"_s, u"Show the window, or hide it if it is in front"_s);
+    const QCommandLineOption call(u"call"_s, u"In a call: accept, end or mute"_s, u"what"_s);
     const QCommandLineOption quit(u"quit"_s, u"Quit WhatsLight, also in the tray"_s);
     const QCommandLineOption demo(u"demo"_s, u"Show made-up chats, without any account"_s);
     // For development and pictures of the app
@@ -98,7 +99,7 @@ int main(int argc, char *argv[])
     QCommandLineOption outside(u"outside"_s, u"Demo: with tray, notifications and sounds"_s);
     for (QCommandLineOption *option : {&unlinked, &theme, &size, &script, &grab, &wait, &outside})
         option->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({hidden, page, send, lock, toggle, quit, demo, unlinked, theme, size, script, grab, wait, outside});
+    parser.addOptions({hidden, page, send, lock, toggle, call, quit, demo, unlinked, theme, size, script, grab, wait, outside});
     parser.process(app);
     const bool madeUp = parser.isSet(demo);
 
@@ -106,7 +107,7 @@ int main(int argc, char *argv[])
     if (!madeUp || parser.isSet(outside))
         // Does not return if there is a WhatsLight already
         service = std::make_unique<KDBusService>(KDBusService::Unique);
-    if (parser.isSet(lock) || parser.isSet(quit))
+    if (parser.isSet(lock) || parser.isSet(call) || parser.isSet(quit))
         return 0;
 
     // The order of WhatsApp Web, the first font that is installed counts. The last one has the emoji that are newer
@@ -170,6 +171,10 @@ int main(int argc, char *argv[])
             }
             if (parser.isSet(toggle)) {
                 Q_EMIT desktop.toggleRequested();
+                return;
+            }
+            if (parser.isSet(call)) {
+                Q_EMIT desktop.callKeyPressed(parser.value(call));
                 return;
             }
             if (!parser.isSet(hidden))

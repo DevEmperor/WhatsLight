@@ -82,19 +82,11 @@ Item {
             width: parent.width
             height: 12
             visible: item.progress >= 0
-            Rectangle {
+            ProgressLine {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
-                height: 4
-                radius: 2
-                color: Theme.divider
-                Rectangle {
-                    width: parent.width * Math.max(0, Math.min(1, item.progress))
-                    height: 4
-                    radius: 2
-                    color: Theme.accent
-                    Behavior on width { NumberAnimation { duration: 90 } }
-                }
+                progress: Math.max(0, item.progress)
+                Behavior on progress { NumberAnimation { duration: 90 } }
             }
         }
     }

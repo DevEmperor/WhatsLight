@@ -1,12 +1,12 @@
-//! Speech to text in a process of its own. WhatsLight starts it with the first voice message and lets it go a few minutes
+//! Speech to text in a process of its own. WhatsLight starts it with the first voice message and lets it go some time
 //! after the last one, so the memory of the model is only taken while it is needed.
 //!
 //! `whatslight-ai <kind> <folder of the model> <language> <threads>`
 //!
 //! A request is a line `{"id": "…", "samples": 480000}` followed by that many samples, little endian 32 bit floats,
-//! mono, 16 kHz. The answers are lines: `{"ready": true}` once the model is there, `{"id": "…", "part": 1, "of": 3}`
-//! while it works, and `{"id": "…", "text": "…", "times": [0, 4, …]}` or `{"error": "…"}`. The times say when each word
-//! starts, in tenths of a second. Nothing is written to a file.
+//! mono, 16 kHz. The answers are lines: `{"ready": true}` once the model is there, `{"id": "…", "from": 0.0, "to": 0.4,
+//! "seconds": 26.1}` when it begins with a part, and `{"id": "…", "text": "…", "times": [0, 4, …]}` or `{"error": "…"}`.
+//! The times say when each word starts, in tenths of a second. Nothing is written to a file.
 
 mod speech;
 mod times;
@@ -66,7 +66,9 @@ fn main() {
         }
         let Ok(samples) = read_samples(&mut input, request.samples) else { break };
         let id = request.id;
-        let text = recognizer.text(&samples, |part, of| answer(json!({ "id": id, "part": part, "of": of })));
+        let text = recognizer.text(&samples, |from, to, seconds| {
+            answer(json!({ "id": id, "from": from, "to": to, "seconds": seconds }));
+        });
         answer(match text {
             Ok(heard) => json!({ "id": id, "text": heard.text, "times": heard.times }),
             Err(error) => json!({ "id": id, "error": error }),

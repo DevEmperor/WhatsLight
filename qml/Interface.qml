@@ -74,7 +74,7 @@ Item {
             case "channel_found": dialogs.show("channel", data); break
             case "show": pane.show(data.message); break
             case "gallery": viewer.showGallery(data); break
-            case "file": viewer.arrived(data.message, data.path); break
+            case "file": viewer.change(data.message, { path: data.path || "", error: data.error || "", asking: !!data.asking }); break
             case "paper": paper.show(data); break
             case "files": files.add(data.paths, !!data.documents, data.caption || ""); break
             case "picture_full": if (face.wantedPicture === data.id) { viewer.showPicture(data.path, face.wantedName); face.wantedPicture = "" } break

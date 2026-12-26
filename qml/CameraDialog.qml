@@ -68,24 +68,27 @@ Dialog {
         height: Math.min(width * 9 / 16, (dialog.parent ? dialog.parent.height : 700) - 260)
         radius: 12
         color: "black"
-        clip: true
-        VideoOutput { id: view; anchors.fill: parent; visible: dialog.there }
+        Rounded {
+            anchors.fill: parent
+            radius: 12
+            VideoOutput { id: view; anchors.fill: parent; visible: dialog.there }
+            // Only the circle reaches the other side
+            Rectangle {
+                anchors.centerIn: parent
+                visible: dialog.kind === "note"
+                width: parent.height + 600
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border { width: 300; color: Qt.rgba(0, 0, 0, 0.6) }
+            }
+        }
         Column {
             anchors.centerIn: parent
             visible: !dialog.there || !!dialog.error
             spacing: 12
             Icon { anchors.horizontalCenter: parent.horizontalCenter; iconName: "video-off"; size: 48; color: "white" }
             Label { text: dialog.error || qsTr("No camera found"); size: 15; color: "white" }
-        }
-        // Only the circle reaches the other side
-        Rectangle {
-            anchors.centerIn: parent
-            visible: dialog.kind === "note"
-            width: parent.height + 600
-            height: width
-            radius: width / 2
-            color: "transparent"
-            border { width: 300; color: Qt.rgba(0, 0, 0, 0.6) }
         }
         Rectangle {
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 12 }

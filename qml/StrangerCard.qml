@@ -18,7 +18,7 @@ Rectangle {
     visible: shown
     color: Theme.surface
 
-    Rectangle { width: parent.width; height: 1; color: Theme.divider }
+    Divider { width: parent.width }
     Avatar { x: 24; y: 14; size: 40; person: card.chat ? card.chat.id : ""; group: !!card.chat && card.chat.group }
     Column {
         id: words

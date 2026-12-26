@@ -85,8 +85,9 @@ Item {
         Icon {
             anchors.horizontalCenter: parent.horizontalCenter
             visible: notice.wanted
-            iconName: notice.syncing ? "refresh" : "cloud-off"
+            iconName: notice.syncing ? "" : "cloud-off"
             size: 22
+            Ring { size: 22; thickness: 2.4; visible: notice.syncing; percent: notice.link.percent || -1; color: Theme.accentEmphasized }
             Accessible.role: Accessible.StaticText
             Accessible.name: notice.syncing ? qsTr("Your chats are on their way") : qsTr("Not connected")
         }
@@ -247,6 +248,9 @@ Item {
             }
         }
     }
+
+    EdgeFade { row: chips }
+    EdgeFade { row: chips; atStart: true }
 
     ConnectionNotice {
         id: notice

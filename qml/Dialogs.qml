@@ -41,7 +41,7 @@ Item {
             property var given: ({})
             property int seconds: 8 * 3600
             title: qsTr("Mute notifications")
-            text: qsTr("No one else in this chat will see that you muted it, and you will still be notified if you are mentioned.")
+            text: qsTr("No one else in this chat will see that you muted it, and you will still be notified if you are mentioned")
             confirm: qsTr("Mute")
             onConfirmed: Core.send({ do: "mute", chat: given.chat, seconds: seconds })
             Repeater {
@@ -109,12 +109,10 @@ Item {
                 visible: !!dialog.loading
                 spacing: 10
                 Label { width: parent.width; text: dialog.loading ? qsTr("Downloading %1, %2 %").arg(dialog.loading.name).arg(dialog.loading.percent) : ""; size: 14.5 }
-                Rectangle {
+                ProgressLine {
                     width: parent.width
-                    height: 4
-                    radius: 2
-                    color: Theme.surfaceEmphasized
-                    Rectangle { height: 4; radius: 2; color: Theme.accent; width: dialog.loading ? parent.width * dialog.loading.percent / 100 : 0; Behavior on width { NumberAnimation { duration: 200 } } }
+                    progress: dialog.loading ? dialog.loading.percent / 100 : 0
+                    Behavior on progress { NumberAnimation { duration: 200 } }
                 }
                 Row {
                     anchors.right: parent.right
@@ -133,7 +131,7 @@ Item {
             property var given: ({})
             property int seconds: given.seconds || 0
             title: qsTr("Disappearing messages")
-            text: qsTr("New messages in this chat disappear for everyone after this time.")
+            text: qsTr("New messages in this chat disappear for everyone after this time")
             confirm: qsTr("Save")
             onConfirmed: Core.send({ do: "disappearing", chat: given.chat, seconds: seconds })
             Repeater {
@@ -158,7 +156,7 @@ Item {
         Dialog {
             property var given: ({})
             title: given.group ? qsTr("Clear \"%1\" chat?").arg(given.title) : qsTr("Clear chat with %1?").arg(given.title)
-            text: qsTr("This chat will be empty but will remain in your chat list.")
+            text: qsTr("This chat will be empty but will remain in your chat list")
             confirm: qsTr("Clear chat")
             danger: true
             onConfirmed: Core.send({ do: keep.checked ? "clear_chat_keeping" : "clear_chat", chat: given.chat })
@@ -184,7 +182,7 @@ Item {
         Dialog {
             property var given: ({})
             title: qsTr("Delete list \"%1\"?").arg(given.name)
-            text: qsTr("The chats in it are not deleted.")
+            text: qsTr("The chats in it are not deleted")
             confirm: qsTr("Delete list")
             danger: true
             onConfirmed: Core.send({ do: "delete_list", id: given.id })
@@ -250,7 +248,7 @@ Item {
         Dialog {
             property var given: ({})
             title: given.channel ? qsTr("Unfollow %1?").arg(given.title) : qsTr("Exit \"%1\" group?").arg(given.title)
-            text: given.channel ? "" : qsTr("Only group admins will be notified that you left the group.")
+            text: given.channel ? "" : qsTr("Only group admins will be notified that you left the group")
             confirm: given.channel ? qsTr("Unfollow") : qsTr("Exit group")
             danger: true
             onConfirmed: Core.send({ do: "leave_chat", chat: given.chat })
@@ -261,7 +259,7 @@ Item {
         Dialog {
             property var given: ({})
             title: given.group ? qsTr("Delete \"%1\" group?").arg(given.title) : qsTr("Delete chat with %1?").arg(given.title)
-            text: qsTr("Messages will be removed from all devices.")
+            text: qsTr("Messages will be removed from all devices")
             confirm: qsTr("Delete chat")
             danger: true
             onConfirmed: { Core.send({ do: "delete_chat", chat: given.chat }); if (Ui.drawer) Ui.closeDrawer() }
@@ -451,7 +449,7 @@ Item {
         Dialog {
             property var given: ({}) // {id, name}
             title: qsTr("Mute the status of %1?").arg(given.name.replace(/^~/, ""))
-            text: qsTr("New status updates of this person move to the muted ones at the bottom of the list.")
+            text: qsTr("New status updates of this person move to the muted ones at the bottom of the list")
             confirm: qsTr("Mute")
             onConfirmed: Core.send({ do: "mute_status", person: given.id, on: true })
         }
@@ -461,7 +459,7 @@ Item {
         Dialog {
             property var given: ({}) // {id}
             title: qsTr("Delete this status update?")
-            text: qsTr("It is also deleted for everyone who received it.")
+            text: qsTr("It is also deleted for everyone who received it")
             confirm: qsTr("Delete")
             danger: true
             onConfirmed: Core.send({ do: "delete_status", id: given.id })
@@ -472,7 +470,7 @@ Item {
         Dialog {
             property var given: ({}) // {community, group, title, name}
             title: qsTr("Remove \"%1\" from %2?").arg(given.title).arg(given.name)
-            text: qsTr("The group goes on by itself, with its members and messages.")
+            text: qsTr("The group goes on by itself, with its members and messages")
             confirm: qsTr("Remove")
             danger: true
             onConfirmed: Core.send({ do: "unlink_group", community: given.community, group: given.group })
@@ -494,7 +492,7 @@ Item {
         Dialog {
             property var given: ({})
             title: qsTr("Find a channel")
-            text: qsTr("Paste the link of a channel to see it and to follow it.")
+            text: qsTr("Paste the link of a channel to see it and to follow it")
             confirm: qsTr("Find")
             ready: channelLink.text.trim() !== ""
             onAboutToShow: channelLink.forceActiveFocus()

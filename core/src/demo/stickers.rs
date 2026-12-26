@@ -1,6 +1,6 @@
 //! Made-up stickers and GIFs.
 
-use engine::model::{Gif, GifPage, StickerPack};
+use engine::model::{Gif, GifError, GifPage, StickerPack};
 use engine::more::Ask;
 
 use super::*;
@@ -108,6 +108,10 @@ impl Demo {
     }
 
     pub(super) fn answer_gifs(&mut self, query: String, offset: usize, request: u64) {
+        if std::mem::take(&mut self.lose) {
+            let error = GifError { message: "KLIPY rejected the key".into(), bad_key: true };
+            return self.later(150, Event::Gifs { query, offset, request, results: Err(error) });
+        }
         let gifs = ["cat.jpg", "lake.jpg", "cake.jpg", "street.jpg"]
             .into_iter()
             .filter(|name| query.is_empty() || name.contains(&query.to_lowercase()))
