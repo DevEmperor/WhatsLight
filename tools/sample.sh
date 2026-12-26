@@ -20,6 +20,7 @@ run() { # <seconds> <options …>
     timeout "$time" bwrap --dev-bind / / --tmpfs /home --ro-bind "$cache" "$cache" --bind "$home" /home/tester \
         --tmpfs /run --proc /proc --unshare-pid --unshare-net --die-with-parent --setenv HOME /home/tester --setenv OWN_HOME 1 \
         --unsetenv XDG_CONFIG_HOME --unsetenv XDG_DATA_HOME --unsetenv XDG_STATE_HOME --unsetenv XDG_CACHE_HOME \
+        --setenv TMPDIR /run \
         "$root/tools/headless.sh" "${size:-1400x900}" bash -c '
             python3 "$0/tools/test-keyring.py" /home/tester/keys.json & keys=$!
             sleep 0.6
