@@ -216,11 +216,10 @@ Item {
         }
     }
 
-    Loader {
+    ConnectionNotice {
         id: notice
-        anchors { top: page.kind === "chats" ? chips.bottom : header.bottom; topMargin: active ? 10 : 0; left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20 }
-        active: !!Core.state.link && !!Core.state.link.linked && (Core.state.link.state !== "connected" || Core.state.link.syncing) && Core.state.link.state !== "starting"
-        sourceComponent: ConnectionNotice {}
+        anchors { top: page.kind === "chats" ? chips.bottom : header.bottom; topMargin: wanted ? 10 : 0; left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20 }
+        height: wanted ? implicitHeight : 0
     }
 
     component FolderRow: Item {

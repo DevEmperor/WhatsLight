@@ -207,6 +207,8 @@ void MessageText::hoverMoveEvent(QHoverEvent *event)
 {
     const bool link = !linkAt(event->position().x(), event->position().y()).isEmpty();
     setCursor(link ? Qt::PointingHandCursor : Qt::IBeamCursor);
+    // The pointer is still over the bubble, which shows its buttons
+    event->ignore();
 }
 
 void MessageText::componentComplete()

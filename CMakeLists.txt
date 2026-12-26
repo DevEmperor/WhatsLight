@@ -63,7 +63,7 @@ set_target_properties(whatslight_core PROPERTIES IMPORTED_LOCATION "${CARGO_OUTP
 target_link_options(whatslight_core INTERFACE "LINKER:--exclude-libs,ALL")
 target_link_libraries(whatslight_core INTERFACE PkgConfig::NATIVE stdc++ gcc_s util rt pthread m dl)
 
-set_source_files_properties(qml/Theme.qml qml/Ui.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(qml/Looks.qml qml/Theme.qml qml/Tones.qml qml/Ui.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 file(GLOB WHATSLIGHT_QML RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml)
 file(GLOB WHATSLIGHT_RESOURCES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS icons/*.svg icons/app/*.svg sounds/*.wav)
 
@@ -83,6 +83,8 @@ qt_add_qml_module(whatslight_ui
         app/desktop/callsession.cpp app/desktop/callsession.h
         app/desktop/composerformat.cpp app/desktop/composerformat.h
         app/desktop/desktop.cpp app/desktop/desktop.h
+        app/desktop/guard.cpp app/desktop/guard.h
+        app/desktop/mediakeys.cpp app/desktop/mediakeys.h
         app/desktop/outbox.cpp app/desktop/outbox.h
         app/desktop/pictureeditor.cpp app/desktop/pictureeditor.h
         app/desktop/placesearch.cpp app/desktop/placesearch.h
@@ -126,13 +128,19 @@ if(WHATSLIGHT_DEVELOPMENT)
         app/demo/demoimages.cpp app/demo/demoimages.h
     )
     target_link_libraries(whatslight-benchmark PRIVATE whatslight_ui whatslight_uiplugin)
-    qt_add_executable(whatslight-desktop-test tests/desktop.cpp app/desktop/callsession.cpp app/desktop/callsession.h)
+    qt_add_executable(whatslight-desktop-test
+        tests/desktop.cpp
+        app/desktop/callsession.cpp app/desktop/callsession.h
+        app/desktop/guard.cpp app/desktop/guard.h
+        app/desktop/mediakeys.cpp app/desktop/mediakeys.h
+    )
     target_include_directories(whatslight-desktop-test PRIVATE app/desktop)
-    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Test)
+    target_link_libraries(whatslight-desktop-test PRIVATE Qt6::DBus Qt6::Gui Qt6::Qml Qt6::Test)
 endif()
 
 install(TARGETS whatslight RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES packaging/net.devemperor.whatslight.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/net.devemperor.whatslight.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 install(FILES packaging/whatslight.notifyrc DESTINATION ${CMAKE_INSTALL_DATADIR}/knotifications6)
+install(FILES packaging/whatslight-send.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kio/servicemenus)
 install(FILES icons/app/whatslight.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME net.devemperor.whatslight.svg)

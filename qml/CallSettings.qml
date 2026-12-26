@@ -14,14 +14,6 @@ Column {
 
     Component.onDestruction: Core.send({ do: "stop_test" })
 
-    component Section: Label {
-        x: 26
-        topPadding: 18
-        bottomPadding: 6
-        size: 14
-        strong: true
-        color: Theme.link
-    }
     component Device: SettingRow {
         id: device
         property string kind
@@ -40,7 +32,7 @@ Column {
     }
     component Try: PushButton { x: 70; height: 36; outlined: true }
 
-    Section { text: qsTr("Devices"); topPadding: 8 }
+    SettingTitle { text: qsTr("Devices"); topPadding: 8 }
     Device { iconName: "mic"; title: qsTr("Microphone"); kind: "microphone"; list: page.devices.microphones }
     Row {
         x: 70
@@ -105,12 +97,12 @@ Column {
         }
     }
 
-    Section { text: qsTr("During a call") }
+    SettingTitle { text: qsTr("During a call") }
     SettingRow { title: qsTr("Noise suppression"); text: qsTr("Filters out steady noise around your microphone"); toggles: true; on: page.settings.noise_suppression; onClicked: Ui.set("noise_suppression", !on) }
-    SettingRow { title: qsTr("Pause music"); text: qsTr("Players stop while you talk and go on afterwards"); toggles: true; on: page.settings.pause_media; onClicked: Ui.set("pause_media", !on) }
+    SettingRow { title: qsTr("Pause other players"); text: qsTr("Music and videos stop during calls and voice messages and go on afterwards"); toggles: true; on: page.settings.pause_media; onClicked: Ui.set("pause_media", !on) }
     SettingRow { title: qsTr("Always in front"); text: qsTr("The call stays above all other windows"); toggles: true; on: page.settings.call_on_top; onClicked: Ui.set("call_on_top", !on) }
 
-    Section { text: qsTr("Incoming calls") }
+    SettingTitle { text: qsTr("Incoming calls") }
     SettingRow { title: qsTr("Ringtone"); toggles: true; on: page.settings.ringtone; onClicked: Ui.set("ringtone", !on) }
     SettingRow { title: qsTr("Notifications"); text: qsTr("With buttons to accept and decline"); toggles: true; on: page.settings.notify_calls; onClicked: Ui.set("notify_calls", !on) }
     SettingRow { title: qsTr("Silence unknown callers"); text: qsTr("Calls of people who are not in your contacts do not ring here. You still see them on the calls page."); toggles: true; on: page.settings.silence_unknown; onClicked: Ui.set("silence_unknown", !on) }

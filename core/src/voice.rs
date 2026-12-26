@@ -4,7 +4,7 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::time::Duration;
 
-use engine::audio::{Player, Recorder, State};
+use engine::audio::{Player, Recorder, SPEEDS, State};
 use engine::backend::{Command, Waker};
 use engine::model::{Content, Delivery, Message, ReplyTarget};
 use serde_json::{Value, json};
@@ -146,8 +146,14 @@ impl App {
     }
 
     /// 1×, 1.5×, 2× and again from the start, for this chat if it has its own speed, or for all of them.
-    pub(crate) fn next_speed(&mut self) {
-        let speed = engine::audio::next_cycled_speed(self.voice.speed());
+    pub(crate) fn next_speed(&mut self, by: i32) {
+        let now = self.voice.speed();
+        let speed = match by.signum() {
+            0 => Some(engine::audio::next_cycled_speed(now)),
+            1 => SPEEDS.into_iter().find(|&speed| speed > now),
+            _ => SPEEDS.into_iter().rev().find(|&speed| speed < now),
+        };
+        let Some(speed) = speed else { return };
         self.voice.set_speed(speed);
         match self.voice.current.clone().and_then(|message| self.chat_with_speed(&message)) {
             Some(chat) => {

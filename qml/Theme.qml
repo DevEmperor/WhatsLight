@@ -41,23 +41,23 @@ QtObject {
     readonly property color selection: dark ? Qt.rgba(83 / 255, 189 / 255, 235 / 255, 0.35) : Qt.rgba(0, 123 / 255, 252 / 255, 0.25)
 
     readonly property color bubbleIncoming: dark ? "#242626" : "#ffffff"
-    readonly property color bubbleOutgoing: dark ? "#144d37" : "#d9fdd3"
+    // Of the open chat, set from the settings: a theme of Looks.qml and "default", a colour or a picture behind it
+    property string chatTheme: "default"
+    property string chatWallpaper: "default"
+    readonly property var chatColours: Looks.theme(chatTheme)[dark ? "dark" : "light"]
+    readonly property bool wallpaperPicture: Looks.isPicture(chatWallpaper)
+    readonly property bool wallpaperPlain: chatWallpaper !== "default" && !wallpaperPicture
+
+    readonly property color bubbleOutgoing: chatColours[0]
+    readonly property color chatLink: chatColours[3]
     readonly property color bubbleSystem: dark ? "#1d1f1f" : Qt.rgba(1, 1, 1, 0.9)
     readonly property color bubbleEncryption: dark ? "#1d1f1f" : "#fff0d4"
     readonly property color contentEncryption: dark ? "#ffd279" : Qt.rgba(0, 0, 0, 0.6)
     readonly property color bubbleOverlay: dark ? Qt.rgba(0, 0, 0, 0.2) : Qt.rgba(194 / 255, 189 / 255, 184 / 255, 0.15)
     readonly property color bubbleShadow: Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.13)
-    readonly property color wallpaperDefault: dark ? "#161717" : "#f5f1eb"
-    readonly property color wallpaperPattern: dark ? Qt.rgba(1, 1, 1, 0.075) : "#eae0d3"
+    readonly property color wallpaper: wallpaperPlain ? Looks.colour(chatWallpaper, dark) : chatColours[1]
+    readonly property color wallpaperPattern: wallpaperPlain ? patternOn(wallpaper) : chatColours[2]
     readonly property color composer: dark ? "#242626" : "#ffffff"
-
-    // Set from the settings, "default" or a colour
-    property string wallpaperLight: "default"
-    property string wallpaperDark: "default"
-    readonly property color wallpaper: {
-        const chosen = dark ? wallpaperDark : wallpaperLight
-        return chosen === "default" ? wallpaperDefault : chosen
-    }
 
     // Names in groups and pictures of people without one, strong enough on both bubble colours
     readonly property list<color> people: dark
@@ -81,4 +81,8 @@ QtObject {
 
     function points(pixels) { return pixels * 72 / 96 }
     function person(colour) { return people[colour % people.length] }
+    // Dark lines on a light ground and the other way round
+    function patternOn(ground) {
+        return 0.299 * ground.r + 0.587 * ground.g + 0.114 * ground.b > 0.55 ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(1, 1, 1, 0.08)
+    }
 }

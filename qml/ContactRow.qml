@@ -43,7 +43,7 @@ Bubble {
                 width: row.contentWidth / actions.count
                 height: 39
                 Rectangle { visible: action.index > 0; width: 1; height: parent.height; color: Theme.divider }
-                Label { anchors.centerIn: parent; text: action.modelData; size: 14; strong: true; color: Theme.link }
+                Label { anchors.centerIn: parent; text: action.modelData; size: 14; strong: true; color: Theme.chatLink }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler {
                     onTapped: {

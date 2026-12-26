@@ -13,15 +13,13 @@ Column {
 
     Component.onCompleted: Core.send({ do: "load_storage" })
 
-    component Section: Label { x: 26; topPadding: 18; bottomPadding: 6; size: 14; strong: true; color: Theme.link }
-
-    Section { text: qsTr("Download automatically") }
+    SettingTitle { text: qsTr("Download automatically") }
     SettingRow { title: qsTr("Photos"); text: qsTr("Only in the chat you are reading"); toggles: true; on: page.settings.auto_photos; onClicked: Ui.set("auto_photos", !on) }
     SettingRow { title: qsTr("Audio"); text: qsTr("Voice messages are always included"); toggles: true; on: page.settings.auto_audio; onClicked: Ui.set("auto_audio", !on) }
     SettingRow { title: qsTr("Videos"); toggles: true; on: page.settings.auto_videos; onClicked: Ui.set("auto_videos", !on) }
     SettingRow { title: qsTr("Documents"); toggles: true; on: page.settings.auto_documents; onClicked: Ui.set("auto_documents", !on) }
 
-    Section { text: qsTr("Saved files") }
+    SettingTitle { text: qsTr("Saved files") }
     SettingRow { title: qsTr("Folder for saved files"); text: page.settings.download_folder || qsTr("Downloads"); arrow: true; onClicked: folder.open() }
     Repeater {
         model: Object.keys(page.settings.folders || {})
@@ -35,7 +33,7 @@ Column {
         }
     }
 
-    Section { text: qsTr("Space on this computer") }
+    SettingTitle { text: qsTr("Space on this computer") }
     SettingRow { title: qsTr("Downloaded files"); value: page.files.total; onClicked: Core.send({ do: "load_storage" }) }
     SettingRow {
         readonly property var names: [0, 1, 2, 5, 10, 20, 50].reduce((all, size) => { all[size * page.gigabyte] = size ? qsTr("%1 GB").arg(size) : qsTr("None"); return all }, {})

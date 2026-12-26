@@ -38,23 +38,13 @@ Item {
         }
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.wallpaper }
-    Item {
+    Wallpaper {
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        clip: true
-        visible: !!Ui.settings && Ui.settings.doodles
-        // One pixel of the tile is one pixel of the screen
-        Image {
-            width: parent.width * Screen.devicePixelRatio
-            height: parent.height * Screen.devicePixelRatio
-            scale: 1 / Screen.devicePixelRatio
-            transformOrigin: Item.TopLeft
-            source: Pictures.tile(Theme.wallpaperPattern)
-            sourceSize: Qt.size(Math.round(412 * Screen.devicePixelRatio), Math.round(412 * Screen.devicePixelRatio))
-            fillMode: Image.Tile
-            horizontalAlignment: Image.AlignLeft
-            verticalAlignment: Image.AlignTop
-        }
+        ground: Theme.wallpaper
+        pattern: Theme.wallpaperPattern
+        picture: Theme.wallpaperPicture ? Theme.chatWallpaper : ""
+        doodles: !!Ui.settings && Ui.settings.doodles
+        dark: Theme.dark
     }
 
     ChatHeader { id: header; width: parent.width }

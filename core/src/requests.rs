@@ -125,7 +125,8 @@ pub(crate) enum Request {
     Play { message: String },
     Seek { message: String, to: f32 },
     StopVoice,
-    Speed,
+    /// The next of the usual speeds, or one step faster (1) or slower (-1)
+    Speed { #[serde(default)] by: i32 },
     Transcribe { message: String },
     /// Goes on with what waited for the model
     LoadModel { model: String },
@@ -662,7 +663,7 @@ impl App {
                 self.voice.stop();
                 self.changes.side = true;
             }
-            Request::Speed => self.next_speed(),
+            Request::Speed { by } => self.next_speed(by),
             Request::Transcribe { message } => self.transcribe(&message),
             Request::LoadModel { model } => self.load_model(&model),
             Request::CancelModel => self.cancel_model(),
@@ -983,12 +984,14 @@ impl App {
             }
             "keep_archived" => self.send(Command::SetKeepChatsArchived(self.settings.keep_archived)),
             "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
+            "full_history" => self.ask(Ask::FullHistory { on: self.settings.full_history }),
             "devices" => self.tell_devices(),
             "speech_model" => self.continue_speech(),
             "folders" => self.tell_folders(),
             "storage_limit" => self.trim_files(true),
             "noise_suppression" => engine::call_audio::echo::suppress_noise(self.settings.noise_suppression),
             "calls_cleared" | "calls_hidden" => self.changes.chats = true,
+            "wallpaper" | "looks" => self.forget_wallpapers(),
             _ => {}
         }
         if self.demo.is_none() {

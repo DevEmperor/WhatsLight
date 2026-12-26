@@ -39,7 +39,7 @@ Bubble {
             height: 20
             text: qsTr("Read more")
             size: 14.2
-            color: Theme.link
+            color: Theme.chatLink
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: Core.send({ do: "unfold", message: row.message.messageId }) }
         }

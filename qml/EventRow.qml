@@ -75,7 +75,7 @@ Bubble {
                 width: parent.width - 24
                 text: online.video ? qsTr("WhatsApp video call") : qsTr("WhatsApp voice call")
                 size: 13.5
-                color: row.event.link ? Theme.link : Theme.contentDim
+                color: row.event.link ? Theme.chatLink : Theme.contentDim
                 HoverHandler { enabled: !!row.event.link; cursorShape: Qt.PointingHandCursor }
                 TapHandler { enabled: !!row.event.link; onTapped: Core.send({ do: "open_link", link: row.event.link }) }
             }

@@ -3,8 +3,8 @@
 //! `settings.json`; WhatsLight reads them on connect and writes one category at a
 //! time.
 //!
-//! "My contacts except…" is shown when the account holds it, but not offered:
-//! the people it excludes are edited on the phone.
+//! "My contacts except…" is not among the plain choices: it goes with a list
+//! of people, which `backend/worker/more/privacy.rs` reads and writes.
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -79,6 +79,11 @@ impl PrivacyKind {
         }
     }
 
+    /// Whether "My contacts except…" is possible. That goes with a list of people, see `more/privacy.rs`.
+    pub fn has_exceptions(self) -> bool {
+        self.to_wire().supports_disallowed_list()
+    }
+
     /// A stable name for widget ids.
     pub fn wire_name(self) -> &'static str {
         match self {
@@ -125,7 +130,7 @@ impl PrivacyKind {
 pub enum PrivacyChoice {
     Everyone,
     Contacts,
-    /// My contacts except a list the phone edits.
+    /// My contacts except a list of people.
     Except,
     Nobody,
     SameAsLastSeen,
@@ -321,7 +326,7 @@ mod tests {
                 );
             }
         }
-        // An Except list is edited on the phone, never written from here.
+        // An Except list needs its people, so it is never written this way.
         for kind in PrivacyKind::ALL {
             assert!(wire_set(kind, PrivacyChoice::Except).is_none());
         }

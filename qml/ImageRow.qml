@@ -148,7 +148,7 @@ Bubble {
         sourceComponent: Label {
             text: qsTr("Read more")
             size: 14.2
-            color: Theme.link
+            color: Theme.chatLink
             TapHandler { onTapped: Core.send({ do: "unfold", message: row.message.messageId }) }
         }
     }

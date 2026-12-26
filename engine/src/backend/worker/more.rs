@@ -13,6 +13,7 @@ mod messages;
 mod notices;
 mod outbox;
 mod people;
+mod privacy;
 mod sending;
 mod status;
 mod storage;
@@ -20,6 +21,7 @@ mod storage;
 mod tests;
 
 pub(super) use notices::stub as notice_from_history;
+pub(super) use people::ban_text;
 pub(super) use sending::{as_sent, join_album, large, make_note, prepare_large};
 
 /// What these commands remember between two events.
@@ -34,6 +36,8 @@ pub(super) struct State {
     second: Option<crate::calls::Call>,
     /// Chats whose files go to a folder of their own
     folders: std::collections::BTreeMap<ChatId, PathBuf>,
+    /// The phone is asked for all chats when it links this computer
+    pub(super) full_history: bool,
     /// Rings when the next scheduled message is due
     alarm: Option<tokio::task::JoinHandle<()>>,
 }
@@ -103,6 +107,26 @@ impl Worker {
             self.voice().offline();
         }
         line
+    }
+
+    /// Somebody reacted to a message of ours just now.
+    pub(super) fn tell_reaction(&self, chat: &str, id: &str, sender: &str, at: i64) {
+        let Ok(Some(message)) = self.archive.message(chat, id) else { return };
+        if let Some(reaction) = message.reactions.iter().find(|reaction| reaction.sender == sender) {
+            self.tell(Tell::Event(
+                "reaction",
+                serde_json::json!({"chat": chat, "id": id, "sender": sender, "emoji": reaction.emoji, "at": at}),
+            ));
+        }
+    }
+
+    /// The phone hears it while it links the computer, so an open code is made anew.
+    pub(super) async fn full_history(&mut self, on: bool) {
+        let changed = std::mem::replace(&mut self.more.full_history, on) != on;
+        if changed && self.handle.is_some() && matches!(self.status, LinkStatus::Unlinked { .. }) {
+            self.stop_bot().await;
+            self.start_bot().await;
+        }
     }
 
     /// Runs a request and reports only its failure.
@@ -195,7 +219,10 @@ impl Worker {
             Ask::About { text, emoji, seconds } => self.about(text, emoji, seconds),
             Ask::LoadUsername => self.load_username(),
             Ask::LinkPreviews { on } => self.link_previews(on),
+            Ask::LoadExcept { kind } => self.load_except(kind),
+            Ask::SaveExcept { kind, people } => self.save_except(kind, people),
             Ask::LoadLimits => self.load_limits(),
+            Ask::TryProxy { address } => self.try_proxy(address),
 
             Ask::StatusVideo { attempt, path, caption } => self.status_video(attempt, path, &caption),
             Ask::StatusVoice { attempt, path, background } => self.status_voice(attempt, path, background),
@@ -246,8 +273,8 @@ impl Worker {
             Ask::AdmitToCall { person, on } => self.admit_to_call(&person, on),
             Ask::CallApproval { on } => self.call_approval(on),
             Ask::ShareScreen { on } => self.share_screen(on),
-            // Answered in `handle_command`, they have to wait for the call
-            Ask::ScreenChosen { .. } | Ask::AnswerSecond { .. } => {}
+            // Answered in `handle_command`, they have to wait for something
+            Ask::ScreenChosen { .. } | Ask::AnswerSecond { .. } | Ask::FullHistory { .. } => {}
 
             Ask::LoadFiles => self.load_files(),
             Ask::DeleteFiles { files } => self.delete_files(files),

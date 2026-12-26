@@ -11,6 +11,8 @@
 class CallSession;
 class KNotification;
 class KStatusNotifierItem;
+class QAction;
+class QMediaPlayer;
 class QMenu;
 class QQmlEngine;
 class QJSEngine;
@@ -30,6 +32,9 @@ class Desktop : public QObject
     Q_PROPERTY(bool real READ outside CONSTANT)
     // Files that are made ready for sending
     Q_PROPERTY(int preparing READ preparing NOTIFY preparingChanged)
+    // What the menu of the tray shows: no notifications for now, and whether there is a code to lock with
+    Q_PROPERTY(bool quiet MEMBER m_quiet NOTIFY menuChanged)
+    Q_PROPERTY(bool lockable MEMBER m_lockable NOTIFY menuChanged)
 
 public:
     // No default for the parent: QML would prefer a second object of its own over create()
@@ -59,7 +64,7 @@ public:
     Q_INVOKABLE void callRunning(bool running, bool screenOn, bool pauseMusic);
     Q_INVOKABLE void keepAbove(QWindow *window, bool on);
 
-    // "message", "sent"
+    // Name of a file in sounds/, or the path of one elsewhere. "none" is silent.
     Q_INVOKABLE void play(const QString &sound);
     // "ringtone", "ringback" or "" for silence
     Q_INVOKABLE void setTone(const QString &tone);
@@ -87,6 +92,9 @@ public:
     // Opens the folder of a file with the file selected
     Q_INVOKABLE void showFile(const QString &path);
     Q_INVOKABLE void raise();
+    // Quits and starts again, for settings that only count from the start
+    Q_INVOKABLE void restart();
+    bool restarting() const { return m_restarting; }
     Q_INVOKABLE static QString formatSize(qint64 bytes);
 
 Q_SIGNALS:
@@ -101,15 +109,30 @@ Q_SIGNALS:
     void declineCall();
     void quitRequested();
     void toggleRequested();
+    void menuChanged();
+    void quietRequested(bool on);
+    void lockRequested();
+    // From the command line, the file manager or the entry in the application menu
+    void sendRequested(const QStringList &files);
+    void pageRequested(const QString &page);
 
 private:
     void refreshTray();
+    void refreshMenu();
+    void playUnlessQuiet(const QString &sound);
 
     bool m_outside = true;
+    bool m_quiet = false;
+    bool m_lockable = false;
+    bool m_restarting = false;
     int m_unread = 0;
     int m_preparing = 0;
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;
+    // Both belong to the menu of the tray
+    QPointer<QAction> m_quietAction;
+    QPointer<QAction> m_lockAction;
+    QMediaPlayer *m_player = nullptr;
     QHash<QString, QPointer<KNotification>> m_notifications;
     QPointer<KNotification> m_call;
     CallSession *m_session = nullptr;

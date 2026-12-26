@@ -17,14 +17,42 @@ Item {
     property int margin: 10
     signal clicked()
 
+    // Shows which row somebody looked for
+    function lightUp() { light.restart() }
+
     width: parent ? parent.width : 0
     height: Math.max(56, words.implicitHeight + 24)
     opacity: available ? 1 : 0.45
+    activeFocusOnTab: available
+    Accessible.role: toggles ? Accessible.CheckBox : Accessible.Button
+    Accessible.name: title
+    Accessible.description: value ? text + " " + value : text
+    Accessible.checkable: toggles
+    Accessible.checked: on
+    Accessible.focusable: available
+    Accessible.onPressAction: if (available) clicked()
+    Accessible.onToggleAction: if (available) clicked()
+    Keys.onSpacePressed: if (available) clicked()
+    Keys.onReturnPressed: if (available) clicked()
 
     Rectangle {
         anchors { fill: parent; leftMargin: item.margin; rightMargin: item.margin }
         radius: 12
         color: hover.hovered ? Theme.surfaceHighlight : "transparent"
+        border { width: item.activeFocus ? 2 : 0; color: Theme.accent }
+    }
+    Rectangle {
+        id: shine
+        anchors { fill: parent; leftMargin: item.margin; rightMargin: item.margin }
+        radius: 12
+        color: Theme.accentDim
+        opacity: 0
+        SequentialAnimation {
+            id: light
+            NumberAnimation { target: shine; property: "opacity"; to: 1; duration: 150 }
+            PauseAnimation { duration: 900 }
+            NumberAnimation { target: shine; property: "opacity"; to: 0; duration: 500 }
+        }
     }
     Icon {
         x: item.margin + 16

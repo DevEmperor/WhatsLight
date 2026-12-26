@@ -35,6 +35,27 @@ Item {
 
     implicitHeight: bubble.height + (message.reactionCount ? 22 : 0) + (message.lastInGroup ? 12 : 2)
 
+    function leave() {
+        if (Ui.pointed === row)
+            Ui.pointed = null
+    }
+    // The message as an answer in another chat shows it
+    function quoted() {
+        return { id: message.messageId, chat: Ui.chat.id, author: message.author, colour: message.authorColor, text: Ui.describe(message), thumbnail: message.thumbnail }
+    }
+    // For the shortcuts: "reply", "private", "forward" or "star"
+    function act(what) {
+        const can = message.can
+        const id = message.messageId
+        if (!can.includes(what))
+            return
+        switch (what) {
+        case "reply": Ui.answer(message); break
+        case "private": Ui.answerIn(message.sender, quoted()); break
+        case "forward": Ui.dialog("forward", { messages: [id] }); break
+        case "star": Core.send({ do: "star", messages: [id], on: !message.starred }); break
+        }
+    }
     function showMenu(x, y, from) {
         const id = message.messageId
         const can = message.can
@@ -54,6 +75,8 @@ Item {
             entries.push({ icon: "undo", text: qsTr("Reply"), run: () => Ui.answer(reply) })
         if (can.includes("private")) {
             const sender = message.sender
+            const quote = quoted()
+            entries.push({ icon: "undo", text: qsTr("Reply privately"), run: () => Ui.answerIn(sender, quote) })
             entries.push({ icon: "chats", text: qsTr("Message %1").arg(message.author.replace(/^~/, "")), run: () => Ui.openChat(sender) })
         }
         if (text)
@@ -108,7 +131,8 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 220 } }
     }
 
-    HoverHandler { id: hover }
+    HoverHandler { id: hover; onHoveredChanged: hovered ? Ui.pointed = row : row.leave() }
+    Component.onDestruction: leave()
     TapHandler {
         enabled: !Ui.selecting
         acceptedButtons: Qt.RightButton

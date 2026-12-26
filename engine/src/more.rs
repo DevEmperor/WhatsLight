@@ -225,8 +225,15 @@ pub enum Ask {
     About { text: String, #[serde(default)] emoji: String, #[serde(default)] seconds: u64 },
     LoadUsername,
     LinkPreviews { on: bool },
+    /// Who is left out of "My contacts except…" for "last", "profile", "status" or "groupadd"
+    LoadExcept { kind: String },
+    SaveExcept { kind: String, people: Vec<ChatId> },
+    /// Asks the phone for all chats when it links this computer, and not only for the last months
+    FullHistory { on: bool },
     /// Whether WhatsApp restricted what this account may do
     LoadLimits,
+    /// Whether WhatsApp can be reached through a proxy, before it is used
+    TryProxy { address: String },
 
     // Status
     StatusVideo { #[serde(default)] attempt: u64, path: PathBuf, #[serde(default)] caption: String },

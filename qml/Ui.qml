@@ -29,7 +29,7 @@ QtObject {
     // Number of open menus and dialogs
     property int covers: 0
 
-    // {id, author, colour, text, symbol, thumbnail}
+    // {id, author, colour, text, symbol, thumbnail, chat: the group it comes from, if that is another chat}
     property var reply: null
     property string editing: ""
 
@@ -51,12 +51,19 @@ QtObject {
     // Long transcripts that were unfolded, by message
     property var openTranscripts: ({})
 
+    // Row of the message under the pointer
+    property var pointed: null
+    // What Commands.qml knows, for the command palette and the list of shortcuts
+    property var commands: []
+
     // A message that lights up for a moment after a jump
     property string highlighted: ""
 
     signal menuRequested(var entries, point at, var header)
     signal dialogRequested(string name, var data)
     signal toastRequested(string text, bool error)
+    // A notice with a button
+    signal offerRequested(string text, string label, var run)
     signal composerFocusRequested()
     signal insertRequested(string text)
     signal filesRequested(var paths, bool documents)
@@ -71,6 +78,18 @@ QtObject {
 
     function send(request) { Core.send(request) }
     function set(key, value) { Core.send({ do: "set", key: key, value: value }) }
+
+    // Theme and wallpaper of a chat, or of all without one. A theme of its own comes with its own wallpaper.
+    function lookOf(chat) {
+        if (!settings)
+            return { theme: "default", wallpaper: "default", own: false }
+        const look = chat && settings.looks[chat] || ({})
+        return {
+            theme: look.theme || settings.chat_theme,
+            wallpaper: look.wallpaper || (look.theme ? "default" : settings.wallpaper),
+            own: !!look.theme || !!look.wallpaper
+        }
+    }
 
     function go(name) {
         stopPicking()
@@ -126,7 +145,8 @@ QtObject {
             return
         const paths = waiting.paths
         waiting = null
-        filesRequested(paths, false)
+        // Not before the whole window knows the new chat
+        Qt.callLater(() => filesRequested(paths, false))
     }
     onChatChanged: {
         deliver()
@@ -142,7 +162,8 @@ QtObject {
     function answerIn(id, message) {
         if (!chat || chat.id !== id) {
             awaited = { chat: id, reply: message }
-            return openChat(id, message.id)
+            // A message of a group that gets its answer in private is not in this chat
+            return openChat(id, message.chat ? undefined : message.id)
         }
         awaited = null
         editing = ""
@@ -187,6 +208,7 @@ QtObject {
     }
     function dialog(name, data) { dialogRequested(name, data || {}) }
     function toast(text, error) { toastRequested(text, error || false) }
+    function offer(text, label, run) { offerRequested(text, label, run) }
 
     function highlight(message) {
         highlighted = message

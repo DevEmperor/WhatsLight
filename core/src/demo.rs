@@ -636,6 +636,13 @@ impl Demo {
         if friend == ME || friend.ends_with("@newsletter") {
             return;
         }
+        if matches!(&message.content, Content::Text { text, .. } if text.contains('🎉')) {
+            let told = serde_json::json!({
+                "chat": chat, "id": message.id, "sender": friend, "emoji": "❤️", "at": util::now() + 3,
+            });
+            self.change_message(chat, &message.id, 2600, |message| message.reactions.push(reaction(&friend, "❤️")));
+            return self.later(2601, Event::More(engine::more::Tell::Event("reaction", told)));
+        }
         let words = ["Sounds good 👍", "Haha, really?", "Let me check and get back to you", "Yes!"];
         let mut answer = text(
             &format!("answer-{}", self.count),
@@ -965,11 +972,14 @@ impl Demo {
                 let demo = engine::privacy::Snapshot::demo();
                 let values = engine::privacy::PrivacyKind::ALL
                     .into_iter()
-                    .filter_map(|kind| Some((kind, demo.get(kind)?)))
+                    .filter_map(|kind| Some((kind, self.extra.privacy.get(&kind).copied().or_else(|| demo.get(kind))?)))
                     .collect();
                 self.later(80, Event::AccountPrivacy { values, failed: false });
             }
-            Command::SetAccountPrivacy { kind, .. } => self.later(200, Event::AccountPrivacySaved { kind }),
+            Command::SetAccountPrivacy { kind, choice } => {
+                self.extra.privacy.insert(kind, choice);
+                self.later(200, Event::AccountPrivacySaved { kind });
+            }
             Command::StartCall { chat, video, generation, .. } => self.call(chat, video, generation),
             Command::CreateGroup { request, subject, members, .. } => {
                 let id = format!("{}@g.us", util::now());

@@ -34,7 +34,12 @@ Item {
         findSuggestions()
     }
     function replyRequest() {
-        return Ui.reply ? { id: Ui.reply.id } : undefined
+        return Ui.reply ? { id: Ui.reply.id, chat: Ui.reply.chat } : undefined
+    }
+    function openAttachments() { attachments.open() }
+    function sendRecording() {
+        Core.send({ do: "send_recording", reply: replyRequest(), once: recorder.once })
+        Ui.reply = null
     }
     function used(text) { return mentions.filter(person => text.includes("@" + person.name)) }
 
@@ -487,8 +492,7 @@ Item {
                 hint: Ui.editing ? qsTr("Save") : sends ? qsTr("Send") : qsTr("Voice message")
                 onClicked: {
                     if (composer.recordingHere) {
-                        Core.send({ do: "send_recording", reply: composer.replyRequest(), once: recorder.once })
-                        Ui.reply = null
+                        composer.sendRecording()
                     } else if (sends) {
                         composer.submit()
                     } else {

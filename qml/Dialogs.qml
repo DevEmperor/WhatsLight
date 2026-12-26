@@ -10,6 +10,9 @@ Item {
 
     // Either one of the short ones below, or "newEvent" from NewEventDialog.qml
     function show(name, data) {
+        // Nothing may appear above the question for the code
+        if (Ui.more.locked)
+            return
         const component = components[name] || Qt.createComponent("WhatsLight", name[0].toUpperCase() + name.slice(1) + "Dialog")
         if (component.status !== Component.Ready)
             return console.warn("no dialog called", name, component.errorString())
@@ -23,7 +26,7 @@ Item {
         mute: mute, disappearing: disappearing, block: block, clear: clear, leave: leave, deleteChat: deleteChat,
         deleteChats: deleteChats, deleteList: deleteList, forgetContact: forgetContact,
         markAllRead: markAllRead, unlink: unlink, reaction: reaction, forward: forward, deleteMessages: deleteMessages,
-        contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, wallpaper: wallpaper, clearCache: clearCache, shortcuts: shortcuts,
+        contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, clearCache: clearCache,
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
         speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
@@ -470,37 +473,6 @@ Item {
         }
     }
     Component {
-        id: wallpaper
-        Dialog {
-            id: dialog
-            property var given: ({})
-            readonly property string key: Theme.dark ? "wallpaper_dark" : "wallpaper_light"
-            title: qsTr("Wallpaper")
-            cancel: qsTr("Close")
-            Flow {
-                width: parent.width
-                spacing: 10
-                Repeater {
-                    model: Theme.dark ? ["default", "#1b2a22", "#17262e", "#1c2133", "#2a1c2b", "#2e1e1e", "#2b2719", "#1e2b2b", "#0f0f0f", "#26292b"]
-                                      : ["default", "#d9efe0", "#d3e8f0", "#dcdff5", "#f0dced", "#f7dcdc", "#f7eecb", "#d5efec", "#ffffff", "#e3e6e8"]
-                    Rectangle {
-                        id: colour
-                        required property string modelData
-                        width: 74
-                        height: 74
-                        radius: 12
-                        color: modelData === "default" ? Theme.wallpaperDefault : modelData
-                        border { width: Ui.settings[dialog.key] === modelData ? 3 : 1; color: Ui.settings[dialog.key] === modelData ? Theme.accent : Theme.outline }
-                        Label { anchors.centerIn: parent; visible: colour.modelData === "default"; text: qsTr("Default"); size: 12.5; dim: true }
-                        HoverHandler { cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: Ui.set(dialog.key, colour.modelData) }
-                    }
-                }
-            }
-            SettingRow { margin: -16; title: qsTr("Show pattern"); toggles: true; on: Ui.settings.doodles; onClicked: Ui.set("doodles", !on) }
-        }
-    }
-    Component {
         id: clearCache
         Dialog {
             property var given: ({})
@@ -509,52 +481,6 @@ Item {
             confirm: qsTr("Delete")
             danger: true
             onConfirmed: Core.send({ do: "clear_cache" })
-        }
-    }
-    Component {
-        id: shortcuts
-        Dialog {
-            property var given: ({})
-            title: qsTr("Keyboard shortcuts")
-            cancel: qsTr("Close")
-            wide: 620
-            Grid {
-                width: parent.width
-                columns: 2
-                columnSpacing: 30
-                rowSpacing: 10
-                Repeater {
-                    model: [
-                        [qsTr("New chat"), "Ctrl N"], [qsTr("New group"), "Ctrl Shift N"], [qsTr("Search"), "Ctrl K"], [qsTr("Search in chat"), "Ctrl F"],
-                        [qsTr("Next chat"), "Ctrl Tab"], [qsTr("Previous chat"), "Ctrl Shift Tab"], [qsTr("Close chat"), "Esc"], [qsTr("Archive chat"), "Ctrl Shift E"],
-                        [qsTr("Mark as unread"), "Ctrl Shift U"], [qsTr("Mute"), "Ctrl Shift M"], [qsTr("Pin chat"), "Ctrl Shift P"], [qsTr("Settings"), "Ctrl ,"],
-                        [qsTr("Emoji"), "Ctrl E"], [qsTr("Edit last message"), "↑"], [qsTr("Contact info"), "Ctrl I"], [qsTr("Quit"), "Ctrl Q"]
-                    ]
-                    Item {
-                        id: shortcut
-                        required property var modelData
-                        width: 270
-                        height: 28
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: shortcut.modelData[0]; size: 14 }
-                        Row {
-                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                            spacing: 4
-                            Repeater {
-                                model: shortcut.modelData[1].split(" ")
-                                Rectangle {
-                                    id: cap
-                                    required property string modelData
-                                    width: Math.max(26, capText.implicitWidth + 12)
-                                    height: 24
-                                    radius: 6
-                                    color: Theme.surfaceHighlight
-                                    Label { id: capText; anchors.centerIn: parent; text: cap.modelData; size: 12 }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
     Component {

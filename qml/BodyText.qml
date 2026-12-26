@@ -8,7 +8,7 @@ MessageText {
     font.pointSize: Theme.textSize
     lineHeight: Theme.textLineHeight
     color: Theme.content
-    linkColor: Theme.link
+    linkColor: Theme.chatLink
     selectionColor: Theme.selection
     onLinkActivated: (link, at) => Ui.openLink(link, body, at.x, at.y + 6)
 }

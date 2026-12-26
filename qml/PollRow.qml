@@ -102,7 +102,7 @@ Bubble {
         y: parent.height - 38
         width: parent.width
         height: 38
-        Label { anchors.centerIn: parent; text: qsTr("View votes"); size: 14; strong: true; color: Theme.link; opacity: row.poll.voters ? 1 : 0.5 }
+        Label { anchors.centerIn: parent; text: qsTr("View votes"); size: 14; strong: true; color: Theme.chatLink; opacity: row.poll.voters ? 1 : 0.5 }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: if (row.poll.voters) Core.send({ do: "votes", message: row.message.messageId }) }
     }

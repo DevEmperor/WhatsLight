@@ -10,11 +10,13 @@
 #include <KStatusNotifierItem>
 #include <KWindowSystem>
 #include <QAction>
+#include <QAudioOutput>
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
+#include <QDBusReply>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -24,6 +26,7 @@
 #include <QImageReader>
 #include <QJSEngine>
 #include <QLocale>
+#include <QMediaPlayer>
 #include <QMenu>
 #include <QMimeData>
 #include <QMimeDatabase>
@@ -50,6 +53,7 @@ Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
     theDesktop = this;
+    connect(this, &Desktop::menuChanged, this, &Desktop::refreshMenu);
     Outbox::clear();
 }
 
@@ -116,6 +120,12 @@ void Desktop::showTray(bool on)
         // The tray deletes its menu
         auto *menu = new QMenu;
         connect(menu->addAction(tr("Open WhatsLight")), &QAction::triggered, this, &Desktop::raise);
+        m_quietAction = menu->addAction(tr("Do not disturb"));
+        m_quietAction->setCheckable(true);
+        connect(m_quietAction, &QAction::triggered, this, &Desktop::quietRequested);
+        m_lockAction = menu->addAction(tr("Lock"));
+        connect(m_lockAction, &QAction::triggered, this, &Desktop::lockRequested);
+        refreshMenu();
         menu->addSeparator();
         connect(menu->addAction(tr("Quit")), &QAction::triggered, this, &Desktop::quitRequested);
         m_tray->setContextMenu(menu);
@@ -143,6 +153,14 @@ void Desktop::setUnread(int chats, int messages)
                                : chats == 1    ? tr("%1 unread messages in 1 chat").arg(messages)
                                                : tr("%1 unread messages in %2 chats").arg(messages).arg(chats));
     }
+}
+
+void Desktop::refreshMenu()
+{
+    if (m_quietAction)
+        m_quietAction->setChecked(m_quiet);
+    if (m_lockAction)
+        m_lockAction->setVisible(m_lockable);
 }
 
 void Desktop::refreshTray()
@@ -205,8 +223,23 @@ void Desktop::notify(const QVariantMap &data)
         notification->setReplyAction(std::move(answer));
     }
     notification->sendEvent();
-    if (data.value(u"sound"_s).toBool())
-        play(u"message"_s);
+    playUnlessQuiet(data.value(u"tone"_s).toString());
+}
+
+// The desktop only silences the sounds it plays itself, so it gets asked whether nobody wants to be disturbed
+void Desktop::playUnlessQuiet(const QString &sound)
+{
+    QDBusMessage call = QDBusMessage::createMethodCall(u"org.freedesktop.Notifications"_s, u"/org/freedesktop/Notifications"_s,
+                                                       u"org.freedesktop.DBus.Properties"_s, u"Get"_s);
+    call << u"org.freedesktop.Notifications"_s << u"Inhibited"_s;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call, 1000), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, this, [this, sound, watcher] {
+        // Not every desktop knows the property
+        const QDBusReply<QVariant> inhibited = watcher->reply();
+        if (!inhibited.isValid() || !inhibited.value().toBool())
+            play(sound);
+        watcher->deleteLater();
+    });
 }
 
 void Desktop::closeNotification(const QString &chat)
@@ -259,8 +292,19 @@ void Desktop::keepAbove(QWindow *window, bool on)
 
 void Desktop::play(const QString &sound)
 {
-    if (!m_outside)
+    if (!m_outside || sound.isEmpty() || sound == "none"_L1)
         return;
+    if (sound.startsWith(u'/')) {
+        if (!m_player) {
+            m_player = new QMediaPlayer(this);
+            m_player->setAudioOutput(new QAudioOutput(m_player));
+        }
+        // Otherwise the same file does not start again
+        m_player->setSource({});
+        m_player->setSource(QUrl::fromLocalFile(sound));
+        m_player->play();
+        return;
+    }
     QSoundEffect *&effect = m_sounds[sound];
     if (!effect) {
         effect = new QSoundEffect(this);
@@ -444,6 +488,14 @@ void Desktop::raise()
     m_window->raise();
     KWindowSystem::updateStartupId(m_window);
     KWindowSystem::activateWindow(m_window);
+}
+
+void Desktop::restart()
+{
+    if (!m_outside)
+        return;
+    m_restarting = true;
+    QCoreApplication::quit();
 }
 
 QString Desktop::formatSize(qint64 bytes)

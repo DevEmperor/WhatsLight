@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import WhatsLight
 
 Window {
@@ -29,12 +30,14 @@ Window {
 
     onSettingsChanged: {
         applyTheme()
-        if (!settings)
-            return
-        Theme.wallpaperLight = settings.wallpaper_light
-        Theme.wallpaperDark = settings.wallpaper_dark
-        Desktop.showTray(settings.tray)
+        if (settings)
+            Desktop.showTray(settings.tray)
     }
+    readonly property var look: Ui.lookOf(chat ? chat.id : "")
+    Binding { target: Theme; property: "chatTheme"; value: window.look.theme }
+    Binding { target: Theme; property: "chatWallpaper"; value: window.look.wallpaper }
+    Binding { target: Desktop; property: "quiet"; value: !!Ui.more.quiet }
+    Binding { target: Desktop; property: "lockable"; value: !!window.settings && window.settings.app_lock }
     onCountsChanged: if (counts) Desktop.setUnread(counts.chats, counts.messages)
     onActiveChanged: Core.send({ do: "focus", on: active })
     Component.onCompleted: applyTheme()
@@ -57,6 +60,65 @@ Window {
         function onQuitRequested() { Qt.quit() }
         function onNotPrepared(error) { toasts.show(error, true) }
         function onToggleRequested() { window.visible && window.active ? window.hide() : Desktop.raise() }
+        function onQuietRequested(on) { Ui.set("quiet_until", on ? -1 : 0) }
+        function onLockRequested() { if (window.settings && window.settings.app_lock) Core.send({ do: "lock" }) }
+        function onSendRequested(files) {
+            window.whenOpen(() => Ui.dialog("person", { title: qsTr("Send to"), chats: true, run: person => Ui.openWith(person.id, files) }))
+        }
+        function onPageRequested(page) {
+            window.whenOpen(() => {
+                Ui.go(page === "new-chat" ? "chats" : page)
+                if (page === "new-chat")
+                    Ui.push("newChat")
+            })
+        }
+    }
+
+    // What the desktop wants waits for the code, and for the phone to be linked
+    readonly property bool locked: !!Ui.more.locked
+    readonly property bool ready: linked && !locked
+    property var pending: null
+    function whenOpen(run) {
+        pending = run
+        if (ready)
+            goOn()
+    }
+    function goOn() {
+        const run = pending
+        pending = null
+        if (run)
+            run()
+    }
+    onReadyChanged: if (ready) Qt.callLater(goOn)
+    onLockedChanged: {
+        if (!locked)
+            return lock.close()
+        if (dialogs.current)
+            dialogs.current.close()
+        menu.close()
+        palette.close()
+        if (viewer.visible)
+            viewer.close()
+        if (statuses.visible)
+            statuses.close()
+        lock.open_()
+    }
+    Guard {
+        on: !!window.settings && window.settings.app_lock && !window.locked && !window.calling
+        seconds: window.settings ? window.settings.lock_after * 60 : 0
+        onExpired: Core.send({ do: "lock" })
+    }
+    MediaKeys {
+        id: mediaKeys
+        readonly property var playing: Core.state.voice ? Core.state.voice.playing || null : null
+        pauseOthers: !!window.settings && window.settings.pause_media
+        // Nothing for a call, which has its own way with the sound
+        voice: !playing || playing.state !== "playing" && playing.state !== "paused" || window.calling || !Desktop.real ? ({})
+               : { message: playing.message, person: window.locked || !window.settings.previews ? "" : playing.title || "", paused: playing.state === "paused", position: playing.position, total: playing.total }
+        onRaised: Desktop.raise()
+        onToggled: Core.send({ do: "play", message: playing.message })
+        onStopped: Core.send({ do: "stop_voice" })
+        onSought: to => Core.send({ do: "seek", message: playing.message, to: to })
     }
     Connections {
         target: Core
@@ -97,6 +159,7 @@ Window {
         function onMenuRequested(entries, at, header) { menu.show(entries, at, header) }
         function onDialogRequested(name, data) { dialogs.show(name, data) }
         function onToastRequested(text, error) { toasts.show(text, error) }
+        function onOfferRequested(text, label, run) { toasts.show(text, false, run, label) }
         function onViewerRequested(message) { viewer.start = Ui.resumeAt; Ui.resumeAt = 0; viewer.openMessage(message) }
         function onStatusRequested(person) { statuses.show(person) }
         function onPersonRequested(id, title) {
@@ -127,7 +190,11 @@ Window {
     Item {
         id: main
         anchors.fill: parent
-        visible: window.linked
+        visible: window.ready
+        // Nobody reads along while another window is in use
+        layer.enabled: window.blurred
+        layer.effect: MultiEffect { blurEnabled: true; blur: 1; blurMax: 40; autoPaddingEnabled: false }
+        HoverHandler { id: near }
         // Handlers get every click at their place, also when a menu or dialog lies above them
         enabled: Ui.covers === 0
 
@@ -179,6 +246,9 @@ Window {
         StatusViewer { id: statuses; anchors.fill: parent }
     }
 
+    readonly property bool blurred: !!settings && settings.privacy_screen && !inUse && !near.hovered
+    property bool inUse: Qt.application.state === Qt.ApplicationActive
+
     Loader { anchors.fill: parent; active: !window.linked && !window.starting; sourceComponent: LinkPage {} }
     Column {
         anchors.centerIn: parent
@@ -202,27 +272,14 @@ Window {
     onCallingChanged: Desktop.callRunning(calling, callSeen, !!settings.pause_media)
     onCallSeenChanged: if (calling) Desktop.callRunning(true, callSeen, !!settings.pause_media)
 
-    // Shortcuts of WhatsApp Web, without its Alt key that a browser needs
-    component Keys_: Shortcut { enabled: window.linked && !viewer.visible }
-    Keys_ { sequences: ["Ctrl+N", "Ctrl+Alt+N"]; onActivated: Ui.push("newChat") }
-    Keys_ { sequences: ["Ctrl+Shift+N"]; onActivated: Ui.push("newGroup") }
-    Keys_ { sequences: ["Ctrl+K", "Ctrl+Alt+/"]; onActivated: sidebar.focusSearch() }
-    Keys_ { sequences: ["Ctrl+F"]; onActivated: window.chat ? Ui.drawer = "search" : sidebar.focusSearch() }
-    Keys_ { sequences: ["Ctrl+Tab", "Ctrl+Alt+Tab", "Alt+Down"]; onActivated: sidebar.step(1) }
-    Keys_ { sequences: ["Ctrl+Shift+Tab", "Alt+Up"]; onActivated: sidebar.step(-1) }
-    Keys_ { sequences: ["Ctrl+,"]; onActivated: Ui.go("settings") }
-    Keys_ { sequences: ["Ctrl+E"]; enabled: !!window.chat; onActivated: pane.composer.panel = pane.composer.panel ? "" : "emoji" }
-    Keys_ { sequences: ["Ctrl+I"]; enabled: !!window.chat && !(window.activeFocusItem && window.activeFocusItem.objectName === "composer"); onActivated: Ui.showInfo(window.chat.id) }
-    Keys_ { sequences: ["Ctrl+Shift+E"]; enabled: !!window.chat; onActivated: Core.send({ do: "archive", chat: window.chat.id, on: !window.chat.archived }) }
-    Keys_ { sequences: ["Ctrl+Shift+U"]; enabled: !!window.chat; onActivated: Core.send({ do: "mark_unread", chat: window.chat.id }) }
-    Keys_ { sequences: ["Ctrl+Shift+P"]; enabled: !!window.chat; onActivated: Core.send({ do: "pin", chat: window.chat.id, on: !window.chat.pinned }) }
-    Keys_ {
-        sequences: ["Ctrl+Shift+M"]
-        enabled: !!window.chat
-        onActivated: window.chat.muted ? Core.send({ do: "mute", chat: window.chat.id }) : dialogs.show("mute", { chat: window.chat.id, title: window.chat.title })
-    }
-    Keys_ {
-        sequences: ["Escape"]
+    LockScreen { id: lock }
+    Palette { id: palette }
+    // A bubble picture, the files to send and the like have their own keys
+    readonly property bool keys: ready && Ui.covers === 0 && !viewer.visible
+    Commands { sidebar: sidebar; pane: pane; active: window.keys && !files.visible && !statuses.visible; onPaletteWanted: palette.open() }
+    Shortcut {
+        sequence: "Escape"
+        enabled: window.keys
         onActivated: {
             if (statuses.visible) statuses.close()
             else if (files.visible) files.close()
@@ -234,6 +291,6 @@ Window {
             else if (window.chat) Ui.closeChat()
         }
     }
-    Shortcut { sequences: [StandardKey.Quit]; onActivated: Qt.quit() }
-    Keys_ { sequences: [StandardKey.Copy]; onActivated: Desktop.copySelection() }
+    Shortcut { sequences: [StandardKey.Quit]; enabled: !window.keys; onActivated: Qt.quit() }
+    Shortcut { sequences: [StandardKey.Copy]; enabled: window.keys; onActivated: Desktop.copySelection() }
 }

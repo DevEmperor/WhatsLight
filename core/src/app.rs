@@ -365,6 +365,9 @@ impl App {
         if !self.settings.proxy.is_empty() {
             self.send(Command::SetProxy(self.settings.proxy.clone()));
         }
+        if self.settings.full_history {
+            self.ask(Ask::FullHistory { on: true });
+        }
         self.send(Command::LoadTranscripts);
         self.send(Command::LoadCallLog);
         self.send(Command::LoadStatuses);

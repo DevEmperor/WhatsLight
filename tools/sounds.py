@@ -44,6 +44,25 @@ def message():
     save("message", samples)
 
 
+def tones():
+    # The other sounds a chat can have
+    wood = ((1, 1.0), (4, 0.22), (10, 0.05))
+    glass = ((1, 1.0), (2.76, 0.4), (5.4, 0.16))
+    choices = {
+        "chime": ([(0.0, 1046.5), (0.12, 1318.51), (0.24, 1567.98)], dict(decay=6)),
+        "marimba": ([(0.0, 523.25), (0.11, 659.26), (0.22, 783.99), (0.33, 1046.5)], dict(decay=11, overtones=wood)),
+        "glass": ([(0.0, 1244.51)], dict(decay=3.4, overtones=glass)),
+        "knock": ([(0.0, 220.0), (0.13, 220.0)], dict(decay=26, overtones=wood)),
+        "bell": ([(0.0, 659.26), (0.16, 523.25)], dict(decay=3.2)),
+        "pebble": ([(0.0, 880.0), (0.07, 698.46), (0.14, 1046.5)], dict(decay=20)),
+    }
+    for name, (notes, how) in choices.items():
+        samples = []
+        for start, frequency in notes:
+            tone(samples, start, 0.6, frequency, 0.42, **how)
+        save(f"tone-{name}", samples)
+
+
 def sent():
     # A drop: one short note that slides up
     samples = []
@@ -79,6 +98,7 @@ def ringback():
 
 
 message()
+tones()
 sent()
 ringtone()
 ringback()

@@ -122,6 +122,19 @@ impl Proxy {
         }
     }
 
+    /// Whether the proxy lets us through to WhatsApp, in words for the window.
+    pub async fn check(&self) -> Result<(), String> {
+        let time = std::time::Duration::from_secs(12);
+        match tokio::time::timeout(time, self.connect("web.whatsapp.com", 443)).await {
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(error)) => Err(match error.kind() {
+                std::io::ErrorKind::ConnectionRefused => "Nothing answers at this address".to_owned(),
+                _ => error.to_string(),
+            }),
+            Err(_) => Err("The proxy does not answer".to_owned()),
+        }
+    }
+
     /// Opens a tunnel through the proxy to `host:port`.
     pub async fn connect(&self, host: &str, port: u16) -> std::io::Result<TcpStream> {
         let mut stream = TcpStream::connect((self.host.as_str(), self.port)).await?;
@@ -550,6 +563,14 @@ mod tests {
         stream.read_exact(&mut hello).await.unwrap();
         assert_eq!(&hello, b"hello");
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_check_says_that_nothing_answers() {
+        // Free again as soon as the listener is gone
+        let address = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap();
+        let proxy = Proxy::parse(&format!("socks5://{address}")).unwrap();
+        assert_eq!(proxy.check().await, Err("Nothing answers at this address".to_owned()));
     }
 
     #[tokio::test]

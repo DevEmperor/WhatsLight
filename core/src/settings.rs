@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Look {
     /// Name of a chat theme, empty follows the others
     pub theme: String,
-    /// "default", #rrggbb or a picture, empty follows the others
+    /// As [`Settings::wallpaper`], empty follows the others
     pub wallpaper: String,
 }
 
@@ -79,12 +79,9 @@ pub(crate) struct Settings {
     pub emoticons: bool,
     /// Pictures are sent with 2560 instead of 1600 pixels
     pub hd: bool,
-    /// Colour of the chat background, "default" or #rrggbb, one per theme
-    pub wallpaper_light: String,
-    pub wallpaper_dark: String,
-    /// A picture of one's own behind the messages, instead of the colour
-    pub wallpaper_picture: String,
-    /// Colour of our own messages, "default" is the green of WhatsApp
+    /// Behind the messages: "default" is the colour of the chat theme, otherwise #rrggbb or the path of a picture
+    pub wallpaper: String,
+    /// Colour of our own messages, one of `qml/Looks.qml`. "default" is the green of WhatsApp
     pub chat_theme: String,
     pub looks: BTreeMap<String, Look>,
     pub doodles: bool,
@@ -108,15 +105,13 @@ pub(crate) struct Settings {
     pub calls_cleared: i64,
     /// Calls somebody took off the calls page, by the ids of their messages
     pub calls_hidden: Vec<String>,
-    /// Name of a sound or path of a file, empty is the usual one. "none" is silent
+    /// Name of a sound or path of a file, "none" is silent
     pub message_tone: String,
     pub group_tone: String,
     pub tones: BTreeMap<String, String>,
     pub notifications: bool,
     /// Name and text in notifications, not just "New message"
     pub previews: bool,
-    pub message_sound: bool,
-    pub group_sound: bool,
     pub outgoing_sound: bool,
     pub ringtone: bool,
 
@@ -157,6 +152,8 @@ pub(crate) struct Settings {
     pub gifs: Vec<KeptGif>,
     /// A note in the chat when somebody's security code changes
     pub security_notices: bool,
+    /// The phone is asked for all chats when it links this computer
+    pub full_history: bool,
     pub proxy: String,
     pub devices: engine::settings::DevicePreferences,
     pub filter: String,
@@ -177,9 +174,7 @@ impl Default for Settings {
             animations: true,
             emoticons: true,
             hd: false,
-            wallpaper_light: "default".into(),
-            wallpaper_dark: "default".into(),
-            wallpaper_picture: String::new(),
+            wallpaper: "default".into(),
             chat_theme: "default".into(),
             looks: BTreeMap::new(),
             doodles: true,
@@ -194,13 +189,11 @@ impl Default for Settings {
             call_on_top: false,
             calls_cleared: 0,
             calls_hidden: Vec::new(),
-            message_tone: String::new(),
-            group_tone: String::new(),
+            message_tone: "message".into(),
+            group_tone: "message".into(),
             tones: BTreeMap::new(),
             notifications: true,
             previews: true,
-            message_sound: true,
-            group_sound: true,
             outgoing_sound: true,
             ringtone: true,
             tray: true,
@@ -226,6 +219,7 @@ impl Default for Settings {
             giphy_key: String::new(),
             gifs: Vec::new(),
             security_notices: false,
+            full_history: false,
             proxy: String::new(),
             devices: Default::default(),
             filter: "all".into(),

@@ -162,6 +162,96 @@ fn lists_search_and_settings_follow_the_requests() {
 }
 
 #[test]
+fn a_reaction_notifies_unless_it_is_not_wanted() {
+    let (mut window, _folder) = demo();
+    window.ask(json!({ "do": "send_text", "chat": EMMA, "text": "Done 🎉" }));
+    window.wait("a notification", |window| window.happened("notify").is_some());
+    let told = window.happened("notify").unwrap();
+    assert_eq!(told["title"], "Emma Clarke");
+    assert_eq!(told["body"], "Reacted ❤️ to: \"Done 🎉\"");
+
+    window.events.clear();
+    window.ask(json!({ "do": "set", "key": "notify_reactions", "value": false }));
+    window.ask(json!({ "do": "send_text", "chat": EMMA, "text": "Again 🎉" }));
+    window.ask(json!({ "do": "send_text", "chat": HIKE, "text": "Hello all" }));
+    window.wait("the answer in the group", |window| window.happened("notify").is_some());
+    assert!(window.events.iter().all(|(name, told)| name != "notify" || told["chat"] == HIKE));
+}
+
+#[test]
+fn contacts_can_be_left_out_of_a_privacy_setting() {
+    let (mut window, _folder) = demo();
+    let row = |window: &Window, kind: &str| {
+        window.values.get("privacy")?["rows"].as_array()?.iter().find(|row| row["kind"] == kind).cloned()
+    };
+    window.ask(json!({ "do": "load_privacy" }));
+    window.wait("the settings", |window| row(window, "profile").is_some_and(|row| row["chosen"] == "Contacts"));
+    assert_eq!(row(&window, "profile").unwrap()["exceptions"], true);
+    assert_eq!(row(&window, "calladd").unwrap()["exceptions"], false);
+    window.ask(json!({ "do": "load_except", "kind": "profile" }));
+    window.wait("nobody in the list", |window| window.happened("privacy_except").is_some());
+    assert_eq!(window.happened("privacy_except").unwrap()["people"], json!([]));
+    window.ask(json!({ "do": "save_except", "kind": "profile", "people": [EMMA] }));
+    window.wait("the new value", |window| row(window, "profile").is_some_and(|row| row["chosen"] == "Except"));
+    assert_eq!(window.happened("privacy_except").unwrap()["people"], json!([EMMA]));
+}
+
+#[test]
+fn notifications_keep_to_the_tone_the_quiet_time_and_the_lock() {
+    let (mut window, _folder) = demo();
+    let set = |window: &Window, key: &str, value: Value| window.ask(json!({ "do": "set", "key": key, "value": value }));
+    set(&window, "group_tone", json!("tone-bell"));
+    window.ask(json!({ "do": "send_text", "chat": HIKE, "text": "Hello all" }));
+    window.wait("the tone of groups", |window| window.happened("notify").is_some_and(|told| told["tone"] == "tone-bell"));
+    window.ask(json!({ "do": "set_for", "key": "tones", "chat": HIKE, "value": "none" }));
+    window.events.clear();
+    window.ask(json!({ "do": "send_text", "chat": HIKE, "text": "Hello again" }));
+    window.wait("the silent chat", |window| window.happened("notify").is_some_and(|told| told["tone"] == "none"));
+
+    // Until a second from now
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    set(&window, "quiet_until", json!(now + 2));
+    window.wait("quiet", |window| window.values["more"]["quiet"] == true);
+    window.wait("loud again by itself", |window| {
+        window.values["more"]["quiet"] == false && window.values["settings"]["quiet_until"] == 0
+    });
+
+    window.ask(json!({ "do": "set_app_lock", "code": "secret1" }));
+    window.wait("a code", |window| window.happened("code_set").is_some());
+    window.ask(json!({ "do": "lock" }));
+    window.wait("the lock", |window| window.values["more"]["locked"] == true);
+    window.events.clear();
+    window.ask(json!({ "do": "send_text", "chat": EMMA, "text": "Are you there?" }));
+    window.wait("a notification", |window| window.happened("notify").is_some());
+    let told = window.happened("notify").unwrap();
+    assert_eq!((&told["title"], &told["reply"]), (&json!("WhatsLight"), &json!(false)));
+    window.ask(json!({ "do": "unlock", "code": "wrong12" }));
+    window.wait("the wrong code", |window| window.happened("code_wrong").is_some());
+    assert_eq!(window.values["more"]["locked"], true);
+}
+
+#[test]
+fn a_picture_behind_the_messages_is_a_copy_and_goes_when_nobody_needs_it() {
+    let (mut window, folder) = demo();
+    let picture = folder.path().join("lake.png");
+    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/whatslight.png"), &picture).unwrap();
+    let shown = |window: &Window| window.values["settings"]["looks"][EMMA]["wallpaper"].as_str().map(str::to_owned);
+    window.ask(json!({ "do": "wallpaper_picture", "path": picture, "chat": EMMA }));
+    window.wait("the picture", |window| shown(window).is_some());
+    let copy = std::path::PathBuf::from(shown(&window).unwrap());
+    assert!(copy.exists() && copy != picture);
+    assert_eq!(window.values["settings"]["wallpaper"], "default");
+
+    window.ask(json!({ "do": "set_for", "key": "looks", "chat": EMMA, "value": null }));
+    window.wait("no look of its own", |window| shown(window).is_none());
+    window.wait("the copy to go", |_| !copy.exists());
+
+    std::fs::write(&picture, "no picture").unwrap();
+    window.ask(json!({ "do": "wallpaper_picture", "path": picture }));
+    window.wait("the reason", |window| window.events.iter().any(|(_, with)| with["text"].as_str().is_some_and(|text| text.contains("cannot be used"))));
+}
+
+#[test]
 fn an_unlinked_app_shows_a_code() {
     let folder = tempfile::tempdir().unwrap();
     let mut window = Window::open(json!({ "demo": true, "unlinked": true, "folder": folder.path() }));

@@ -3924,7 +3924,8 @@ impl Worker {
                 DevicePropsOverride::new()
                     .with_os(device_name())
                     .with_version(app_version())
-                    .with_platform_type(wa::device_props::PlatformType::DESKTOP),
+                    .with_platform_type(wa::device_props::PlatformType::DESKTOP)
+                    .with_require_full_sync(self.more.full_history),
             )
             .with_event_handler(UiEvents {
                 sender,
@@ -5121,13 +5122,7 @@ impl Worker {
                 ));
             }
             E::TemporaryBan(ban) => {
-                self.set_status(LinkStatus::Failed(
-                    crate::i18n::gettext(
-                        self.locale,
-                        "WhatsApp has temporarily blocked this account ({:?})",
-                    )
-                    .replacen("{:?}", &format!("{:?}", ban.code), 1),
-                ));
+                self.set_status(LinkStatus::Failed(more::ban_text(&ban.code, ban.expire)));
             }
             E::ClientOutdated(_) => {
                 self.set_status(LinkStatus::Failed(
@@ -6592,6 +6587,7 @@ impl Worker {
             self.emit(Event::MessageUpdated(Box::new(updated)));
             if raised {
                 let at = (sent_at / 1000).min(crate::util::now());
+                self.tell_reaction(&chat, &target, &sender, at);
                 if let Err(error) = self.archive.touch_activity(&chat, at) {
                     log::warn!("could not date a chat by its reaction: {error}");
                 }
@@ -8387,6 +8383,7 @@ impl Worker {
         match command {
             Command::More(crate::more::Ask::ScreenChosen { on }) => self.screen_chosen(on).await,
             Command::More(crate::more::Ask::AnswerSecond { on }) => self.answer_second_call(on).await,
+            Command::More(crate::more::Ask::FullHistory { on }) => self.full_history(on).await,
             Command::More(ask) => self.handle_more(ask),
             Command::FetchBlocklist => self.fetch_blocklist(),
             Command::SetBlocked { chat, blocked } => self.set_blocked(chat, blocked),
@@ -25882,7 +25879,7 @@ mod receipt_tests {
 
     #[test]
     fn a_reaction_to_our_message_raises_the_chat() {
-        let (mut worker, _events, _inbox, _wa) = worker();
+        let (mut worker, events, _inbox, _wa) = worker();
         worker.archive.ensure_chat(PEER, "Ada").unwrap();
         worker
             .archive
@@ -25916,6 +25913,15 @@ mod receipt_tests {
         assert_eq!(activity(&worker), before, "a removal raises nothing");
         react(&mut worker, "ours", "❤️", 700);
         assert_eq!(activity(&worker), 700);
+        let told: Vec<_> = events
+            .try_iter()
+            .filter_map(|event| match event {
+                Event::More(crate::more::Tell::Event("reaction", value)) => Some(value),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(told.len(), 1, "only the last one is worth a notification");
+        assert_eq!((told[0]["id"].as_str(), told[0]["emoji"].as_str()), (Some("ours"), Some("❤️")));
         assert_eq!(
             worker
                 .archive

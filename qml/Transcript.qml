@@ -52,7 +52,7 @@ Item {
         visible: root.lengthy
         text: root.open ? qsTr("Read less") : qsTr("Read more")
         size: 14
-        color: Theme.link
+        color: Theme.chatLink
         TapHandler {
             onTapped: {
                 const next = Object.assign({}, Ui.openTranscripts)

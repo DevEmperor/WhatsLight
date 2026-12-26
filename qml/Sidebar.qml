@@ -13,6 +13,7 @@ Rectangle {
         chats.focusSearch()
     }
     function step(by) { chats.step(by) }
+    function openAt(number) { chats.openAt(number) }
 
     // The chats stay alive under every other page, so coming back is immediate
     ChatList {
@@ -79,7 +80,7 @@ Rectangle {
     Component { id: communitiesPage; CommunitiesPage {} }
     Component { id: libraryPage; LibraryPage {} }
     Component { id: settingsPage; SettingsPage {} }
-    Component { id: settingsPart; SettingsPart { name: Ui.top ? Ui.top.name || "" : "" } }
+    Component { id: settingsPart; SettingsPart { name: Ui.top ? Ui.top.name || "" : ""; wanted: Ui.top ? Ui.top.row || "" : "" } }
     Component { id: largeFiles; LargeFiles {} }
     Component { id: profilePage; ProfilePage {} }
     Component { id: starredPage; StarredPage {} }

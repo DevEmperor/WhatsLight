@@ -13,7 +13,7 @@ hand.press("Escape")
 hand.wait(300)
 
 open("Weekend hike 🥾")
-hand.press("Ctrl+F")
+hand.press("Ctrl+Shift+F")
 hand.wait(500)
 click("Documents", 500)
 holds("one document", () => found() === 1)

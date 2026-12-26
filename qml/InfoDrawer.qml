@@ -367,6 +367,20 @@ Item {
                 onClicked: on ? Core.send({ do: "mute", chat: drawer.info.id }) : Ui.dialog("mute", { chat: drawer.info.id, title: drawer.info.title })
             }
             SettingRow {
+                iconName: "music"
+                title: qsTr("Notification tone")
+                text: Ui.settings.tones[drawer.info.id] ? Tones.name(Ui.settings.tones[drawer.info.id]) : qsTr("The same as for all chats")
+                arrow: true
+                onClicked: Ui.dialog("tone", { title: qsTr("Notification tone"), chosen: Ui.settings.tones[drawer.info.id] || "", follows: true, run: tone => drawer.setFor("tones", tone || null) })
+            }
+            SettingRow {
+                iconName: "palette"
+                title: qsTr("Chat theme")
+                text: Ui.lookOf(drawer.info.id).own ? Looks.theme(Ui.lookOf(drawer.info.id).theme).name : qsTr("The same as for all chats")
+                arrow: true
+                onClicked: Ui.dialog("chatTheme", { chat: drawer.info.id, title: drawer.info.title })
+            }
+            SettingRow {
                 visible: !drawer.info.channel
                 iconName: "timer"
                 title: qsTr("Disappearing messages")

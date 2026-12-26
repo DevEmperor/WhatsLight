@@ -166,6 +166,7 @@ ICONS = {
     "circle": "outlined.Circle",
     "command": "rounded.KeyboardCommandKey",
     "do-not-disturb": "outlined.DoNotDisturbOn",
+    "at": "rounded.AlternateEmail",
     "door": "outlined.MeetingRoom",
     "fingerprint": "outlined.Fingerprint",
     "flip": "outlined.Flip",

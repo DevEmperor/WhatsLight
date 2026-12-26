@@ -52,9 +52,9 @@ Bubble {
                         iconName: button.modelData.action === "open" ? "open-in-new" : button.modelData.action === "copy" ? "copy"
                                   : button.modelData.action === "select" ? "list" : button.modelData.action === "reply" ? "undo" : "phone"
                         size: 18
-                        color: Theme.link
+                        color: Theme.chatLink
                     }
-                    Label { text: button.modelData.label; size: 14; strong: true; color: Theme.link }
+                    Label { text: button.modelData.label; size: 14; strong: true; color: Theme.chatLink }
                 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler {

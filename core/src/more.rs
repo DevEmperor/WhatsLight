@@ -233,6 +233,7 @@ impl App {
                 }
             }
             "call_waiting" => self.more.call.waiting = value,
+            "reaction" => self.notify_reaction(&value),
             // The window already knows "call_link" as a link somebody clicked
             "call_link" => self.out.event("own_call_link", value),
             "security_code" => {
@@ -308,6 +309,11 @@ impl App {
                 limits[format!("{key}_time")] = json!(util::moment_stamp(LOCALE, at));
             }
         }
+        let quiet = match self.settings.quiet_until {
+            _ if !self.quiet_now() => String::new(),
+            until if until < 0 => "Until you turn it off".into(),
+            until => format!("Until {}", util::moment_stamp(LOCALE, until)),
+        };
         let audience = strings(&self.more.audience["people"]);
         let muted: Vec<Value> =
             self.more.muted_status.iter().map(|id| json!({ "id": id, "name": self.person(id, None) })).collect();
@@ -318,7 +324,7 @@ impl App {
                 util::disappearing_value(LOCALE, self.more.account["timer"].as_u64().unwrap_or(0) as u32),
             "noPreviews": self.more.account["no_previews"], "username": self.more.username,
             "pinLimit": self.more.pin_limit.max(3),
-            "locked": self.locks.app, "lockedOpen": self.locks.chats_open,
+            "locked": self.locks.app, "lockedOpen": self.locks.chats_open, "quiet": self.quiet_now(), "quietText": quiet,
             "exporting": self.exporting.as_ref().map(|(_, view)| view),
             "ownGroups": self.own_groups(),
         })

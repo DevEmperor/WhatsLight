@@ -202,8 +202,23 @@ Rectangle {
             }
         }
     }
+    // What has to be known before the phone is linked
     Row {
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 28 }
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: note.top; bottomMargin: 10 }
+        spacing: 12
+        Choice {
+            width: 330
+            visible: !page.failed
+            box: true
+            text: qsTr("Load my whole chat history")
+            checked: !!Ui.settings && Ui.settings.full_history
+            onClicked: Ui.set("full_history", !checked)
+        }
+        PushButton { flat: true; text: Ui.settings && Ui.settings.proxy ? qsTr("Proxy is on") : qsTr("Use a proxy"); onClicked: Ui.dialog("proxy") }
+    }
+    Row {
+        id: note
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 24 }
         spacing: 6
         Icon { iconName: "lock"; size: 15; anchors.verticalCenter: parent.verticalCenter }
         Label { text: qsTr("Your personal messages are end-to-end encrypted"); size: 13.5; dim: true }

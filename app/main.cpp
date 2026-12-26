@@ -11,9 +11,11 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFont>
 #include <QIcon>
 #include <QJsonDocument>
+#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -24,17 +26,19 @@
 using namespace Qt::StringLiterals;
 
 namespace {
-// Qt reads the zoom before the application object exists
-void applyZoom()
+// Qt reads the zoom before the application object exists. True if there is one.
+bool applyZoom()
 {
     if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
-        return;
+        return false;
     QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/whatslight/settings.json"_s);
     if (!file.open(QIODevice::ReadOnly))
-        return;
+        return false;
     const double zoom = QJsonDocument::fromJson(file.readAll())[u"zoom"].toDouble(1);
-    if (zoom >= 0.5 && zoom <= 3 && zoom != 1)
-        qputenv("QT_SCALE_FACTOR", QByteArray::number(zoom));
+    if (zoom < 0.5 || zoom > 3 || zoom == 1)
+        return false;
+    qputenv("QT_SCALE_FACTOR", QByteArray::number(zoom));
+    return true;
 }
 
 // A link to a chat, group or call among the arguments
@@ -51,7 +55,7 @@ QString linkIn(const QStringList &arguments)
 
 int main(int argc, char *argv[])
 {
-    applyZoom();
+    const bool zoomed = applyZoom();
     QQuickStyle::setStyle(u"Basic"_s);
     QApplication app(argc, argv);
     QApplication::setApplicationName(u"whatslight"_s);
@@ -66,8 +70,13 @@ int main(int argc, char *argv[])
     parser.setApplicationDescription(u"WhatsApp client for Linux"_s);
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument(u"link"_s, u"whatsapp:// link to open"_s, u"[link]"_s);
+    parser.addPositionalArgument(u"link"_s, u"whatsapp:// link to open, or files after --send"_s, u"[link or files]"_s);
     const QCommandLineOption hidden(u"hidden"_s, u"Start in the tray"_s);
+    // These also reach the WhatsLight that runs already
+    const QCommandLineOption page(u"open"_s, u"Show chats, calls, status, channels, settings or new-chat"_s, u"page"_s);
+    const QCommandLineOption send(u"send"_s, u"Send files, the window asks to whom"_s);
+    const QCommandLineOption lock(u"lock"_s, u"Lock WhatsLight, if it has a code"_s);
+    const QCommandLineOption quit(u"quit"_s, u"Quit WhatsLight, also in the tray"_s);
     const QCommandLineOption demo(u"demo"_s, u"Show made-up chats, without any account"_s);
     // For development and pictures of the app
     QCommandLineOption unlinked(u"unlinked"_s, u"Demo: before an account is linked"_s);
@@ -79,13 +88,16 @@ int main(int argc, char *argv[])
     QCommandLineOption outside(u"outside"_s, u"Demo: with tray, notifications and sounds"_s);
     for (QCommandLineOption *option : {&unlinked, &theme, &size, &script, &grab, &wait, &outside})
         option->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({hidden, demo, unlinked, theme, size, script, grab, wait, outside});
+    parser.addOptions({hidden, page, send, lock, quit, demo, unlinked, theme, size, script, grab, wait, outside});
     parser.process(app);
     const bool madeUp = parser.isSet(demo);
 
     std::unique_ptr<KDBusService> service;
-    if (!madeUp)
+    if (!madeUp || parser.isSet(outside))
+        // Does not return if there is a WhatsLight already
         service = std::make_unique<KDBusService>(KDBusService::Unique);
+    if (parser.isSet(lock) || parser.isSet(quit))
+        return 0;
 
     // The order of WhatsApp Web, the first font that is installed counts. The last one has the emoji that are newer
     // than Qt.
@@ -118,21 +130,42 @@ int main(int argc, char *argv[])
         window->resize(parts[0].toInt(), parts[1].toInt());
     core.start(options);
 
-    const auto open = [&core](const QStringList &arguments) {
-        if (const QString link = linkIn(arguments); !link.isEmpty())
+    const auto open = [&](const QStringList &arguments, const QString &folder) {
+        if (parser.isSet(send)) {
+            QStringList files;
+            for (const QString &name : arguments) {
+                if (const QFileInfo file(QDir(folder).absoluteFilePath(name)); file.isFile())
+                    files.append(file.absoluteFilePath());
+            }
+            if (!files.isEmpty())
+                Q_EMIT desktop.sendRequested(files);
+        } else if (parser.isSet(page)) {
+            Q_EMIT desktop.pageRequested(parser.value(page));
+        } else if (const QString link = linkIn(arguments); !link.isEmpty()) {
             core.send({{u"do"_s, u"open_link"_s}, {u"link"_s, link}});
+        }
     };
     if (service) {
-        QObject::connect(service.get(), &KDBusService::activateRequested, &desktop, [&](const QStringList &arguments) {
-            desktop.raise();
-            open(arguments);
+        QObject::connect(service.get(), &KDBusService::activateRequested, &desktop, [&](const QStringList &arguments, const QString &folder) {
+            // Without arguments the desktop asks for the window
+            parser.parse(arguments.isEmpty() ? QStringList{u"whatslight"_s} : arguments);
+            if (parser.isSet(quit))
+                return QCoreApplication::quit();
+            if (parser.isSet(lock)) {
+                Q_EMIT desktop.lockRequested();
+                return;
+            }
+            if (!parser.isSet(hidden))
+                desktop.raise();
+            open(parser.positionalArguments(), folder);
         });
         QObject::connect(service.get(), &KDBusService::openRequested, &desktop, [&](const QList<QUrl> &urls) {
             desktop.raise();
-            open(QUrl::toStringList(urls));
+            if (const QString link = linkIn(QUrl::toStringList(urls)); !link.isEmpty())
+                core.send({{u"do"_s, u"open_link"_s}, {u"link"_s, link}});
         });
     }
-    open(app.arguments());
+    open(parser.positionalArguments(), QDir::currentPath());
     if (!parser.isSet(hidden))
         window->show();
 
@@ -160,5 +193,13 @@ int main(int argc, char *argv[])
     const int result = app.exec();
     window->hide();
     core.stop();
+    if (desktop.restarting()) {
+        // Otherwise the new one would only wake this one, and keep its zoom
+        if (service)
+            service->unregister();
+        if (zoomed)
+            qunsetenv("QT_SCALE_FACTOR");
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+    }
     return result;
 }

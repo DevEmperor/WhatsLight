@@ -115,7 +115,14 @@ Window {
     }
     Shortcut { sequence: "F11"; onActivated: window.toggleFull() }
     Shortcut { sequence: "Escape"; enabled: window.full; onActivated: window.showNormal() }
-    Shortcut { sequence: "Ctrl+Shift+M"; enabled: window.active_; onActivated: Core.send({ do: "mute_call", on: !window.call.muted }) }
+    // Also while the chats have the keys
+    component Key: Shortcut { context: Qt.ApplicationShortcut; enabled: window.active_ }
+    Key { sequence: "Ctrl+Alt+M"; onActivated: Core.send({ do: "mute_call", on: !window.call.muted }) }
+    Key { sequence: "Ctrl+Alt+V"; onActivated: Core.send({ do: "camera", on: !window.call.camera }) }
+    Key { sequence: "Ctrl+Alt+S"; onActivated: window.share() }
+    Key { sequence: "Ctrl+Alt+H"; enabled: window.active_ && window.group; onActivated: Core.send({ do: "raise_hand", on: !window.call.hand }) }
+    Key { sequence: "Ctrl+Alt+W"; onActivated: Core.send({ do: "hang_up" }) }
+    Shortcut { sequence: "Ctrl+Alt+R"; enabled: window.active_ && window.group; onActivated: tray.visible = !tray.visible }
 
     PopupMenu { id: menu; elsewhere: true }
     onActiveChanged: if (!active) menu.close()

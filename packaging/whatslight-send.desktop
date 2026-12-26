@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Service
+# All files are also application/octet-stream
+MimeType=application/octet-stream;
+Actions=whatslightsend;
+
+[Desktop Action whatslightsend]
+Name=Send with WhatsLight
+Icon=net.devemperor.whatslight
+Exec=whatslight --send -- %F

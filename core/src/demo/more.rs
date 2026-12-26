@@ -3,6 +3,7 @@
 use engine::backend::Event;
 use engine::model::{ChatKind, Label};
 use engine::more::{Answer, Ask, FileSet, Notice, Plan, Scheduled, SetFile, StatusView, StoredFile, Tell};
+use engine::privacy::{PrivacyChoice, PrivacyKind};
 use serde_json::{Value, json};
 
 use super::*;
@@ -27,6 +28,9 @@ pub(super) struct Extra {
     audience: Value,
     timer: u32,
     no_previews: bool,
+    /// What was changed since the start
+    pub(super) privacy: HashMap<PrivacyKind, PrivacyChoice>,
+    except: HashMap<String, Vec<String>>,
     pub(super) communities: Vec<CommunityInfo>,
     /// Files that were deleted and can be downloaded again
     pub(super) gone: HashMap<String, PathBuf>,
@@ -572,6 +576,22 @@ impl Demo {
                 self.extra.no_previews = !on;
                 self.answer_more(Ask::LoadAccount);
             }
+            Ask::LoadExcept { kind } => {
+                let people = match self.extra.except.get(&kind) {
+                    Some(people) => people.clone(),
+                    None if kind == "last" => vec![HARBOUR.to_owned()],
+                    None => Vec::new(),
+                };
+                self.tell(60, Tell::Event("privacy_except", json!({ "kind": kind, "people": people })));
+            }
+            Ask::SaveExcept { kind, people } => {
+                if let Some(known) = PrivacyKind::ALL.into_iter().find(|known| known.wire_name() == kind) {
+                    self.extra.privacy.insert(known, PrivacyChoice::Except);
+                }
+                self.extra.except.insert(kind.clone(), people);
+                self.answer_more(Ask::LoadExcept { kind });
+                self.answer(Command::FetchAccountPrivacy);
+            }
             Ask::LoadPerson { id } => {
                 let abouts = [(EMMA, "Baking 🍋"), (NOAH, "Hey there! I am using WhatsApp."), (HARBOUR, "Open from 9 to 18")];
                 let about = abouts.iter().find(|(known, _)| *known == id).map(|(_, about)| *about);
@@ -606,8 +626,16 @@ impl Demo {
                 let code = "052416583117594060223471986033158042671905338264117750294816";
                 self.tell(150, Tell::Event("security_code", json!({ "id": id, "code": code })));
             }
-            Ask::About { text, .. } => {
-                self.later(100, Event::Me { id: ME.into(), lid: None, name: Some("Robin Hale".into()), about: Some(text) });
+            Ask::About { text, emoji, .. } => {
+                let about = format!("{emoji} {text}").trim().to_owned();
+                self.later(100, Event::Me { id: ME.into(), lid: None, name: Some("Robin Hale".into()), about: Some(about) });
+            }
+            Ask::TryProxy { address } => {
+                // An address that ends with a zero stands for one that does not answer
+                let error = engine::proxy::Proxy::parse(&address)
+                    .and_then(|_| if address.ends_with('0') { Err("Nothing answers at this address".into()) } else { Ok(()) })
+                    .err();
+                self.tell(400, Tell::Event("proxy_tried", json!({ "address": address, "error": error })));
             }
             Ask::LoadUsername => {
                 self.tell(50, Tell::Event("own_username", json!({ "name": "robin.hale", "state": "active", "key": null })));

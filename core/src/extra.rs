@@ -1,11 +1,12 @@
 //! Requests that only the core needs to know about: locks, settings of single chats, deleting with a way back, export.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use engine::app_lock;
 use engine::backend::Command;
 use engine::model::Content;
+use engine::util;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -14,6 +15,8 @@ use crate::settings::KeptGif;
 
 /// Time to change one's mind before a message is gone.
 const WAY_BACK: Duration = Duration::from_secs(5);
+/// Folder for the pictures behind the messages.
+const WALLPAPERS: &str = "wallpapers";
 const MOST_KEPT_GIFS: usize = 120;
 const MOST_HIDDEN_CALLS: usize = 1000;
 /// Time between two looks at how loud the microphone is.
@@ -26,6 +29,9 @@ pub(crate) enum Extra {
     FailedFiles { id: u64, again: bool },
     /// An entry of a setting that differs from chat to chat. Nothing follows the others again
     SetFor { key: String, chat: String, #[serde(default)] value: Value },
+
+    /// Puts a picture behind the messages of all chats, or of one
+    WallpaperPicture { path: PathBuf, #[serde(default)] chat: String },
 
     // Locks. An empty new code turns them off
     SetAppLock { #[serde(default)] old: String, #[serde(default)] code: String },
@@ -103,6 +109,7 @@ impl App {
                 self.change_setting(&key, Value::Object(entries));
             }
 
+            Extra::WallpaperPicture { path, chat } => self.wallpaper_picture(&path, chat),
             Extra::SetAppLock { old, code } => self.set_code("app_lock", &old, &code),
             Extra::SetChatLock { old, code } => self.set_code("chat_lock", &old, &code),
             Extra::Lock => {
@@ -230,6 +237,43 @@ impl App {
         }
     }
 
+    /// Works with a copy, so the picture itself may move or go.
+    fn wallpaper_picture(&mut self, path: &Path, chat: String) {
+        // A name of its own for each, so the window does not keep showing the one before
+        let name = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis().to_string();
+        let folder = self.dirs.state.join(WALLPAPERS).join(name);
+        let copied = std::fs::create_dir_all(&folder)
+            .map_err(|error| error.to_string())
+            .and_then(|()| engine::wallpaper::import(path, &folder));
+        let picture = match copied {
+            Ok(picture) => picture.to_string_lossy().into_owned(),
+            Err(error) => {
+                let _ = std::fs::remove_dir_all(&folder);
+                return self.fail(format!("The picture cannot be used: {error}"));
+            }
+        };
+        if chat.is_empty() {
+            self.change_setting("wallpaper", json!(picture));
+        } else {
+            let mut looks = self.settings.looks.clone();
+            looks.entry(chat).or_default().wallpaper = picture;
+            self.change_setting("looks", json!(looks));
+        }
+    }
+
+    /// Deletes the copies no chat shows any more.
+    pub(crate) fn forget_wallpapers(&self) {
+        let used: Vec<&Path> = std::iter::once(&self.settings.wallpaper)
+            .chain(self.settings.looks.values().map(|look| &look.wallpaper))
+            .filter_map(|picture| Path::new(picture).parent())
+            .collect();
+        for folder in std::fs::read_dir(self.dirs.state.join(WALLPAPERS)).into_iter().flatten().flatten() {
+            if !used.contains(&folder.path().as_path()) {
+                let _ = std::fs::remove_dir_all(folder.path());
+            }
+        }
+    }
+
     fn set_code(&mut self, key: &str, old: &str, code: &str) {
         let stored = if key == "app_lock" { self.settings.app_lock.clone() } else { self.settings.chat_lock.clone() };
         if !stored.is_empty() && !self.right_code(&stored, old) {
@@ -301,7 +345,17 @@ impl App {
         }
     }
 
+    /// The codes protect the messages of an account, so they go with it.
+    pub(crate) fn forget_codes(&mut self) {
+        self.change_setting("app_lock", json!(""));
+        self.change_setting("chat_lock", json!(""));
+        self.locks = Locks::default();
+    }
+
     pub(crate) fn tick_extra(&mut self) {
+        if self.settings.quiet_until > 0 && !self.quiet_now() {
+            self.change_setting("quiet_until", json!(0));
+        }
         if self.deleting.as_ref().is_some_and(|deleting| Instant::now() >= deleting.until) {
             self.finish_deleting();
         }
@@ -318,7 +372,8 @@ impl App {
         let deleting =
             self.deleting.as_ref().map(|deleting| deleting.until.saturating_duration_since(Instant::now()));
         let level = self.more.level_told.map(|told| LEVEL.saturating_sub(told.elapsed()));
-        deleting.into_iter().chain(level).min()
+        let quiet = u64::try_from(self.settings.quiet_until - util::now()).ok().map(Duration::from_secs);
+        deleting.into_iter().chain(level).chain(quiet).min()
     }
 
     /// A short note with a way back.

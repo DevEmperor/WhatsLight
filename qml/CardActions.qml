@@ -27,7 +27,7 @@ Item {
                     text: action.modelData.text
                     size: 14
                     strong: true
-                    color: Theme.link
+                    color: Theme.chatLink
                     opacity: action.modelData.off ? 0.5 : 1
                 }
                 HoverHandler { enabled: !action.modelData.off; cursorShape: Qt.PointingHandCursor }

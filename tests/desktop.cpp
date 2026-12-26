@@ -1,7 +1,9 @@
-// What a call asks of the desktop, against made-up services on a bus of its own.
+// What the app asks of the desktop and hears from it, against made-up services on a bus of its own.
 // Run it with: tools/headless.sh ~/.cache/whatslight-dev/app/whatslight-desktop-test
 
 #include "callsession.h"
+#include "guard.h"
+#include "mediakeys.h"
 
 #include <QDBusConnection>
 #include <QDBusError>
@@ -201,6 +203,93 @@ private Q_SLOTS:
         QTest::qWait(50);
         session.end();
         QTRY_COMPARE(m_saver.held, 0);
+    }
+
+    void mediaKeysControlAVoiceMessage()
+    {
+        const QString service = u"org.mpris.MediaPlayer2.whatslight"_s;
+        const auto ask = [&](const QString &interface, const QString &method, const QVariantList &arguments) {
+            QDBusMessage call = QDBusMessage::createMethodCall(service, u"/org/mpris/MediaPlayer2"_s, interface, method);
+            call.setArguments(arguments);
+            return QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"keys"_s).call(call, QDBus::BlockWithGui);
+        };
+        const auto value = [&](const QString &name) {
+            const QDBusReply<QVariant> reply =
+                ask(u"org.freedesktop.DBus.Properties"_s, u"Get"_s, {u"org.mpris.MediaPlayer2.Player"_s, name});
+            return reply.isValid() ? reply.value() : QVariant();
+        };
+        const auto press = [&](const QString &key, const QVariantList &arguments = {}) {
+            ask(u"org.mpris.MediaPlayer2.Player"_s, key, arguments);
+        };
+
+        MediaKeys keys;
+        QSignalSpy toggled(&keys, &MediaKeys::toggled), stopped(&keys, &MediaKeys::stopped), sought(&keys, &MediaKeys::sought);
+        QVERIFY(!value(u"PlaybackStatus"_s).isValid());
+
+        QVariantMap voice{{u"message"_s, u"1"_s}, {u"person"_s, u"Emma"_s}, {u"paused"_s, false}, {u"position"_s, 2000}, {u"total"_s, 10'000}};
+        keys.setVoice(voice);
+        QCOMPARE(value(u"PlaybackStatus"_s), u"Playing"_s);
+        QCOMPARE(value(u"Position"_s).toLongLong(), 2'000'000);
+        const auto about = qdbus_cast<QVariantMap>(value(u"Metadata"_s));
+        QCOMPARE(about.value(u"mpris:length"_s).toLongLong(), 10'000'000);
+        QCOMPARE(about.value(u"xesam:artist"_s).toStringList(), QStringList{u"Emma"_s});
+        QTRY_COMPARE(m_music.status, u"Paused"_s);
+        QTest::qWait(50);
+
+        // "Play" does nothing while it plays
+        press(u"Play"_s);
+        QCOMPARE(toggled.size(), 0);
+        press(u"PlayPause"_s);
+        QCOMPARE(toggled.size(), 1);
+        press(u"Seek"_s, {3'000'000LL});
+        QCOMPARE(sought.size(), 1);
+        QCOMPARE(sought.first().first().toDouble(), 0.5);
+        press(u"Stop"_s);
+        QCOMPARE(stopped.size(), 1);
+
+        voice[u"paused"_s] = true;
+        keys.setVoice(voice);
+        QCOMPARE(value(u"PlaybackStatus"_s), u"Paused"_s);
+        QTRY_COMPARE(m_music.status, u"Playing"_s);
+        keys.setVoice({});
+        QVERIFY(!value(u"PlaybackStatus"_s).isValid());
+    }
+
+    void theAppLocksAfterAWhileAndWithTheScreen()
+    {
+        Guard guard;
+        QSignalSpy expired(&guard, &Guard::expired);
+        guard.setSeconds(1);
+        QTest::qWait(1200);
+        QCOMPARE(expired.size(), 0);
+        guard.setOn(true);
+        QWindow window;
+        window.resize(100, 100);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        // A key puts it off
+        QTest::qWait(700);
+        QTest::keyClick(&window, Qt::Key_A);
+        QTest::qWait(600);
+        QCOMPARE(expired.size(), 0);
+        QTRY_COMPARE(expired.size(), 1);
+
+        guard.setSeconds(0);
+        QTest::qWait(1200);
+        QCOMPARE(expired.size(), 1);
+        QDBusMessage locked = QDBusMessage::createSignal(u"/org/freedesktop/ScreenSaver"_s, u"org.freedesktop.ScreenSaver"_s, u"ActiveChanged"_s);
+        locked << false;
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"org.freedesktop.ScreenSaver"_s);
+        bus.send(locked);
+        QTest::qWait(100);
+        QCOMPARE(expired.size(), 1);
+        locked.setArguments({true});
+        bus.send(locked);
+        QTRY_COMPARE(expired.size(), 2);
+        guard.setOn(false);
+        bus.send(locked);
+        QTest::qWait(100);
+        QCOMPARE(expired.size(), 2);
     }
 
     void aWindowStaysInFront()

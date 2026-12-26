@@ -23,7 +23,7 @@ Row {
             color: modelData
             border { width: row.chosen === index ? 3 : 0; color: Theme.content }
             Accessible.role: Accessible.RadioButton
-            Accessible.name: qsTr("Colour %1").arg(index + 1)
+            Accessible.name: qsTr("Color %1").arg(index + 1)
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: row.chosen = parent.index }
         }

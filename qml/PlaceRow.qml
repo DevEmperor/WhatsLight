@@ -50,7 +50,7 @@ Bubble {
         y: 136
         width: parent.width - 16
         visible: row.named
-        Label { width: parent.width; visible: text; text: row.place.name || ""; size: 14.2; color: Theme.link }
+        Label { width: parent.width; visible: text; text: row.place.name || ""; size: 14.2; color: Theme.chatLink }
         Label { width: parent.width; visible: text; text: row.place.address || ""; size: 13; dim: true; wrapMode: Text.Wrap; maximumLineCount: 2 }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

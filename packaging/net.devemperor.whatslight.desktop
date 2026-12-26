@@ -13,3 +13,20 @@ StartupNotify=true
 StartupWMClass=net.devemperor.whatslight
 SingleMainWindow=true
 DBusActivatable=false
+Actions=new-chat;calls;status;settings;
+
+[Desktop Action new-chat]
+Name=New chat
+Exec=whatslight --open new-chat
+
+[Desktop Action calls]
+Name=Calls
+Exec=whatslight --open calls
+
+[Desktop Action status]
+Name=Status
+Exec=whatslight --open status
+
+[Desktop Action settings]
+Name=Settings
+Exec=whatslight --open settings

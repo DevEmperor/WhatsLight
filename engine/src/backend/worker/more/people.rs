@@ -3,7 +3,35 @@
 use serde_json::json;
 
 use super::*;
+use whatsapp_rust::types::events::TempBanReason;
 use whatsapp_rust::{SecurityCodeVersion, TextStatusExpiry, UsernameLookup};
+
+/// Why and for how long WhatsApp keeps the account out.
+pub(in crate::backend::worker) fn ban_text(code: &TempBanReason, time: std::time::Duration) -> String {
+    let hours = time.as_secs().div_ceil(3600);
+    let time = match hours {
+        0 | 1 => "an hour".to_owned(),
+        2..48 => format!("{hours} hours"),
+        _ => format!("{} days", hours.div_ceil(24)),
+    };
+    let reason = code.to_string();
+    // It starts with the number of the reason
+    let reason = reason.split_once(": ").map_or(reason.as_str(), |(_, words)| words);
+    format!("WhatsApp has blocked your account for {time} because {reason}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ban_names_its_time_and_its_reason() {
+        let text = |seconds| ban_text(&TempBanReason::BlockedByUsers, std::time::Duration::from_secs(seconds));
+        assert_eq!(text(60), "WhatsApp has blocked your account for an hour because too many people blocked you");
+        assert!(text(3601).contains("for 2 hours because"));
+        assert!(text(3 * 86_400).contains("for 3 days because"));
+    }
+}
 
 impl Worker {
     /// What a contact shares with us, and what a business says about itself.
@@ -174,6 +202,18 @@ impl Worker {
             client.app_state_settings().set_link_previews_disabled(!on).await?;
             voice.ask(Ask::LoadAccount);
             Ok::<_, whatsapp_rust::AppStateError>(())
+        });
+    }
+
+    /// Works before a phone is linked too.
+    pub(super) fn try_proxy(&mut self, address: String) {
+        let voice = self.voice();
+        tokio::spawn(async move {
+            let result = match crate::proxy::Proxy::parse(&address) {
+                Ok(proxy) => proxy.check().await,
+                Err(error) => Err(error),
+            };
+            voice.tell(Tell::Event("proxy_tried", json!({"address": address, "error": result.err()})));
         });
     }
 

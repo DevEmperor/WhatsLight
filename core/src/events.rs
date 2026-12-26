@@ -597,6 +597,7 @@ impl App {
 
     /// Nothing of an account stays after it was unlinked.
     fn forget_account(&mut self) {
+        self.forget_codes();
         self.chats.clear();
         self.chat_index.clear();
         self.contacts.clear();
@@ -810,16 +811,46 @@ impl App {
         if quiet || reading || (chat.muted(now) && !for_us) || !wanted {
             return;
         }
-        let title = self.title(chat);
         let mut body = self.plain(message);
         if group {
             body = format!("{}: {body}", self.short(&message.sender, message.sender_name.as_deref()));
         }
-        let picture = [id, message.sender.as_str()].into_iter().find_map(|id| {
+        self.announce(id, &message.id, &message.sender, body, "New message");
+    }
+
+    /// Somebody reacted to a message of ours.
+    pub(crate) fn notify_reaction(&mut self, value: &serde_json::Value) {
+        let word = |key: &str| value[key].as_str().unwrap_or_default();
+        let (id, message, sender, emoji) = (word("chat"), word("id"), word("sender"), word("emoji"));
+        let Some(chat) = self.chat(id) else { return };
+        let now = util::now();
+        let late = now - value["at"].as_i64().unwrap_or_default() > FRESH;
+        let reading = self.focused && self.open_chat.as_deref() == Some(id);
+        let wanted = self.settings.notifications && self.settings.notify_reactions && !self.quiet_now();
+        if late || reading || !wanted || chat.archived || chat.locked || chat.muted(now) || emoji.is_empty() {
+            return;
+        }
+        let group = chat.is_group();
+        let ours = self.conversations.get(id).and_then(|known| known.get(message)).map(|message| self.plain(message));
+        let mut body = match ours.filter(|text| !text.is_empty()) {
+            Some(text) => format!("Reacted {emoji} to: \"{text}\""),
+            None => format!("Reacted {emoji} to your message"),
+        };
+        if group {
+            body = format!("{}: {body}", self.short(sender, None));
+        }
+        self.announce(id, message, sender, body, "New reaction");
+    }
+
+    /// Shows a notification with the sound of the chat. Without previews it only says `what` happened.
+    fn announce(&mut self, id: &str, message: &str, sender: &str, body: String, what: &str) {
+        let Some(chat) = self.chat(id) else { return };
+        let title = self.title(chat);
+        let group = chat.is_group();
+        let picture = [id, sender].into_iter().find_map(|id| {
             let file = self.dirs.avatar_file(id, false);
             file.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(file)
         });
-        let sound = if group { self.settings.group_sound } else { self.settings.message_sound };
         let usual = if group { &self.settings.group_tone } else { &self.settings.message_tone };
         let tone = self.settings.tones.get(id).unwrap_or(usual);
         let private = !self.settings.previews || self.locks.app;
@@ -827,11 +858,10 @@ impl App {
             "notify",
             json!({
                 "chat": id,
-                "message": message.id,
+                "message": message,
                 "title": if private { "WhatsLight".into() } else { title },
-                "body": if private { "New message".into() } else { body },
+                "body": if private { what.to_owned() } else { body },
                 "picture": picture.filter(|_| !private),
-                "sound": sound,
                 "tone": tone,
                 "reply": !private && self.chat(id).is_some_and(Chat::can_send),
             }),

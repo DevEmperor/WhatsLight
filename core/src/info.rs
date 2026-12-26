@@ -30,9 +30,11 @@ impl App {
     pub(crate) fn tell_side(&mut self) {
         let link = self.link_view();
         self.out.set("link", &link);
+        let phone = self.me.as_deref().and_then(phone_of);
         let me = json!({
-            "id": self.me, "name": self.me_name, "about": self.me_about,
-            "phone": self.me.as_deref().and_then(phone_of).map(util::phone),
+            "id": self.me, "name": self.me_name, "about": self.me_about, "phone": phone.map(util::phone),
+            // Opens a chat with us on the phone that scans it
+            "qr": phone.map(|phone| qr(&format!("https://wa.me/{phone}"))),
         });
         self.out.set("me", &me);
         let mut settings = serde_json::to_value(&self.settings).unwrap_or_default();
@@ -116,6 +118,7 @@ impl App {
             .into_iter()
             .map(|kind| {
                 json!({
+                    "exceptions": kind.has_exceptions(),
                     "kind": kind.wire_name(),
                     "label": kind.label(LOCALE),
                     "value": self.privacy.get(kind).map(|choice| choice.label(LOCALE)),
