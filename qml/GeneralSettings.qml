@@ -49,7 +49,7 @@ Column {
     SettingRow {
         iconName: "command"
         title: qsTr("Global shortcuts")
-        text: qsTr("Show the window, mute, accept or end a call from any program")
+        text: qsTr("One key to start, show and hide WhatsLight, others for calls")
         visible: GlobalKeys.available
         arrow: true
         onClicked: GlobalKeys.openSettings()

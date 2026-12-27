@@ -1,16 +1,17 @@
 # Local Arch package, built straight from the project folder: packaging/build.sh
 pkgname=whatslight
-pkgver=0.4.0 # taken from the VERSION file (pkgver())
+pkgver=0.5.0 # taken from the VERSION file (pkgver())
 pkgrel=1
 pkgdesc="Fast, native WhatsApp client for Linux in the look of WhatsApp Web"
 arch=('x86_64')
 license=('MIT' 'Apache-2.0' 'MPL-2.0' 'Unicode-3.0')
 depends=('qt6-base' 'qt6-declarative' 'qt6-multimedia' 'qt6-svg' 'qt6-wayland' 'kdbusaddons' 'kglobalaccel'
          'knotifications' 'kstatusnotifieritem' 'kwindowsystem' 'sonnet' 'libwebp' 'libpipewire' 'alsa-lib' 'wayland'
-         'ffmpeg' 'poppler' 'gcc-libs' 'glibc' 'hicolor-icon-theme')
-makedepends=('cargo' 'cmake' 'ninja' 'pkgconf' 'clang' 'python')
+         'ffmpeg' 'poppler' 'gcc-libs' 'glibc' 'hicolor-icon-theme' 'vulkan-icd-loader')
+makedepends=('cargo' 'cmake' 'ninja' 'pkgconf' 'clang' 'python' 'vulkan-headers' 'spirv-headers' 'shaderc')
 optdepends=('hunspell: spelling, together with a dictionary such as hunspell-en_us'
             'noto-fonts-emoji: emoji in color'
+            'vulkan-driver: transcription on the graphics card'
             'org.freedesktop.secrets: keeps the key of the message archive, for example KWallet or GNOME Keyring'
             'xdg-desktop-portal: file dialogs, links and sharing the screen')
 # The C code in the engine is linked by cargo, which cannot read the format of gcc's link time optimization

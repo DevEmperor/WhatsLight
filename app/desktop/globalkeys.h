@@ -33,7 +33,7 @@ Q_SIGNALS:
 
 private:
     void offer();
-    void handOver(const QString &before, const QString &name, const QString &text);
+    void handOver(const QStringList &before, const QString &name, const QString &text);
     void ask(const QString &method, const QVariantList &arguments, const std::function<void(const QVariantList &)> &then);
 
     bool m_wanted = false;

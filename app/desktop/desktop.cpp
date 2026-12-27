@@ -222,8 +222,9 @@ void Desktop::refreshTray()
         return;
     QIcon icon;
     if (m_plainTray) {
-        // The desktop knows the colour of its panel and paints an icon of that kind in it
-        const QString name = m_unread > 0 ? u"net.devemperor.whatslight-unread-symbolic"_s : u"net.devemperor.whatslight-symbolic"_s;
+        // The desktop knows the colour of its panel and paints an icon of that kind in it. Plasma keeps what it painted
+        // until the next login, by the name alone. So another drawing needs another name.
+        const QString name = m_unread > 0 ? u"net.devemperor.whatslight-tray-unread-symbolic"_s : u"net.devemperor.whatslight-tray-symbolic"_s;
         if (QIcon::hasThemeIcon(name)) {
             m_tray->setIconByName(name);
             return;

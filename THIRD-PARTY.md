@@ -15,8 +15,8 @@ licenses of the Rust libraries are collected by `tools/licenses.py` and installe
 | [Opus](https://opus-codec.org) and [OpenH264](https://github.com/cisco/openh264) | Voice messages, calls | BSD-3-Clause, BSD-2-Clause |
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Reading audio files | MPL-2.0 |
 | [Unicode CLDR](https://cldr.unicode.org) | Names and keywords of the emoji | Unicode-3.0 |
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | Transcription | Apache-2.0 |
-| [ONNX Runtime](https://onnxruntime.ai) by Microsoft | Transcription | MIT |
+| [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) by the makers of Handy | Transcription | MIT |
+| [ggml](https://github.com/ggml-org/ggml), part of transcribe.cpp | Transcription | MIT |
 
 ## Programs it starts
 
@@ -39,8 +39,7 @@ They are not part of WhatsLight. It downloads one when the user asks for it.
 
 | Model | By | License |
 |---|---|---|
-| Cohere Transcribe 2 Nano | Cohere Labs | Apache-2.0 |
-| Fluid Speech Pro | FluidVoice | CC-BY-4.0 |
+| [Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra), as [GGUF by Handy](https://huggingface.co/handy-computer/parakeet-ultra-gguf) | Moondream, based on Parakeet TDT 0.6B v3 by NVIDIA | CC-BY-4.0 |
 
 Wallpaper pattern, app icon and sounds were made for WhatsLight. WhatsApp is a trademark of WhatsApp LLC. WhatsLight has no
 connection to WhatsApp or Meta.

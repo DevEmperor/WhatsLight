@@ -32,19 +32,46 @@ Column {
         SettingRow {
             required property var modelData
             readonly property bool loading: modelData.percent !== null
-            choice: true
+            // Handy keeps the same file in a place where others find it. That one is not ours to delete.
+            readonly property bool shared: modelData.handy && !modelData.own
+            choice: page.speech.models.length > 1
+            iconName: "transcribe"
             on: page.speech.model === modelData.id
             title: modelData.name
             text: modelData.text + "\n" + (loading ? qsTr("Downloading, %1 % of %2").arg(modelData.percent).arg(modelData.size)
-                                           : modelData.installed ? qsTr("Downloaded, %1").arg(modelData.size) : modelData.size)
+                                           : shared ? qsTr("Shared with Handy, nothing to download")
+                                           : modelData.own && modelData.handy ? qsTr("Downloaded, %1. Handy has it as well, so this copy can go.").arg(modelData.size)
+                                           : modelData.own ? qsTr("Downloaded, %1").arg(modelData.size) : modelData.size)
             progress: loading ? modelData.percent / 100 : -1
-            action: loading ? qsTr("Stop download") : modelData.installed ? qsTr("Delete from this computer") : qsTr("Download %1").arg(modelData.size)
-            actionIcon: loading ? "close" : modelData.installed ? "delete" : "download"
+            action: loading ? qsTr("Stop download") : shared ? "" : modelData.own ? qsTr("Delete from this computer") : qsTr("Download %1").arg(modelData.size)
+            actionIcon: loading ? "close" : shared ? "" : modelData.own ? "delete" : "download"
             onClicked: Ui.set("speech_model", modelData.id)
-            onActed: loading ? Core.send({ do: "cancel_model" }) : Core.send({ do: modelData.installed ? "delete_model" : "load_model", model: modelData.id })
+            onActed: loading ? Core.send({ do: "cancel_model" }) : Core.send({ do: modelData.own ? "delete_model" : "load_model", model: modelData.id })
         }
     }
+    SettingRow {
+        visible: page.speech.models.some(model => !model.own && !model.handy && model.percent === null)
+        iconName: "link"
+        title: qsTr("Do you dictate with Handy?")
+        text: qsTr("WhatsLight shares its model, so there is nothing to download")
+        arrow: true
+        onClicked: Core.send({ do: "open_link", link: "https://handy.computer" })
+    }
 
+    SettingRow {
+        // Of the processor and the graphics cards, which the helper only tells after a moment
+        readonly property var devices: [{ key: "", label: qsTr("Automatic") }]
+            .concat((page.speech.cards || []).map(card => ({ key: card.id, label: card.name })))
+            .concat([{ key: "cpu", label: qsTr("Processor") }])
+        readonly property var chosen: devices.find(device => device.key === Ui.settings.speech_device)
+        iconName: "chip"
+        title: qsTr("Runs on")
+        text: qsTr("A graphics card is faster than the processor")
+        value: chosen ? chosen.label : page.speech.cards ? devices[0].label : ""
+        arrow: true
+        onClicked: Ui.dialog("choose", { title: title, chosen: chosen ? chosen.key : "", choices: devices, run: key => Ui.set("speech_device", key) })
+        Component.onCompleted: Core.send({ do: "find_cards" })
+    }
     SettingRow {
         readonly property var times: ({ 0: qsTr("Right away"), 1: qsTr("1 minute"), 3: qsTr("3 minutes"), 5: qsTr("5 minutes"), 10: qsTr("10 minutes"),
                                         30: qsTr("30 minutes"), 60: qsTr("1 hour"), "-1": qsTr("Never") })
@@ -58,17 +85,6 @@ Column {
             choices: Object.keys(times).map(key => ({ key: key, label: times[key] })),
             run: key => Ui.set("speech_unload", Number(key))
         })
-    }
-
-    SettingTitle { visible: page.speech.languages.length > 0; text: qsTr("Language") }
-    SettingRow {
-        visible: page.speech.languages.length > 0
-        iconName: "globe"
-        title: qsTr("Spoken language")
-        text: qsTr("The chosen model cannot detect it by itself")
-        value: page.speech.languageName
-        arrow: true
-        onClicked: Ui.dialog("choose", { title: title, chosen: page.speech.language, choices: page.speech.languages, run: key => Ui.set("speech_language", key) })
     }
 
     SettingTitle { visible: page.speech.kept > 0; text: qsTr("Transcripts") }

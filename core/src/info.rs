@@ -485,7 +485,6 @@ impl App {
             "tone": self.settings.tones.get(&info.chat),
             "folder": self.settings.folders.get(&info.chat),
             "voiceSpeed": self.settings.voice_speeds.get(&info.chat),
-            "speechLanguage": self.settings.speech_languages.get(&info.chat),
         });
         let mut view = json!({
             "id": info.chat,

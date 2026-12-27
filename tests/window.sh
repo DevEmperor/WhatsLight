@@ -61,7 +61,7 @@ expect() {
     done
     echo "FAILED  $1: $is instead of $2"
 }
-key() { call org.kde.kglobalaccel /component/net_devemperor_whatslight_window_desktop org.kde.kglobalaccel.Component invokeShortcut s toggle; }
+key() { "$root/tools/press-key.py" Meta+Ctrl+W; }
 start() { "$app" --demo --outside >/dev/null 2>&1 & }
 quit() { "$app" --demo --outside --quit >/dev/null 2>&1; sleep 1; }
 

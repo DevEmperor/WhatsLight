@@ -60,13 +60,13 @@ Item {
             readonly property var chosen: state_.models.find(model => model.id === state_.model)
             readonly property var loading: state_.models.find(model => model.percent !== null) || null
             title: qsTr("Transcribe voice messages")
-            text: qsTr("Voice messages are turned into text on this computer and are never sent anywhere. This needs a speech model, which is downloaded once from GitHub and can be deleted in the settings.")
+            text: qsTr("Voice messages are turned into text on this computer and are never sent anywhere. This needs a speech model, which is downloaded once from Hugging Face and can be deleted in the settings.")
             confirm: loading ? "" : qsTr("Download %1").arg(chosen.size)
             cancel: loading ? "" : qsTr("Cancel")
             closePolicy: loading ? Controls.Popup.NoAutoClose : Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
             function accept() { Core.send({ do: "load_model", model: state_.model }) }
             onClosed: if (given.waiting && !state_.ready && !loading) Core.send({ do: "cancel_model" })
-            readonly property bool done: chosen.installed
+            readonly property bool done: state_.ready
             onDoneChanged: if (done) close()
             Repeater {
                 model: dialog.loading ? [] : dialog.state_.models
@@ -83,7 +83,8 @@ Item {
                     Accessible.onPressAction: Ui.set("speech_model", modelData.id)
                     Keys.onSpacePressed: Ui.set("speech_model", modelData.id)
                     Rectangle { anchors { fill: parent; margins: -4 } visible: option.activeFocus; radius: 10; color: Theme.surfaceHighlight }
-                    CheckMark { anchors.verticalCenter: parent.verticalCenter; round: true; checked: dialog.state_.model === option.modelData.id }
+                    CheckMark { id: mark; visible: dialog.state_.models.length > 1; anchors.verticalCenter: parent.verticalCenter; round: true; checked: dialog.state_.model === option.modelData.id }
+                    Icon { visible: !mark.visible; anchors.verticalCenter: parent.verticalCenter; iconName: "transcribe"; color: Theme.contentDim }
                     Column {
                         x: 36
                         width: parent.width - x
@@ -96,13 +97,13 @@ Item {
                     TapHandler { onTapped: Ui.set("speech_model", option.modelData.id) }
                 }
             }
-            SettingRow {
-                visible: !dialog.loading && dialog.state_.languages.length > 0
-                margin: -16
-                title: qsTr("Spoken language")
-                value: dialog.state_.languageName
-                arrow: true
-                onClicked: Ui.menu(dialog.state_.languages.map(language => ({ text: language.label, run: () => Ui.set("speech_language", language.key) })), this, width - 220, 40)
+            // Handy keeps the same model in a place where others find it
+            Paragraph {
+                visible: !dialog.loading
+                width: parent.width
+                text: qsTr("If you dictate with the program Handy and this model, WhatsLight shares it and there is nothing to download.")
+                size: 13.5
+                dim: true
             }
             Column {
                 width: parent.width

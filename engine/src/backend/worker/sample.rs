@@ -79,21 +79,25 @@ async fn fill() {
         archive.insert_message(&message(HIKE, format!("HIKE{number}"), sender, at, text(words)), None).unwrap();
         archive.touch_activity(HIKE, at).unwrap();
     }
-    let voice = Content::Audio {
+    let voice = |path: Option<PathBuf>| Content::Audio {
         media: Media {
             mime: "audio/ogg; codecs=opus".into(),
             size: 9000,
             width: None,
             height: None,
             album: None,
-            path: None,
+            path,
             state: MediaState::Idle,
         },
         seconds: Some(12),
         voice_note: true,
         waveform: (0..64).map(|at| (at * 7 % 100) as u8).collect(),
     };
-    archive.insert_message(&message(NOAH, "VOICE".into(), NOAH, now - 7200, voice), None).unwrap();
+    archive.insert_message(&message(NOAH, "VOICE".into(), NOAH, now - 7200, voice(None)), None).unwrap();
+    // For tests/speech.sh, which puts a file there
+    if let Some(path) = std::env::var_os("WHATSLIGHT_SAMPLE_VOICE") {
+        archive.insert_message(&message(EMMA, "SPOKEN".into(), EMMA, now - 100, voice(Some(path.into()))), None).unwrap();
+    }
     let spoken = crate::more::Spoken { text: "The lighthouse opens at nine.".into(), times: vec![4, 9, 21, 30, 34] };
     archive.save_transcript(NOAH, "VOICE", &spoken).unwrap();
     archive.touch_activity(NOAH, now - 7200).unwrap();

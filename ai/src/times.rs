@@ -5,27 +5,13 @@ use crate::speech::RATE;
 /// So long is one step of the search for speech
 const STEP: usize = RATE / 50;
 
-/// The start of every word in seconds. Some models say it themselves. For the others the words are spread over the
-/// stretches where somebody speaks, longer words taking more of it. That is a guess, but rarely off by more than a
-/// second, and nobody clicks more precisely.
-pub fn of_words(text: &str, tokens: &[String], stamps: Option<&[f32]>, samples: &[f32]) -> Vec<f32> {
-    let words = text.split_whitespace().count();
-    if let Some(stamps) = stamps.filter(|stamps| stamps.len() == tokens.len()) {
-        let starts: Vec<f32> = tokens
-            .iter()
-            .zip(stamps)
-            .enumerate()
-            .filter(|(at, (token, _))| *at == 0 || token.starts_with([' ', '▁']))
-            .map(|(_, (_, stamp))| *stamp)
-            .collect();
-        if starts.len() == words {
-            return starts;
-        }
+/// The start of every word in seconds. The model says when its own words start, in milliseconds. If it counts them
+/// differently from the text, the words are spread over the stretches where somebody speaks, longer words taking more of
+/// it. That is a guess, but rarely off by more than a second, and nobody clicks more precisely.
+pub fn of_words(text: &str, starts: &[i64], samples: &[f32]) -> Vec<f32> {
+    if starts.len() == text.split_whitespace().count() {
+        return starts.iter().map(|start| *start.max(&0) as f32 / 1000.0).collect();
     }
-    guessed(text, samples)
-}
-
-fn guessed(text: &str, samples: &[f32]) -> Vec<f32> {
     let loudness: Vec<f32> = samples
         .chunks(STEP)
         .map(|chunk| (chunk.iter().map(|sample| sample * sample).sum::<f32>() / chunk.len() as f32).sqrt())
@@ -56,17 +42,16 @@ mod tests {
     }
 
     #[test]
-    fn stamps_of_the_model_are_used() {
-        let tokens = ["▁Hel", "lo", "▁you", "."].map(str::to_owned);
-        assert_eq!(of_words("Hello you.", &tokens, Some(&[0.1, 0.3, 0.9, 1.2]), &tone(2.0)), [0.1, 0.9]);
+    fn the_times_of_the_model_are_used() {
+        assert_eq!(of_words("Hello you.", &[100, 900], &tone(2.0)), [0.1, 0.9]);
     }
 
     #[test]
-    fn without_stamps_the_pauses_are_left_out() {
+    fn without_them_the_pauses_are_left_out() {
         let mut samples = tone(1.0);
         samples.extend(vec![0.0; 3 * RATE]);
         samples.extend(tone(1.0));
-        let times = of_words("aaaa bbbb cccc dddd", &[], None, &samples);
+        let times = of_words("aaaa bbbb cccc dddd", &[0, 500], &samples);
         assert_eq!(times[0], 0.0);
         assert!((0.4..0.6).contains(&times[1]), "{times:?}");
         assert!((3.9..4.2).contains(&times[2]), "{times:?}");
@@ -75,8 +60,8 @@ mod tests {
 
     #[test]
     fn silence_and_nothing_do_no_harm() {
-        assert!(of_words("", &[], None, &[]).is_empty());
-        assert_eq!(of_words("a b", &[], None, &[]).len(), 2);
-        assert_eq!(of_words("a b", &["x".into()], Some(&[]), &[0.0; 4_000]).len(), 2);
+        assert!(of_words("", &[], &[]).is_empty());
+        assert_eq!(of_words("a b", &[], &[]).len(), 2);
+        assert_eq!(of_words("a b", &[1], &[0.0; 4_000]).len(), 2);
     }
 }

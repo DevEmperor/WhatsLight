@@ -4,10 +4,12 @@ Type=Application
 # run. The other keys are for a call and do nothing then.
 Name=WhatsLight
 Icon=net.devemperor.whatslight
+# Without this KDE adds one more key, which only starts it
+X-KDE-GlobalShortcutType=Service
 Actions=toggle;mute;accept;end;
 
 [Desktop Action toggle]
-Name=Show or hide the window
+Name=Start, show or hide WhatsLight
 Icon=net.devemperor.whatslight
 Exec=whatslight --toggle
 X-KDE-Migrate-Shortcut=net.devemperor.whatslight,show

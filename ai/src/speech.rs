@@ -1,89 +1,117 @@
-//! The models, and what each of them wants to hear.
+//! The model, and where it runs.
 
 use std::path::Path;
 
-use sherpa_onnx::{
-    OfflineCohereTranscribeModelConfig, OfflineModelConfig, OfflineRecognizer, OfflineRecognizerConfig,
-    OfflineTransducerModelConfig,
+use transcribe_cpp::{
+    Backend, BackendMask, Device, DeviceType, Model, ModelOptions, RunOptions, Session, SessionOptions, TimestampKind,
 };
 
 use crate::times;
 
 pub const RATE: usize = 16_000;
 
-/// Below this peak Cohere's model makes sentences up instead of staying silent
-const QUIET: f32 = 0.1;
-const RAISED: f32 = 0.5;
-const MOST_GAIN: f32 = 500.0;
+/// Longer messages are worked on in parts, so the window can show how far it is
+const LONGEST: usize = 60 * RATE;
+
+/// What the settings call the processor. Every graphics card has its address on the bus as a name, which stays the same.
+pub const PROCESSOR: &str = "cpu";
+
+pub struct Card {
+    pub id: String,
+    pub name: String,
+}
+
+/// The graphics cards a model can run on.
+pub fn cards() -> Vec<Card> {
+    // Without a card there is still the processor, so this is no reason to complain
+    let _ = transcribe_cpp::init_backends_default();
+    let cards = transcribe_cpp::devices().into_iter().filter(|device| is_card(device));
+    cards.map(|device| Card { id: id_of(&device), name: name_of(&device) }).collect()
+}
+
+fn is_card(device: &Device) -> bool {
+    matches!(device.device_type, DeviceType::Gpu | DeviceType::Igpu)
+}
+
+fn id_of(device: &Device) -> String {
+    device.device_id.clone().unwrap_or_else(|| device.description.clone())
+}
+
+/// The library takes the strongest card. In a laptop that one sleeps until a game wakes it, and its driver needs up to ten
+/// seconds for the first message. The card in the processor is awake anyway and needs less than one.
+fn spared(cards: &[Device], laptop: bool) -> Option<&Device> {
+    cards.iter().find(|card| laptop && card.device_type == DeviceType::Igpu)
+}
+
+fn on_a_laptop() -> bool {
+    let supplies = std::fs::read_dir("/sys/class/power_supply").into_iter().flatten().flatten();
+    supplies.into_iter().any(|supply| supply.file_name().to_string_lossy().starts_with("BAT"))
+}
+
+/// "AMD Radeon 860M Graphics (RADV KRACKAN1)" names the driver as well, which says nothing to most people.
+fn name_of(device: &Device) -> String {
+    let name = if device.description.is_empty() { &device.name } else { &device.description };
+    name.split(" (").next().unwrap_or(name).trim().to_owned()
+}
 
 pub struct Recognizer {
-    recognizer: OfflineRecognizer,
-    /// Seconds the model understands in one go
-    longest: usize,
-    raises_quiet: bool,
-    /// Silence behind every part, as a share of its length. Cohere's model may write six tokens per second at most, and
-    /// long German words need more.
-    silence: f32,
+    session: Session,
+    model: std::path::PathBuf,
+    threads: i32,
+    /// Whether it runs on a graphics card, which can still fail
+    card: bool,
+    /// The name of what it runs on
+    pub device: String,
 }
 
 impl Recognizer {
-    pub fn load(kind: &str, folder: &Path, language: &str, threads: i32) -> Result<Self, String> {
-        let file = |name: &str| {
-            let path = folder.join(name);
-            if path.is_file() { Ok(Some(path.to_string_lossy().into_owned())) } else { Err(format!("{name} is missing")) }
-        };
-        let mut model = OfflineModelConfig { tokens: file("tokens.txt")?, num_threads: threads, ..Default::default() };
-        let (longest, raises_quiet, silence) = match kind {
-            "cohere" => {
-                model.cohere_transcribe = OfflineCohereTranscribeModelConfig {
-                    encoder: file("encoder.onnx")?,
-                    decoder: file("decoder.onnx")?,
-                    language: Some(language.to_owned()),
-                    use_punct: true,
-                    // Leaves out "um", "uh" and false starts
-                    use_itn: true,
-                };
-                (28, true, 0.5)
-            }
-            "transducer" => {
-                model.transducer = OfflineTransducerModelConfig {
-                    encoder: file("encoder.onnx")?,
-                    decoder: file("decoder.onnx")?,
-                    joiner: file("joiner.onnx")?,
-                };
-                model.model_type = Some("nemo_transducer".into());
-                (110, false, 0.0)
-            }
-            other => return Err(format!("unknown model {other}")),
-        };
-        let config = OfflineRecognizerConfig { model_config: model, ..Default::default() };
-        let recognizer = OfflineRecognizer::create(&config).ok_or("the model could not be loaded")?;
-        Ok(Self { recognizer, longest, raises_quiet, silence })
+    /// `wish` is the processor, the id of a card or anything else for the best there is. A card that is gone or does not
+    /// work is no reason to fail, the processor always does.
+    pub fn load(model: &Path, wish: &str, threads: i32) -> Result<Self, String> {
+        if wish == PROCESSOR {
+            // Then no graphics driver is even loaded
+            transcribe_cpp::init_backends_with(None::<&Path>, BackendMask::for_backend(Backend::Cpu)).map_err(text_of)?;
+            return Self::open(model, threads, &ModelOptions { backend: Backend::Cpu, ..Default::default() });
+        }
+        transcribe_cpp::init_backends_default().map_err(text_of)?;
+        let cards: Vec<Device> = transcribe_cpp::devices().into_iter().filter(is_card).collect();
+        let device = cards.iter().find(|card| id_of(card) == wish).or_else(|| spared(&cards, on_a_laptop())).cloned();
+        Self::open(model, threads, &ModelOptions { device, ..Default::default() })
+            .or_else(|_| Self::open(model, threads, &ModelOptions { backend: Backend::Cpu, ..Default::default() }))
+    }
+
+    fn open(path: &Path, threads: i32, options: &ModelOptions) -> Result<Self, String> {
+        let model = Model::load_with(path, options).map_err(text_of)?;
+        let session = model.session_with(&SessionOptions { n_threads: threads, ..Default::default() }).map_err(text_of)?;
+        let device = model.device().ok();
+        let card = device.as_ref().is_some_and(is_card);
+        let device = device.filter(is_card).map(|device| name_of(&device)).unwrap_or_default();
+        Ok(Self { session, model: path.to_owned(), threads, card, device })
     }
 
     /// `begins` hears of every part before the model does: where it starts and ends as shares of the whole, and its
     /// length in seconds.
-    pub fn text(&self, samples: &[f32], begins: impl Fn(f32, f32, f32)) -> Result<Heard, String> {
-        let raised = if self.raises_quiet { raise(samples) } else { None };
-        let samples = raised.as_deref().unwrap_or(samples);
-        let parts = parts(samples, self.longest * RATE);
+    pub fn text(&mut self, samples: &[f32], begins: impl Fn(f32, f32, f32)) -> Result<Heard, String> {
+        let options = RunOptions { timestamps: TimestampKind::Word, ..Default::default() };
         let mut texts = Vec::new();
         let mut times = Vec::new();
         let mut before = 0;
-        for part in &parts {
+        for part in parts(samples, LONGEST) {
             let share = |sample: usize| sample as f32 / samples.len().max(1) as f32;
             begins(share(before), share(before + part.len()), part.len() as f32 / RATE as f32);
-            let mut heard = part.to_vec();
-            heard.resize(part.len() + (part.len() as f32 * self.silence) as usize, 0.0);
-            let stream = self.recognizer.create_stream();
-            stream.accept_waveform(RATE as i32, &heard);
-            self.recognizer.decode(&stream);
-            let result = stream.get_result().ok_or("the model gave no answer")?;
-            let text = result.text.trim();
+            let mut heard = self.session.run(part, &options);
+            if heard.is_err() && self.card {
+                // Too little memory on the card, or its driver gave up
+                let options = ModelOptions { backend: Backend::Cpu, ..Default::default() };
+                *self = Self::open(&self.model, self.threads, &options)?;
+                heard = self.session.run(part, &RunOptions { timestamps: TimestampKind::Word, ..Default::default() });
+            }
+            let heard = heard.map_err(text_of)?;
+            let text = heard.text.trim();
             if !text.is_empty() {
                 let start = before as f32 / RATE as f32;
-                let words = times::of_words(text, &result.tokens, result.timestamps.as_deref(), part);
-                times.extend(words.into_iter().map(|time| ((start + time) * 10.0) as u32));
+                let starts: Vec<i64> = heard.words.iter().map(|word| word.t0_ms).collect();
+                times.extend(times::of_words(text, &starts, part).into_iter().map(|time| ((start + time) * 10.0) as u32));
                 texts.push(text.to_owned());
             }
             before += part.len();
@@ -92,19 +120,14 @@ impl Recognizer {
     }
 }
 
+fn text_of(error: transcribe_cpp::Error) -> String {
+    error.to_string()
+}
+
 pub struct Heard {
     pub text: String,
     /// The start of every word in tenths of a second
     pub times: Vec<u32>,
-}
-
-fn raise(samples: &[f32]) -> Option<Vec<f32>> {
-    let peak = samples.iter().fold(0.0_f32, |peak, sample| peak.max(sample.abs()));
-    if peak <= 0.0 || peak >= QUIET {
-        return None;
-    }
-    let gain = (RAISED / peak).min(MOST_GAIN);
-    Some(samples.iter().map(|sample| sample * gain).collect())
 }
 
 /// Cuts a long message where it is quietest, so no word is cut in half.
@@ -162,10 +185,7 @@ mod tests {
     }
 
     #[test]
-    fn only_a_quiet_message_is_raised() {
-        assert!(raise(&tone(0.1)).is_none());
-        assert!(raise(&[0.0; 100]).is_none());
-        let raised = raise(&[0.01, -0.02, 0.0]).unwrap();
-        assert!((raised[1] + 0.5).abs() < 1e-6);
+    fn a_missing_model_is_an_error() {
+        assert!(Recognizer::load(Path::new("/nowhere/model.gguf"), PROCESSOR, 2).is_err());
     }
 }

@@ -11,15 +11,16 @@ Sources, all read on 2026-12-24:
 - Issue trackers of both projects
 
 The list comes from reading source code, so "exists" means "the code is there", not "proven to work". What of it is
-built stands in [Version 0.4](#version-04).
+built stands in [Version 0.5](#version-05).
 
-## Version 0.4
+## Version 0.5
 
 All stages are built, except for what the table below names. Every feature was clicked through with made-up chats, in the
-light and the dark theme and in three window sizes. Versions 0.3 and 0.4 bring changes from daily use: an accent colour,
+light and the dark theme and in three window sizes. The versions since 0.3 bring changes from daily use: an accent colour,
 communities and settings closer to WhatsApp Web, faster and softer scrolling, pictures for videos, a window that comes back
-where it was, and a tray icon in one colour. Version 0.4 is about looks: sharp text and lines at every scale of the desktop,
-round corners everywhere, new signs of waiting, and a transcription that shows how far it is.
+where it was, and a tray icon in one colour. Version 0.4 was about looks: sharp text and lines at every scale of the desktop,
+round corners everywhere, new signs of waiting, and a transcription that shows how far it is. Version 0.5 transcribes on the
+graphics card, with the library and the model of Handy, and has one key that starts WhatsLight, shows and hides it.
 
 What does not work, or only in part:
 
@@ -275,7 +276,9 @@ search from the desktop, other package formats, other languages.
 | **Optional download** | The app comes without a speech model. The first click on Transcribe or the settings offer the download, with size, progress and a way to delete it | N | 2 |
 | **Text in the bubble** | Under the waveform, foldable, can be copied; click a word to jump there | N | 2 |
 | **Search** | Transcripts are found by the normal search | N | 2 |
-| **Languages** | Recognised automatically or fixed per chat | N | 2 |
+| **Languages** | 25 European languages, recognised automatically | N | 2 |
+| **Graphics card** | Runs on it if there is one, otherwise on the processor. The settings can choose | N | 5 |
+| **Shared with Handy** | The dictation program Handy uses the same model. If it is there, nothing is downloaded | N | 5 |
 | **Stored safely** | Transcripts live in the encrypted archive, deleted together with the message | N | 2 |
 | **Memory** | Models run in a separate process that starts on demand and quits when idle, after a time that can be set | N | 2 |
 | Transcribe audio files and videos | Same function for other sound | N | 5 |
@@ -387,7 +390,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Date and time | In the format of the system | Q | 1 |
 | Share to WhatsLight | From the file manager: "Send with WhatsLight" | N | 5 |
 | Media keys | Control voice messages, other players pause meanwhile | Z+ | 2 |
-| Global shortcuts | Show or hide the window; accept, end or mute a call. The first one also starts WhatsLight | N | 5 |
+| Global shortcuts | One key starts WhatsLight, or shows and hides its window; others accept, end or mute a call | N | 5 |
 | Standby | Saves before, reconnects after | Z | 1 |
 | File dialogs, open, show in folder | Of the desktop | Z | 1 |
 | Search from the desktop | Find chats in KRunner | N | – |
@@ -424,7 +427,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Username | Set, change and delete it, with the key strangers need beside it | N | 4 |
 | Own QR code | To add me as a contact | N | 4 |
 | Voice and video | Devices, levels, test, noise suppression | Z+ | 3 |
-| Transcription | Download or delete the model, language, delete results | N | 2 |
+| Transcription | Download or delete the model, what it runs on, how long it stays in memory, delete results | N | 2 |
 | Keyboard shortcuts | Those of the WhatsApp desktop app, overview in the app | Z+ | 1 onwards |
 | Languages | English first, every text goes through the translation layer | Q | 1, others – |
 | Reports from WhatsApp | Request, cancel, download and delete the report on the account or on channels | N | 4 |

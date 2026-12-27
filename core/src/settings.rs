@@ -153,13 +153,13 @@ pub(crate) struct Settings {
     pub keep_archived: bool,
     pub voice_speed: f32,
     pub voice_speeds: BTreeMap<String, f32>,
-    /// The model that turns voice messages into text, and the language it is told, "" follows the system
+    /// The model that turns voice messages into text
     pub speech_model: String,
-    pub speech_language: String,
-    pub speech_languages: BTreeMap<String, String>,
+    /// What it runs on: "cpu" or the id of a graphics card, "" takes the best
+    pub speech_device: String,
     /// Minutes after which an unused model leaves the memory, 0 is right after every message, -1 keeps it
     pub speech_unload: i32,
-    /// How long every model takes here for a second of sound
+    /// How long every model takes on a device here for a second of sound
     pub speech_paces: BTreeMap<String, f32>,
     pub recent_emoji: Vec<String>,
     /// Folders of sticker packs in the order they are shown, others follow
@@ -238,9 +238,8 @@ impl Default for Settings {
             keep_archived: true,
             voice_speed: 1.0,
             voice_speeds: BTreeMap::new(),
-            speech_model: "cohere-transcribe-2-nano".into(),
-            speech_language: String::new(),
-            speech_languages: BTreeMap::new(),
+            speech_model: String::new(),
+            speech_device: String::new(),
             speech_unload: 3,
             speech_paces: BTreeMap::new(),
             recent_emoji: Vec::new(),

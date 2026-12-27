@@ -146,6 +146,7 @@ pub(crate) enum Request {
     /// Goes on with what waited for the model
     LoadModel { model: String },
     CancelModel,
+    FindCards,
     DeleteModel { model: String },
     ForgetTranscripts,
     Record,
@@ -710,6 +711,7 @@ impl App {
             Request::StopTranscribing { message } => self.stop_transcribing(&message),
             Request::LoadModel { model } => self.load_model(&model),
             Request::CancelModel => self.cancel_model(),
+            Request::FindCards => self.find_cards(),
             Request::DeleteModel { model } => self.delete_model(&model),
             Request::ForgetTranscripts => {
                 self.transcripts.clear();
@@ -1052,6 +1054,7 @@ impl App {
             }
             "devices" => self.tell_devices(),
             "speech_model" => self.continue_speech(),
+            "speech_device" => self.speech_device_changed(),
             "folders" => self.tell_folders(),
             "storage_limit" => self.trim_files(true),
             "noise_suppression" => engine::call_audio::echo::suppress_noise(self.settings.noise_suppression),

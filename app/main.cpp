@@ -23,6 +23,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <csignal>
 
 using namespace Qt::StringLiterals;
 
@@ -56,6 +57,8 @@ QString linkIn(const QStringList &arguments)
 
 int main(int argc, char *argv[])
 {
+    // Without this, writing to a program that just ended ends this one too. Rust only takes care of it in programs of its own
+    std::signal(SIGPIPE, SIG_IGN);
     const bool zoomed = applyZoom();
     QQuickStyle::setStyle(u"Basic"_s);
     QList<char *> given(argv, argv + argc);

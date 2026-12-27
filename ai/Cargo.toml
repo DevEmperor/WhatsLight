@@ -10,5 +10,6 @@ publish = false
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-# Its build script fetches the matching libraries of sherpa-onnx and ONNX Runtime
-sherpa-onnx = "=2.0.4"
+# The library of Handy. Its build script compiles it, which needs cmake, vulkan-headers, spirv-headers and shaderc. Every
+# kind of processor and the graphics card are files of their own, so the one that fits is chosen when it starts.
+transcribe-cpp = { version = "=0.6.0", default-features = false, features = ["dynamic-backends", "vulkan"] }

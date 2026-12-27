@@ -16,7 +16,7 @@ oxidezap and whatevr-kde on 2026-12-24. Only numbers marked with a date were mea
 └────────────────────────────────────────────────────────────────────────────────────────┘
                                           │ pipe, started on demand
 ┌──────────────────────────────── whatslight-ai (own process) ─────────────────────────────┐
-│  ai/       speech to text (sherpa-onnx), quits when idle                               │
+│  ai/       speech to text (transcribe.cpp), quits when idle                            │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -68,7 +68,8 @@ one, so nothing moves. Settings, tones and speech models belong to all accounts 
 ### Speech recognition in its own process
 
 Models take a lot of memory. A helper that quits gives all of it back, and a crash there cannot hurt the
-connection.
+connection. That matters more with a graphics card, because its driver runs inside the helper. If the helper dies on a card,
+the message is transcribed again on the processor.
 
 ## Engine
 
@@ -239,14 +240,16 @@ click test with `ALOUD=1` fails when something that can be reached has no name.
 
 | Part | How |
 |---|---|
-| Speech to text | sherpa-onnx with Cohere Transcribe 2 Nano (517 MB, 4.2 % word errors in German) or Fluid Speech Pro (729 MB, 4.7 %, 25 languages) |
+| Speech to text | [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), the library of the dictation program [Handy](https://handy.computer), with the model Parakeet Ultra (740 MB, 25 European languages, which it recognizes by itself) |
+| Device | Graphics cards through Vulkan, the processor without one. Every kind of processor has a library of its own in `lib/whatslight`, and the fitting one is loaded. In a laptop with two cards it takes the one in the processor, because the other sleeps and its driver needs up to ten seconds for the first message. The settings can name the card or the processor |
 | Model | Not part of the app. Downloaded only when the user asks for it, continues after an interruption, checked by its hash, can be deleted again |
+| Model of Handy | The same file in the store of Hugging Face, `~/.cache/huggingface/hub`, is used as it is. WhatsLight only reads it and never deletes it. `HF_HUB_CACHE` and `HF_HOME` name another place |
 | Helper | `core/src/speech.rs` starts `whatslight-ai` with a click on Transcribe and ends it after some idle minutes, three unless the settings say otherwise. Sound goes in as numbers, text comes back as JSON lines |
-| Long messages | Cut at pauses, at most 28 or 110 seconds depending on the model |
+| Long messages | Cut at pauses, at most a minute, so there is progress to show |
 | Progress | The helper says which part it begins. How far it is within that part is worked out from the time the parts before took |
 | Results | In the encrypted archive, part of the search |
 
-The word error rates were measured for the Dictate keyboard with the FLEURS test set.
+The makers of the file measured 4.6 % word errors in German and 4.3 % in English with the FLEURS test set.
 
 ## Development
 
@@ -268,7 +271,12 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | `tests/notifications.sh` | One notification for every message, gone once the chat is read |
 | `tests/tray.sh` | The tray icon in green and in one colour, installed and not |
 | `tests/window.sh` | Size and position of the window over a restart, and the keys of the desktop |
+| `tests/shortcut.sh` | The key for the window right after an update, while KDE goes on running. `tools/press-key.py` presses it |
+| `tests/transcribe.py` | The helper alone with a computer voice, on every graphics card and the processor, and how long it takes |
+| `tests/speech.sh` | From the click on Transcribe to the text, also when the helper crashes |
 | `tools/screen.sh` | A shared screen from PipeWire to the picture |
+
+`transcribe.py` and `speech.sh` need the speech model on the computer and do nothing without it.
 
 All of them run on an invisible screen with their own settings and D-Bus: `tools/headless.sh` starts a KWin of its own. It
 gives that KWin a temporary `XDG_CONFIG_HOME`. Without it, KWin writes its made-up screen into the display settings of the

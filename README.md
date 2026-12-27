@@ -15,8 +15,8 @@ packaging/build.sh
 sudo pacman -U packaging/whatslight-*.pkg.tar.zst
 ```
 
-Building needs cargo, cmake, ninja and clang. On first start, WhatsLight shows a QR code to link it in WhatsApp under
-**Linked devices**. `whatslight --demo` shows the app with made-up chats and never connects.
+Building needs cargo, cmake, ninja, clang, shaderc and the headers of Vulkan and SPIR-V. On first start, WhatsLight shows a QR
+code to link it in WhatsApp under **Linked devices**. `whatslight --demo` shows the app with made-up chats and never connects.
 
 ## What is different from WhatsApp Web
 
@@ -30,9 +30,13 @@ Building needs cargo, cmake, ninja and clang. On first start, WhatsLight shows a
 
 ## Transcription
 
-WhatsLight can turn voice messages into text, on this computer and only when asked to. It needs a speech model of about
-500 MB, which it offers to download with the first click on **Transcribe**. A while after the last message the model leaves the
-memory again, **Settings → Transcription** says when.
+WhatsLight can turn voice messages into text, on this computer and only when asked to. It uses the graphics card if there is
+one and understands 25 European languages. The speech model has about 700 MB, WhatsLight offers to download it with the first
+click on **Transcribe**. A while after the last message the model leaves the memory again, **Settings → Transcription** says
+when.
+
+The library and the model are those of [Handy](https://handy.computer), a free program for dictating. Whoever uses Handy with
+the model Parakeet Ultra downloads nothing, WhatsLight shares its file.
 
 ## GIFs
 

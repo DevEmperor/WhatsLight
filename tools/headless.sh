@@ -33,6 +33,9 @@ if [[ -z ${OWN_HOME:-} ]]; then
     export XDG_CONFIG_HOME=$runtime/config XDG_STATE_HOME=$runtime/state
 fi
 
+# Nor the speech models of Handy, tests of the download need a computer without one
+export HF_HUB_CACHE=${HF_HUB_CACHE:-$runtime/models}
+
 # A bus that starts no services. Those of the desktop, such as the portal and the password store, find no screen here
 # and crash, and every crash writes a large file.
 cat >"$runtime/bus.conf" <<END

@@ -25,7 +25,7 @@ for package in data["packages"]:
     places = [folder, folder.parent, folder.parent.parent] if ".cargo/git" in str(folder) else [folder]
     for place in places:
         files = sorted(file for file in place.iterdir()
-                       if file.is_file() and file.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE")))
+                       if file.is_file() and file.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "UNLICENSE", "THIRD-PARTY")))
         if files:
             break
     if not files:

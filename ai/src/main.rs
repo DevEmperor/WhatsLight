@@ -1,12 +1,15 @@
 //! Speech to text in a process of its own. WhatsLight starts it with the first voice message and lets it go some time
-//! after the last one, so the memory of the model is only taken while it is needed.
+//! after the last one, so the memory of the model is only taken while it is needed. A graphics driver that crashes takes
+//! only this process with it.
 //!
-//! `whatslight-ai <kind> <folder of the model> <language> <threads>`
+//! `whatslight-ai <model> <device> <threads>` listens. The device is `cpu`, the id of a graphics card or `auto`.
+//! `whatslight-ai cards` tells the graphics cards as `[{"id": "0000:65:00.0", "name": "…"}, …]` and ends.
 //!
 //! A request is a line `{"id": "…", "samples": 480000}` followed by that many samples, little endian 32 bit floats,
-//! mono, 16 kHz. The answers are lines: `{"ready": true}` once the model is there, `{"id": "…", "from": 0.0, "to": 0.4,
-//! "seconds": 26.1}` when it begins with a part, and `{"id": "…", "text": "…", "times": [0, 4, …]}` or `{"error": "…"}`.
-//! The times say when each word starts, in tenths of a second. Nothing is written to a file.
+//! mono, 16 kHz. The answers are lines: `{"ready": true, "card": "…"}` once the model is there, with the graphics card it
+//! runs on or nothing for the processor, `{"id": "…", "from": 0.0, "to": 0.4, "seconds": 26.1}` when it begins with a
+//! part, and `{"id": "…", "text": "…", "times": [0, 4, …]}` or `{"error": "…"}`. The times say when each word starts, in
+//! tenths of a second. Nothing is written to a file.
 
 mod speech;
 mod times;
@@ -38,19 +41,27 @@ fn read_samples(input: &mut impl Read, count: usize) -> std::io::Result<Vec<f32>
 }
 
 fn main() {
+    transcribe_cpp::disable_logging();
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    let [kind, folder, language, threads] = arguments.as_slice() else {
-        eprintln!("WhatsLight starts this program itself.");
-        std::process::exit(2);
+    let (model, device, threads) = match arguments.as_slice() {
+        [what] if what == "cards" => {
+            let cards = speech::cards().into_iter().map(|card| json!({ "id": card.id, "name": card.name }));
+            return answer(cards.collect());
+        }
+        [model, device, threads] => (model, device, threads),
+        _ => {
+            eprintln!("WhatsLight starts this program itself.");
+            std::process::exit(2);
+        }
     };
-    let recognizer = match speech::Recognizer::load(kind, folder.as_ref(), language, threads.parse().unwrap_or(4)) {
+    let mut recognizer = match speech::Recognizer::load(model.as_ref(), device, threads.parse().unwrap_or(4)) {
         Ok(recognizer) => recognizer,
         Err(error) => {
             answer(json!({ "error": error }));
             std::process::exit(1);
         }
     };
-    answer(json!({ "ready": true }));
+    answer(json!({ "ready": true, "card": recognizer.device }));
 
     let mut input = BufReader::new(std::io::stdin().lock());
     let mut line = String::new();

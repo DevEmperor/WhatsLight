@@ -20,142 +20,83 @@ use crate::Input;
 use crate::app::App;
 
 /// How long a model takes for a second of sound, until it was measured here
-const PACE: f32 = 0.15;
+const PACE: f32 = 0.04;
 const RATE: usize = 16_000;
 /// Longer recordings are cut here
 const LONGEST: Duration = Duration::from_secs(90 * 60);
+/// What the helper calls it, all other devices are graphics cards
+const PROCESSOR: &str = "cpu";
 
 pub(crate) struct Model {
     pub id: &'static str,
     name: &'static str,
-    /// What the helper calls it
-    kind: &'static str,
     text: &'static str,
-    /// Empty if the model finds out itself
-    languages: &'static [&'static str],
+    /// Ends with a slash and names one state of the repository, so the file stays the one with this sum
     source: &'static str,
-    files: &'static [File],
-}
-
-struct File {
-    source: &'static str,
-    name: &'static str,
+    file: &'static str,
+    /// The folder of the repository in the store that Handy and others share, see [`stores`]
+    shared: &'static str,
     size: u64,
     sha256: &'static str,
 }
 
-const SOURCE: &str = "https://github.com/DevEmperor/DictateKeyboard/releases/download/whisper-models-v1/";
+/// The first one is used until somebody chooses another
+pub(crate) static MODELS: [Model; 1] = [Model {
+    id: "parakeet-ultra",
+    name: "Parakeet Ultra",
+    text: "Recognizes 25 European languages by itself",
+    source: "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/a1539be1b849ea7463b88343e5277b373d0c4ea9/",
+    file: "parakeet-ultra-Q8_0.gguf",
+    shared: "models--handy-computer--parakeet-ultra-gguf",
+    size: 740_363_168,
+    sha256: "007a59761e9258779f189df396b50d12b83bb5b79e66df4b955c230d2f2a0a59",
+}];
 
-pub(crate) static MODELS: [Model; 2] = [
-    Model {
-        id: "cohere-transcribe-2-nano",
-        name: "Cohere Transcribe 2 Nano",
-        kind: "cohere",
-        text: "Most accurate, for one chosen language",
-        languages: &["en", "de", "fr", "es", "it", "pt", "nl", "ja", "ko", "vi"],
-        source: SOURCE,
-        files: &[
-            File {
-                source: "cohere-transcribe-2-nano-encoder.int4.onnx",
-                name: "encoder.onnx",
-                size: 375_455_050,
-                sha256: "6a59a6ba741b73bc1b3060e9a137badc2a5098cdb3bcf359104a6a2f57b24948",
-            },
-            File {
-                source: "cohere-transcribe-2-nano-decoder.int4.onnx",
-                name: "decoder.onnx",
-                size: 140_889_175,
-                sha256: "3a5745d0e614ceab601573267a718266935345d1b1ff0a808e832465497e0a5e",
-            },
-            File {
-                source: "cohere-transcribe-2-nano-tokens.txt",
-                name: "tokens.txt",
-                size: 207_432,
-                sha256: "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899",
-            },
-        ],
-    },
-    Model {
-        id: "fluid-speech-pro",
-        name: "Fluid Speech Pro",
-        kind: "transducer",
-        text: "Recognizes 25 European languages by itself",
-        languages: &[],
-        source: SOURCE,
-        files: &[
-            File {
-                source: "fluid-speech-pro-encoder.int8.onnx",
-                name: "encoder.onnx",
-                size: 674_000_326,
-                sha256: "fe24c491cea76d0ebc51895677366bf302a5175c4210c397788da91790681878",
-            },
-            File {
-                source: "fluid-speech-pro-decoder.int8.onnx",
-                name: "decoder.onnx",
-                size: 47_234_001,
-                sha256: "d13b4731d9c85f95cdd7a19bf1ccd1c9ed287a9f5830cdb365cd1db8ca699687",
-            },
-            File {
-                source: "fluid-speech-pro-joiner.int8.onnx",
-                name: "joiner.onnx",
-                size: 6_549_306,
-                sha256: "021aabcc9c2ab64cbe7ad8611640d84ccd4b69a89f70f06a047a92c8e675acf3",
-            },
-            File {
-                source: "fluid-speech-pro-tokens.txt",
-                name: "tokens.txt",
-                size: 93_939,
-                sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
-            },
-        ],
-    },
-];
+/// Folders of models that versions before 0.5 downloaded and nothing reads any more
+const RETIRED: [&str; 2] = ["cohere-transcribe-2-nano", "fluid-speech-pro"];
 
 impl Model {
-    fn size(&self) -> u64 {
-        self.files.iter().map(|file| file.size).sum()
+    fn whole(&self, path: PathBuf) -> Option<PathBuf> {
+        path.metadata().is_ok_and(|found| found.len() == self.size).then_some(path)
     }
 
-    fn installed(&self, folder: &Path) -> bool {
-        let folder = folder.join(self.id);
-        self.files.iter().all(|file| folder.join(file.name).metadata().is_ok_and(|found| found.len() == file.size))
+    /// The file WhatsLight downloaded itself.
+    fn own(&self, folder: &Path) -> Option<PathBuf> {
+        self.whole(folder.join(self.id).join(self.file))
     }
 
-    /// The language the model is told, "" if it needs none.
-    fn language(&self, wish: &str) -> &'static str {
-        let known = |code: &str| self.languages.iter().copied().find(|language| *language == code);
-        known(wish).or_else(|| known(&system_language())).or_else(|| known("en")).unwrap_or_default()
+    /// The same file, downloaded by the dictation program Handy. It is only read.
+    fn of_handy(&self, stores: &[PathBuf]) -> Option<PathBuf> {
+        stores
+            .iter()
+            .filter_map(|store| std::fs::read_dir(store.join(self.shared).join("snapshots")).ok())
+            .flat_map(|states| states.flatten())
+            .find_map(|state| self.whole(state.path().join(self.file)))
     }
 }
 
-fn system_language() -> String {
-    ["LC_ALL", "LC_MESSAGES", "LANG"]
-        .iter()
-        .find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
-        .and_then(|value| value.split(['_', '.', '@']).next().map(str::to_lowercase))
-        .unwrap_or_default()
-}
-
-fn language_name(code: &str) -> &'static str {
-    match code {
-        "de" => "German",
-        "en" => "English",
-        "es" => "Spanish",
-        "fr" => "French",
-        "it" => "Italian",
-        "ja" => "Japanese",
-        "ko" => "Korean",
-        "nl" => "Dutch",
-        "pt" => "Portuguese",
-        "vi" => "Vietnamese",
-        _ => "",
+/// Where programs keep what they load from Hugging Face, so they do not load it twice. The variables are the ones of its
+/// own tools.
+fn stores() -> Vec<PathBuf> {
+    let folder = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty()).map(PathBuf::from);
+    if let Some(store) = folder("HF_HUB_CACHE") {
+        return vec![store];
     }
+    if let Some(home) = folder("HF_HOME") {
+        return vec![home.join("hub")];
+    }
+    let caches = [folder("XDG_CACHE_HOME"), folder("HOME").map(|home| home.join(".cache"))];
+    let mut stores: Vec<PathBuf> = caches.into_iter().flatten().map(|cache| cache.join("huggingface/hub")).collect();
+    stores.dedup();
+    stores
 }
 
 /// What the threads of this module tell the core.
 pub(crate) enum News {
     Loading { model: &'static str, bytes: u64 },
     Loaded { model: &'static str, result: Result<(), String> },
+    /// The graphics cards a model could run on
+    Cards(Value),
     Heard { run: u64, line: String },
     Ended { run: u64 },
 }
@@ -179,7 +120,8 @@ struct Helper {
     /// Id and file of the next voice message. Closing it ends the helper.
     messages: Sender<(String, PathBuf)>,
     ready: bool,
-    set_up: (&'static str, &'static str),
+    /// The model and what it runs on
+    set_up: (&'static str, String),
 }
 
 /// The part of a message the model listens to. It tells nothing before it is through, so the window moves the bar from
@@ -238,13 +180,26 @@ pub(crate) struct Speech {
     idle: Option<Instant>,
     /// Models the demo only claims to have
     pretended: Vec<&'static str>,
+    /// Folders in which Handy may have a model
+    stores: Vec<PathBuf>,
+    /// As the helper tells them, missing until somebody opens the settings
+    cards: Value,
+    /// A graphics card made the helper crash, so the processor does it until WhatsLight starts again
+    careful: bool,
 }
 
 impl Speech {
     /// `state` is the folder of all accounts, they share the models.
     pub fn new(state: &Path, account: &str, inputs: Sender<Input>) -> Self {
+        let folder = state.join("speech");
+        for old in RETIRED {
+            let _ = std::fs::remove_dir_all(folder.join(old));
+        }
         Self {
-            folder: state.join("speech"),
+            folder,
+            stores: stores(),
+            cards: Value::Null,
+            careful: false,
             program: program(),
             teller: Teller { account: account.into(), inputs },
             download: None,
@@ -263,7 +218,7 @@ impl Speech {
             News::Loading { model, .. } | News::Loaded { model, .. } => {
                 self.download.as_ref().is_some_and(|download| download.model.id == *model)
             }
-            News::Heard { .. } | News::Ended { .. } => own,
+            News::Cards(_) | News::Heard { .. } | News::Ended { .. } => own,
         }
     }
 
@@ -280,8 +235,16 @@ impl Speech {
         self.pretended = passed.pretended;
     }
 
+    fn owns(&self, model: &Model) -> bool {
+        self.pretended.contains(&model.id) || model.own(&self.folder).is_some()
+    }
+
     fn has(&self, model: &Model) -> bool {
-        self.pretended.contains(&model.id) || model.installed(&self.folder)
+        self.owns(model) || model.of_handy(&self.stores).is_some()
+    }
+
+    fn file(&self, model: &Model) -> Option<PathBuf> {
+        model.own(&self.folder).or_else(|| model.of_handy(&self.stores))
     }
 
     /// How far a message is, if it waits or is worked on.
@@ -303,13 +266,14 @@ impl Speech {
         Some(rest?.saturating_sub(self.idle?.elapsed()))
     }
 
-    fn start(&mut self, model: &'static Model, set_up: (&'static str, &'static str)) -> std::io::Result<()> {
+    fn start(&mut self, file: &Path, set_up: (&'static str, String)) -> std::io::Result<()> {
         let program = self.program.as_ref().ok_or(std::io::ErrorKind::NotFound)?;
         let cores = std::thread::available_parallelism().map_or(4, usize::from);
         let mut child = std::process::Command::new("nice")
             .arg("-n5")
             .arg(program)
-            .args([model.kind.as_ref(), self.folder.join(model.id).as_os_str(), set_up.1.as_ref()])
+            .arg(file)
+            .arg(&set_up.1)
             .arg((cores / 2).clamp(2, 6).to_string())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -372,11 +336,11 @@ impl Drop for Speech {
     }
 }
 
-/// The helper is next to the app while developing, and in a folder of its own once installed.
+/// The helper has a folder of its own with its libraries, next to the app while developing.
 fn program() -> Option<PathBuf> {
     let own = std::env::current_exe().ok()?;
     let folder = own.parent()?;
-    [folder.join("whatslight-ai"), folder.join("../lib/whatslight/whatslight-ai")].into_iter().find(|path| path.is_file())
+    ["ai/whatslight-ai", "../lib/whatslight/whatslight-ai"].map(|path| folder.join(path)).into_iter().find(|path| path.is_file())
 }
 
 impl App {
@@ -384,27 +348,55 @@ impl App {
         MODELS.iter().find(|model| model.id == self.settings.speech_model).unwrap_or(&MODELS[0])
     }
 
+    /// What the model runs on, in the words of the helper.
+    fn speech_device(&self) -> String {
+        match self.settings.speech_device.as_str() {
+            _ if self.speech.careful => PROCESSOR.into(),
+            "" => "auto".into(),
+            chosen => chosen.into(),
+        }
+    }
+
     pub(crate) fn speech_view(&self) -> Value {
         let model = self.model();
-        let language = model.language(&self.settings.speech_language);
         json!({
             "available": self.speech.program.is_some() || self.demo.is_some(),
             "ready": self.speech.has(model),
             "model": model.id,
-            "language": language,
-            "languageName": language_name(language),
-            "languages": model.languages.iter().map(|code| json!({ "key": code, "label": language_name(code) })).collect::<Vec<_>>(),
             "models": MODELS.iter().map(|model| {
                 let loading = self.speech.download.as_ref().filter(|download| download.model.id == model.id);
                 json!({
                     "id": model.id, "name": model.name, "text": model.text,
-                    "size": engine::util::bytes(model.size()),
-                    "installed": self.speech.has(model),
-                    "percent": loading.map(|download| download.bytes * 100 / model.size().max(1)),
+                    "size": engine::util::bytes(model.size),
+                    "own": self.speech.owns(model),
+                    "handy": model.of_handy(&self.speech.stores).is_some(),
+                    "percent": loading.map(|download| download.bytes * 100 / model.size.max(1)),
                 })
             }).collect::<Vec<_>>(),
+            "cards": self.speech.cards,
             "kept": self.transcripts.len(),
         })
+    }
+
+    /// Asks the helper for the graphics cards. That loads their drivers, so it waits until somebody wants to see them.
+    pub(crate) fn find_cards(&mut self) {
+        if self.demo.is_some() {
+            self.speech.cards = json!([{ "id": "0000:01:00.0", "name": "NVIDIA GeForce RTX 4070" }, { "id": "0000:04:00.0", "name": "AMD Radeon 780M Graphics" }]);
+            self.changes.side = true;
+            return;
+        }
+        let Some(program) = self.speech.program.clone() else { return };
+        let teller = self.speech.teller.clone();
+        std::thread::spawn(move || {
+            let answer = std::process::Command::new(program).arg("cards").stdin(Stdio::null()).stderr(Stdio::null()).output();
+            let cards = answer.ok().and_then(|answer| serde_json::from_slice(&answer.stdout).ok()).unwrap_or(json!([]));
+            teller.tell(News::Cards(cards));
+        });
+    }
+
+    /// Somebody chose what the model runs on.
+    pub(crate) fn speech_device_changed(&mut self) {
+        self.speech.careful = false;
     }
 
     /// What a bubble shows of a transcript, or of the work on it.
@@ -420,11 +412,6 @@ impl App {
     pub(crate) fn speech_rest(&self) -> Option<Duration> {
         let minutes = u64::try_from(self.settings.speech_unload).ok()?;
         Some(Duration::from_secs(minutes * 60))
-    }
-
-    /// The language somebody chose for the voice messages of a chat, or for all of them.
-    fn wished_language(&self, chat: &str) -> &str {
-        self.settings.speech_languages.get(chat).unwrap_or(&self.settings.speech_language)
     }
 
     /// Turns what is said in a voice message, a recording or a video into text, or continues where a missing file or
@@ -489,12 +476,13 @@ impl App {
         }
         let Some(file) = waiting.file.clone() else { return };
         let message = waiting.message.clone();
-        let set_up = (model.id, model.language(self.wished_language(&waiting.chat)));
+        let set_up = (model.id, self.speech_device());
         if self.speech.helper.as_ref().is_some_and(|helper| helper.set_up != set_up) {
             self.speech.stop();
         }
         if self.speech.helper.is_none()
-            && let Err(error) = self.speech.start(model, set_up)
+            && let Some(place) = self.speech.file(model)
+            && let Err(error) = self.speech.start(&place, set_up)
         {
             log::warn!("the transcription helper did not start: {error}");
             self.forget_waiting();
@@ -542,12 +530,21 @@ impl App {
                     self.heard(&answer);
                 }
             }
+            News::Cards(cards) => {
+                self.speech.cards = cards;
+                self.changes.side = true;
+            }
             News::Ended { run } => {
-                if self.speech.helper.as_ref().is_some_and(|helper| helper.run == run) {
-                    let ready = self.speech.helper.as_ref().is_some_and(|helper| helper.ready);
+                if let Some(helper) = self.speech.helper.as_ref().filter(|helper| helper.run == run) {
+                    let (ready, device) = (helper.ready, helper.set_up.1.clone());
                     self.speech.stop();
-                    log::warn!("the transcription helper ended, ready: {ready}");
-                    if !self.speech.waiting.is_empty() {
+                    log::warn!("the transcription helper ended, ready: {ready}, on {device}");
+                    if !self.speech.waiting.is_empty() && device != PROCESSOR {
+                        // Most likely the driver of the graphics card. The processor takes longer, but it works
+                        self.speech.careful = true;
+                        self.timeline_changed = true;
+                        self.continue_speech();
+                    } else if !self.speech.waiting.is_empty() {
                         self.forget_waiting();
                         self.fail("Transcription stopped unexpectedly");
                     }
@@ -560,6 +557,8 @@ impl App {
         if answer["ready"].as_bool() == Some(true) {
             if let Some(helper) = &mut self.speech.helper {
                 helper.ready = true;
+                let card = answer["card"].as_str().filter(|card| !card.is_empty());
+                log::info!("transcribing on {}", card.unwrap_or("the processor"));
             }
             return;
         }
@@ -569,17 +568,19 @@ impl App {
             }
             return;
         };
-        let model = self.model().id;
+        let set_up = format!("{} on {}", self.model().id, self.speech_device());
         // The part before is through, which tells how fast this computer is
         if let Some(work) = self.speech.work.take().filter(|work| work.seconds > 1.0 && answer["error"].is_null()) {
             let pace = work.since.elapsed().as_secs_f32() / work.seconds;
-            let pace = self.settings.speech_paces.get(model).map_or(pace, |known| (known + pace) / 2.0);
+            // A graphics driver prepares its programs once, which takes it seconds, so the faster time is the usual one
+            let known = self.settings.speech_paces.get(&set_up).copied().unwrap_or(PACE);
+            let pace = if pace < known { pace } else { (known + pace) / 2.0 };
             let mut paces = self.settings.speech_paces.clone();
-            paces.insert(model.to_owned(), (pace * 1000.0).round() / 1000.0);
+            paces.insert(set_up.clone(), (pace * 1000.0).round() / 1000.0);
             self.change_setting("speech_paces", json!(paces));
         }
         if let (Some(from), Some(to), Some(seconds)) = (answer["from"].as_f64(), answer["to"].as_f64(), answer["seconds"].as_f64()) {
-            let pace = self.settings.speech_paces.get(model).copied().unwrap_or(PACE);
+            let pace = self.settings.speech_paces.get(&set_up).copied().unwrap_or(PACE);
             self.speech.work = Some(Work::new((from as f32, to as f32), seconds as f32, pace));
             self.timeline_changed = true;
             return;
@@ -692,7 +693,7 @@ fn pretend(model: &Model, cancel: &AtomicBool, teller: &Teller) {
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        teller.tell(News::Loading { model: model.id, bytes: model.size() * step / 20 });
+        teller.tell(News::Loading { model: model.id, bytes: model.size * step / 20 });
     }
     let result = if cancel.load(Ordering::Relaxed) { Err("cancelled".into()) } else { Ok(()) };
     teller.tell(News::Loaded { model: model.id, result });
@@ -771,75 +772,61 @@ fn lower(samples: &[f32]) -> Vec<f32> {
         .collect()
 }
 
-/// Loads every file of a model that is not there yet, goes on where a stopped download ended and checks the result.
+/// Loads a model, goes on where a stopped download ended and checks the result.
 fn fetch(model: &Model, folder: &Path, cancel: &AtomicBool, mut progress: impl FnMut(u64)) -> Result<(), String> {
     let text = |error: std::io::Error| error.to_string();
     std::fs::create_dir_all(folder).map_err(text)?;
-    let mut before = 0;
-    for file in model.files {
-        let target = folder.join(file.name);
-        if target.metadata().is_ok_and(|found| found.len() == file.size) {
-            before += file.size;
-            continue;
-        }
-        let half = folder.join(format!("{}.part", file.name));
-        let mut hash = Sha256::new();
-        let mut size = 0;
-        if let Ok(mut known) = std::fs::File::open(&half) {
-            size = std::io::copy(&mut known, &mut Hashing(&mut hash)).map_err(text)?;
-            if size >= file.size {
-                (size, hash) = (0, Sha256::new());
-            }
-        }
-        let url = format!("{}{}", model.source, file.source);
-        let mut request = engine::proxy::agent().get(&url);
-        if size > 0 {
-            request = request.header("Range", format!("bytes={size}-"));
-        }
-        let answer = request.call().map_err(|error| error.to_string())?;
-        // Some servers send everything again
-        let goes_on = answer.status().as_u16() == 206;
-        if !goes_on {
+    let half = folder.join(format!("{}.part", model.file));
+    let mut hash = Sha256::new();
+    let mut size = 0;
+    if let Ok(mut known) = std::fs::File::open(&half) {
+        size = std::io::copy(&mut known, &mut Hashing(&mut hash)).map_err(text)?;
+        if size >= model.size {
             (size, hash) = (0, Sha256::new());
         }
-        let mut output = std::fs::File::options()
-            .create(true)
-            .write(true)
-            .append(goes_on)
-            .truncate(!goes_on)
-            .open(&half)
-            .map_err(text)?;
-        let mut input = answer.into_body().into_reader();
-        let mut block = vec![0; 128 * 1024];
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("cancelled".into());
-            }
-            let read = input.read(&mut block).map_err(text)?;
-            if read == 0 {
-                break;
-            }
-            size += read as u64;
-            if size > file.size {
-                break;
-            }
-            hash.update(&block[..read]);
-            output.write_all(&block[..read]).map_err(text)?;
-            progress(before + size);
-        }
-        output.sync_all().map_err(text)?;
-        if size < file.size {
-            return Err("the connection ended too early".into());
-        }
-        let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
-        if size != file.size || found != file.sha256 {
-            let _ = std::fs::remove_file(&half);
-            return Err(format!("{} does not have the expected content", file.name));
-        }
-        std::fs::rename(&half, &target).map_err(text)?;
-        before += file.size;
     }
-    Ok(())
+    let mut request = engine::proxy::agent().get(format!("{}{}", model.source, model.file));
+    if size > 0 {
+        request = request.header("Range", format!("bytes={size}-"));
+    }
+    let answer = request.call().map_err(|error| error.to_string())?;
+    // Some servers send everything again
+    let goes_on = answer.status().as_u16() == 206;
+    if !goes_on {
+        (size, hash) = (0, Sha256::new());
+    }
+    let mut output = std::fs::File::options()
+        .create(true)
+        .write(true)
+        .append(goes_on)
+        .truncate(!goes_on)
+        .open(&half)
+        .map_err(text)?;
+    let mut input = answer.into_body().into_reader();
+    let mut block = vec![0; 128 * 1024];
+    while size <= model.size {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("cancelled".into());
+        }
+        let read = input.read(&mut block).map_err(text)?;
+        if read == 0 {
+            break;
+        }
+        size += read as u64;
+        hash.update(&block[..read]);
+        output.write_all(&block[..read]).map_err(text)?;
+        progress(size.min(model.size));
+    }
+    output.sync_all().map_err(text)?;
+    if size < model.size {
+        return Err("the connection ended too early".into());
+    }
+    let found: String = hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect();
+    if size != model.size || found != model.sha256 {
+        let _ = std::fs::remove_file(&half);
+        return Err(format!("{} does not have the expected content", model.file));
+    }
+    std::fs::rename(&half, folder.join(model.file)).map_err(text)
 }
 
 struct Hashing<'a>(&'a mut Sha256);
@@ -886,8 +873,7 @@ mod tests {
     }
 
     fn model(source: &'static str, sha256: &'static str) -> Model {
-        let files = vec![File { source: "words", name: "encoder.onnx", size: 11, sha256 }];
-        Model { id: "test", name: "", kind: "", text: "", languages: &[], source, files: files.leak() }
+        Model { id: "test", name: "", text: "", source, file: "words.gguf", shared: "models--test", size: 11, sha256 }
     }
 
     const HELLO: &str = "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9";
@@ -898,13 +884,42 @@ mod tests {
         let model = model(serve(b"hello world"), HELLO);
         let place = folder.path().join("test");
         std::fs::create_dir_all(&place).unwrap();
-        std::fs::write(place.join("encoder.onnx.part"), "hello ").unwrap();
-        assert!(!model.installed(folder.path()));
+        std::fs::write(place.join("words.gguf.part"), "hello ").unwrap();
+        assert!(model.own(folder.path()).is_none());
         let mut seen = 0;
         fetch(&model, &place, &AtomicBool::new(false), |bytes| seen = bytes).unwrap();
         assert_eq!(seen, 11);
-        assert_eq!(std::fs::read(place.join("encoder.onnx")).unwrap(), b"hello world");
-        assert!(model.installed(folder.path()) && !place.join("encoder.onnx.part").exists());
+        assert_eq!(std::fs::read(place.join("words.gguf")).unwrap(), b"hello world");
+        assert!(model.own(folder.path()).is_some() && !place.join("words.gguf.part").exists());
+    }
+
+    #[test]
+    fn the_model_of_handy_is_found_once_it_is_whole() {
+        let store = tempfile::tempdir().unwrap();
+        let model = model("", HELLO);
+        let stores = [store.path().join("nowhere"), store.path().to_owned()];
+        let (blobs, state) = (store.path().join("models--test/blobs"), store.path().join("models--test/snapshots/a1"));
+        std::fs::create_dir_all(&blobs).unwrap();
+        std::fs::create_dir_all(&state).unwrap();
+        assert_eq!(model.of_handy(&stores), None);
+        // It keeps the file by its sum and links to it
+        std::fs::write(blobs.join(HELLO), "hello").unwrap();
+        std::os::unix::fs::symlink(blobs.join(HELLO), state.join("words.gguf")).unwrap();
+        assert_eq!(model.of_handy(&stores), None);
+        std::fs::write(blobs.join(HELLO), "hello world").unwrap();
+        assert_eq!(model.of_handy(&stores), Some(state.join("words.gguf")));
+    }
+
+    #[test]
+    fn models_nothing_reads_any_more_are_removed() {
+        let folder = tempfile::tempdir().unwrap();
+        let old = folder.path().join("speech").join(RETIRED[0]);
+        let kept = folder.path().join("speech").join(MODELS[0].id);
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(old.join("encoder.onnx"), "old").unwrap();
+        Speech::new(folder.path(), "1", std::sync::mpsc::channel().0);
+        assert!(!old.exists() && kept.exists());
     }
 
     #[test]
@@ -929,7 +944,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let program = folder.path().join("whatslight-ai");
         let script = "#!/bin/sh\necho '{\"ready\":true}'\nread -r line\nbytes=$(head -c 64000 | wc -c)\n\
-                      echo \"{\\\"id\\\":\\\"one\\\",\\\"text\\\":\\\"$1 $3 $bytes\\\"}\"\n";
+                      echo \"{\\\"id\\\":\\\"one\\\",\\\"text\\\":\\\"$1 $2 $bytes\\\"}\"\n";
         std::fs::write(&program, script).unwrap();
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
         // One second of silence, 16 bit at 48 kHz
@@ -941,7 +956,7 @@ mod tests {
         let (inputs, received) = std::sync::mpsc::channel();
         let mut speech = Speech::new(folder.path(), "1", inputs);
         speech.program = Some(program);
-        speech.start(&MODELS[0], (MODELS[0].id, "de")).unwrap();
+        speech.start(Path::new("/model.gguf"), (MODELS[0].id, "0000:04:00.0".into())).unwrap();
         speech.helper.as_ref().unwrap().messages.send(("one".into(), sound)).unwrap();
         let mut lines = Vec::new();
         while let Ok(Input::Speech(_, news)) = received.recv_timeout(Duration::from_secs(10)) {
@@ -951,7 +966,7 @@ mod tests {
                 _ => panic!("something else"),
             }
         }
-        assert_eq!(lines, [r#"{"ready":true}"#, r#"{"id":"one","text":"cohere de 64000"}"#]);
+        assert_eq!(lines, [r#"{"ready":true}"#, r#"{"id":"one","text":"/model.gguf 0000:04:00.0 64000"}"#]);
     }
 
     #[test]
@@ -997,12 +1012,5 @@ mod tests {
         assert_eq!(speech.pause(None), None, "it stays for good");
         assert_eq!(speech.pause(Some(Duration::ZERO)), Some(Duration::ZERO));
         assert!(speech.pause(Some(Duration::from_secs(60))).unwrap() > Duration::from_secs(50));
-    }
-
-    #[test]
-    fn a_model_gets_a_language_it_knows() {
-        assert_eq!(MODELS[0].language("de"), "de");
-        assert!(MODELS[0].languages.contains(&MODELS[0].language("xx")));
-        assert_eq!(MODELS[1].language("de"), "");
     }
 }

@@ -50,15 +50,17 @@ add_custom_target(whatslight_cargo
 if(WHATSLIGHT_TRANSCRIPTION)
     cmake_path(REPLACE_FILENAME CARGO_OUTPUT whatslight-ai OUTPUT_VARIABLE HELPER_OUTPUT)
     add_custom_target(whatslight_ai ALL
-        COMMAND cargo build --locked --package whatslight-ai --profile ${WHATSLIGHT_CARGO_PROFILE} --target-dir "${WHATSLIGHT_CARGO_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HELPER_OUTPUT}" "${CMAKE_BINARY_DIR}/whatslight-ai"
+        COMMAND ${CMAKE_COMMAND} -E env "WHATSLIGHT_LIBRARIES=${CMAKE_BINARY_DIR}/ai" --
+            cargo build --locked --package whatslight-ai --profile ${WHATSLIGHT_CARGO_PROFILE} --target-dir "${WHATSLIGHT_CARGO_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HELPER_OUTPUT}" "${CMAKE_BINARY_DIR}/ai/whatslight-ai"
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
-        BYPRODUCTS "${HELPER_OUTPUT}" "${CMAKE_BINARY_DIR}/whatslight-ai"
+        BYPRODUCTS "${HELPER_OUTPUT}" "${CMAKE_BINARY_DIR}/ai/whatslight-ai"
         DEPENDS whatslight_cargo
         USES_TERMINAL
         COMMENT "Building the transcription helper"
     )
-    install(PROGRAMS "${CMAKE_BINARY_DIR}/whatslight-ai" DESTINATION lib/whatslight)
+    # With its libraries, see ai/build.rs
+    install(DIRECTORY "${CMAKE_BINARY_DIR}/ai/" DESTINATION lib/whatslight USE_SOURCE_PERMISSIONS)
 endif()
 add_library(whatslight_core STATIC IMPORTED)
 set_target_properties(whatslight_core PROPERTIES IMPORTED_LOCATION "${CARGO_OUTPUT}")
@@ -158,6 +160,6 @@ install(FILES packaging/whatslight.notifyrc DESTINATION ${CMAKE_INSTALL_DATADIR}
 install(FILES packaging/net.devemperor.whatslight.window.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kglobalaccel)
 install(FILES packaging/whatslight-send.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kio/servicemenus)
 install(FILES icons/app/whatslight.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME net.devemperor.whatslight.svg)
-# For a tray in one colour
-install(FILES icons/app/tray-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-symbolic.svg)
-install(FILES icons/app/tray-unread-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-unread-symbolic.svg)
+# For a tray in one colour, see Desktop::refreshTray for the names
+install(FILES icons/app/tray-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-tray-symbolic.svg)
+install(FILES icons/app/tray-unread-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-tray-unread-symbolic.svg)

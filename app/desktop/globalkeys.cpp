@@ -52,7 +52,7 @@ void GlobalKeys::offer()
         return;
     m_offered = true;
     const QList<std::pair<QString, QString>> keys = {
-        {u"show"_s, tr("Show or hide the window")},
+        {u"show"_s, tr("Start, show or hide WhatsLight")},
         {u"mute"_s, tr("Turn the microphone on or off in a call")},
         {u"accept"_s, tr("Accept a call")},
         {u"end"_s, tr("Decline or end a call")},
@@ -60,8 +60,14 @@ void GlobalKeys::offer()
     // The key for the window has to work while we do not run. So the desktop itself starts us for the keys, by a file
     // that comes with the package. It reads such files when it starts, this tells it about a new one.
     if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"kglobalaccel/"_s + keysFile).isEmpty()) {
+        // It reads the file for the first key it does not know yet, and adds that one a second time and switched off.
+        // Its settings avoid this in the same way, with a key that has no name.
+        ask(u"doRegister"_s, {QStringList{keysFile, {}, u"WhatsLight"_s, {}}}, {});
+        ask(u"unregister"_s, {keysFile, QString()}, {});
         for (const auto &[name, text] : keys)
-            handOver(name, name == "show"_L1 ? u"toggle"_s : name, text);
+            handOver({ownName, name}, name == "show"_L1 ? u"toggle"_s : name, text);
+        // Files of the versions before had another key, which only started us. Showing the window does that as well.
+        handOver({keysFile, u"_launch"_s}, u"toggle"_s, keys.first().second);
         return;
     }
     for (const auto &[name, text] : keys) {
@@ -77,8 +83,9 @@ void GlobalKeys::offer()
 }
 
 // Tells the desktop about a key of the file. Before there was one we offered the keys ourselves, which would leave a
-// second WhatsLight in its settings. So that one goes, and what the person chose there moves over.
-void GlobalKeys::handOver(const QString &before, const QString &name, const QString &text)
+// second WhatsLight in its settings. So that one goes, and what the person chose there moves over. `before` is that
+// key, by the program and its name.
+void GlobalKeys::handOver(const QStringList &before, const QString &name, const QString &text)
 {
     const QStringList id = {keysFile, name, u"WhatsLight"_s, text};
     const auto keysIn = [](const QVariantList &answer) {
@@ -87,9 +94,12 @@ void GlobalKeys::handOver(const QString &before, const QString &name, const QStr
         return keys;
     };
     ask(u"doRegister"_s, {id}, {});
-    ask(u"shortcut"_s, {QStringList{ownName, before, {}, {}}}, [this, before, id, keysIn](const QVariantList &old) {
+    // Switches a key on that version 0.4 or 0.3 left switched off, and keeps what was chosen for it
+    const uint setPresent = 2;
+    ask(u"setShortcut"_s, {id, QVariant::fromValue(QList<int>()), setPresent}, {});
+    ask(u"shortcut"_s, {QStringList{before.at(0), before.at(1), {}, {}}}, [this, before, id, keysIn](const QVariantList &old) {
         const QList<int> chosen = keysIn(old);
-        ask(u"unregister"_s, {ownName, before}, {});
+        ask(u"unregister"_s, {before.at(0), before.at(1)}, {});
         if (chosen.isEmpty())
             return;
         ask(u"shortcut"_s, {id}, [this, id, chosen, keysIn](const QVariantList &now) {
@@ -115,7 +125,7 @@ void GlobalKeys::ask(const QString &method, const QVariantList &arguments, const
 void GlobalKeys::openSettings()
 {
     if (m_wanted)
-        QProcess::startDetached(u"systemsettings"_s, {u"kcm_keys"_s});
+        QProcess::startDetached(u"systemsettings"_s, {u"kcm_keys"_s, u"--args"_s, keysFile});
 }
 
 #include "moc_globalkeys.cpp"

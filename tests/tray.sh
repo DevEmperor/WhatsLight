@@ -28,16 +28,16 @@ look() { # name, folder with icons
 }
 icons=$work/share/icons/hicolor/symbolic/apps
 mkdir -p "$icons" "$work/none"
-cp "$root/icons/app/tray-symbolic.svg" "$icons/net.devemperor.whatslight-symbolic.svg"
-cp "$root/icons/app/tray-unread-symbolic.svg" "$icons/net.devemperor.whatslight-unread-symbolic.svg"
+cp "$root/icons/app/tray-symbolic.svg" "$icons/net.devemperor.whatslight-tray-symbolic.svg"
+cp "$root/icons/app/tray-unread-symbolic.svg" "$icons/net.devemperor.whatslight-tray-unread-symbolic.svg"
 look installed "$work/share" & look bare "$work/none" & wait
 
 failed=0
 check() { # what, file, pattern of the whole course
     if tr '\n' ' ' <"$work/$2" | grep -qE "$3"; then echo "✓ $1"; else echo "✗ $1"; cat "$work/$2"; grep "qml:\|script" "$work/$2.log" || true; failed=1; fi
 }
-check "by its name where it is installed" installed 'TRAY net\.devemperor\.whatslight-unread-symbolic TRAY net\.devemperor\.whatslight-symbolic TRAY #[0-9a-f]{6}'
-if [[ ! -e /usr/share/icons/hicolor/symbolic/apps/net.devemperor.whatslight-symbolic.svg ]]; then
+check "by its name where it is installed" installed 'TRAY net\.devemperor\.whatslight-tray-unread-symbolic TRAY net\.devemperor\.whatslight-tray-symbolic TRAY #[0-9a-f]{6}'
+if [[ ! -e /usr/share/icons/hicolor/symbolic/apps/net.devemperor.whatslight-tray-symbolic.svg ]]; then
     check "a dark picture beside a light desktop without it" bare 'TRAY #232629 .*TRAY #[0-9a-f]{6}'
 fi
 exit "$failed"

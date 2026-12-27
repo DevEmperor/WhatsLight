@@ -708,6 +708,30 @@ impl Worker {
         }
     }
 
+    /// Where a favorite could be downloaded from: what the phone told, and
+    /// every message here that holds the same sticker. Often nothing is left.
+    fn favorite_downloads(&self, hash: &str) -> Vec<FavoriteDownload> {
+        let Some(file_sha256) = digest_of_hash(hash) else {
+            return Vec::new();
+        };
+        let stored = self
+            .archive
+            .favorite_sticker(hash)
+            .ok()
+            .flatten()
+            .and_then(|known| known.action)
+            .and_then(|raw| wa::sync_action_value::StickerAction::decode_from_slice(&raw).ok());
+        stored
+            .into_iter()
+            .chain(self.sticker_references(hash))
+            .filter(fetchable)
+            .map(|action| FavoriteDownload {
+                action,
+                file_sha256: file_sha256.clone(),
+            })
+            .collect()
+    }
+
     /// Brings a favorite's file into the favorites folder: from a copy of the
     /// same sticker already on this computer, otherwise from the CDN.
     fn fetch_favorite(&mut self, hash: String) {
@@ -717,25 +741,7 @@ impl Worker {
         {
             return;
         }
-        let Some(file_sha256) = digest_of_hash(&hash) else {
-            return;
-        };
-        let stored = self
-            .archive
-            .favorite_sticker(&hash)
-            .ok()
-            .flatten()
-            .and_then(|known| known.action)
-            .and_then(|raw| wa::sync_action_value::StickerAction::decode_from_slice(&raw).ok());
-        let candidates: Vec<FavoriteDownload> = stored
-            .into_iter()
-            .chain(self.sticker_references(&hash))
-            .filter(fetchable)
-            .map(|action| FavoriteDownload {
-                action,
-                file_sha256: file_sha256.clone(),
-            })
-            .collect();
+        let candidates = self.favorite_downloads(&hash);
         if candidates.is_empty() {
             log::warn!(
                 "could not fetch a favorite sticker: no download references and no local copy"
@@ -833,10 +839,20 @@ impl Worker {
         };
         // Copies already on this computer first; only the rest need the servers.
         let mut owed = Vec::new();
+        let mut lost = 0;
         for hash in missing {
-            if !self.copy_local_favorite(&hash) && !self.favorite_recently_gone(&hash) {
+            if self.copy_local_favorite(&hash) || self.favorite_recently_gone(&hash) {
+                continue;
+            }
+            // Without this each of them took a turn and left a line in the journal
+            if self.favorite_downloads(&hash).is_empty() {
+                lost += 1;
+            } else {
                 owed.push(hash);
             }
+        }
+        if lost > 0 {
+            log::info!("{lost} favorite stickers have no file here and nowhere to fetch it from");
         }
         let missing = owed;
         if !missing.is_empty() {

@@ -46,7 +46,7 @@ click("Knock", 300)
 picture("look-tone")
 click("Save", 400)
 holds("its own tone", () => settings().tones[Ui.chat.id] === "tone-knock")
-sees("and its name", "Knock")
+reach("Knock", window.width - 200, 600)
 
 // Nobody reads along while another window is in use
 Ui.set("privacy_screen", true)

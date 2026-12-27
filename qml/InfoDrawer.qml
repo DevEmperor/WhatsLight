@@ -403,21 +403,6 @@ Item {
                     run: key => drawer.setFor("voice_speeds", key ? Number(key) : null)
                 })
             }
-            SettingRow {
-                visible: !drawer.info.channel && Core.state.speech.available && Core.state.speech.languages.length > 0
-                iconName: "transcribe"
-                title: qsTr("Language of voice messages")
-                text: {
-                    const known = Core.state.speech.languages.find(language => language.key === drawer.info.speechLanguage)
-                    return known ? known.label : qsTr("The same as for all chats")
-                }
-                arrow: true
-                onClicked: Ui.dialog("choose", {
-                    title: title, chosen: drawer.info.speechLanguage || "",
-                    choices: [{ key: "", label: qsTr("The same as for all chats") }].concat(Core.state.speech.languages),
-                    run: key => drawer.setFor("speech_languages", key || null)
-                })
-            }
 
             Gap {}
             SettingRow {
