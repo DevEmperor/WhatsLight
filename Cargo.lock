@@ -6014,6 +6014,7 @@ dependencies = [
  "log",
  "mime_guess2",
  "qrcode",
+ "ring",
  "serde",
  "serde_json",
  "sha2",

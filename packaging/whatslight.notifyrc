@@ -13,3 +13,9 @@ Name=Incoming call
 Comment=Somebody is calling
 Action=Popup
 Urgency=Critical
+
+[Event/update]
+Name=New version
+Comment=There is a newer version of WhatsLight
+Action=Popup
+Urgency=Low

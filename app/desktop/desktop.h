@@ -39,8 +39,9 @@ class Desktop : public QObject, private QAccessible::ActivationObserver
     Q_PROPERTY(bool real READ outside CONSTANT)
     // Files that are made ready for sending
     Q_PROPERTY(int preparing READ preparing NOTIFY preparingChanged)
-    // What the menu of the tray shows: no notifications for now, and whether there is a code to lock with
-    Q_PROPERTY(bool quiet MEMBER m_quiet NOTIFY menuChanged)
+    // No notifications for now, which the tray shows in its icon and its menu
+    Q_PROPERTY(bool quiet READ quiet WRITE setQuiet NOTIFY trayChanged)
+    // What the menu of the tray shows as well: whether there is a code to lock with
     Q_PROPERTY(bool lockable MEMBER m_lockable NOTIFY menuChanged)
     // The accounts as in the core's value "accounts", which the menu lists if there are several
     Q_PROPERTY(QVariantList accounts MEMBER m_accounts NOTIFY menuChanged)
@@ -68,6 +69,8 @@ public:
     void setPlainTray(bool plain);
     bool trayDot() const { return m_trayDot; }
     void setTrayDot(bool dot);
+    bool quiet() const { return m_quiet; }
+    void setQuiet(bool quiet);
     static bool readAloud() { return QAccessible::isActive(); }
 
     Q_INVOKABLE void showTray(bool on);
@@ -118,6 +121,11 @@ public:
     // Quits and starts again, for settings that only count from the start
     Q_INVOKABLE void restart();
     bool restarting() const { return m_restarting; }
+    // The window was closed then and stays so
+    bool restartsHidden() const { return m_restartsHidden; }
+    // The program has another place now, which the entry for the start with the desktop has to know
+    void moved();
+    static Desktop *instance();
     Q_INVOKABLE static QString formatSize(qint64 bytes);
     // "Germany" for "DE"
     Q_INVOKABLE static QString country(const QString &code);
@@ -148,6 +156,7 @@ Q_SIGNALS:
 private:
     void accessibilityActiveChanged(bool) override { Q_EMIT readAloudChanged(); }
     void refreshTray();
+    void refreshToolTip();
     static void writeAutostart(bool hidden);
     void refreshMenu();
     void playUnlessQuiet(const QString &sound);
@@ -158,7 +167,9 @@ private:
     bool m_plainTray = false;
     bool m_trayDot = false;
     bool m_restarting = false;
+    bool m_restartsHidden = false;
     int m_unread = 0;
+    int m_unreadChats = 0;
     int m_preparing = 0;
     QPointer<QWindow> m_window;
     KStatusNotifierItem *m_tray = nullptr;

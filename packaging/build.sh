@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Arch package from the project folder. It lands in packaging/, the one of the version before is removed.
+# Builds a package for Arch Linux from the project folder, for people who prefer that to the AppImage. It lands in packaging/, the one of the version before is removed.
 # Install it with: sudo pacman -U packaging/whatslight-<version>-1-x86_64.pkg.tar.zst
 set -euo pipefail
 cd "$(dirname "$0")"

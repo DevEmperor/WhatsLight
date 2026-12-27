@@ -112,7 +112,7 @@ Window {
     onListensChanged: { level = 0; Core.send({ do: "watch_level", on: listens }) }
     Connections {
         target: Core
-        function onHappened(name, data) { if (name === "call_level") window.level = data }
+        function onHappened(name, data) { if (name === "call_level") window.level = data.level }
     }
     Shortcut { sequence: "F11"; onActivated: window.toggleFull() }
     Shortcut { sequence: "Escape"; enabled: window.full; onActivated: window.showNormal() }

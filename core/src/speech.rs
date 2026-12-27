@@ -338,9 +338,11 @@ impl Drop for Speech {
 
 /// The helper has a folder of its own with its libraries, next to the app while developing.
 fn program() -> Option<PathBuf> {
-    let own = std::env::current_exe().ok()?;
-    let folder = own.parent()?;
-    ["ai/whatslight-ai", "../lib/whatslight/whatslight-ai"].map(|path| folder.join(path)).into_iter().find(|path| path.is_file())
+    engine::tools::own("whatslight-ai").or_else(|| {
+        let own = std::env::current_exe().ok()?;
+        let folder = own.parent()?;
+        ["ai/whatslight-ai", "../lib/whatslight/whatslight-ai"].map(|path| folder.join(path)).into_iter().find(|path| path.is_file())
+    })
 }
 
 impl App {
@@ -728,7 +730,7 @@ fn sound_of(path: &Path) -> Result<Vec<f32>, String> {
     let mut start = [0; 4];
     let _ = std::fs::File::open(path).and_then(|mut file| file.read_exact(&mut start));
     let Some(format) = format_of(path).filter(|_| start != *b"OggS") else { return own(path) };
-    let output = std::process::Command::new("ffmpeg")
+    let output = engine::tools::command("ffmpeg")
         .args(["-nostdin", "-v", "error", "-protocol_whitelist", "file,pipe", "-f", format, "-i"])
         .arg(path)
         .args(["-t", &LONGEST.as_secs().to_string(), "-vn", "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1"])

@@ -14,9 +14,13 @@
   </description>
   <url type="homepage">https://github.com/DevEmperor/WhatsLight</url>
   <url type="bugtracker">https://github.com/DevEmperor/WhatsLight/issues</url>
-  <url type="help">https://github.com/DevEmperor/WhatsLight/blob/main/docs/GUIDE.md</url>
+  <url type="help">https://github.com/DevEmperor/WhatsLight/wiki</url>
   <url type="vcs-browser">https://github.com/DevEmperor/WhatsLight</url>
   <launchable type="desktop-id">net.devemperor.whatslight.desktop</launchable>
+  <releases>
+    <release version="0.6.0" date="2026-12-27"/>
+    <release version="0.5.1" date="2026-12-27"/>
+  </releases>
   <content_rating type="oars-1.1">
     <content_attribute id="social-chat">intense</content_attribute>
     <content_attribute id="social-audio">intense</content_attribute>

@@ -6,10 +6,13 @@
 #        THEME=dark SIZE=800x560
 #        JOBS=5                       more at once, only while nobody works on this computer
 #        PATIENCE=300                 seconds for one test, for computers without a graphics card
+#        APP=…/AppDir-test/AppRun     the program out of an AppImage, see packaging/appimage/build.sh
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
-app=${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight
+app=${APP:-${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight}
+# As the start of an AppImage does it
+[[ $app != */AppRun ]] || export APPDIR=${app%/AppRun} APPIMAGE=$app
 size=${SIZE:-1400x900}
 work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-click.XXXXXX")
 trap 'rm -rf "$work"' EXIT

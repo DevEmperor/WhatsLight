@@ -5,10 +5,12 @@
 
 use std::io::Read;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 
 use egui::ColorImage;
+
+use crate::tools;
 
 /// Maximum frame width uploaded to the GPU.
 const MAX_WIDTH: u32 = 320;
@@ -58,7 +60,7 @@ pub fn can_play_video() -> bool {
 fn ffmpeg_present() -> bool {
     static KNOWN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *KNOWN.get_or_init(|| {
-        Command::new("ffmpeg")
+        tools::command("ffmpeg")
             .arg("-version")
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -562,7 +564,7 @@ fn ffmpeg_still(path: &Path, side: u32) -> Option<image::RgbaImage> {
     }
     // A shorter video has nothing after a second
     ["1", "0"].into_iter().find_map(|start| {
-        let output = Command::new("ffmpeg")
+        let output = tools::command("ffmpeg")
             .args(["-v", "error", "-protocol_whitelist", "file", "-f", format, "-ss", start, "-i"])
             .arg(path)
             .args(["-an", "-frames:v", "1", "-vf"])
@@ -694,7 +696,7 @@ fn decode_with_ffmpeg(path: &Path, limit: usize) -> Option<Decoded> {
     if !ffmpeg_present() {
         return None;
     }
-    let probe = Command::new("ffprobe")
+    let probe = tools::command("ffprobe")
         .args([
             "-v",
             "error",
@@ -715,7 +717,7 @@ fn decode_with_ffmpeg(path: &Path, limit: usize) -> Option<Decoded> {
     let (width, height) = displayed_size(&String::from_utf8_lossy(&probe.stdout))?;
     let (out_width, out_height) = ffmpeg_size(width, height);
     let fps = 15u32;
-    let mut child = Command::new("ffmpeg")
+    let mut child = tools::command("ffmpeg")
         .args([
             "-v",
             "error",
@@ -763,6 +765,7 @@ fn decode_with_ffmpeg(path: &Path, limit: usize) -> Option<Decoded> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::process::Command;
     use std::path::PathBuf;
 
     #[test]

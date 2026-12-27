@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please look into [Troubleshooting](https://github.com/DevEmperor/WhatsLight/blob/main/docs/TROUBLESHOOTING.md) first.
+        Please look into [Troubleshooting](https://github.com/DevEmperor/WhatsLight/wiki/Troubleshooting) first.
         Leave out names, phone numbers, faces and messages in texts and pictures.
   - type: textarea
     id: what
@@ -34,7 +34,7 @@ body:
     attributes:
       label: Version of WhatsLight
       description: Settings, About WhatsLight
-      placeholder: 0.5.1
+      placeholder: 0.6.0
     validations:
       required: true
   - type: input

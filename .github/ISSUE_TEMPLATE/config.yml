@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Troubleshooting
-    url: https://github.com/DevEmperor/WhatsLight/blob/main/docs/TROUBLESHOOTING.md
+    url: https://github.com/DevEmperor/WhatsLight/wiki/Troubleshooting
     about: The usual reasons why something does not work, and what helps
   - name: Something about security
     url: https://github.com/DevEmperor/WhatsLight/security/advisories/new

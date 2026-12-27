@@ -1,0 +1,36 @@
+# Questions and answers
+
+**Is this made by WhatsApp?**
+No. It is an independent project, and it is against the terms of WhatsApp to use such clients. See
+[the risk](Link-your-phone#a-risk-you-should-know).
+
+**Does my phone have to be on?**
+Only for linking, and for old messages and files that WhatsApp no longer has. Use the phone at least once in 14 days, or WhatsApp logs out all
+linked devices.
+
+**Does the other side see that I use WhatsLight?**
+No. Your phone lists it under **Linked devices**.
+
+**Who can read my messages?**
+You and the people you write with. They are encrypted from end to end as on the phone, and WhatsLight has no servers of its own.
+
+**Does it work without KDE?**
+Yes, see [Other desktops](Other-desktops).
+
+**How much memory does it need?**
+About 110 MB with the window, 80 MB in the tray. The speech model takes more while it is loaded.
+
+**Can I open messages that can be viewed once?**
+No, WhatsApp does not hand them to linked devices. Open them on the phone.
+
+**Does it show deleted messages, or read without the other side knowing?**
+No, on purpose. The same goes for sending the same message to many people.
+
+**Is there a version for Windows, for ARM or as a Flatpak?**
+No.
+
+**Which languages does it speak?**
+The program is in English. Transcribing understands 25 European languages.
+
+**Where are my chats?**
+On your computer, see [Storage and backup](Storage-and-backup#where-everything-is).

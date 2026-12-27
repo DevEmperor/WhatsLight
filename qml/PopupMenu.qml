@@ -21,7 +21,7 @@ Popup {
             return
         lastAt = at
         entries = list
-        header = top
+        header = top || null
         current = -1
         // Otherwise the size of the menu before counts
         column.forceLayout()

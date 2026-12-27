@@ -46,7 +46,8 @@ jobs:
       - name: Connection up to the code for linking
         if: always()
         run: |
-          cargo build --locked -p whatslight-engine --example reach
+          # It connects once, so the libraries need not be made fast, which takes the longest
+          cargo build --locked -p whatslight-engine --example reach --config 'profile.dev.package."*".opt-level=0'
           tools/watch.py found reach /whatslight-dev/target/debug/examples/reach
       - uses: actions/upload-artifact@v7
         if: always()

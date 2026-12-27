@@ -1,5 +1,6 @@
 # Troubleshooting
 
+- [The AppImage does not start](#the-appimage-does-not-start)
 - [It does not link to the phone](#it-does-not-link-to-the-phone)
 - [The password store is locked](#the-password-store-is-locked)
 - [WhatsApp logged me out](#whatsapp-logged-me-out)
@@ -11,6 +12,20 @@
 - [No notifications](#no-notifications)
 - [Sharing the screen does not start](#sharing-the-screen-does-not-start)
 - [Report something else](#report-something-else)
+
+## The AppImage does not start
+
+**Nothing happens after a double click**: the file has to be allowed to run, see [Install](Install). Start it in a terminal to see what it says.
+
+**It asks for FUSE**: an AppImage needs `fusermount3` or `fusermount`, which nearly every distribution has. If yours does not, install the package
+`fuse3`. Until then this works too, but it starts more slowly:
+
+```bash
+./WhatsLight-*.AppImage --appimage-extract-and-run
+```
+
+**There is no window, or it stays empty**: the graphics driver may be the reason. `QT_QUICK_BACKEND=software` in front of the command draws without
+the graphics card.
 
 ## It does not link to the phone
 
@@ -34,7 +49,7 @@ Without it, WhatsLight cannot read its own archive.
 - **A window manager without a desktop**: start one of the two in your session
 
 **"The key to your messages is missing"** means that the password store works, but the key is gone, for example after setting up the store anew.
-If there is no copy of it, choose **Start over** and link the phone again. A [backup](GUIDE.md#files-and-backup) brings the messages back.
+If there is no copy of it, choose **Start over** and link the phone again. A [backup](Storage-and-backup#backup) brings the messages back.
 
 ## WhatsApp logged me out
 

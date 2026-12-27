@@ -33,6 +33,7 @@ Item {
         if (frame.locked)
             lock.open_()
         showInvite()
+        Qt.callLater(face.settle)
         if (chat)
             Core.send({ do: "restore_draft" })
     }
@@ -59,6 +60,11 @@ Item {
             if (Ui.covers === 0 && item !== main && face.within(item))
                 face.typing = item
         }
+    }
+    // A downloaded file offers once to install itself
+    function settle() {
+        if (!frame.locked && Installation.shouldAsk())
+            dialogs.show("install", {})
     }
     Connections { target: Desktop; function onNotPrepared(error) { toasts.show(error, true) } }
     Connections {

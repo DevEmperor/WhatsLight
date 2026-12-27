@@ -45,6 +45,7 @@ pub mod settings;
 pub mod sticker_meta;
 pub mod target;
 pub mod timestretch;
+pub mod tools;
 pub mod transport;
 pub mod ui;
 pub mod updates;

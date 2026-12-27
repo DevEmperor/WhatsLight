@@ -67,7 +67,8 @@ Message read(const QJsonObject &row)
     message.folded = row[u"folded"].toBool();
     message.sender = row[u"sender"].toString();
     message.author = row[u"author"].toString();
-    message.showAuthor = !message.author.isEmpty();
+    // The others know it as well, for the bar above the text field when they are answered
+    message.showAuthor = message.firstInGroup && !message.author.isEmpty();
     message.authorColor = quint8(row[u"colour"].toInt());
     message.emojiOnly = quint8(row[u"emoji"].toInt());
     message.text = row[u"text"].toString();

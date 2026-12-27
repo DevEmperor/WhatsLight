@@ -1,5 +1,7 @@
 #include "outbox.h"
 
+#include "installation.h"
+
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -131,7 +133,7 @@ QString Outbox::video(const QString &path, const QVariantMap &edits, bool hd, QS
               << (hd ? u"20"_s : u"23"_s) << u"-pix_fmt"_s << u"yuv420p"_s << u"-vf"_s << shape << u"-movflags"_s << u"+faststart"_s << target;
 
     QProcess ffmpeg;
-    ffmpeg.start(u"ffmpeg"_s, arguments);
+    ffmpeg.start(Installation::tool(u"ffmpeg"_s), arguments);
     if (!ffmpeg.waitForStarted()) {
         *error = u"ffmpeg is not installed"_s;
         return {};

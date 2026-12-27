@@ -134,6 +134,8 @@ pub(crate) struct Settings {
     /// When the first of those messages came, by account. So the dot is still there after a new start
     pub unseen_since: BTreeMap<String, i64>,
     pub autostart: bool,
+    /// Asks GitHub once a day for a newer version
+    pub updates: bool,
 
     /// Asked for when WhatsLight starts and after a while without use, as a salted hash
     pub app_lock: String,
@@ -229,6 +231,7 @@ impl Default for Settings {
             tray_plain: false,
             tray_new: true,
             unseen_since: BTreeMap::new(),
+            updates: true,
             autostart: false,
             app_lock: String::new(),
             locked_hidden: false,

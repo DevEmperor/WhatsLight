@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" width="22" height="22">
+  <!-- By this name and class Plasma paints it in the colour of the panel -->
+  <defs><style type="text/css" id="current-color-scheme">.ColorScheme-Text { color: #232629; }</style></defs>
+  <path class="ColorScheme-Text" fill="currentColor" fill-rule="evenodd" d="M11.300 1.500a9.300 9.300 0 1 1-4.500 17.440l-3.900 1.230c-.6.180-1.050-.380-.880-.900l1.270-3.840A9.300 9.300 0 0 1 11.300 1.500zM11.300 3.100a7.700 7.700 0 0 0-6.350 12.060l.14.300-.94 2.930 2.920-.93.300.160A7.700 7.700 0 1 0 11.300 3.100z"/>
+  <path class="ColorScheme-Text" fill="currentColor" d="M10.738 6.067A4.750 4.750 0 1 0 15.849 12.157A3.990 3.990 0 0 1 10.738 6.067z"/>
+</svg>

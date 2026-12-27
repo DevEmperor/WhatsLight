@@ -29,8 +29,8 @@ export SOUND_SERVER=
 [[ -n ${SOUND:-} ]] && SOUND_SERVER=$(dirname "$(realpath "$0")")/sound-server.sh
 
 # Never the settings of the user: KWin stores its screens and the shortcuts of programs there, and several at once
-# overwrite the file with the real screens. Nor the cache: WhatsLight clears away what programs that no longer run left
-# in its outbox, and from in here the real one does not seem to run.
+# overwrite the file with the real screens. Nor the cache: files that are about to be sent wait there, and programs
+# of several tests would clear away those of each other.
 if [[ -z ${OWN_HOME:-} ]]; then
     mkdir "$runtime/config" "$runtime/state" "$runtime/cache"
     export XDG_CONFIG_HOME=$runtime/config XDG_STATE_HOME=$runtime/state XDG_CACHE_HOME=$runtime/cache

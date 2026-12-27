@@ -1,5 +1,7 @@
 #include "paper.h"
 
+#include "installation.h"
+
 #include <QRegularExpression>
 
 using namespace Qt::StringLiterals;
@@ -35,7 +37,7 @@ void Paper::setPath(const QString &path)
             if (error == QProcess::FailedToStart)
                 done();
         });
-        m_reader->start(u"pdfinfo"_s, {u"-f"_s, u"1"_s, u"-l"_s, QString::number(Most), path});
+        m_reader->start(Installation::tool(u"pdfinfo"_s), {u"-f"_s, u"1"_s, u"-l"_s, QString::number(Most), path});
     }
     Q_EMIT changed();
 }
@@ -65,7 +67,7 @@ QImage Paper::draw(const QString &path, int sheet, int width)
     const QString number = QString::number(sheet);
     QProcess painter;
     painter.setStandardErrorFile(QProcess::nullDevice());
-    painter.start(u"pdftoppm"_s, {u"-f"_s, number, u"-l"_s, number, u"-singlefile"_s, u"-scale-to-x"_s,
+    painter.start(Installation::tool(u"pdftoppm"_s), {u"-f"_s, number, u"-l"_s, number, u"-singlefile"_s, u"-scale-to-x"_s,
                                   QString::number(qBound(1, width, 6000)), u"-scale-to-y"_s, u"-1"_s, path});
     if (!painter.waitForFinished(Patience)) {
         painter.kill();

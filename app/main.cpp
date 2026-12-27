@@ -1,10 +1,12 @@
 #include "core.h"
 #include "demo/demoimages.h"
 #include "desktop.h"
+#include "installation.h"
 #ifdef WHATSLIGHT_DEVELOPMENT
 #include "demo/hand.h"
 #endif
 #include "pictureprovider.h"
+#include "updater.h"
 #include "windowplace.h"
 
 #include <KDBusService>
@@ -24,6 +26,7 @@
 #include <QTemporaryDir>
 #include <QTimer>
 #include <csignal>
+#include <cstdio>
 
 using namespace Qt::StringLiterals;
 
@@ -53,27 +56,66 @@ QString linkIn(const QStringList &arguments)
     }
     return {};
 }
+
+// A variable that only this program has to see like this while it starts, not what it starts itself later
+class Lent
+{
+public:
+    Lent(const char *name, const char *value)
+        : m_name(name)
+        , m_there(qEnvironmentVariableIsSet(name))
+        , m_before(qgetenv(name))
+    {
+        value ? (void)qputenv(name, value) : (void)qunsetenv(name);
+    }
+    ~Lent() { m_there ? (void)qputenv(m_name, m_before) : (void)qunsetenv(m_name); }
+    Q_DISABLE_COPY_MOVE(Lent)
+
+private:
+    const char *m_name;
+    bool m_there;
+    QByteArray m_before;
+};
 } // namespace
 
 int main(int argc, char *argv[])
 {
+    // Before anything looks at the environment
+    Installation::begin();
+    // An older WhatsLight asks a new one this before it leaves its place to it. That needs no window
+    if (argc == 2 && qstrcmp(argv[1], "--version") == 0) {
+        std::puts("whatslight " WHATSLIGHT_VERSION);
+        return 0;
+    }
     // Without this, writing to a program that just ended ends this one too. Rust only takes care of it in programs of its own
     std::signal(SIGPIPE, SIG_IGN);
     const bool zoomed = applyZoom();
     QQuickStyle::setStyle(u"Basic"_s);
     QList<char *> given(argv, argv + argc);
     const auto has = [&](const char *option) { return std::ranges::any_of(given, [&](const char *one) { return qstrcmp(one, option) == 0; }); };
+    QCoreApplication::setApplicationVersion(QStringLiteral(WHATSLIGHT_VERSION));
+    if (Installation::portable() && (!has("--demo") || qEnvironmentVariableIsSet("WHATSLIGHT_TEST_RELEASES"))) {
+        const QCoreApplication small(argc, argv);
+        Installation::handOver(QCoreApplication::arguments().mid(1));
+    }
     // Made-up chats leave the window of the real ones alone. Qt takes out the arguments it knows before the rest is read
     QList<QByteArray> remembered = has("--demo") && !has("--outside") ? QList<QByteArray>() : WindowPlace::arguments();
     for (qsizetype i = 0; i < remembered.size(); ++i)
         given.insert(i + 1, remembered[i].data());
     argc = int(given.size());
     given.append(nullptr);
+    // The AppImage brings its own Qt, which can't load the parts of the one of the system. It asks the desktop to show
+    // the dialogs for files instead.
+    std::vector<std::unique_ptr<Lent>> lent;
+    if (Installation::portable()) {
+        lent.push_back(std::make_unique<Lent>("QT_QPA_PLATFORMTHEME", "xdgdesktopportal"));
+        for (const char *name : {"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "QT_STYLE_OVERRIDE"})
+            lent.push_back(std::make_unique<Lent>(name, nullptr));
+    }
     QApplication app(argc, given.data());
     QApplication::setApplicationName(u"whatslight"_s);
     QApplication::setOrganizationDomain(u"devemperor.net"_s);
     QApplication::setApplicationDisplayName(u"WhatsLight"_s);
-    QApplication::setApplicationVersion(QStringLiteral(WHATSLIGHT_VERSION));
     QApplication::setDesktopFileName(u"net.devemperor.whatslight"_s);
     QApplication::setWindowIcon(QIcon(u":/qt/qml/WhatsLight/icons/app/whatslight.svg"_s));
     QApplication::setQuitOnLastWindowClosed(false);
@@ -128,9 +170,13 @@ int main(int argc, char *argv[])
         writeDemoPictures(folder->path());
         options = {{u"demo"_s, true}, {u"unlinked"_s, parser.isSet(unlinked)}, {u"folder"_s, folder->path()}};
         desktop.setOutside(parser.isSet(outside));
+        Updater::allowTests();
     }
+    if (service)
+        Installation::outlast();
 
     QQmlApplicationEngine engine;
+    lent.clear();
     auto *pictures = new PictureProvider;
     engine.addImageProvider(u"picture"_s, pictures);
     QObject::connect(&app, &QCoreApplication::aboutToQuit, [pictures] { pictures->stop(); });
@@ -227,7 +273,10 @@ int main(int argc, char *argv[])
         WindowPlace::letGo();
         if (zoomed)
             qunsetenv("QT_SCALE_FACTOR");
-        QProcess::startDetached(QCoreApplication::applicationFilePath(), {});
+        const QStringList arguments = madeUp                  ? QCoreApplication::arguments().mid(1)
+            : desktop.restartsHidden() ? QStringList{u"--hidden"_s}
+                                       : QStringList();
+        QProcess::startDetached(Installation::program(), arguments);
     }
     return result;
 }

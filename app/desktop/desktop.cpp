@@ -2,6 +2,7 @@
 
 #include "callsession.h"
 #include "core.h"
+#include "installation.h"
 #include "messagetext.h"
 #include "outbox.h"
 
@@ -133,9 +134,24 @@ void Desktop::writeAutostart(bool hidden)
     QFile file(autostartFile());
     if (!file.open(QIODevice::WriteOnly))
         return;
-    file.write("[Desktop Entry]\nType=Application\nName=WhatsLight\nIcon=net.devemperor.whatslight\nExec=whatslight");
+    // A package puts it where every program is found, the AppImage has to say where it is
+    const QString program = Installation::portable() ? Installation::quoted(Installation::program()) : u"whatslight"_s;
+    file.write("[Desktop Entry]\nType=Application\nName=WhatsLight\nIcon=net.devemperor.whatslight\nExec=" + program.toUtf8());
     file.write(hidden ? " --hidden\n" : "\n");
     file.write("X-GNOME-Autostart-enabled=true\n");
+}
+
+void Desktop::moved()
+{
+    if (m_outside && autostart())
+        writeAutostart(startsHidden());
+    // The desktop may know the name of the icon now
+    refreshTray();
+}
+
+Desktop *Desktop::instance()
+{
+    return theDesktop;
 }
 
 void Desktop::showTray(bool on)
@@ -173,16 +189,22 @@ void Desktop::setUnread(int chats, int messages)
     if (m_unread == messages && !m_tray)
         return;
     m_unread = messages;
+    m_unreadChats = chats;
     if (!m_outside)
         return;
     qGuiApp->setBadgeNumber(messages);
-    if (m_tray) {
-        m_tray->setToolTip(u"net.devemperor.whatslight"_s, u"WhatsLight"_s,
-                           messages == 0       ? tr("No unread messages")
-                               : messages == 1 ? tr("1 unread message")
-                               : chats == 1    ? tr("%1 unread messages in 1 chat").arg(messages)
-                                               : tr("%1 unread messages in %2 chats").arg(messages).arg(chats));
-    }
+    refreshToolTip();
+}
+
+void Desktop::refreshToolTip()
+{
+    if (!m_tray)
+        return;
+    const QString unread = m_unread == 0  ? tr("No unread messages")
+        : m_unread == 1                   ? tr("1 unread message")
+        : m_unreadChats == 1              ? tr("%1 unread messages in 1 chat").arg(m_unread)
+                                          : tr("%1 unread messages in %2 chats").arg(m_unread).arg(m_unreadChats);
+    m_tray->setToolTip(u"net.devemperor.whatslight"_s, u"WhatsLight"_s, m_quiet ? tr("Do not disturb. %1").arg(unread) : unread);
 }
 
 void Desktop::refreshMenu()
@@ -243,27 +265,40 @@ void Desktop::setTrayDot(bool dot)
     Q_EMIT trayChanged();
 }
 
+void Desktop::setQuiet(bool quiet)
+{
+    if (m_quiet == quiet)
+        return;
+    m_quiet = quiet;
+    refreshMenu();
+    refreshTray();
+    refreshToolTip();
+    Q_EMIT trayChanged();
+}
+
+// A moon instead of the receiver says that nobody wants to be disturbed. The dot has its place beside either of them.
 void Desktop::refreshTray()
 {
     if (!m_tray)
         return;
     QIcon icon;
+    const QString drawings = u":/qt/qml/WhatsLight/icons/app/"_s;
+    const QString kind = m_quiet ? u"tray-quiet"_s : u"tray"_s;
     if (m_plainTray) {
         // The desktop knows the colour of its panel and paints an icon of that kind in it. Plasma keeps what it painted
         // until the next login, by the name alone. So another drawing needs another name.
-        const QString name = m_trayDot ? u"net.devemperor.whatslight-tray-unread-symbolic"_s : u"net.devemperor.whatslight-tray-symbolic"_s;
+        const QString drawing = kind + (m_trayDot ? u"-unread-symbolic"_s : u"-symbolic"_s);
+        const QString name = u"net.devemperor.whatslight-"_s + drawing;
         if (QIcon::hasThemeIcon(name)) {
             m_tray->setIconByName(name);
             return;
         }
         // Not installed: in the colour of the text
-        QFile file(m_trayDot ? u":/qt/qml/WhatsLight/icons/app/tray-unread-symbolic.svg"_s
-                             : u":/qt/qml/WhatsLight/icons/app/tray-symbolic.svg"_s);
+        QFile file(drawings + drawing + u".svg"_s);
         if (!file.open(QIODevice::ReadOnly))
             return;
         const bool dark = qGuiApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-        QByteArray drawing = file.readAll().replace("currentColor", dark ? "#fcfcfc" : "#232629");
-        QSvgRenderer renderer(drawing);
+        QSvgRenderer renderer(file.readAll().replace("currentColor", dark ? "#fcfcfc" : "#232629"));
         for (const int size : {22, 32, 44, 64}) {
             QPixmap picture(size, size);
             picture.fill(Qt::transparent);
@@ -276,16 +311,18 @@ void Desktop::refreshTray()
         return;
     }
     for (const int size : {22, 32, 44, 64}) {
-        QPixmap picture = QIcon(u":/qt/qml/WhatsLight/icons/app/tray.svg"_s).pixmap(QSize(size, size), 1.0);
+        QPixmap picture = QIcon(drawings + kind + u".svg"_s).pixmap(QSize(size, size), 1.0);
         if (m_trayDot) {
             QPainter painter(&picture);
             painter.setRenderHint(QPainter::Antialiasing);
             const double dot = size * 0.42;
             const QRectF circle(size - dot, 0, dot, dot);
+            painter.setPen(Qt::NoPen);
+            // The gap around it only gets free if it is filled
+            painter.setBrush(Qt::black);
             painter.setCompositionMode(QPainter::CompositionMode_Clear);
             painter.drawEllipse(circle.adjusted(-size * 0.05, -size * 0.05, size * 0.05, size * 0.05));
             painter.setCompositionMode(QPainter::CompositionMode_SourceOver);
-            painter.setPen(Qt::NoPen);
             painter.setBrush(QColor(0xea, 0x00, 0x38));
             painter.drawEllipse(circle);
         }
@@ -645,6 +682,7 @@ void Desktop::restart()
     if (!m_outside)
         return;
     m_restarting = true;
+    m_restartsHidden = m_window && !m_window->isVisible();
     QCoreApplication::quit();
 }
 

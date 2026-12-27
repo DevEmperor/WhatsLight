@@ -105,7 +105,7 @@ Item {
             return
         }
         const emoji = before.match(/(?:^|\s):([a-z_]{2,20})$/)
-        suggestions = emoji ? emojiNames.matching(emoji[1].replace(/_/g, " "), 8).map(text => ({ emoji: text, length: emoji[1].length + 1 })) : []
+        suggestions = emoji ? emojiNames.matching(emoji[1].replace(/_/g, " "), Math.min(12, Math.floor((column.width - 12) / 44))).map(text => ({ emoji: text, length: emoji[1].length + 1 })) : []
     }
     function take(entry) {
         const end = field.cursorPosition
@@ -237,11 +237,42 @@ Item {
         anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: parent.top }
         spacing: 0
 
-        // People or emoji to choose from
+        // Emoji to choose from, side by side
+        Rectangle {
+            width: emojiRow.width + 12
+            height: visible ? 56 : 0
+            visible: composer.suggestions.length > 0 && !!composer.suggestions[0].emoji
+            radius: 16
+            color: Theme.composer
+            Row {
+                id: emojiRow
+                anchors.centerIn: parent
+                Repeater {
+                    model: parent.parent.visible ? composer.suggestions : []
+                    Rectangle {
+                        id: fitting
+                        required property var modelData
+                        required property int index
+                        width: 44
+                        height: 44
+                        radius: 10
+                        color: index === composer.suggestion || fittingHover.hovered ? Theme.surfaceHighlight : "transparent"
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: modelData.emoji || ""
+                        Accessible.selected: index === composer.suggestion
+                        Accessible.onPressAction: composer.take(modelData)
+                        Text { anchors.centerIn: parent; text: fitting.modelData.emoji || ""; font.pointSize: Theme.points(24); renderType: Text.NativeRendering }
+                        HoverHandler { id: fittingHover; cursorShape: Qt.PointingHandCursor }
+                        TapHandler { onTapped: composer.take(fitting.modelData) }
+                    }
+                }
+            }
+        }
+        // People to choose from
         Rectangle {
             width: parent.width
             height: visible ? Math.min(list.contentHeight, 224) + 12 : 0
-            visible: composer.suggestions.length > 0
+            visible: composer.suggestions.length > 0 && !composer.suggestions[0].emoji
             radius: 16
             color: Theme.composer
             ListView {
@@ -261,11 +292,10 @@ Item {
                     radius: 10
                     color: index === composer.suggestion || suggestedHover.hovered ? Theme.surfaceHighlight : "transparent"
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: modelData.name || modelData.emoji || ""
+                    Accessible.name: modelData.name || ""
                     Accessible.selected: index === composer.suggestion
                     Accessible.onPressAction: composer.take(modelData)
-                    Avatar { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 30; visible: !suggested.modelData.emoji; person: suggested.modelData.id || ""; group: suggested.modelData.name === "all" }
-                    Text { x: 12; anchors.verticalCenter: parent.verticalCenter; text: suggested.modelData.emoji || ""; font.pointSize: Theme.points(22); renderType: Text.NativeRendering }
+                    Avatar { x: 10; anchors.verticalCenter: parent.verticalCenter; size: 30; person: suggested.modelData.id || ""; group: suggested.modelData.name === "all" }
                     Label { x: 54; anchors.verticalCenter: parent.verticalCenter; text: suggested.modelData.name || ""; size: 14.5 }
                     HoverHandler { id: suggestedHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: composer.take(suggested.modelData) }
@@ -387,7 +417,8 @@ Item {
                 x: emojiButton.x + 46
                 anchors { bottom: parent.bottom; bottomMargin: 6 }
                 width: parent.width - x - 58
-                height: Math.min(field.implicitHeight, 160)
+                // As high as the buttons beside it, so that one line is in the middle of both
+                height: Math.max(40, Math.min(field.implicitHeight, 160))
                 visible: !composer.recordingHere
                 contentHeight: field.implicitHeight
                 clip: true
@@ -399,8 +430,8 @@ Item {
                     id: field
                     objectName: "composer"
                     Accessible.name: placeholderText
-                    topPadding: 10
-                    bottomPadding: 10
+                    topPadding: Math.max(10, (40 - contentHeight) / 2)
+                    bottomPadding: topPadding
                     leftPadding: 0
                     rightPadding: 8
                     wrapMode: TextArea.Wrap
@@ -433,9 +464,11 @@ Item {
                         // Shift changes what a digit or the dot is, each keyboard in its own way. The place stays.
                         const place = shift ? event.nativeScanCode : 0
                         event.accepted = true
-                        if (composer.suggestions.length && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                        const beside = composer.suggestions.length && composer.suggestions[0].emoji && !shift && !control
+                        const back = event.key === Qt.Key_Up || beside && event.key === Qt.Key_Left
+                        if (composer.suggestions.length && (back || event.key === Qt.Key_Down || beside && event.key === Qt.Key_Right)) {
                             const count = composer.suggestions.length
-                            composer.suggestion = (composer.suggestion + (event.key === Qt.Key_Up ? count - 1 : 1)) % count
+                            composer.suggestion = (composer.suggestion + (back ? count - 1 : 1)) % count
                         } else if (composer.suggestions.length && (enter || event.key === Qt.Key_Tab)) {
                             composer.take(composer.suggestions[composer.suggestion])
                         } else if (enter && !(event.modifiers & Qt.ShiftModifier)

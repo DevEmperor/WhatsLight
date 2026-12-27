@@ -2,6 +2,28 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.6.0 (27 December 2026)
+
+- WhatsLight is one file now, an AppImage that runs on nearly every Linux
+- It says when there is a new version, shows what is new, and installs it with one click
+- Dialogs for files are those of your desktop, in KDE, GNOME and others
+- The tray icon shows a moon while "Do not disturb" is on
+- Emoji for a reaction can be searched, and those in the reaction bar are sharp
+- Emoji suggested while typing fit into a small strip, and the text is centered in its field
+- An answer in a group names the person instead of the group
+- The System Monitor of KDE shows WhatsLight with its name and icon
+
+The package for Arch Linux is no longer part of the releases. If you have it, quit WhatsLight, run `sudo pacman -R whatslight` and open the AppImage.
+Your chats, settings and the link to your phone stay. The [wiki](https://github.com/DevEmperor/WhatsLight/wiki) is new too, and explains
+everything with pictures.
+
+Repaired as well:
+
+- The menu beside the microphone of a call has no reactions above it anymore
+- The ring around the microphone of a call shows how loud you are, it was missing before
+- Dialogs for files open in front of the window of WhatsLight
+- The red dot of the tray icon has a clean gap around it
+
 ## 0.5.1 (27 December 2026)
 
 - The dot of the tray icon comes with a message while nobody looks at WhatsLight and goes with the next look. A setting brings

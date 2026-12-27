@@ -50,6 +50,17 @@ pane.composer.setText("")
 hand.type("http://x")
 holds("an address stays", () => (field.text === "http://x"))
 
+// Emoji for a word after a colon, in a strip above the field
+pane.composer.setText("")
+hand.type("Good :tea")
+holds("a few emoji fit", () => pane.composer.suggestions.length > 1)
+picture("write-emoji")
+const second = pane.composer.suggestions[1].emoji
+hand.press("Right")
+hand.press("Return")
+holds("the chosen one is in the text", () => field.text === "Good " + second)
+holds("and the strip is gone", () => pane.composer.suggestions.length === 0)
+
 pane.composer.setText("")
 hand.type("Happy birthday!")
 hand.check("menu of the send button", hand.clickOn("Send", true))
@@ -66,3 +77,19 @@ click("scheduled message", 500)
 picture("write-scheduled")
 click("Cancel message", 500)
 holds("cancelled", () => (!Ui.more.scheduled.some(one => one.text === "Happy birthday!")))
+
+// In a group an answer names the person, also for a message that shows no name because it follows another one
+open("Weekend hike 🥾")
+const later = () => {
+    for (let at = pane.view.source.count - 1; at >= 0; --at) {
+        const row = pane.view.itemAtRow(at)
+        if (row && row.message && !row.message.outgoing && !row.message.firstInGroup && row.message.can.includes("reply")) return row.message
+    }
+    return null
+}
+if (until(() => { if (!later()) pane.view.scrollBy(-60); hand.painted(); return later() !== null })) {
+    Ui.answer(later())
+    hand.wait(300)
+    picture("write-answer")
+    holds("the answer names the person", () => Ui.reply.author !== "" && Ui.reply.author !== Ui.chat.title && Ui.reply.author === later().author)
+}

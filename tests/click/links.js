@@ -14,8 +14,9 @@ const words = find(bubble, "selectionColor")
 const press = () => {
     for (let y = 4; y < words.height; y += 8)
         for (let x = 2; x < words.width; x += 6)
-            if (words.linkAt(x, y).startsWith("https://")) {
-                const at = words.mapToItem(null, x, y)
+            // Not at its very edge, where the pointer may be beside it
+            if (words.linkAt(x, y).startsWith("https://") && words.linkAt(x + 6, y + 6).startsWith("https://")) {
+                const at = words.mapToItem(null, x + 3, y + 3)
                 return hand.click(at.x, at.y)
             }
     hand.check("a link to click", false)

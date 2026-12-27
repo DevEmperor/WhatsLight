@@ -38,7 +38,7 @@ Dialog {
         }
         LineField { id: field; x: 40; width: parent.width - x; maximumLength: 139; placeholderText: qsTr("What others can read about you"); onAccepted: dialog.accept() }
     }
-    EmojiGrid { width: parent.width; height: 260; visible: dialog.picking; onChosen: emoji => { dialog.emoji = emoji; dialog.picking = false; field.forceActiveFocus() } }
+    EmojiGrid { width: parent.width; height: 300; visible: dialog.picking; onVisibleChanged: if (visible) focusSearch(); onChosen: emoji => { dialog.emoji = emoji; dialog.picking = false; field.forceActiveFocus() } }
     Label { topPadding: 8; text: qsTr("Show it for"); size: 14; dim: true }
     Flow {
         width: parent.width

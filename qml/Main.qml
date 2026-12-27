@@ -51,7 +51,7 @@ Window {
     Binding { target: Desktop; property: "accounts"; value: window.accounts ? window.accounts.list : [] }
     onAccountsChanged: if (accounts) Desktop.setUnread(accounts.chats, accounts.messages)
     onActiveChanged: Core.send({ do: "focus", on: active })
-    Component.onCompleted: applyTheme()
+    Component.onCompleted: { Ui.window = window; applyTheme() }
     onClosing: close => {
         if (settings && settings.tray && Desktop.hasTray) {
             close.accepted = false
@@ -126,6 +126,12 @@ Window {
             })
         }
     }
+
+    // Newer versions. Nothing somebody does here is interrupted by the restart after an update
+    Binding { target: Updater; property: "proxy"; value: window.settings && window.settings.proxy || "" }
+    Binding { target: Updater; property: "daily"; value: !!window.settings && window.settings.updates }
+    Binding { target: Updater; property: "busy"; value: window.calling || Desktop.preparing > 0 || !!(inside.item && inside.item.busy) }
+    Connections { target: Updater; function onNewsWanted() { Desktop.raise(); window.whenOpen(() => Ui.dialog("news")) } }
 
     // Keys that work in every window
     Binding { target: GlobalKeys; property: "wanted"; value: Desktop.real }

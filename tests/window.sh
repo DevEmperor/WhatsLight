@@ -8,12 +8,13 @@ app=$(realpath "${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight")
 if [[ ${1:-} != inside ]]; then
     work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-window.XXXXXX")
     trap 'rm -rf "$work"' EXIT
-    mkdir -p "$work"/{home/.config,share/kglobalaccel,bin}
+    mkdir -p "$work"/{home/.config,share/{kglobalaccel,applications},bin}
     # What the desktop starts for the key
     printf '#!/bin/sh\nexec "%s" --demo --outside "$@"\n' "$app" >"$work/bin/whatslight"
     chmod +x "$work/bin/whatslight"
     file=net.devemperor.whatslight.window.desktop
     sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$root/packaging/$file" >"$work/share/kglobalaccel/$file"
+    sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$(dirname "$app")/applications/$file" >"$work/share/applications/$file"
     # A key from the time when only the running program had it
     cat >"$work/home/.config/kglobalshortcutsrc" <<'EOF'
 [net.devemperor.whatslight]

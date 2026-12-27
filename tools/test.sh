@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds WhatsLight and runs everything that has to pass before a release, about half an hour while somebody works on
-# this computer. For a single change, run what it touches: docs/ARCHITECTURE.md lists the tests.
+# Builds WhatsLight and runs everything that has to pass before a release, about a quarter of an hour. For a single
+# change, run what it touches: docs/ARCHITECTURE.md lists the tests.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"

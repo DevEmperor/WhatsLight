@@ -173,6 +173,35 @@ pub unsafe extern "C" fn whatslight_emoji(length: *mut usize) -> *mut u8 {
     Box::into_raw(json).cast()
 }
 
+/// Whether the owner of an RSA key has signed this data, with PKCS #1 v1.5 and SHA-256. `key` is the public key in the
+/// form of PKCS #1.
+///
+/// # Safety
+/// All three point to as many bytes as they say.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn whatslight_signed(
+    key: *const u8,
+    key_length: usize,
+    data: *const u8,
+    data_length: usize,
+    signature: *const u8,
+    signature_length: usize,
+) -> bool {
+    if [key, data, signature].iter().any(|bytes| bytes.is_null()) {
+        return false;
+    }
+    let (key, data, signature) = unsafe {
+        (
+            std::slice::from_raw_parts(key, key_length),
+            std::slice::from_raw_parts(data, data_length),
+            std::slice::from_raw_parts(signature, signature_length),
+        )
+    };
+    ring::signature::UnparsedPublicKey::new(&ring::signature::RSA_PKCS1_2048_8192_SHA256, key)
+        .verify(data, signature)
+        .is_ok()
+}
+
 /// # Safety
 /// `bytes` and `length` come from the same call of [`whatslight_thumbnail`] or [`whatslight_emoji`].
 #[unsafe(no_mangle)]

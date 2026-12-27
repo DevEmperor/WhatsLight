@@ -59,8 +59,8 @@ jobs:
         run: tools/click.sh
         env:
           SHOTS: /tmp/shots
-      - name: Test the command line and the notifications
-        run: tests/command-line.sh && tests/notifications.sh
+      - name: Test the command line, notifications, updates and dialogs
+        run: tests/command-line.sh && tests/notifications.sh && tests/updates.sh && tests/dialogs.sh
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

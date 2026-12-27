@@ -7,6 +7,9 @@ import WhatsLight
 QtObject {
     id: ui
 
+    // The one with the chats. A dialog for files has to be told that it belongs to it, or the desktop puts it anywhere
+    property var window: null
+
     // Page of the navigation bar, and what is opened on top of it: [{page, …}]
     property string page: "chats"
     property var stack: []

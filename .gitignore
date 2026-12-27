@@ -4,6 +4,7 @@
 # Build output
 /build/
 /target/
+/packaging/out/
 *.pkg.tar.zst
 
 # Local data and models

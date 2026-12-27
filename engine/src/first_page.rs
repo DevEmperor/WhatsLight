@@ -4,7 +4,7 @@
 
 use std::io::{Read, Write};
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 /// A JPEG of the first page and the number of pages
 pub struct FirstPage {
@@ -41,7 +41,7 @@ pub fn draw(pdf: &[u8]) -> Option<FirstPage> {
 }
 
 fn run(program: &str, arguments: &[&str], input: &[u8]) -> Option<Vec<u8>> {
-    let mut child = Command::new(program)
+    let mut child = crate::tools::command(program)
         .args(arguments)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

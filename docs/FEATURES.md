@@ -39,10 +39,9 @@ What does not work, or only in part:
 | Shared songs | Shown as an unknown message | No type of message for them in the library |
 | Strict account settings, two-step verification, list of linked devices | Explained | WhatsApp offers them on the phone only |
 | Encrypted media | The archive and the keys are encrypted, downloaded files are not | Other programs could not open them |
-| Notice of new versions | Missing | Makes sense as soon as WhatsLight is published |
 
 Later or only on request: chat in its own window, own colour themes from files, earlier versions of edited messages,
-search from the desktop, other package formats, other languages.
+search from the desktop, other languages.
 
 ## How to read the tables
 
@@ -372,7 +371,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 
 | Feature | Behaviour | Base | Stage |
 |---|---|---|---|
-| Tray icon | In green or in the one colour of the panel. Its dot comes with a message while nobody looks at WhatsLight and goes with the next look, or stays for everything unread. Left click shows and hides, menu with accounts, do not disturb, lock, quit | Z+ | 1 |
+| Tray icon | In green or in the one colour of the panel. Its dot comes with a message while nobody looks at WhatsLight and goes with the next look, or stays for everything unread. A moon in it says that "Do not disturb" is on. Left click shows and hides, menu with accounts, do not disturb, lock, quit | Z+ | 1 |
 | Close to tray | Only if a tray exists, otherwise quits | Z | 1 |
 | Low memory in the background | The interface is unloaded when the window closes, connection stays | N | 1 |
 | Notifications | Picture, name, text; one for every message, removed when read on any device | Z+ | 1 |
@@ -394,9 +393,8 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Standby | Saves before, reconnects after | Z | 1 |
 | File dialogs, open, show in folder | Of the desktop | Z | 1 |
 | Search from the desktop | Find chats in KRunner | N | – |
-| Package | One file for `pacman -U`, desktop entry, icon, jump list | N | 1 |
-| Other formats | Flatpak or packages for other distributions, if it is published | N | – |
-| Notice of new versions | Only a notice, installing stays with pacman | Z | 5 |
+| Package | One AppImage for nearly every Linux, which installs itself into the menu. A package for Arch Linux can be built | N | 1, AppImage since 0.6 |
+| New versions | Found once a day, with what is new, and installed with one click. Signed with a key | Z+ | 0.6 |
 | Log for finding faults | Contains no names, numbers or messages | Z | 1 |
 | Accessibility | Screen reader, complete use by keyboard, large text, less motion | Z+ | 1 onwards |
 

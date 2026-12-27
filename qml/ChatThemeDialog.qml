@@ -126,6 +126,7 @@ Dialog {
 
     FileDialog {
         id: picture
+        parentWindow: Ui.window
         nameFilters: [qsTr("Pictures (*.jpg *.jpeg *.png *.webp)")]
         onAccepted: Core.send({ do: "wallpaper_picture", path: Desktop.localFiles([selectedFile])[0], chat: dialog.chat })
     }

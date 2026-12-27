@@ -270,8 +270,10 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |
 | `tests/notifications.sh` | One notification for every message, gone once the chat is read |
-| `tests/tray.sh` | The tray icon in green and in one colour, installed and not, and when it has a dot |
+| `tests/tray.sh` | The tray icon in green and in one colour, installed and not, when it has a dot, and its moon for do not disturb |
 | `tests/window.sh` | Size and position of the window over a restart, and the keys of the desktop |
+| `tests/updates.sh` | WhatsLight as one file: installing, a new version, a wrong one, a foreign signature, handing over, removing |
+| `tests/dialogs.sh` | WhatsLight as one file asks the desktop for its dialog and takes the files that were chosen there |
 | `tests/shortcut.sh` | The key for the window right after an update, while KDE goes on running. `tools/press-key.py` presses it |
 | `tests/transcribe.py` | The helper alone with a computer voice, on every graphics card and the processor, and how long it takes |
 | `tests/speech.sh` | From the click on Transcribe to the text, also when the helper crashes |
@@ -293,12 +295,45 @@ gives them only what nobody else needs, at most six cores. `CORES`, `JOBS` and `
 WhatsLight writes `~/.local/state/whatslight/whatslight.log`, a new one with every start and at most 2 MB. It contains no names,
 numbers or messages. `WHATSLIGHT_VERBOSE=1` adds more technical lines.
 
-## Package
+## AppImage
 
-- CMake leads the build and calls cargo for the Rust part
-- `packaging/build.sh` builds one package for `pacman -U`: program, helper, desktop entry, icon, licenses
-- Qt, KDE Frameworks and PipeWire come from the system
-- The speech model is a separate download inside the app, only if wanted
+WhatsLight is one file that runs on nearly every Linux with a C library from 2018 or newer. `packaging/appimage/build.sh`
+makes it, on any system, with a compiler, Qt and libraries from conda-forge in a folder of their own.
+
+| Part | How |
+|---|---|
+| Libraries | `collect.py` puts in what WhatsLight needs: Qt, the parts of KDE Frameworks for tray, notifications, keys and spelling, FFmpeg, and Poppler for PDFs. The C library, the graphics driver, Vulkan, X11 and D-Bus come from the system, others would not fit to its drivers |
+| Old and new systems | `launcher.c` starts the program. For a few libraries, such as libstdc++, it takes the newer one of the system and the AppImage. Those for sound and PipeWire always come from the system if it has them |
+| Programs it calls | `ffmpeg`, `pdfinfo`, `pdftoppm` and the transcription helper are in the file too. `usr/tools` has links to the launcher for them, so they find their libraries. `engine/src/tools.rs` and `Installation::tool` know the place |
+| Programs of the system | Browser, file manager and others get the environment back that was there before the start, see `Installation::begin` |
+| File dialogs | Those of the desktop. A Qt in an AppImage can't load the parts of KDE or GNOME itself, so it asks the portal (`QT_QPA_PLATFORMTHEME=xdgdesktopportal`) |
+
+`app/desktop/installation.cpp` copies the file to `~/.local/bin/whatslight` when somebody agrees, and writes the entries for the
+menu, the keys of KDE, the notifications and the file manager into `~/.local/share`. A downloaded file that is opened again hands
+over to the installed one unless that is older. Before the end of a session, systemd is asked to leave the process that holds the
+file open until WhatsLight has said goodbye.
+
+The speech model is a separate download inside the app, only if wanted. `packaging/build.sh` still builds a package for Arch Linux
+from the same source, which uses the libraries of the system. It only says when there is a new version.
+
+## Updates
+
+`app/desktop/updater.cpp` reads `release.json` from the newest release at GitHub once a day, unless the settings say no:
+
+```json
+{"signed": "{\"version\": \"0.6.1\", \"notes\": [...], \"files\": {\"linux-x86_64\": {\"name\": ..., \"size\": ..., \"sha256\": ...}}}",
+ "signature": "base64"}
+```
+
+The signature is RSA with SHA-256 (PKCS #1 v1.5) over the line `WhatsLight release` and the text in `signed`. The public key is in
+`packaging/release-key.der` and in every WhatsLight, the private one only with the developer. So nobody who gets hold of the
+releases at GitHub can give people another program.
+
+If there is a newer version, a notification and a card above the chat list say so. After a click, the file is loaded beside the
+installed one, compared with size and hash, asked for its version to see that it starts here, and put in the place of the old one in
+one step. WhatsLight then starts again as soon as no call, dialog or recording would be interrupted.
+
+`tools/release.py` builds the AppImage, signs and publishes, see [MAINTENANCE.md](MAINTENANCE.md#a-new-version-of-whatslight).
 
 ## Licenses
 

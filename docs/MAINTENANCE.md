@@ -71,15 +71,24 @@ These files belong to WhatsApp. They stay in `reference/`, which git ignores, an
 
 ## A new version of WhatsLight
 
-1. Change `VERSION` and write what is new for the users into `CHANGELOG.md`, under a heading such as `## 0.6.0 (15 January 2027)`.
-2. Change `docs/FEATURES.md` if a function came or went, and take new pictures with `tools/pictures.sh` if one can see it.
-3. Run `tools/test.sh`.
-4. Commit, then tag and push:
+1. Change `VERSION` and run `tools/badges.py` for the sign in the README.
+2. Write what is new for the users into `CHANGELOG.md`, under a heading such as `## 0.6.0 (15 January 2027)`. WhatsLight shows the first
+   list of the section before somebody updates: at most 8 lines of 95 characters. The rest goes into a second list below another
+   sentence. Add the version to `packaging/net.devemperor.whatslight.metainfo.xml`.
+3. Change `docs/FEATURES.md` if a function came or went.
+4. Bring the [wiki](https://github.com/DevEmperor/WhatsLight/wiki) up to date. Its pages are in `docs/wiki`, and every larger change that people
+   notice belongs there. Take new pictures with `tools/pictures.sh` if one can see it. `tools/publish-wiki.sh --check` looks for broken
+   links.
+5. Run `tools/test.sh`.
+6. Commit, tag and publish:
 
 ```bash
 git tag "v$(cat VERSION)"
-git push origin main "v$(cat VERSION)"
+tools/release.py ~/whatslight-release --publish
+tools/publish-wiki.sh
 ```
 
-[release.yml](../.github/workflows/release.yml) then builds the package on a clean Arch Linux, installs and starts it there, and
-publishes it as a release with the text of the changelog. `packaging/build.sh` makes the same package at home.
+`tools/release.py` builds the AppImage, signs `release.json` with the release key, pushes the tag and makes the release. Every installed
+WhatsLight finds it within a day. Without `--publish` it only builds, for a look before. The key is the one of the Android apps of the
+developer, and only the setting `whatslight.keystore` of git says where it is. **If it is ever lost, no installed WhatsLight can update
+itself again**, so it needs a backup.

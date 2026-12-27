@@ -58,6 +58,44 @@ Column {
     }
     SettingRow { iconName: "window-maximize"; title: qsTr("Own title bar"); text: qsTr("In the colors of WhatsLight instead of the one of your desktop"); toggles: true; on: page.settings.own_frame; onClicked: Ui.set("own_frame", !on) }
 
+    SettingTitle { text: qsTr("New versions") }
+    SettingRow {
+        iconName: "download"
+        title: qsTr("Check once a day")
+        text: Updater.able ? qsTr("Asks GitHub for the newest version and installs nothing without your click") : qsTr("Asks GitHub for the newest version")
+        toggles: true
+        on: page.settings.updates
+        onClicked: Ui.set("updates", !on)
+    }
+    SettingRow {
+        readonly property bool found: Updater.version !== ""
+        function moment(time) {
+            const then = new Date(time), today = new Date()
+            return then.toDateString() === today.toDateString() ? qsTr("today at %1").arg(Qt.formatTime(then, "hh:mm")) : Qt.formatDate(then, "d MMMM")
+        }
+        iconName: "refresh"
+        title: found ? qsTr("New version %1").arg(Updater.version) : qsTr("Version %1").arg(Desktop.version)
+        text: Updater.state === "failed" ? Updater.problem : Updater.state === "looking" ? qsTr("Asking GitHub")
+              : Updater.state === "loading" ? qsTr("Loading") : Updater.state === "ready" ? qsTr("Ready for the next start")
+              : found ? qsTr("You have version %1").arg(Desktop.version) : Updater.looked ? qsTr("The newest one, checked %1").arg(moment(Updater.looked)) : qsTr("Not checked yet")
+        progress: Updater.state === "loading" ? Updater.progress : -1
+        action: Updater.state === "ready" ? qsTr("Restart") : !found ? qsTr("Check now") : Updater.able ? qsTr("Update") : qsTr("Download")
+        actionReady: Updater.state !== "looking" && Updater.state !== "loading"
+        onActed: Updater.state === "ready" ? Updater.restart() : !found ? Updater.look() : Updater.able ? Updater.update() : Updater.openPage()
+        onClicked: Ui.dialog("news")
+    }
+    SettingRow { iconName: "star"; title: qsTr("What is new"); text: qsTr("In this version and the ones before"); arrow: true; onClicked: Ui.dialog("news") }
+    SettingRow {
+        visible: Installation.portable
+        iconName: "laptop"
+        title: qsTr("Installation")
+        text: Installation.problem || (Installation.settled ? qsTr("WhatsLight is in %1 and in the menu of your programs").arg(Installation.folder)
+              : Installation.outdated ? qsTr("Another version is installed, this one runs from %1").arg(Installation.file) : qsTr("Not installed yet, it runs from %1").arg(Installation.file))
+        action: Installation.settled ? qsTr("Remove") : Installation.outdated ? qsTr("Replace") : qsTr("Install")
+        onActed: Ui.dialog(Installation.settled ? "uninstall" : "install")
+        onClicked: acted()
+    }
+
     SettingTitle { text: qsTr("Connections") }
     SettingRow {
         iconName: "command"

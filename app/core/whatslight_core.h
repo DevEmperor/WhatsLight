@@ -27,6 +27,7 @@ void whatslight_stop(WhatsLightCore *core);
 uint8_t *whatslight_emoji(size_t *length);
 uint8_t *whatslight_thumbnail(const char *key, size_t *length);
 void whatslight_free(uint8_t *bytes, size_t length);
+bool whatslight_signed(const uint8_t *key, size_t keyLength, const uint8_t *data, size_t dataLength, const uint8_t *signature, size_t signatureLength);
 
 WhatsLightAnimation *whatslight_animation_open(const char *path, bool still);
 WhatsLightAnimation *whatslight_video_still(const char *path, uint32_t side);

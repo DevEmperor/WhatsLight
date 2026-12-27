@@ -89,6 +89,7 @@ Column {
 
     FileDialog {
         id: save
+        parentWindow: Ui.window
         property string password
         title: qsTr("Back up chats")
         fileMode: FileDialog.SaveFile
@@ -100,12 +101,14 @@ Column {
     }
     FileDialog {
         id: open
+        parentWindow: Ui.window
         title: qsTr("Restore backup")
         nameFilters: [qsTr("Backups of WhatsLight (%1)").arg("*.whatslight"), qsTr("All files (%1)").arg("*")]
         onAccepted: Ui.dialog("backup", { path: Desktop.localFiles([selectedFile])[0] })
     }
     FolderDialog {
         id: folder
+        parentWindow: Ui.window
         onAccepted: Ui.set("download_folder", Desktop.localPath(selectedFolder) || null)
     }
 }

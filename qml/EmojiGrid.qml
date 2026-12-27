@@ -7,6 +7,10 @@ Item {
 
     signal chosen(string emoji)
     readonly property var icons: ["schedule", "emoji", "emoji-nature", "emoji-food", "emoji-activity", "emoji-travel", "emoji-objects", "emoji-symbols", "emoji-flags"]
+    // Without room for the search beside the groups it stands above them
+    readonly property bool narrow: width < 560
+    // What Enter takes while searching
+    readonly property string best: field.text.trim() ? emoji.matching(field.text.trim(), 1)[0] || "" : ""
 
     function focusSearch() { field.forceActiveFocus() }
     function choose(emoji) {
@@ -25,8 +29,10 @@ Item {
     Row {
         id: groups
         x: 10
-        y: 4
+        y: grid.narrow ? 46 : 4
         height: 40
+        // The results are one group, which needs no choice
+        visible: !grid.narrow || !field.text.trim()
         Repeater {
             model: emoji.groups
             Item {
@@ -34,7 +40,7 @@ Item {
                 required property int index
                 required property string modelData
                 readonly property bool current: emoji.groupOfRow(list.indexAt(10, list.contentY + 20)) === index
-                width: Math.min(44, (grid.width - 62) / emoji.groups.length)
+                width: Math.min(44, (grid.width - (grid.narrow ? 20 : 62)) / emoji.groups.length)
                 height: 40
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData
@@ -50,11 +56,15 @@ Item {
     }
     SearchField {
         id: field
-        anchors { right: parent.right; rightMargin: 58; left: groups.right; leftMargin: 12 }
+        x: grid.narrow ? 12 : groups.x + groups.width + 12
+        width: grid.width - x - 58
         y: 6
         height: 34
-        visible: width > 90
         placeholderText: qsTr("Search emoji")
+        // Not onAccepted, which leaves the key to the dialog around it, and that one would close
+        Keys.onReturnPressed: take()
+        Keys.onEnterPressed: take()
+        function take() { if (grid.best) grid.choose(grid.best) }
     }
     Rectangle {
         anchors { right: parent.right; rightMargin: 12 }
@@ -71,9 +81,17 @@ Item {
         TapHandler { onTapped: Ui.set("skin_tone", (emoji.tone + 1) % 6) }
         Hint { text: qsTr("Skin tone"); shown: toneHover.hovered }
     }
+    Label {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: list.y + 24
+        visible: field.text.trim() && !grid.best
+        text: qsTr("No emoji found")
+        size: 14.5
+        dim: true
+    }
     SmoothList {
         id: list
-        anchors { top: groups.bottom; topMargin: 2; left: parent.left; leftMargin: 12; right: parent.right; bottom: parent.bottom }
+        anchors { fill: parent; topMargin: grid.narrow && groups.visible ? 88 : 46; leftMargin: 12 }
         model: emoji
         delegate: Item {
             id: line
@@ -94,7 +112,7 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: modelData
                         Accessible.onPressAction: grid.choose(modelData)
-                        color: cellHover.hovered ? Theme.surfaceHighlight : "transparent"
+                        color: cellHover.hovered || modelData === grid.best ? Theme.surfaceHighlight : "transparent"
                         Text { anchors.centerIn: parent; text: cell.modelData; font.pointSize: Theme.points(25); renderType: Text.NativeRendering }
                         HoverHandler { id: cellHover; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: grid.choose(cell.modelData) }

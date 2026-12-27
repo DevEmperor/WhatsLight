@@ -31,7 +31,7 @@ Item {
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
         speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
         newCallLink: newCallLink, clearCalls: clearCalls, inviteAdmins: inviteAdmins, acceptAdmin: acceptAdmin,
-        deleteUsername: deleteUsername, requestReport: requestReport
+        deleteUsername: deleteUsername, requestReport: requestReport, uninstall: uninstall
     })
 
     Component {
@@ -48,6 +48,17 @@ Item {
                 model: [{ text: qsTr("8 hours"), seconds: 8 * 3600 }, { text: qsTr("1 week"), seconds: 7 * 86400 }, { text: qsTr("Always"), seconds: 0 }]
                 Choice { required property var modelData; text: modelData.text; checked: dialog.seconds === modelData.seconds; onClicked: dialog.seconds = modelData.seconds }
             }
+        }
+    }
+    Component {
+        id: uninstall
+        Dialog {
+            property var given: ({})
+            title: qsTr("Remove WhatsLight from this computer?")
+            text: qsTr("The program and its entry in the menu are deleted, and WhatsLight quits. Your chats and settings stay for the next time.")
+            confirm: qsTr("Remove")
+            danger: true
+            onConfirmed: { Installation.leave(); Qt.quit() }
         }
     }
     // Offers the speech model, shows the download and closes once it is there
@@ -297,7 +308,8 @@ Item {
             wide: 420
             margin: 12
             cancel: ""
-            EmojiGrid { width: parent.width; height: dialog.fitting(360); onChosen: emoji => { Core.send({ do: "react", message: dialog.given.message, emoji: emoji }); dialog.close() } }
+            onAboutToShow: grid.focusSearch()
+            EmojiGrid { id: grid; width: parent.width; height: dialog.fitting(400); onChosen: emoji => { Core.send({ do: "react", message: dialog.given.message, emoji: emoji }); dialog.close() } }
         }
     }
     Component {

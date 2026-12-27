@@ -18,7 +18,7 @@ Item {
 
     // The titles as the pages show them. The test "settings" compares them.
     readonly property var entries: ({
-        general: [qsTr("Start with the desktop"), qsTr("Start without a window"), qsTr("Keep running in the tray"), qsTr("Tray icon in one color"), qsTr("Dot only for new messages"), qsTr("Zoom"), qsTr("Scroll speed"), qsTr("Own title bar")].concat(GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("KLIPY key")]),
+        general: [qsTr("Start with the desktop"), qsTr("Start without a window"), qsTr("Keep running in the tray"), qsTr("Tray icon in one color"), qsTr("Dot only for new messages"), qsTr("Zoom"), qsTr("Scroll speed"), qsTr("Own title bar"), qsTr("Check once a day"), qsTr("What is new")].concat(Installation.portable ? [qsTr("Installation")] : [], GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("KLIPY key")]),
         privacy: [qsTr("Default message timer"), qsTr("Link previews"), qsTr("Show when I am typing"), qsTr("Security notifications"), qsTr("App lock"), qsTr("Privacy screen"),
                   qsTr("Hide locked chats"), qsTr("Blocked contacts"), qsTr("Account information"), qsTr("Channels activity")].concat(((Core.state.privacy || {}).rows || []).map(row => row.label)),
         chats: [qsTr("Theme"), qsTr("Accent color"), qsTr("Default chat theme"), qsTr("Enter is send"), qsTr("Replace text with emoji"), qsTr("Send photos in HD"), qsTr("Stickers"), qsTr("GIFs"), qsTr("Load older messages"), qsTr("Keep chats archived")],
@@ -36,6 +36,7 @@ Item {
         [qsTr("Start with the desktop")]: qsTr("autostart login"), [qsTr("Privacy screen")]: qsTr("blur hide"), [qsTr("Microphone")]: qsTr("audio device input"),
         [qsTr("Speaker")]: qsTr("audio device output"), [qsTr("Folder for saved files")]: qsTr("downloads"), [qsTr("Upper limit")]: qsTr("storage space cache delete"),
         [qsTr("Own title bar")]: qsTr("window frame decoration border"), [qsTr("Load older messages")]: qsTr("background history archive"), [qsTr("Accent color")]: qsTr("green colour red blue"), [qsTr("Tray icon in one color")]: qsTr("monochrome symbolic panel colour"), [qsTr("Dot only for new messages")]: qsTr("tray icon badge unread indicator"),[qsTr("Quieter groups")]: qsTr("mute calm"),
+        [qsTr("Check once a day")]: qsTr("update new version upgrade release"), [qsTr("What is new")]: qsTr("changelog version update"), [qsTr("Installation")]: qsTr("install uninstall remove appimage"),
         [qsTr("Account information")]: qsTr("report request data gdpr"), [qsTr("Channels activity")]: qsTr("report request data gdpr"), [qsTr("Back up chats")]: qsTr("backup export save"), [qsTr("Restore backup")]: qsTr("backup import")
     })
     readonly property var found: {

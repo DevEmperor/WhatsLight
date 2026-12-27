@@ -81,6 +81,7 @@ Popup {
 
     FileDialog {
         id: files
+        parentWindow: Ui.window
         property string kind
         title: kind === "photos" ? qsTr("Photos & videos") : kind === "audio" ? qsTr("Audio") : qsTr("Documents")
         fileMode: FileDialog.OpenFiles

@@ -432,7 +432,7 @@ impl App {
         } else if self.more.level_told.is_some_and(|told| told.elapsed() >= LEVEL) {
             self.more.level_told = Some(Instant::now());
             let level = if self.demo.is_some() { 0.6 } else { engine::call_audio::echo::loudness() };
-            self.out.event("call_level", json!(level));
+            self.out.event("call_level", json!({ "level": level }));
         }
     }
 

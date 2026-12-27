@@ -11,6 +11,9 @@ picture("call-rings")
 click("Accept")
 active()
 holds("sees the other side", () => hand.sees("mic-filled"))
+let loud
+Core.happened.connect((name, data) => { if (name === "call_level") loud = data.level })
+holds("hears how loud the microphone is", () => loud > 0 && loud <= 1)
 hand.wait(500)
 picture("call-video")
 const stir = () => { hand.move(300, 200); hand.move(320, 220); hand.wait(250) }
@@ -32,6 +35,7 @@ const arrow = () => { stir(); hand.clickOn("chevron-down") }
 arrow()
 sees("Noise suppression")
 sees("Headset")
+hand.check("without reactions above it", !hand.sees("👍"))
 picture("call-devices")
 click("Noise suppression")
 holds("noise suppression is off", () => !Core.state.settings.noise_suppression)

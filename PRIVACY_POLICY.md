@@ -46,8 +46,11 @@ folders above.
 - **Hugging Face**: the speech model is downloaded from [Hugging Face](https://huggingface.co) after you agreed to it.
 - **Signal**: a sticker pack is loaded from Signal if you add one by its link.
 
-Each of these services sees the address of your internet connection and handles it as its own privacy policy says. WhatsLight does
-not look for new versions of itself.
+- **GitHub**: once a day, WhatsLight reads a small file from its [releases](https://github.com/DevEmperor/WhatsLight/releases) to see whether there
+  is a new version, and loads that version when you click on **Update**. It sends nothing about you or your computer. **Settings → General →
+  Check once a day** switches this off.
+
+Each of these services sees the address of your internet connection and handles it as its own privacy policy says.
 
 ## What WhatsLight can use on your computer
 

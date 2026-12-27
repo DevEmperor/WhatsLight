@@ -90,11 +90,13 @@ qt_add_qml_module(whatslight_ui
         app/desktop/desktop.cpp app/desktop/desktop.h
         app/desktop/globalkeys.cpp app/desktop/globalkeys.h
         app/desktop/guard.cpp app/desktop/guard.h
+        app/desktop/installation.cpp app/desktop/installation.h
         app/desktop/mediakeys.cpp app/desktop/mediakeys.h
         app/desktop/outbox.cpp app/desktop/outbox.h
         app/desktop/pictureeditor.cpp app/desktop/pictureeditor.h
         app/desktop/placesearch.cpp app/desktop/placesearch.h
         app/desktop/pressoutside.cpp app/desktop/pressoutside.h
+        app/desktop/updater.cpp app/desktop/updater.h
         app/desktop/windowplace.cpp app/desktop/windowplace.h
         app/pictures/animatedpicture.cpp app/pictures/animatedpicture.h
         app/pictures/callvideo.cpp app/pictures/callvideo.h
@@ -112,6 +114,16 @@ qt_add_qml_module(whatslight_ui
         app/timeline/timelineview.cpp app/timeline/timelineview.h
         app/timeline/waveform.cpp app/timeline/waveform.h
 )
+# What the AppImage puts into the menus, and what updates need: see app/desktop/installation.cpp and updater.cpp
+set_source_files_properties(packaging/whatslight.notifyrc PROPERTIES QT_RESOURCE_ALIAS whatslight.notifyrc)
+qt_add_resources(whatslight_ui notifications PREFIX /knotifications6 FILES packaging/whatslight.notifyrc)
+qt_add_resources(whatslight_ui desktop PREFIX /desktop BASE packaging FILES
+    packaging/net.devemperor.whatslight.desktop
+    packaging/net.devemperor.whatslight.window.desktop
+    packaging/whatslight-send.desktop
+    packaging/release-key.der
+)
+qt_add_resources(whatslight_ui news PREFIX /desktop FILES CHANGELOG.md)
 target_include_directories(whatslight_ui PUBLIC app app/core app/desktop app/pictures app/timeline)
 target_link_libraries(whatslight_ui PUBLIC
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Multimedia
@@ -158,8 +170,16 @@ install(FILES packaging/net.devemperor.whatslight.metainfo.xml DESTINATION ${CMA
 install(FILES packaging/whatslight.notifyrc DESTINATION ${CMAKE_INSTALL_DATADIR}/knotifications6)
 # A key of the desktop that also starts WhatsLight
 install(FILES packaging/net.devemperor.whatslight.window.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kglobalaccel)
+# Started by that key, WhatsLight runs under the name of the file, and the System Monitor of KDE only looks for its name
+# and icon among the programs. So it is there too, but not in the menu.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS packaging/net.devemperor.whatslight.window.desktop)
+file(READ packaging/net.devemperor.whatslight.window.desktop WINDOW_KEY)
+string(REPLACE "Type=Application\n" "Type=Application\nNoDisplay=true\n" WINDOW_KEY "${WINDOW_KEY}")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/applications/net.devemperor.whatslight.window.desktop "${WINDOW_KEY}")
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/applications/net.devemperor.whatslight.window.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES packaging/whatslight-send.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kio/servicemenus)
 install(FILES icons/app/whatslight.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME net.devemperor.whatslight.svg)
 # For a tray in one colour, see Desktop::refreshTray for the names
-install(FILES icons/app/tray-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-tray-symbolic.svg)
-install(FILES icons/app/tray-unread-symbolic.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-tray-unread-symbolic.svg)
+foreach(ICON tray-symbolic tray-unread-symbolic tray-quiet-symbolic tray-quiet-unread-symbolic)
+    install(FILES icons/app/${ICON}.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/symbolic/apps RENAME net.devemperor.whatslight-${ICON}.svg)
+endforeach()

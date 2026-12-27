@@ -20,12 +20,26 @@ licenses of the Rust libraries are collected by `tools/licenses.py` and installe
 
 ## Programs it starts
 
-They come with the system and stay programs of their own.
+They are in the AppImage, or come with the system, and stay programs of their own.
 
 | Program | Used for | License |
 |---|---|---|
 | [Poppler](https://poppler.freedesktop.org), `pdfinfo` and `pdftoppm` | Pages of PDFs | GPL-2.0 or later |
-| [FFmpeg](https://ffmpeg.org), `ffmpeg` | Trimming and converting videos | LGPL-2.1 or later, GPL with some options |
+| [FFmpeg](https://ffmpeg.org), `ffmpeg` and `ffprobe` | Trimming and converting videos | LGPL-2.1 or later, GPL with some options |
+
+## The AppImage
+
+It brings along most of what WhatsLight needs, so that it runs on nearly every Linux:
+
+- FFmpeg with [x264](https://www.videolan.org/developers/x264.html), under the GPL 3 or later. Its libraries also play videos in WhatsLight, so
+  the AppImage as a whole comes under that license. The source code of WhatsLight stays under the MIT license
+- Eight parts of KDE Frameworks, unchanged
+- Qt, Poppler and all other libraries as they are built by [conda-forge](https://conda-forge.org)
+- The [runtime of AppImage](https://github.com/AppImage/type2-runtime), MIT
+
+The folder `usr/share/licenses` in it lists every library with its version and has the texts of the licenses.
+`WhatsLight-….AppImage --appimage-extract` unpacks it. `packaging/appimage/build.sh` builds the same from the sources and names where each
+part comes from.
 
 ## Services
 

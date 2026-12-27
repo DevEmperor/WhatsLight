@@ -138,12 +138,14 @@ Item {
     }
     FileDialog {
         id: video
+        parentWindow: Ui.window
         title: qsTr("Video")
         nameFilters: [qsTr("Videos (%1)").arg("*.mp4 *.mov *.mkv *.webm *.avi *.3gp *.m4v")]
         onAccepted: Ui.dialog("videoStatus", { path: Desktop.localFiles([selectedFile])[0] })
     }
     FileDialog {
         id: photo
+        parentWindow: Ui.window
         title: qsTr("Photo")
         nameFilters: [qsTr("Photos (%1)").arg("*.jpg *.jpeg *.png *.webp *.bmp")]
         onAccepted: Ui.dialog("photoStatus", { path: Desktop.localFiles([selectedFile])[0] })

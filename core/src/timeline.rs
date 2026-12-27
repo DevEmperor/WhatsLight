@@ -412,9 +412,6 @@ impl App {
             let mut row = self.message_row(&chat, message, group);
             row.first = first;
             row.last = ends;
-            if !first {
-                row.author.clear();
-            }
             if length > 1 {
                 self.make_album(&mut row, &messages[index..index + length]);
             }

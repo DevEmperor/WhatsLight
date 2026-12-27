@@ -10,7 +10,7 @@ file=net.devemperor.whatslight.window.desktop
 if [[ ${1:-} != inside ]]; then
     work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-shortcut.XXXXXX")
     trap 'rm -rf "$work"' EXIT
-    mkdir -p "$work"/{home/.config,share/kglobalaccel,system,bin}
+    mkdir -p "$work"/{home/.config,share/{kglobalaccel,applications},system,bin}
     # Everything of the system but the keys of an installed WhatsLight
     for folder in /usr/share/*; do
         [[ $folder == */kglobalaccel ]] || ln -s "$folder" "$work/system/"
@@ -70,6 +70,7 @@ sleep 1
 running && echo "note    KDE does not need our help any more"
 # Then this one
 sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$root/packaging/$file" >"$work/share/kglobalaccel/$file"
+sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$(dirname "$app")/applications/$file" >"$work/share/applications/$file"
 "$app" --demo --outside >/dev/null 2>&1 &
 expect "the window is there" shown
 sleep 1

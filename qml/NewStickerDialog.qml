@@ -91,6 +91,7 @@ Dialog {
 
     FileDialog {
         id: files
+        parentWindow: Ui.window
         title: qsTr("Choose picture")
         nameFilters: [qsTr("Pictures (%1)").arg("*.jpg *.jpeg *.png *.webp *.bmp *.avif *.heic")]
         onAccepted: { const paths = Desktop.localFiles([selectedFile]); if (paths.length) dialog.start(paths[0]) }

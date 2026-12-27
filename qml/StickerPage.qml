@@ -138,6 +138,7 @@ Item {
 
     FileDialog {
         id: files
+        parentWindow: Ui.window
         title: qsTr("Add pack from a file")
         nameFilters: [qsTr("Sticker packs (%1)").arg("*.wastickers *.zip")]
         onAccepted: { const paths = Desktop.localFiles([selectedFile]); if (paths.length) Core.send({ do: "import_pack", path: paths[0] }) }

@@ -38,6 +38,7 @@ Dialog {
 
     FileDialog {
         id: sound
+        parentWindow: Ui.window
         nameFilters: [qsTr("Sounds (*.ogg *.oga *.opus *.mp3 *.wav *.flac *.m4a)")]
         onAccepted: dialog.choose(Desktop.localFiles([selectedFile])[0])
     }

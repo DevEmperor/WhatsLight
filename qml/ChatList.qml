@@ -259,6 +259,13 @@ Item {
         height: wanted ? implicitHeight : 0
     }
 
+    UpdateNotice {
+        id: update
+        visible: wanted && !page.narrow && page.kind === "chats"
+        anchors { top: notice.bottom; topMargin: visible ? 10 : 0; left: parent.left; leftMargin: 20; right: parent.right; rightMargin: 20 }
+        height: visible ? implicitHeight : 0
+    }
+
     component FolderRow: Item {
         id: folder
         property string iconName
@@ -287,7 +294,7 @@ Item {
     Column {
         id: folders
         readonly property bool wanted: page.kind === "chats" && !page.searching && page.filter === "all" && !!page.counts && !Ui.picking && !page.narrow
-        anchors { top: notice.bottom; topMargin: 6; left: parent.left; right: parent.right }
+        anchors { top: update.bottom; topMargin: 6; left: parent.left; right: parent.right }
         FolderRow {
             visible: folders.wanted && page.counts.lockedChats > 0 && !Ui.settings.locked_hidden
             iconName: "lock"

@@ -322,6 +322,7 @@ Item {
             anchors { fill: parent; margins: 6 }
             active: parent.visible
             sourceComponent: EmojiGrid {
+                Component.onCompleted: focusSearch()
                 onChosen: emoji => {
                     tools.mode = ""
                     tools.place(emoji, Qt.point(editor.width / 2 - 50, editor.height / 2 - 50), 90)

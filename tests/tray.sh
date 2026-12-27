@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The tray icon: green, or in one colour. That one goes by its name where it is installed, so that the panel paints it,
 # and is a dark or a light picture everywhere else. Its dot comes with a message while nobody looks and goes with a
-# look at the window, or tells of everything unread if that is wanted.
+# look at the window, or tells of everything unread if that is wanted. A moon stands for "Do not disturb".
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 app=${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight
@@ -22,7 +22,15 @@ until(() => !Core.state.accounts.unseen)
 hand.wait(700)
 Ui.set("tray_new", false)
 hand.wait(700)
+Ui.set("quiet_until", -1)
+hand.wait(700)
+Ui.set("tray_new", true)
+hand.wait(700)
+Ui.set("quiet_until", 0)
+hand.wait(700)
 Ui.set("tray_plain", false)
+hand.wait(700)
+Ui.set("quiet_until", -1)
 hand.wait(700)
 // Whether the window shows up when the desktop starts
 Desktop.autostart = true
@@ -43,8 +51,9 @@ look() { # name, folder with icons
 }
 icons=$work/share/icons/hicolor/symbolic/apps
 mkdir -p "$icons" "$work/none"
-cp "$root/icons/app/tray-symbolic.svg" "$icons/net.devemperor.whatslight-tray-symbolic.svg"
-cp "$root/icons/app/tray-unread-symbolic.svg" "$icons/net.devemperor.whatslight-tray-unread-symbolic.svg"
+for icon in "$root"/icons/app/tray-*symbolic.svg; do
+    cp "$icon" "$icons/net.devemperor.whatslight-$(basename "$icon")"
+done
 look installed "$work/share" & look bare "$work/none" & wait
 
 failed=0
@@ -53,7 +62,10 @@ check() { # what, file, pattern of the whole course
 }
 plain='TRAY net\.devemperor\.whatslight-tray-symbolic'
 dot='TRAY net\.devemperor\.whatslight-tray-unread-symbolic'
-check "by its name, and a dot only for what came while nobody looked" installed "$plain $dot $plain $dot TRAY #[0-9a-f]{6}"
+moon='TRAY net\.devemperor\.whatslight-tray-quiet-symbolic'
+both='TRAY net\.devemperor\.whatslight-tray-quiet-unread-symbolic'
+check "by its name, and a dot only for what came while nobody looked" installed "$plain $dot $plain $dot"
+check "a moon as long as nobody wants to be disturbed" installed "$dot $both $moon $plain TRAY #[0-9a-f]{6}"
 if [[ ! -e /usr/share/icons/hicolor/symbolic/apps/net.devemperor.whatslight-tray-symbolic.svg ]]; then
     check "a dark picture beside a light desktop without it" bare 'TRAY #232629 .*TRAY #[0-9a-f]{6}'
 fi

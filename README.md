@@ -10,16 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/version-0.5.1-1faa61" alt="Version 0.5.1"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1faa61" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/Arch_Linux-x86__64-1faa61" alt="Arch Linux on x86_64">
-  <img src="https://img.shields.io/badge/Qt-6-1faa61" alt="Qt 6">
+  <a href="https://github.com/DevEmperor/WhatsLight/releases/latest"><img src="docs/pictures/badge-version.svg" alt="Newest version"></a>
+  <a href="LICENSE"><img src="docs/pictures/badge-license.svg" alt="License: MIT"></a>
+  <a href="#install"><img src="docs/pictures/badge-system.svg" alt="One AppImage for Linux"></a>
+  <a href="https://www.qt.io"><img src="docs/pictures/badge-qt.svg" alt="Made with Qt 6"></a>
 </p>
 
 <p align="center">
   <a href="#install">Install</a> &nbsp;
-  <a href="docs/GUIDE.md">Guide</a> &nbsp;
-  <a href="docs/TROUBLESHOOTING.md">Troubleshooting</a> &nbsp;
+  <a href="https://github.com/DevEmperor/WhatsLight/wiki"><b>Guide in the wiki</b></a> &nbsp;
+  <a href="https://github.com/DevEmperor/WhatsLight/wiki/Troubleshooting">Troubleshooting</a> &nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;
   <a href="PRIVACY_POLICY.md">Privacy</a> &nbsp;
   <a href=".github/CONTRIBUTING.md">Contribute</a>
@@ -61,23 +61,27 @@ All people and chats in the pictures are made up.
 
 ## Install
 
-WhatsLight is built for Arch Linux and distributions based on it, such as Manjaro and EndeavourOS. Download the package from the
-[newest release](https://github.com/DevEmperor/WhatsLight/releases/latest) and install it:
+WhatsLight is one file that runs on nearly every Linux for PCs. Download the AppImage from the
+[newest release](https://github.com/DevEmperor/WhatsLight/releases/latest), allow it to run, and open it:
 
 ```bash
-sudo pacman -U ~/Downloads/whatslight-*.pkg.tar.zst
+chmod +x ~/Downloads/WhatsLight-*.AppImage
+~/Downloads/WhatsLight-*.AppImage
 ```
 
-Start it and scan the QR code under **Linked devices** in WhatsApp on your phone. To look around without an account, run
-`whatslight --demo`, which shows made-up chats and never connects.
+It offers to install itself, which copies it to `~/.local/bin` and adds it to the menu. From then on it says when there is a new version,
+shows what is new, and installs it with one click.
 
-The [guide](docs/GUIDE.md) describes the rest.
+Then scan the QR code under **Linked devices** in WhatsApp on your phone. To look around without an account, start it with `--demo`, which shows
+made-up chats and never connects.
+
+**The [wiki](https://github.com/DevEmperor/WhatsLight/wiki) explains everything**, from the first start to every setting, with pictures.
 
 | System | State |
 |---|---|
-| Manjaro with KDE Plasma 6 and Wayland | Developed and tested here |
-| Other desktops | Should work, the tray and the shortcuts depend on the desktop |
-| Other distributions | No package yet. Building needs Qt 6 and KDE Frameworks 6 |
+| Manjaro with KDE Plasma 6 and Wayland | Developed and used here |
+| Ubuntu 22.04 and Fedora 45 | The start and the main functions are tested in a container |
+| Other desktops | Dialogs, notifications and tray are those of the desktop. [What differs](https://github.com/DevEmperor/WhatsLight/wiki/Other-desktops) |
 
 ## What does not work
 
@@ -98,17 +102,17 @@ download, both share the file. The sound never leaves your computer.
 ```bash
 git clone https://github.com/DevEmperor/WhatsLight
 cd WhatsLight
-packaging/build.sh
-sudo pacman -U packaging/whatslight-*.pkg.tar.zst
+packaging/appimage/build.sh
 ```
 
-`makepkg` names what is missing. For working on it, `tools/build.sh` builds into `~/.cache/whatslight-dev` and `tools/test.sh` runs all tests
-on an invisible screen.
+This makes the AppImage in `packaging/out`, on any distribution. It loads a compiler, Qt and the libraries into
+`~/.cache/whatslight-build`, which needs about 14 GB. On Arch Linux, `packaging/build.sh` makes a package with the libraries of the system
+instead. For working on it, `tools/build.sh` builds into `~/.cache/whatslight-dev`, and `tools/test.sh` runs all tests on an invisible
+screen.
 
 | Document | Content |
 |---|---|
-| [docs/GUIDE.md](docs/GUIDE.md) | How to use it, shortcuts, command line |
-| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | What to do if something does not work |
+| [Wiki](https://github.com/DevEmperor/WhatsLight/wiki) | How to use it, with pictures, shortcuts and help |
 | [docs/FEATURES.md](docs/FEATURES.md) | Everything it can do, and what is missing |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built, and why |
 | [docs/DESIGN.md](docs/DESIGN.md) | Colours, sizes and labels, measured on WhatsApp Web |

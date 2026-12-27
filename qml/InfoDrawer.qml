@@ -19,6 +19,7 @@ Item {
 
     FileDialog {
         id: channelPicture
+        parentWindow: Ui.window
         title: qsTr("Channel photo")
         nameFilters: [qsTr("Photos (%1)").arg("*.jpg *.jpeg *.png *.webp *.bmp")]
         onAccepted: Core.send({ do: "channel_picture", chat: drawer.info.id, path: Desktop.localFiles([selectedFile])[0] })
@@ -26,6 +27,7 @@ Item {
 
     FolderDialog {
         id: chatFolder
+        parentWindow: Ui.window
         onAccepted: drawer.setFor("folders", Desktop.localPath(selectedFolder) || null)
     }
     // A setting of this chat alone, null follows the others again
