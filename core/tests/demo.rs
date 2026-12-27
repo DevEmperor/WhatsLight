@@ -234,7 +234,7 @@ fn notifications_keep_to_the_tone_the_quiet_time_and_the_lock() {
 fn a_picture_behind_the_messages_is_a_copy_and_goes_when_nobody_needs_it() {
     let (mut window, folder) = demo();
     let picture = folder.path().join("lake.png");
-    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/whatslight.png"), &picture).unwrap();
+    std::fs::copy(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/pictures/preview.png"), &picture).unwrap();
     let shown = |window: &Window| window.values["settings"]["looks"][EMMA]["wallpaper"].as_str().map(str::to_owned);
     window.ask(json!({ "do": "wallpaper_picture", "path": picture, "chat": EMMA }));
     window.wait("the picture", |window| shown(window).is_some());

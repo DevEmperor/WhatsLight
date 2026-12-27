@@ -1,0 +1,52 @@
+name: Something does not work
+description: Report a bug
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look into [Troubleshooting](https://github.com/DevEmperor/WhatsLight/blob/main/docs/TROUBLESHOOTING.md) first.
+        Leave out names, phone numbers, faces and messages in texts and pictures.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what should happen instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: |
+        1. Open a group …
+        2. Press …
+    validations:
+      required: true
+  - type: dropdown
+    id: demo
+    attributes:
+      label: Does it also happen with made-up chats (whatslight --demo)?
+      options: ["Yes", "No", Not possible there]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of WhatsLight
+      description: Settings, About WhatsLight
+      placeholder: 0.5.1
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Distribution and desktop
+      placeholder: Arch Linux, KDE Plasma 6.8 with Wayland
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The end of ~/.local/state/whatslight/whatslight.log. It contains no names, numbers or messages
+      render: text

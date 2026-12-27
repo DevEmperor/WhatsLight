@@ -300,6 +300,8 @@ private Q_SLOTS:
     // KWin brings the service along. Its settings are those of the invisible screen, see tools/headless.sh.
     void globalKeysAreOfferedWithoutAKey()
     {
+        if (qEnvironmentVariable("SCREEN") == u"none"_s)
+            QSKIP("KWin keeps the keys, and it does not run without a graphics card");
         QVERIFY(qEnvironmentVariable("XDG_CONFIG_HOME").startsWith(qEnvironmentVariable("XDG_RUNTIME_DIR")));
         // An installed package has the key for the window in a file, see tests/window.sh
         const QByteArray folders = qgetenv("XDG_DATA_DIRS");
@@ -450,6 +452,8 @@ private Q_SLOTS:
     {
         Listener listener;
         offer(u"net.devemperor.whatslight.Test"_s, u"/"_s, &listener);
+        if (qEnvironmentVariable("SCREEN") == u"none"_s)
+            QSKIP("KWin is asked for it, and it does not run without a graphics card");
         QWindow window, other;
         window.setTitle(u"Emma \"the <b>best</b>\" \\ Clarke"_s);
         other.setTitle(u"WhatsLight"_s);

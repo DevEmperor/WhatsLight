@@ -26,7 +26,7 @@ What does not work, or only in part:
 
 | Feature | Now | Reason |
 |---|---|---|
-| Accounts that require a passkey | WhatsLight explains it, they cannot be linked | The confirmation belongs to web.whatsapp.com, a program on the computer cannot give it |
+| Accounts that require a passkey | WhatsLight explains it. They can only be linked while the passkey is removed on the phone | The confirmation belongs to web.whatsapp.com, a program on the computer cannot give it |
 | Group calls with more than four people | They can end by themselves | Known fault in the library, relay error 456 |
 | See who speaks in a group call | Missing | The library does not tell |
 | Move a call to another device | Missing | Not in the library |
@@ -73,7 +73,7 @@ search from the desktop, other package formats, other languages.
 |---|---|---|---|
 | Link with QR code | Code renews itself, steps next to it, as on WhatsApp Web | Z | 1 |
 | Link with phone number | Enter the number, type the 8 characters on the phone, copy button | Z | 1 |
-| Link accounts that require a passkey | WhatsApp demands it for some accounts. WhatsLight explains why it cannot link them | L + N | 5 |
+| Link accounts that require a passkey | WhatsApp demands it for some accounts. WhatsLight explains why it cannot link them, and what helps | L + N | 5 |
 | First sync | Progress in per cent, chats usable while it runs | Z | 1 |
 | Full history when linking | Ask the phone for more than the usual period | L | 2 |
 | Older messages | Scroll up: local archive first, then the phone | Z | 1 |

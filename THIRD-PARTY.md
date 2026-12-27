@@ -8,7 +8,7 @@ licenses of the Rust libraries are collected by `tools/licenses.py` and installe
 | [ZapFast](https://github.com/crmne/zapfast) by Carmine Paolino | The engine in `engine/`: connection, archive, media, calls | MIT, [text](engine/LICENSE) |
 | [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust) | The protocol | MIT, parts BSD-3-Clause |
 | [fastframe](https://github.com/crmne/fastframe) | Small helpers of the engine | MIT |
-| [Material Icons](https://github.com/google/material-design-icons) by Google | Most icons in `icons/` | Apache-2.0 |
+| [Material Icons](https://github.com/google/material-design-icons) by Google | Most icons in `icons/`, some of them changed | Apache-2.0, [text](icons/LICENSE-MATERIAL-ICONS) |
 | [Qt 6](https://www.qt.io) | Interface, linked dynamically | LGPL-3.0 |
 | [KDE Frameworks](https://develop.kde.org/products/frameworks/) | Notifications, tray, spelling, windows, linked dynamically | LGPL-2.1 or later |
 | [SQLCipher](https://www.zetetic.net/sqlcipher/) | The encrypted archive | BSD-3-Clause |

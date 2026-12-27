@@ -1,0 +1,123 @@
+# Looks once a month whether WhatsApp or the libraries have changed, and opens an issue with what it found.
+# The checks are in tools/watch.py, what to do with the answers is in docs/MAINTENANCE.md.
+name: Monthly check
+
+on:
+  schedule:
+    - cron: "17 5 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch
+
+jobs:
+  build:
+    name: Today's Arch Linux
+    uses: ./.github/workflows/build.yml
+
+  whatsapp:
+    name: WhatsApp and versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container: archlinux:latest
+    env:
+      GENTLE: 1
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_TARGET_DIR: /whatslight-dev/target
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install git
+        run: pacman -Syu --noconfirm --noprogressbar git >/dev/null
+      - uses: actions/checkout@v7
+      - run: .github/arch.sh cargo-audit
+      - name: Newer versions
+        if: always()
+        run: tools/watch.py found versions
+      - name: Known security holes
+        if: always()
+        run: tools/watch.py found security
+      - name: Requests of our own
+        if: always()
+        run: tools/wa-reference/fetch.sh /tmp/wa-web && tools/watch.py found requests /tmp/wa-web
+      - name: Connection up to the code for linking
+        if: always()
+        run: |
+          cargo build --locked -p whatslight-engine --example reach
+          tools/watch.py found reach /whatslight-dev/target/debug/examples/reach
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: found-whatsapp
+          path: found
+          retention-days: 7
+
+  newest:
+    name: Newest whatsapp-rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: archlinux:latest
+      options: --privileged
+    env:
+      GENTLE: 1
+      WHATSLIGHT_DEV: /whatslight-dev
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_BUILD_JOBS: 4
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - name: Install git
+        run: pacman -Syu --noconfirm --noprogressbar git >/dev/null
+      - uses: actions/checkout@v7
+      - run: .github/arch.sh bubblewrap
+      - run: tools/watch.py found newest
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: found-newest
+          path: found
+          retention-days: 7
+
+  issue:
+    name: Open the issue
+    needs: [build, whatsapp, newest]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      LABEL: monthly check
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: found-*
+          path: found
+          merge-multiple: true
+      - name: Add how the build went
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ "${{ needs.build.result }}" = success ]; then
+              tools/watch.py found note build fine "Builds, and all tests pass"
+          else
+              tools/watch.py found note build broken "Does not build or a test fails, see [the run]($run)"
+          fi
+      - name: Open it and close the one before
+        run: |
+          title="Monthly check, $(LC_ALL=C date '+%B %Y')"
+          tools/watch.py found issue >text.md
+          gh label create "$LABEL" --color 25d366 --description "Does WhatsLight still fit WhatsApp?" --force
+          before=$(gh issue list --label "$LABEL" --state open --json number --jq '.[].number')
+          new=$(gh issue create --title "$title" --label "$LABEL" --assignee "$GITHUB_REPOSITORY_OWNER" --body-file text.md)
+          echo "$new"
+          for number in $before; do
+              gh issue close "$number" --comment "Goes on in #${new##*/}"
+          done

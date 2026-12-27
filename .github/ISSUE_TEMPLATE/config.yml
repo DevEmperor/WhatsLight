@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting
+    url: https://github.com/DevEmperor/WhatsLight/blob/main/docs/TROUBLESHOOTING.md
+    about: The usual reasons why something does not work, and what helps
+  - name: Something about security
+    url: https://github.com/DevEmperor/WhatsLight/security/advisories/new
+    about: Please report it here, so that only the developer can read it
+  - name: My account was restricted
+    url: https://faq.whatsapp.com
+    about: Only WhatsApp can say why, and only WhatsApp can undo it

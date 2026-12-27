@@ -1,0 +1,70 @@
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", ".github/ISSUE_TEMPLATE/**"]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    container:
+      image: archlinux:latest
+      # The tests run in a sandbox of their own (tools/isolated.sh), which may not be made inside a container otherwise
+      options: --privileged
+    env:
+      GENTLE: 1
+      WHATSLIGHT_DEV: /whatslight-dev
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_BUILD_JOBS: 4
+      # The computers there have no graphics card, see tools/headless.sh
+      SCREEN: none
+      SIZE: 1000x700
+      PATIENCE: 300
+    steps:
+      - name: Install git
+        run: pacman -Syu --noconfirm --noprogressbar git >/dev/null
+      - uses: actions/checkout@v7
+      - name: Install what the build and the tests need
+        run: .github/arch.sh bubblewrap wireplumber pipewire-audio python-gobject ttf-liberation noto-fonts-emoji
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            /whatslight-dev/target
+          key: rust-${{ hashFiles('Cargo.lock') }}
+          restore-keys: rust-
+      - name: Build
+        run: mkdir -p "$WHATSLIGHT_DEV" && tools/build.sh
+      - name: Test the Rust parts
+        run: tools/unit.sh
+      - name: Test the parts for the desktop
+        run: tools/headless.sh "$WHATSLIGHT_DEV/app/whatslight-desktop-test"
+      - name: Click through the window
+        run: tools/click.sh
+        env:
+          SHOTS: /tmp/shots
+      - name: Test the command line and the notifications
+        run: tests/command-line.sh && tests/notifications.sh
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: pictures
+          path: /tmp/shots
+          if-no-files-found: ignore
+          retention-days: 7

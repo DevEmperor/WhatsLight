@@ -5,6 +5,7 @@
 #        ALOUD=1                      also looks for things without a name for a screen reader
 #        THEME=dark SIZE=800x560
 #        JOBS=5                       more at once, only while nobody works on this computer
+#        PATIENCE=300                 seconds for one test, for computers without a graphics card
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
@@ -32,7 +33,7 @@ printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-2}" -I{} bash -c '
     # On a busy computer the invisible screen stands still at times, that says nothing about the program
     for try in 1 2 3; do
         status=0
-        SOUND=1 timeout 80 "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
+        SOUND=1 timeout "${PATIENCE:-80}" "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \
             --script "$work/{}.js" >"$work/{}.log" 2>&1 || status=$?
         [[ $status -eq 0 ]] || ! grep -q "was not painted" "$work/{}.log" && break
         [[ $try -lt 3 ]] && command rm -f "$work/{}.js"-failed-*.png

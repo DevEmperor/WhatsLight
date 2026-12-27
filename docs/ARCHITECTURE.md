@@ -263,7 +263,8 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 
 | Test | What it checks |
 |---|---|
-| `cargo test`, through `tools/isolated.sh` | Engine, core and the made-up chats |
+| `tools/test.sh` | Builds and runs all of the following, before a release |
+| `tools/unit.sh` | Engine, core and the made-up chats, with `cargo test` in `tools/isolated.sh` |
 | `tools/click.sh [test …]` | The interface: 42 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
 | `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
@@ -281,7 +282,10 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 All of them run on an invisible screen with their own settings and D-Bus: `tools/headless.sh` starts a KWin of its own. It
 gives that KWin a temporary `XDG_CONFIG_HOME`. Without it, KWin writes its made-up screen into the display settings of the
 person at the computer. It also runs without the real-time priority KWin may take, its D-Bus starts no services, and all
-programs and files of a test are gone when it ends.
+programs and files of a test are gone when it ends. `SCREEN=none` leaves KWin out and lets the processor draw, for computers
+without a graphics card such as those of GitHub. The tests of the tray and of the desktop's keys need KWin and only run at home.
+
+[build.yml](../.github/workflows/build.yml) builds and tests every change on GitHub, on the newest Arch Linux.
 
 Builds and tests stay out of the way of whoever works on the computer: they call themselves through `tools/gently.sh`, which
 gives them only what nobody else needs, at most six cores. `CORES`, `JOBS` and `GENTLE=1` change that.
@@ -305,3 +309,6 @@ icons, pictures or sounds is included.
 
 whatsapp-rust had 214 commits in 15 days, and every 0.x version changes its interface. Update every four to six
 weeks, immediately when WhatsApp announces that a version expires. Only `engine/` may use the library directly.
+
+`tools/watch.py` looks once a month for what has changed. [MAINTENANCE.md](MAINTENANCE.md) describes that check, the updates and how a
+new version is made.

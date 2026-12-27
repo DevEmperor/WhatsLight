@@ -1,0 +1,85 @@
+# Maintenance
+
+WhatsApp changes its service without notice, and WhatsLight has to follow. This says how a change is noticed, what to do then, and
+how a new version is made.
+
+## The monthly check
+
+On the first of every month, GitHub runs [watch.yml](../.github/workflows/watch.yml) and opens an issue named "Monthly check". The issue
+of the month before is closed. It can be started at any time under **Actions → Monthly check → Run workflow**.
+
+No account takes part. What needs one is a list in the issue, to be ticked by hand.
+
+| Check | How it works | If it is not fine |
+|---|---|---|
+| WhatsLight on today's Arch Linux | Builds with the current Qt, KDE Frameworks and Rust, and runs the tests | Open the run, it names the step. `pacman -Syu` and `tools/test.sh` show the same at home |
+| Connection | Connects with a made-up device up to the QR code (`engine/examples/reach.rs`) | WhatsApp no longer accepts this version. [Update whatsapp-rust](#a-new-version-of-whatsapp-rust) at once |
+| Requests of our own | Looks in the public files of WhatsApp Web for the number of every GraphQL request and for the words of the requests that are written by hand | The named function will stop working, often weeks later. See [Requests](#requests) |
+| Newer versions | Asks GitHub for whatsapp-rust and ZapFast, and crates.io for transcribe-cpp | Update every four to six weeks, or when a correction is worth it |
+| Newest whatsapp-rust | Builds and tests a copy of WhatsLight with it | The issue lists the places that have to change |
+| Known security holes | `cargo audit` | `cargo update -p <library>`, or wait for whoever uses it |
+
+The same checks run at home, for example:
+
+```bash
+tools/watch.py /tmp/found versions
+tools/wa-reference/fetch.sh && tools/watch.py /tmp/found requests reference/wa-web
+```
+
+GitHub switches off the schedule of a public repository after 60 days without a commit and writes a mail before. **Actions → Monthly check
+→ Enable workflow** switches it on again.
+
+## If WhatsLight stops working for everybody
+
+1. Look into the issues of [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust/issues), [ZapFast](https://github.com/crmne/zapfast/issues),
+   [Baileys](https://github.com/WhiskeySockets/Baileys/issues) and [whatsmeow](https://github.com/tulir/whatsmeow/issues). A change at
+   WhatsApp usually meets all of them within hours.
+2. Start the monthly check. It tells a refused connection from a changed request.
+3. Update whatsapp-rust, or take over the single correction.
+4. If there is none yet, pin an issue that says what is known, so that nobody links their account again and again. Repeated linking is
+   one of the things that look suspicious to WhatsApp.
+
+## A new version of whatsapp-rust
+
+1. Write its commit into `rev` in `engine/Cargo.toml` and run `cargo update -p whatsapp-rust`.
+2. `tools/unit.sh` names what no longer fits. Every 0.x version changes its interface, usually in a few places.
+3. Read its changelog for new kinds of messages and events, and for functions that `engine/src/backend/worker/more/` has written by hand so
+   far.
+4. Look at the versions of ring, rustls and rusqlite in `Cargo.lock`. Two of the same kind at once usually mean that one of ours has to follow.
+5. Run `tools/test.sh`, then try sending, receiving and a call with a real account.
+
+## A new version of ZapFast
+
+```bash
+tools/update-engine.sh <checkout of ZapFast>
+git merge vendor/zapfast
+```
+
+The branch `vendor/zapfast` holds the original files, so git merges them into the changed ones, see
+[Engine](ARCHITECTURE.md#engine). Push the branch as well, the next update needs it. Then change `version` in `engine/Cargo.toml`.
+
+## Requests
+
+GraphQL requests have a number that changes when WhatsApp changes the request. The numbers come from whatsapp-rust
+(`wacore/src/iq/mex_operations.rs`), so a new version of it brings new ones.
+
+Two requests are written by hand after the program code of WhatsApp Web, because the library does not know them: the reports about the
+account (`reports.rs`) and the exceptions of the privacy settings (`privacy.rs`). If one of their words is gone, load the public files with
+`tools/wa-reference/fetch.sh`, search in them for how WhatsApp Web asks now, and change `BY_HAND` in `tools/watch.py` too.
+
+These files belong to WhatsApp. They stay in `reference/`, which git ignores, and must never be committed.
+
+## A new version of WhatsLight
+
+1. Change `VERSION` and write what is new for the users into `CHANGELOG.md`, under a heading such as `## 0.6.0 (15 January 2027)`.
+2. Change `docs/FEATURES.md` if a function came or went, and take new pictures with `tools/pictures.sh` if one can see it.
+3. Run `tools/test.sh`.
+4. Commit, then tag and push:
+
+```bash
+git tag "v$(cat VERSION)"
+git push origin main "v$(cat VERSION)"
+```
+
+[release.yml](../.github/workflows/release.yml) then builds the package on a clean Arch Linux, installs and starts it there, and
+publishes it as a release with the text of the changelog. `packaging/build.sh` makes the same package at home.

@@ -12,6 +12,10 @@
     <p>WhatsLight is a fast, native WhatsApp client that looks and works like WhatsApp Web. It links to your phone like any other linked device.</p>
     <p>It is an independent project and not connected to WhatsApp or Meta.</p>
   </description>
+  <url type="homepage">https://github.com/DevEmperor/WhatsLight</url>
+  <url type="bugtracker">https://github.com/DevEmperor/WhatsLight/issues</url>
+  <url type="help">https://github.com/DevEmperor/WhatsLight/blob/main/docs/GUIDE.md</url>
+  <url type="vcs-browser">https://github.com/DevEmperor/WhatsLight</url>
   <launchable type="desktop-id">net.devemperor.whatslight.desktop</launchable>
   <content_rating type="oars-1.1">
     <content_attribute id="social-chat">intense</content_attribute>
