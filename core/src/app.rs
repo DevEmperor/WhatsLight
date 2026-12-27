@@ -112,6 +112,8 @@ pub(crate) struct App {
     pub anew: Option<String>,
     /// Chats and messages
     pub unread: (u64, u64),
+    /// Chats with a message from while nobody looked at WhatsLight, and when the first one came
+    pub unseen: HashMap<String, i64>,
     pub out: Output,
     pub changes: Changes,
     pub timeline_changed: bool,
@@ -251,6 +253,7 @@ impl App {
             removed: false,
             anew: None,
             unread: (0, 0),
+            unseen: HashMap::new(),
             out: Output::new(window, account),
             changes: Changes { chats: true, contacts: true, side: true },
             timeline_changed: true,

@@ -1199,11 +1199,23 @@ impl Demo {
     }
 
     pub fn transcribe(&mut self, id: &str) {
-        let text = "Hi, it's me! I looked at the timetable again, and the train at ten past eight is the better one. \
-                    We would be at the station by twenty to ten, that leaves plenty of time for a coffee before we \
-                    start. Let me know if that works for you.";
-        let times = (0..text.split_whitespace().count() as u32).map(|at| at * 4).collect();
-        self.later(2000, Event::Transcripts(vec![(id.to_owned(), Spoken { text: text.to_owned(), times })]));
+        let mut text = "Hi, it's me! I looked at the timetable again, and the train at ten past eight is the better one. \
+                        We would be at the station by twenty to ten, that leaves plenty of time for a coffee before we \
+                        start. Let me know if that works for you."
+            .to_owned();
+        // Somebody who talks for longer also says more
+        let message = self.messages.values().flatten().find(|message| message.id == id);
+        let long = message.is_some_and(|message| matches!(message.content, Content::Audio { seconds: Some(40..), .. }));
+        if long {
+            text += " Oh, and before I forget it: the weather is supposed to turn in the afternoon, so please take a rain \
+                     jacket with you, even if it looks nice in the morning. I'll bring the big thermos and the sandwiches. \
+                     If you still have the map from last year, put it in your bag as well, there is hardly any signal \
+                     behind the second bridge. Liam wants to come along to the lake and go home from there, because he has \
+                     to work in the evening. So we could take the short way first and decide at the hut whether we go on \
+                     to the top. That's all, I think. See you on Saturday!";
+        }
+        let times = (0..text.split_whitespace().count() as u32).map(|at| at * if long { 2 } else { 4 }).collect();
+        self.later(2000, Event::Transcripts(vec![(id.to_owned(), Spoken { text, times })]));
     }
 
     pub fn stop_transcribing(&mut self, id: &str) {

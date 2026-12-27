@@ -27,10 +27,14 @@ class Desktop : public QObject, private QAccessible::ActivationObserver
     QML_SINGLETON
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
+    // It then has only the icon in the tray
+    Q_PROPERTY(bool startsHidden READ startsHidden WRITE setStartsHidden NOTIFY autostartChanged)
     // Closing the window leaves the app in the tray
     Q_PROPERTY(bool hasTray READ hasTray NOTIFY trayChanged)
     // Its icon in one colour, which the desktop fits to the panel
     Q_PROPERTY(bool plainTray READ plainTray WRITE setPlainTray NOTIFY trayChanged)
+    // A dot on it says that something came
+    Q_PROPERTY(bool trayDot READ trayDot WRITE setTrayDot NOTIFY trayChanged)
     // Whether camera, microphone and other programs may be used. Not with made-up chats.
     Q_PROPERTY(bool real READ outside CONSTANT)
     // Files that are made ready for sending
@@ -57,9 +61,13 @@ public:
     QString version() const;
     bool autostart() const;
     void setAutostart(bool on);
+    bool startsHidden() const;
+    void setStartsHidden(bool hidden);
     bool hasTray() const { return m_tray; }
     bool plainTray() const { return m_plainTray; }
     void setPlainTray(bool plain);
+    bool trayDot() const { return m_trayDot; }
+    void setTrayDot(bool dot);
     static bool readAloud() { return QAccessible::isActive(); }
 
     Q_INVOKABLE void showTray(bool on);
@@ -140,6 +148,7 @@ Q_SIGNALS:
 private:
     void accessibilityActiveChanged(bool) override { Q_EMIT readAloudChanged(); }
     void refreshTray();
+    static void writeAutostart(bool hidden);
     void refreshMenu();
     void playUnlessQuiet(const QString &sound);
 
@@ -147,6 +156,7 @@ private:
     bool m_quiet = false;
     bool m_lockable = false;
     bool m_plainTray = false;
+    bool m_trayDot = false;
     bool m_restarting = false;
     int m_unread = 0;
     int m_preparing = 0;

@@ -41,6 +41,8 @@ Window {
     readonly property var look: Ui.lookOf(chat ? chat.id : "")
     Binding { target: Theme; property: "accentChoice"; value: window.settings && window.settings.accent || "" }
     Binding { target: Desktop; property: "plainTray"; value: !!window.settings && window.settings.tray_plain }
+    // Most people always have something unread. So the dot means that something came since they looked, unless they choose
+    Binding { target: Desktop; property: "trayDot"; value: !!window.accounts && (window.settings && !window.settings.tray_new ? window.accounts.messages > 0 : window.accounts.unseen) }
     Binding { target: Theme; property: "chatTheme"; value: window.look.theme }
     Binding { target: Theme; property: "chatWallpaper"; value: window.look.wallpaper }
     SmoothScroll { speed: window.settings && window.settings.scroll_speed || 1 }

@@ -269,7 +269,7 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |
 | `tests/notifications.sh` | One notification for every message, gone once the chat is read |
-| `tests/tray.sh` | The tray icon in green and in one colour, installed and not |
+| `tests/tray.sh` | The tray icon in green and in one colour, installed and not, and when it has a dot |
 | `tests/window.sh` | Size and position of the window over a restart, and the keys of the desktop |
 | `tests/shortcut.sh` | The key for the window right after an update, while KDE goes on running. `tools/press-key.py` presses it |
 | `tests/transcribe.py` | The helper alone with a computer voice, on every graphics card and the processor, and how long it takes |

@@ -538,6 +538,43 @@ impl App {
         lines
     }
 
+    /// Keeps track of what came while nobody looked. `looking` is whether somebody does now.
+    pub(crate) fn settle_unseen(&mut self, looking: bool) {
+        if looking {
+            self.unseen.clear();
+        } else if self.chats.is_empty() {
+            // They are still being loaded
+            return;
+        } else if !self.unseen.is_empty() {
+            let now = util::now();
+            let mut unseen = std::mem::take(&mut self.unseen);
+            // Some were read on the phone
+            unseen.retain(|id, _| self.chat(id).is_some_and(|chat| is_told(chat, now)));
+            self.unseen = unseen;
+        }
+        let known = self.settings.unseen_since.get(&self.out.account).copied();
+        let first = self.unseen.values().min().copied();
+        let settled = match (known, first) {
+            (Some(known), Some(first)) => known <= first,
+            _ => known == first,
+        };
+        if !settled {
+            let mut all = self.settings.unseen_since.clone();
+            all.remove(&self.out.account);
+            all.extend(first.map(|first| (self.out.account.clone(), first)));
+            self.change_setting("unseen_since", serde_json::json!(all));
+        }
+    }
+
+    /// After a start: what came before it and nobody saw.
+    pub(crate) fn find_unseen(&mut self) {
+        let Some(since) = self.settings.unseen_since.get(&self.out.account).copied() else { return };
+        let now = util::now();
+        for chat in self.chats.iter().filter(|chat| chat.last_activity >= since && is_told(chat, now)) {
+            self.unseen.entry(chat.id.clone()).or_insert(chat.last_activity);
+        }
+    }
+
     /// Numbers for the navigation bar and the tray.
     pub(crate) fn counters(&self) -> serde_json::Value {
         let now = util::now();
@@ -551,7 +588,7 @@ impl App {
             *chats += 1;
             *favorites += u32::from(chat.favorite);
             *groups += u32::from(chat.is_group());
-            if !chat.muted(now) {
+            if is_told(chat, now) {
                 *messages += chat.unread.max(1);
             }
         }
@@ -569,6 +606,11 @@ impl App {
             "status": self.unseen_statuses(),
         })
     }
+}
+
+/// Whether the tray and the task bar mention the unread messages of a chat.
+fn is_told(chat: &Chat, now: i64) -> bool {
+    chat.looks_unread() && !chat.locked && !chat.archived && !chat.is_channel() && !chat.muted(now)
 }
 
 #[cfg(test)]

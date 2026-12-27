@@ -219,6 +219,7 @@ pub(crate) fn run(options: Options, window: Window, wake: Sender<Input>, receive
                 app.timeline_changed = true;
             }
         }
+        accounts.settle_unseen();
         accounts.share();
         accounts.let_go();
         accounts.renew();
@@ -368,6 +369,14 @@ impl Accounts {
             }
         }
         self.share();
+    }
+
+    /// Whoever looks at the window knows that something came, whichever account it shows. The lock hides everything.
+    fn settle_unseen(&mut self) {
+        let looking = self.focused && !self.apps[self.shown()].locks.app;
+        for app in &mut self.apps {
+            app.settle_unseen(looking);
+        }
     }
 
     /// Settings and the lock are the same for all accounts.
@@ -563,11 +572,13 @@ impl Accounts {
     fn view(&mut self) -> Value {
         let several = self.apps.len() > 1;
         let mut all = (0, 0);
+        let mut unseen = false;
         let mut list = Vec::new();
         for app in &mut self.apps {
             let muted = app.out.muted;
             if !muted {
                 all = (all.0 + app.unread.0, all.1 + app.unread.1);
+                unseen |= !app.unseen.is_empty();
             }
             let picture = if several { app.own_picture() } else { None };
             list.push(json!({
@@ -576,7 +587,7 @@ impl Accounts {
                 "picture": picture.as_ref().map(|(path, _)| path), "version": picture.as_ref().map(|(_, version)| version),
             }));
         }
-        json!({ "shown": self.roster.shown, "chats": all.0, "messages": all.1, "list": list })
+        json!({ "shown": self.roster.shown, "chats": all.0, "messages": all.1, "unseen": unseen, "list": list })
     }
 
     fn refresh(&mut self) {

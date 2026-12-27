@@ -304,6 +304,38 @@ fn two_accounts_stay_apart() {
 }
 
 #[test]
+fn the_tray_only_tells_what_came_while_nobody_looked() {
+    let (mut window, _folder) = with_two_accounts();
+    let unseen = |window: &Window| window.values["accounts"]["unseen"] == true;
+    let number = |window: &Window| window.values["accounts"]["messages"].as_u64().unwrap();
+    let before = number(&window);
+    assert!(before > 0 && !unseen(&window), "unread chats alone are nothing new");
+
+    // Somebody looks while the answer comes
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.ask(json!({ "do": "send_text", "chat": PRIYA, "text": "Hello" }));
+    window.wait("the answer", |window| number(window) > before);
+    assert!(!unseen(&window));
+
+    // It comes to the account that is not shown while nobody looks
+    window.ask(json!({ "do": "show_account", "account": "1" }));
+    window.ask(json!({ "do": "focus", "on": false }));
+    window.ask(json!({ "do": "send_text", "chat": PRIYA, "text": "Still there?", "account": "2" }));
+    window.wait("something new", unseen);
+    let before = number(&window);
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.wait("a look at it", |window| !unseen(window));
+    assert!(before > 0 && number(&window) == before, "a look at the window reads nothing");
+
+    // Read on the phone
+    window.ask(json!({ "do": "focus", "on": false }));
+    window.ask(json!({ "do": "send_text", "chat": PRIYA, "text": "Fine", "account": "2" }));
+    window.wait("something new again", unseen);
+    window.ask(json!({ "do": "mark_read", "chat": PRIYA, "account": "2" }));
+    window.wait("nothing left to see", |window| !unseen(window));
+}
+
+#[test]
 fn a_backup_is_made_and_put_back() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("Chats.whatslight");

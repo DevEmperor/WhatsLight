@@ -12,6 +12,8 @@ use whatsapp_rust::wacore_binary::{NodeContent, NodeRef, Server};
 
 use super::*;
 
+/// What WhatsApp answers to a question about a report nobody requested
+const NOT_FOUND: u16 = 404;
 /// Larger than any report should be
 const MOST: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -53,6 +55,21 @@ impl IqSpec for AskReport {
     }
 }
 
+impl AskReport {
+    /// WhatsApp answers with an error if there is no report, which is no failure unless one was just requested.
+    async fn ask(self, client: &Client) -> Result<Report, IqError> {
+        let action = self.action;
+        match client.execute(self).await {
+            Err(error) if action != "request" && is_missing(&error) => Ok(Report::None),
+            answer => answer,
+        }
+    }
+}
+
+fn is_missing(error: &IqError) -> bool {
+    matches!(error, IqError::ServerError { code: NOT_FOUND, .. })
+}
+
 fn shown(kind: &str, report: &Report) -> Value {
     match report {
         Report::None => json!({"kind": kind, "state": "none"}),
@@ -65,32 +82,34 @@ impl Worker {
     /// `action` is "status", "request" or "delete". WhatsApp makes only one report at a time.
     pub(super) fn account_report(&mut self, kind: String, action: &str) {
         let voice = self.voice();
+        let channels = kind == "channels";
         let (what, action) = match action {
             "request" => ("Could not request the report", "request"),
             "delete" => ("Could not delete the report", "delete"),
-            _ => ("Could not load the report", "status"),
-        };
-        let Some(client) = self.connected_client() else {
-            // Nobody asked for the status, the page simply shows it
-            if action != "status" {
-                voice.offline();
+            _ => {
+                // Nobody asked for the status, the page simply shows it
+                let Some(client) = self.connected_client() else { return };
+                tokio::spawn(async move {
+                    match (AskReport { channels, action: "status" }).ask(&client).await {
+                        Ok(report) => voice.tell(Tell::Event("report", shown(&kind, &report))),
+                        Err(error) => log::warn!("no word about the report: {error}"),
+                    }
+                });
+                return;
             }
-            return;
         };
+        let Some(client) = self.connected_client() else { return voice.offline() };
         self.in_background(what, async move {
-            let channels = kind == "channels";
             if action == "request" {
-                let other = client.execute(AskReport { channels: !channels, action: "status" }).await?;
+                let other = AskReport { channels: !channels, action: "status" }.ask(&client).await?;
                 if other != Report::None {
-                    client.execute(AskReport { channels: !channels, action: "delete" }).await?;
+                    AskReport { channels: !channels, action: "delete" }.ask(&client).await?;
                     let other = if channels { "account" } else { "channels" };
                     voice.tell(Tell::Event("report", shown(other, &Report::None)));
                 }
             }
-            let mut report = client.execute(AskReport { channels, action }).await?;
-            if action != "status" {
-                report = client.execute(AskReport { channels, action: "status" }).await?;
-            }
+            AskReport { channels, action }.ask(&client).await?;
+            let report = AskReport { channels, action: "status" }.ask(&client).await?;
             voice.tell(Tell::Event("report", shown(&kind, &report)));
             Ok::<_, IqError>(())
         });
@@ -104,7 +123,7 @@ impl Worker {
         let folder = self.download_folder.clone().or_else(|| save_dialog_dir(None));
         self.in_background("Could not download the report", async move {
             let folder = folder.ok_or("There is no folder for downloads")?;
-            let report = client.execute(AskReport { channels, action: "status" }).await.map_err(|error| error.to_string())?;
+            let report = AskReport { channels, action: "status" }.ask(&client).await.map_err(|error| error.to_string())?;
             let Report::Ready { file, .. } = report else { return Err("It is not available any more".to_owned()) };
             let path = folder.join(if channels { "My channels activity.zip" } else { "My account info.zip" });
             let path = fetch_attachment(&client, &*file, &folder, &path, MOST, true, None, None).await?;

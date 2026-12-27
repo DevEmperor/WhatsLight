@@ -25,6 +25,7 @@ Item {
         text: spoken.text
         times: spoken.message.extra.times || []
         dim: !spoken.message.extra.transcript
+        ground: spoken.message.outgoing ? Theme.bubbleOutgoing : Theme.bubbleIncoming
         onWordClicked: seconds => spoken.wordClicked(seconds)
     }
     Lazy {

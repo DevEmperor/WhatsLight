@@ -129,8 +129,11 @@ pub(crate) struct Settings {
     pub tray: bool,
     /// The icon there has one colour, that of the other icons beside it
     pub tray_plain: bool,
+    /// Its dot is only there for messages from while nobody looked at WhatsLight, not for everything unread
+    pub tray_new: bool,
+    /// When the first of those messages came, by account. So the dot is still there after a new start
+    pub unseen_since: BTreeMap<String, i64>,
     pub autostart: bool,
-    pub start_hidden: bool,
 
     /// Asked for when WhatsLight starts and after a while without use, as a salted hash
     pub app_lock: String,
@@ -224,8 +227,9 @@ impl Default for Settings {
             ringtone: true,
             tray: true,
             tray_plain: false,
+            tray_new: true,
+            unseen_since: BTreeMap::new(),
             autostart: false,
-            start_hidden: false,
             app_lock: String::new(),
             locked_hidden: false,
             lock_after: 0,

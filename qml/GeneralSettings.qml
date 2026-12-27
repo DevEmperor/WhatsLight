@@ -9,11 +9,24 @@ Column {
 
     SettingTitle { text: qsTr("Start") }
     SettingRow { iconName: "laptop"; title: qsTr("Start with the desktop"); toggles: true; on: Desktop.autostart; onClicked: { Desktop.autostart = !Desktop.autostart; Ui.set("autostart", Desktop.autostart) } }
-    SettingRow { iconName: "eye-off"; title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears"); toggles: true; available: page.settings.tray; on: page.settings.start_hidden; onClicked: Ui.set("start_hidden", !on) }
+    SettingRow { iconName: "eye-off"; title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears when the desktop starts"); toggles: true; available: page.settings.tray && Desktop.autostart; on: Desktop.startsHidden; onClicked: Desktop.startsHidden = !on }
 
     SettingTitle { text: qsTr("Tray") }
-    SettingRow { iconName: "save"; title: qsTr("Keep running in the tray"); text: qsTr("Closing the window leaves WhatsLight connected"); toggles: true; on: page.settings.tray; onClicked: Ui.set("tray", !on) }
+    SettingRow {
+        iconName: "save"
+        title: qsTr("Keep running in the tray")
+        text: qsTr("Closing the window leaves WhatsLight connected")
+        toggles: true
+        on: page.settings.tray
+        onClicked: {
+            // Without the icon nothing at all would show up
+            if (on)
+                Desktop.startsHidden = false
+            Ui.set("tray", !on)
+        }
+    }
     SettingRow { iconName: "contrast"; title: qsTr("Tray icon in one color"); text: qsTr("Fits the other icons of your panel, light or dark"); toggles: true; available: page.settings.tray; on: page.settings.tray_plain; onClicked: Ui.set("tray_plain", !on) }
+    SettingRow { iconName: "mail-unread"; title: qsTr("Dot only for new messages"); text: qsTr("Goes when you open WhatsLight, even if chats stay unread"); toggles: true; available: page.settings.tray; on: page.settings.tray_new; onClicked: Ui.set("tray_new", !on) }
 
     SettingTitle { text: qsTr("Window") }
     SettingRow {

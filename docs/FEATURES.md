@@ -274,7 +274,7 @@ search from the desktop, other package formats, other languages.
 | Record | Waveform, pause, listen before sending, discard. ZapFast has no pause and no preview | Z+ | 1, pause 2 |
 | **Transcribe** | Button in the bubble, only on click, runs on this computer, nothing leaves it. Shows how far it is and can be stopped | N | 2 |
 | **Optional download** | The app comes without a speech model. The first click on Transcribe or the settings offer the download, with size, progress and a way to delete it | N | 2 |
-| **Text in the bubble** | Under the waveform, foldable, can be copied; click a word to jump there | N | 2 |
+| **Text in the bubble** | Under the waveform, a long one scrolls in a small area, can be copied; click a word to jump there | N | 2 |
 | **Search** | Transcripts are found by the normal search | N | 2 |
 | **Languages** | 25 European languages, recognised automatically | N | 2 |
 | **Graphics card** | Runs on it if there is one, otherwise on the processor. The settings can choose | N | 5 |
@@ -372,7 +372,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 
 | Feature | Behaviour | Base | Stage |
 |---|---|---|---|
-| Tray icon | In green or in the one colour of the panel, unread mark, left click shows and hides, menu with accounts, do not disturb, lock, quit | Z+ | 1 |
+| Tray icon | In green or in the one colour of the panel. Its dot comes with a message while nobody looks at WhatsLight and goes with the next look, or stays for everything unread. Left click shows and hides, menu with accounts, do not disturb, lock, quit | Z+ | 1 |
 | Close to tray | Only if a tray exists, otherwise quits | Z | 1 |
 | Low memory in the background | The interface is unloaded when the window closes, connection stays | N | 1 |
 | Notifications | Picture, name, text; one for every message, removed when read on any device | Z+ | 1 |
@@ -383,7 +383,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Sounds in the app | Sending and receiving in the open chat, can be switched off | N | 2 |
 | Do not disturb | Respects the desktop setting, for own sounds too | N | 1 |
 | Badge on the task bar | Number of unread chats | Z | 1 |
-| Start at login | Hidden in the tray | Z | 1 |
+| Start at login | Hidden in the tray, or with the window | Z | 1 |
 | One instance | Second start brings the window forward | Z | 1 |
 | Links | `whatsapp://`, `wa.me`, group, call and channel links; a prepared text becomes a draft and is never sent by itself | Z+ | 2 |
 | Command line | Open a chat or link, start hidden, quit | Z | 2 |

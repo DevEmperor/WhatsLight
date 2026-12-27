@@ -60,14 +60,17 @@ bool SmoothScroll::eventFilter(QObject *object, QEvent *event)
     wheel->ignore();
     const Range all = range(across);
     // With Ctrl it is for the size of the text, and a page that fits leaves it to the one around it
-    if (wheel->modifiers() & Qt::ControlModifier || all.last - all.first < 1)
+    if (wheel->modifiers() & Qt::ControlModifier || all.last - all.first < 1 || (m_inside && m_glide.heldElsewhere()))
         return true;
     const double at = number(across ? "contentX" : "contentY");
     if (!m_glide.moving()) {
         const QPoint way = wheel->pixelDelta().isNull() ? wheel->angleDelta() : wheel->pixelDelta();
         const int along = across && qAbs(way.x()) > qAbs(way.y()) ? way.x() : way.y();
-        if ((along > 0 && at <= all.first + 0.5) || (along < 0 && at >= all.last - 0.5))
+        if ((along > 0 && at <= all.first + 0.5) || (along < 0 && at >= all.last - 0.5)) {
+            // Whoever got to the end of a small area with a swing does not want the page to jump
+            wheel->setAccepted(m_inside && m_glide.held());
             return true;
+        }
     }
     if (m_glide.take(*wheel, across)) {
         wheel->accept();

@@ -158,6 +158,8 @@ impl App {
                 if notify {
                     self.notify(&chat, &message);
                 }
+                // Also those from while this computer was off, they come without a notification
+                self.unseen.entry(chat).or_insert(message.timestamp);
             }
             Event::OlderFetched { chat, more, silent } => {
                 self.older_answered(&chat, more, silent);
@@ -630,6 +632,7 @@ impl App {
     /// Nothing of an account stays after it was unlinked.
     fn forget_account(&mut self) {
         self.forget_codes();
+        self.unseen.clear();
         self.chats.clear();
         self.chat_index.clear();
         self.contacts.clear();
@@ -668,6 +671,7 @@ impl App {
     fn chats_loaded(&mut self, chats: Vec<Chat>) {
         self.chats = chats;
         self.index_chats();
+        self.find_unseen();
         if let Some(open) = self.open_chat.clone() {
             if self.chat(&open).is_none_or(|chat| !self.may_show(chat.locked)) {
                 self.open_chat = None;

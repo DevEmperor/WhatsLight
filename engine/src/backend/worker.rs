@@ -382,9 +382,22 @@ fn failure_text(locale: crate::i18n::Locale, failure: &str) -> String {
             crate::i18n::gettext(locale, "Could not attach the reply context")
         }
         ATTACHMENT_LIMIT_ERROR => std::borrow::Cow::Owned(attachment_limit_text(locale)),
-        written => std::borrow::Cow::Borrowed(written),
+        written => refusal(written).map_or(std::borrow::Cow::Borrowed(written), std::borrow::Cow::Owned),
     }
     .into_owned()
+}
+
+/// What an error code from WhatsApp means, for somebody who does not know the codes.
+fn refusal(failure: &str) -> Option<String> {
+    let (_, answer) = failure.split_once("received a server error response: code=")?;
+    let code: u16 = answer.split(',').next()?.trim().parse().ok()?;
+    Some(match code {
+        401 | 403 | 405 => "WhatsApp does not allow it".to_owned(),
+        404 | 410 => "WhatsApp cannot find it".to_owned(),
+        419 | 429 => "That was too often for WhatsApp, try again later".to_owned(),
+        500.. => "WhatsApp has a problem at the moment, try again later".to_owned(),
+        _ => format!("WhatsApp refused it (code {code})"),
+    })
 }
 
 /// The deadline of a download of unknown or small size.
@@ -16972,6 +16985,19 @@ fn clear_boundary(read: crate::archive::Result<Vec<Message>>) -> Option<i64> {
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn an_error_of_the_server_is_put_into_words() {
+        let said = |code: u16| {
+            let error = format!("received a server error response: code={code}, text=item-not-found, class=None, backoff=None");
+            failure_text(crate::i18n::Locale::default(), &error)
+        };
+        assert_eq!(said(404), "WhatsApp cannot find it");
+        assert_eq!(said(403), "WhatsApp does not allow it");
+        assert_eq!(said(503), "WhatsApp has a problem at the moment, try again later");
+        assert_eq!(said(406), "WhatsApp refused it (code 406)");
+        assert_eq!(failure_text(crate::i18n::Locale::default(), "The disk is full"), "The disk is full");
+    }
 
     #[test]
     fn only_chat_history_chunks_say_history_is_loading() {

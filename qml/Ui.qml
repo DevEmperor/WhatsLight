@@ -50,9 +50,6 @@ QtObject {
     // Of all videos, 0 to 1
     property real volume: 1
 
-    // Long transcripts that were unfolded, by message
-    property var openTranscripts: ({})
-
     // All accounts on this computer, and the others besides the one that is shown
     readonly property var accounts: Core.state.accounts ? Core.state.accounts.list : []
     readonly property var otherAccounts: accounts.filter(account => !account.shown)
@@ -201,7 +198,6 @@ QtObject {
         stopSelecting()
         stopPicking()
         corner = null
-        openTranscripts = ({})
         pointed = null
         highlighted = ""
         waiting = null

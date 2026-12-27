@@ -13,9 +13,35 @@ constexpr double fingerPull = 38;    // close behind the fingers
 constexpr double coastPull = 5.5;    // after a swipe, about a second
 constexpr double coastTime = 0.3;    // seconds a swipe would go on at its speed
 constexpr double slowestSwipe = 150; // pixels per second, below it the page stays where it is
+constexpr qint64 holdTime = 500;     // milliseconds without a turn of the wheel until another page may have it
 } // namespace
 
+Glide::~Glide()
+{
+    if (s_holder == this)
+        s_holder = nullptr;
+}
+
+bool Glide::heldElsewhere() const
+{
+    return s_holder && s_holder != this && (s_holder->m_moving || s_held.elapsed() < holdTime);
+}
+
+bool Glide::held() const
+{
+    return s_holder == this && s_held.elapsed() < holdTime;
+}
+
 bool Glide::take(const QWheelEvent &event, bool sideways)
+{
+    if (!accept(event, sideways))
+        return false;
+    s_holder = this;
+    s_held.start();
+    return true;
+}
+
+bool Glide::accept(const QWheelEvent &event, bool sideways)
 {
     if (event.phase() == Qt::ScrollEnd) {
         const bool ours = m_finger;
@@ -27,7 +53,7 @@ bool Glide::take(const QWheelEvent &event, bool sideways)
         const int along = sideways ? way.x() : way.y();
         if (std::abs(along) <= std::abs(sideways ? way.y() : way.x()))
             return false;
-        const double pixels = -along * fingerWay * speed;
+        const double pixels = -along * fingerWay * speed * reach;
         if (!m_finger) {
             // The fingers hold the page, and a further swipe in the same direction adds to the one before
             m_finger = true;
@@ -45,7 +71,7 @@ bool Glide::take(const QWheelEvent &event, bool sideways)
     const int angle = sideways ? turned.x() + turned.y() : turned.y();
     if (!angle)
         return false;
-    push(-angle / 120.0 * notch * speed);
+    push(-angle / 120.0 * notch * speed * reach);
     return true;
 }
 
@@ -86,7 +112,7 @@ void Glide::letGo(quint64 time)
     if (seconds <= 0)
         return;
     const double swipe = way / seconds;
-    if (std::abs(swipe) < slowestSwipe * speed || swipe * m_moments.constLast().pixels < 0)
+    if (std::abs(swipe) < slowestSwipe * speed * reach || swipe * m_moments.constLast().pixels < 0)
         return;
     const bool quick = m_moments.constLast().time - m_moments.constFirst().time < 250;
     go((swipe + (quick && m_carried * swipe > 0 ? 0.6 * m_carried : 0)) * coastTime, coastPull);
