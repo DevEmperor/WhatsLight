@@ -167,10 +167,6 @@ impl Demo {
                 self.keep.reminders.retain(|(there, known, _, _)| (there, known) != (&chat, &id));
                 self.tell_reminders();
             }
-            // Noah comes online a moment later
-            Ask::WatchOnline { chat } if chat == NOAH => {
-                self.later(4000, Event::Presence { id: chat, online: true, last_seen: None });
-            }
             Ask::LoadReminders => self.tell_reminders(),
             Ask::SaveMark(mark) => {
                 match self.keep.marks.iter_mut().find(|known| known.id == mark.id) {

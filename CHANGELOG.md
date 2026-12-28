@@ -2,6 +2,10 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.8.1 (28 December 2026)
+
+- **Tell me when online** is gone again, it only worked while you were online yourself
+
 ## 0.8.0 (28 December 2026)
 
 - Takes about a quarter less memory, and gives back what it no longer needs

@@ -13,15 +13,6 @@ click("Export", 200)
 sees("the export is announced", "Chat exported")
 picture("info-exported")
 
-// Told once when somebody is online, and then not any more
-info("Noah Bennett")
-drawer("Tell me when online", 100)
-holds("it is turned on", () => Core.state.info.awaited && Ui.chat.awaited)
-hand.wheel(window.width - 200, 400, -2)
-hand.wait(400)
-picture("info-online")
-holds("he is online, that is enough", () => !Core.state.info.awaited && Ui.chat.subtitle === "online")
-
 info("Harbour Café")
 sees("a business says so", "Business account")
 hand.clickOn("Harbour Café")

@@ -659,9 +659,6 @@ QtObject {
             entries.push({ icon: "timer", text: qsTr("Disappearing messages"), run: () => dialog("disappearing", { chat: id, seconds: row.disappearing || 0 }) })
         }
         entries.push({ icon: "alarm", text: row.come_back ? qsTr("Reminder") : qsTr("Remind me"), run: () => remindMenu("", id, row.come_back, point) })
-        if (row.awaitable)
-            entries.push(row.awaited ? { icon: "eye-off", text: qsTr("Do not tell me when online"), run: send({ do: "tell_online", on: false }) }
-                                     : { icon: "eye", text: qsTr("Tell me when online"), run: send({ do: "tell_online", on: true }) })
         if (row.untold)
             entries.push({ icon: "eye", text: qsTr("Send read receipt"), run: send({ do: "tell_read" }) })
         if (row.waits)

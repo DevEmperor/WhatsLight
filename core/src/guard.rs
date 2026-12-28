@@ -66,7 +66,6 @@ pub(crate) fn passes(command: &Command, mine: impl Fn(&str) -> bool) -> bool {
             | Ask::LoadFollowers { .. }
             | Ask::LoadChannelPosts { .. }
             | Ask::LoadChannel { .. }
-            | Ask::WatchOnline { .. }
             | Ask::LoadReminders
             | Ask::LoadMarks
             | Ask::LoadMarkedWith { .. }

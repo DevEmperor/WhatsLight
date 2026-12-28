@@ -45,16 +45,6 @@ Your phone knows nothing of these settings. If you open a chat there, it sends r
 The filter **Unanswered** shows the people who wrote last, and the groups in which somebody mentioned or answered you since your last message. It
 looks back 14 days. A reaction counts as an answer, and **No answer needed** takes a chat out of it.
 
-## Told when somebody is online
-
-**Tell me when online** in the contact info, or in the menu at the top of the open chat, sends you one notification as soon as this person is
-online. Then it is off again. WhatsLight does not write down when somebody was online, and it forgets who you are waiting for when it closes.
-
-WhatsApp only says so while you are online yourself. The notification therefore comes while a window of WhatsLight is in front of you and
-**Settings → Privacy → Appear online** is switched on, and only if you and the other person both share when you are online.
-
-![Waiting for somebody to come online](pictures/online.webp)
-
 ## Chats in their own windows
 
 **Open in own window** (Ctrl+Shift+O) gives a chat a window of its own, as many as you like. Everything works in it as in the large one. The

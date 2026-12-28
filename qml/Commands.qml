@@ -141,7 +141,6 @@ Item {
         { text: qsTr("Keyboard shortcuts"), icon: "keyboard", run: () => Ui.dialog("shortcuts") },
         { text: qsTr("Select messages"), icon: "select", when: () => !!chat, run: () => { Ui.selecting = true } },
         { text: qsTr("Remind me of this chat"), icon: "alarm", when: () => !!chat, run: () => Ui.dialog("reminder", { id: "", chat: chat.id, at: chat.come_back ? chat.come_back.at : 0 }) },
-        { text: qsTr("Tell me when online"), icon: "eye", when: () => !!chat && !!chat.awaitable && !chat.awaited, run: () => onChat({ do: "tell_online", on: true }) },
         { text: qsTr("Disappearing messages"), icon: "timer", when: () => !!chat && !chat.channel, run: () => Ui.dialog("disappearing", { chat: chat.id, seconds: chat.disappearing || 0 }) },
         { text: qsTr("Voice call"), icon: "call", when: () => !!chat && !chat.channel && !chat.me && !chat.closed, run: () => Ui.call(chat.id, chat.title, !!chat.group, false) },
         { text: qsTr("Video call"), icon: "video", when: () => !!chat && !chat.channel && !chat.me && !chat.closed, run: () => Ui.call(chat.id, chat.title, !!chat.group, true) }

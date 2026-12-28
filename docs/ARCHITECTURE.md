@@ -228,7 +228,6 @@ backup, and go with their message.
 | What | How |
 |---|---|
 | Reminders | `core/src/keep.rs` waits for the next one. It comes late if WhatsLight was not running, and waits for the end of "Do not disturb". One without a message is about the chat as a whole and ends when that is opened |
-| Told when somebody is online | `Ask::WatchOnline` subscribes to a person anew each time we come online, because WhatsApp says nothing in between. Who is waited for is only in the memory of the core |
 | Tags | Any number on a message. The page of the starred messages shows them too |
 | Earlier versions | Kept from every edit that arrives. WhatsApp only sends the new words, so nothing is known from before |
 | Deleted messages | `engine/src/archive/deleted.rs` copies a message before somebody else's deletion empties it, with what its file is downloaded with. The file stays in use as long as the copy. In the chat, the core puts the copy in the place of the message while it is shown (`Conversation::shown`), so everything that works on messages works on it, except for what needs the others |

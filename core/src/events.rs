@@ -125,9 +125,6 @@ impl App {
                 None => self.open_chat(subgroup, None),
             },
             Event::Presence { id, online, last_seen } => {
-                if online {
-                    self.now_online(&id);
-                }
                 self.presence.insert(id, Presence { online, last_seen });
                 self.changes.side = true;
             }
@@ -703,7 +700,6 @@ impl App {
         self.avatars.clear();
         self.large_avatars.clear();
         self.presence.clear();
-        self.keep.awaited.clear();
         self.typing.clear();
         self.blocklist = Default::default();
         self.drafts.clear();

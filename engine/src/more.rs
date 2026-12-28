@@ -367,9 +367,6 @@ pub enum Ask {
     /// Ends the running call for the one that is ringing beside it, or turns that one away
     AnswerSecond { on: bool },
 
-    /// Wants to hear when a person is online, whether their chat is open or not
-    WatchOnline { chat: ChatId },
-
     // What only this computer knows about messages
     /// Reminds of a message at a moment, or at another one than before. Without an id it is the chat as a whole
     Remind { chat: ChatId, id: String, at: i64 },

@@ -492,15 +492,6 @@ Item {
                 onClicked: on ? Core.send({ do: "mute", chat: drawer.info.id }) : Ui.dialog("mute", { chat: drawer.info.id, title: drawer.info.title })
             }
             SettingRow {
-                visible: !!drawer.info.awaitable
-                iconName: "eye"
-                title: qsTr("Tell me when online")
-                text: qsTr("One notification, while you have WhatsLight in front of you yourself")
-                toggles: true
-                on: !!drawer.info.awaited
-                onClicked: Core.send({ do: "tell_online", chat: drawer.info.id, on: !on })
-            }
-            SettingRow {
                 iconName: "music"
                 title: qsTr("Notification tone")
                 text: Ui.settings.tones[drawer.info.id] ? Tones.name(Ui.settings.tones[drawer.info.id]) : qsTr("The same as for all chats")

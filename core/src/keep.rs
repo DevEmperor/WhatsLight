@@ -1,7 +1,7 @@
 //! What somebody keeps about messages for themself: reminders, tags and earlier versions. And how much the others hear of
 //! what is read here.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use engine::archive::Starred;
@@ -30,8 +30,6 @@ pub(crate) enum KeepRequest {
     Remind { #[serde(default)] message: String, #[serde(default)] chat: Option<String>, #[serde(default)] at: i64 },
     /// The same as a button of a notification
     RemindLater { #[serde(default)] message: String, chat: String },
-    /// Tells once when a person is online, or does not any more
-    TellOnline { chat: String, on: bool },
     /// Adds a tag, or changes the one with this id, and puts it on messages
     SaveMark { #[serde(default)] id: String, name: String, colour: String, #[serde(default)] messages: Vec<String> },
     DeleteMark { id: String },
@@ -71,8 +69,6 @@ pub(crate) struct Keep {
     pub peeking: bool,
     /// Deleted messages that can be shown, and when they were deleted: {chat: {message: time}}
     pub deleted: HashMap<String, HashMap<String, i64>>,
-    /// Who is to be told about once they are online. It is written down nowhere
-    pub awaited: HashSet<String>,
 }
 
 impl Keep {
@@ -196,7 +192,6 @@ impl App {
             KeepRequest::RemindLater { message, chat } => {
                 self.ask(Ask::Remind { chat, id: message, at: util::now() + LATER });
             }
-            KeepRequest::TellOnline { chat, on } => self.await_online(chat, on),
             KeepRequest::SaveMark { id, name, colour, messages } => {
                 let name = name.trim().to_owned();
                 let twin = |mark: &&Mark| mark.id != id && mark.name.to_lowercase() == name.to_lowercase();
@@ -605,66 +600,7 @@ impl App {
 
     /// Whether others see that we are here.
     pub(crate) fn tell_online(&mut self) {
-        let online = self.in_use() && self.settings.appear_online;
-        self.send(Command::SetOnline(online));
-        // WhatsApp said nothing about them in the meantime
-        if online {
-            for chat in self.keep.awaited.iter().cloned().collect::<Vec<_>>() {
-                self.ask(Ask::WatchOnline { chat });
-            }
-        }
-    }
-
-    /// Whether it can be told when somebody is online. Groups, channels and bots never are.
-    pub(crate) fn can_await(&self, chat: &Chat) -> bool {
-        !chat.is_group()
-            && !chat.is_channel()
-            && !self.is_me(&chat.id)
-            && !engine::model::is_bot(&chat.id)
-            && !self.blocklist.contains(&chat.id)
-    }
-
-    fn await_online(&mut self, chat: String, on: bool) {
-        self.changes.side = true;
-        if !on {
-            self.keep.awaited.remove(&chat);
-            return;
-        }
-        if !self.chat(&chat).is_some_and(|known| self.can_await(known)) {
-            return;
-        }
-        if !self.settings.appear_online {
-            return self.fail("WhatsApp only tells who is online while \"Appear online\" is turned on in the privacy settings");
-        }
-        let name = self.title_of(&chat);
-        // What stands above the open chat is true right now
-        if self.pane_of(&chat).is_some() && self.presence.get(&chat).is_some_and(|known| known.online) {
-            return self.toast(format!("{name} is online right now"));
-        }
-        self.keep.awaited.insert(chat.clone());
-        self.toast(format!("You will hear once when {name} is online"));
-        self.ask(Ask::WatchOnline { chat });
-    }
-
-    /// Somebody is online: told once, and then forgotten. Whoever does not want to be disturbed hears of the next time.
-    pub(crate) fn now_online(&mut self, id: &str) {
-        if self.quiet_now() || !self.keep.awaited.remove(id) {
-            return;
-        }
-        self.changes.side = true;
-        let Some(chat) = self.chat(id) else { return };
-        let hidden = !self.settings.previews || self.locks.app || chat.locked;
-        let picture = self.dirs.avatar_file(id, false);
-        let picture = picture.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(picture);
-        let data = json!({
-            "chat": id, "message": "", "about": format!("online {id}"),
-            "title": if hidden { "WhatsLight".to_owned() } else { self.title(chat) },
-            "body": if hidden { "Somebody is online now" } else { "Online now" },
-            "picture": picture.filter(|_| !hidden),
-            "tone": self.settings.tones.get(id).unwrap_or(&self.settings.message_tone),
-            "reply": !hidden && chat.can_send(),
-        });
-        self.out.event("notify", data);
+        self.send(Command::SetOnline(self.in_use() && self.settings.appear_online));
     }
 }
 

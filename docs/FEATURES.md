@@ -73,7 +73,6 @@ New since the tables below were written, and not in WhatsApp Web:
 | Less memory | About a quarter less after the same steps (276 instead of 358 MB in all, 119 instead of 158 MB written): one graphics driver instead of two, memory goes back to the system, chats nobody has looked at for long are forgotten |
 | Links in status updates | Open with a click |
 | Reminders for chats | A chat as a whole comes back at a time. Opening it then ticks the reminder off |
-| Told when somebody is online | One notification for a person, while we are online ourselves. Nothing about it is stored |
 
 ## How to read the tables
 
