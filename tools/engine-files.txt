@@ -18,8 +18,10 @@ src/call_diag.rs
 src/calls.rs
 src/camera.rs
 src/diagnostics.rs
+src/downloaded.rs
 src/group_admin.rs
 src/i18n.rs
+src/keep_awake.rs
 src/lottie.rs
 src/markup.rs
 src/mentions.rs
@@ -31,9 +33,11 @@ src/privacy.rs
 src/proxy.rs
 src/safety.rs
 src/settings.rs
+src/sounds.rs
 src/sticker_meta.rs
 src/target.rs
 src/timestretch.rs
+src/tls.rs
 src/transport.rs
 src/util.rs
 src/video.rs
