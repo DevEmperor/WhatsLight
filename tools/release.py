@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Builds everything that belongs to a release into one folder, and publishes it if asked to.
 
-    tools/release.py FOLDER              the AppImage and the signed release.json
-    tools/release.py FOLDER --publish    the same, and then a release at GitHub with them
+    tools/release.py              the AppImage and the signed release.json, in ~/.cache/whatslight-build/release
+    tools/release.py --publish    the same, and then a release at GitHub with them. Nothing of it stays on this computer
+    tools/release.py FOLDER       puts them somewhere else, where they stay
 
 What is new comes from the section of this version in CHANGELOG.md, the version itself from the file VERSION. "Updates"
 in docs/ARCHITECTURE.md explains release.json. The key for it never comes near this folder: the setting
@@ -14,6 +15,7 @@ import base64
 import datetime
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -24,6 +26,8 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import pkcs12
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# tools/tidy.sh all clears it away
+FOLDER = pathlib.Path(os.environ.get("WHATSLIGHT_BUILD") or pathlib.Path.home() / ".cache/whatslight-build") / "release"
 WIKI = "https://github.com/DevEmperor/WhatsLight/wiki"
 
 
@@ -76,7 +80,10 @@ def sign(text):
 
 
 def main():
-    folder = pathlib.Path(sys.argv[1]).resolve()
+    named = [word for word in sys.argv[1:] if word != "--publish"]
+    if len(named) > 1 or any(word.startswith("-") for word in named):
+        sys.exit(__doc__)
+    folder = pathlib.Path(named[0]).resolve() if named else FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     version = (ROOT / "VERSION").read_text().strip()
     text = section(version)

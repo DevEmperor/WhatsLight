@@ -13,7 +13,7 @@ leftovers=("$build"/mamba/pkgs "$build"/ffmpeg "$build"/kde "$build"/AppDir-test
     "$dev"/package "$dev"/target/release "$dev"/*.log)
 for source in "$build"/src/*/; do leftovers+=("${source%/}"); done
 if [[ ${1:-} == all ]]; then
-    leftovers+=("$build"/{target,program,installed,AppDir,app.squashfs} "$dev"/{target,app})
+    leftovers+=("$build"/{target,program,installed,AppDir,app.squashfs,release} "$dev"/{target,app})
 fi
 rm -rf -- "${leftovers[@]}"
 echo "$before before, $(size) now"

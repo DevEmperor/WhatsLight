@@ -92,7 +92,7 @@ These files belong to WhatsApp. They stay in `reference/`, which git ignores, an
 
 ```bash
 git tag "v$(cat VERSION)"
-tools/release.py ~/whatslight-release --publish
+tools/release.py --publish
 tools/publish-wiki.sh
 ```
 
@@ -101,5 +101,6 @@ WhatsLight finds it within a day. Without `--publish` it only builds, for a look
 developer, and only the setting `whatslight.keystore` of git says where it is. **If it is ever lost, no installed WhatsLight can update
 itself again**, so it needs a backup.
 
-At the end it calls `tools/tidy.sh all`, which removes what the builds left in `~/.cache/whatslight-dev` and `~/.cache/whatslight-build`.
+At the end it calls `tools/tidy.sh all`, which removes what the builds left in `~/.cache/whatslight-dev` and `~/.cache/whatslight-build`,
+also the AppImage itself. It is at GitHub then.
 Between two versions, `tools/tidy.sh` alone makes both folders smaller and keeps what the next build uses.
