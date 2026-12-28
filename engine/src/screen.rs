@@ -430,4 +430,20 @@ mod tests {
         println!("{width}x{height}, 15 pictures in {:?}", started.elapsed());
         assert!((800..1500).contains(&started.elapsed().as_millis()), "{:?}", started.elapsed());
     }
+
+    /// The same, but the desktop is asked for it. `tools/test-portal.py` answers in its place.
+    #[tokio::test(flavor = "multi_thread")]
+    #[ignore = "needs a desktop that lets somebody choose"]
+    async fn the_desktop_shares_a_screen() {
+        choose().await.unwrap();
+        tokio::task::spawn_blocking(|| {
+            let mut screen = Screen::open().unwrap();
+            assert_eq!(screen.size(), (1600, 900));
+            screen.read(|picture| assert!(picture.y.iter().any(|value| *value > 60))).unwrap();
+        })
+        .await
+        .unwrap();
+        stop().await;
+        assert!(Screen::open().is_err());
+    }
 }

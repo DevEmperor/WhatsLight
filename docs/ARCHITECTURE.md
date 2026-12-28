@@ -316,7 +316,7 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | `tests/shortcut.sh` | The key for the window right after an update, while KDE goes on running, and that no icon bounces. `tools/press-key.py` presses it |
 | `tests/transcribe.py` | The helper alone with a computer voice, on every graphics card and the processor, and how long it takes |
 | `tests/speech.sh` | From the click on Transcribe to the text, also when the helper crashes |
-| `tools/screen.sh` | A shared screen from PipeWire to the picture |
+| `tools/screen.sh` | A shared screen, from the question of the desktop (`tools/test-portal.py` answers it) over PipeWire to the picture |
 
 `transcribe.py` and `speech.sh` need the speech model on the computer and do nothing without it.
 

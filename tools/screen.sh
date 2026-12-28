@@ -30,7 +30,16 @@ if [ -z "$node" ]; then
     tail -n 5 "$HOME"/*.log >&2
     exit 1
 fi
-WHATSLIGHT_TEST_NODE=$node timeout 30 "$program" --ignored --nocapture a_stream_delivers_pictures || {
-    tail -n 5 "$HOME"/*.log >&2
-    exit 1
-}
+export WHATSLIGHT_TEST_NODE=$node
+# Then as in a call, where the desktop asks which screen
+"$(dirname "$(realpath "$0")")/test-portal.py" >"$HOME/portal.log" 2>&1 &
+for _ in $(seq 50); do
+    busctl --user list 2>/dev/null | grep -q "^org.freedesktop.portal.Desktop .*python" && break
+    sleep 0.1
+done
+for test in a_stream_delivers_pictures the_desktop_shares_a_screen; do
+    timeout 30 "$program" --ignored --nocapture "$test" || {
+        tail -n 5 "$HOME"/*.log >&2
+        exit 1
+    }
+done
