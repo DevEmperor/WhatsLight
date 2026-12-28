@@ -50,7 +50,7 @@ and an own, versioned protocol for every command and event. The bridge is so nar
 Closing the window hides it, while connection and tray stay. After two minutes the whole interface is taken down
 (`qml/Main.qml` keeps only the frame and loads `qml/Interface.qml` into it) and is built again when the window comes back.
 With the made-up chats the AppImage has 170 to 210 MB for itself with an open window, 150 MB with the interface taken down and
-125 MB after a hidden start. Of that it has written 80 to 110, 60 and 40 MB, the rest are its own files, which the system can drop and read
+125 MB after a hidden start. Of that it has written 80 to 120, 60 and 40 MB, the rest are its own files, which the system can drop and read
 again (28 December 2026, integrated graphics; the driver of an NVIDIA card takes about 25 MB more). A real account with many chats: 320 MB
 with everything, 154 MB written. Opening the window again takes 55 ms.
 
