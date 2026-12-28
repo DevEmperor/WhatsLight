@@ -703,6 +703,11 @@ impl App {
                 row.kind = "unknown";
                 row.styled.text = engine::model::unsupported_kind(LOCALE, what).into_owned();
             }
+            // The details make a card of it below, only a deleted one that is shown again has none
+            Content::GroupInvitation { .. } => {
+                row.kind = "unknown";
+                row.styled.text = message.content.summary();
+            }
             Content::PhoneOnly { view_once, live_location, once } => {
                 row.kind = "phone";
                 let what = match once {
@@ -807,7 +812,7 @@ impl App {
                 put(&mut row.extra, "endText", json!(format!("{word} {}", util::moment_stamp(LOCALE, end))));
             }
         }
-        if !matches!(message.content, Content::Unsupported { .. }) {
+        if !matches!(message.content, Content::Unsupported { .. } | Content::GroupInvitation { .. }) {
             return;
         }
         let card = |name: &str| Some(details[name].clone()).filter(Value::is_object);
@@ -985,7 +990,7 @@ impl App {
             }
             if !matches!(
                 message.content,
-                Content::PhoneOnly { .. } | Content::Poll { .. } | Content::Interactive { .. }
+                Content::PhoneOnly { .. } | Content::Poll { .. } | Content::Interactive { .. } | Content::GroupInvitation { .. }
             ) {
                 can.push("forward");
             }

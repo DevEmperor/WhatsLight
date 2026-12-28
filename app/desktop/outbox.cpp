@@ -11,11 +11,12 @@
 #include <QImageWriter>
 #include <QLoggingCategory>
 #include <QMimeDatabase>
-#include <QPainter>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUuid>
 #include <QtEndian>
+
+#include <algorithm>
 
 using namespace Qt::StringLiterals;
 
@@ -44,11 +45,27 @@ QString mimeOf(const QString &path)
     return QMimeDatabase().mimeTypeForFile(path).name();
 }
 
-// Many recorders write the index of an MP4 file last. Phones want to play while it still loads, some refuse such a file
+// Most pictures that could be see-through are not, and a JPEG is much smaller
+bool seeThrough(const QImage &image)
+{
+    if (!image.hasAlphaChannel())
+        return false;
+    const QImage mask = image.convertToFormat(QImage::Format_Alpha8);
+    for (int y = 0; y < mask.height(); ++y) {
+        const uchar *line = mask.constScanLine(y);
+        if (std::any_of(line, line + mask.width(), [](uchar alpha) { return alpha < 255; }))
+            return true;
+    }
+    return false;
+}
+
+// Many recorders write the index of an MP4 file last. Phones want to play while it still loads, some refuse such a file.
+// The engine moves the index in what it has in memory as a whole (LARGE in more/sending.rs), larger files are up to us.
 bool hasIndexLast(const QString &path)
 {
+    constexpr qint64 inMemory = 48 << 20;
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
+    if (file.size() <= inMemory || !file.open(QIODevice::ReadOnly))
         return false;
     // The parts of the file, each with its length and kind in front
     for (qint64 at = 0; at >= 0 && file.seek(at);) {
@@ -124,20 +141,17 @@ QString Outbox::picture(const QString &path, bool hd)
     QImage image = reader.read();
     if (image.isNull())
         return path;
-    if (image.hasAlphaChannel()) {
-        QImage opaque(image.size(), QImage::Format_RGB32);
-        opaque.fill(Qt::white);
-        QPainter(&opaque).drawImage(0, 0, image);
-        image = opaque;
-    }
     // A new picture has none of the notes of the old one
-    QImage clean = image.convertToFormat(QImage::Format_RGB32);
+    const bool clear = seeThrough(image);
+    QImage clean = image.convertToFormat(clear ? QImage::Format_ARGB32 : QImage::Format_RGB32);
     for (const QString &key : clean.textKeys())
         clean.setText(key, {});
-    const QString target = newFile(u"Image"_s, u"jpg"_s);
-    QImageWriter writer(target, "jpeg");
-    writer.setQuality(hd ? 92 : 88);
-    writer.setOptimizedWrite(true);
+    const QString target = newFile(u"Image"_s, clear ? u"png"_s : u"jpg"_s);
+    QImageWriter writer(target, clear ? "png" : "jpeg");
+    if (!clear) {
+        writer.setQuality(hd ? 92 : 88);
+        writer.setOptimizedWrite(true);
+    }
     return writer.write(clean) ? target : path;
 }
 

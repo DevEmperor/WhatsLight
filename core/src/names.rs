@@ -204,7 +204,8 @@ impl App {
         let mentions = self.mentions(&message.mentions);
         let text = match &message.content {
             Content::Text { text, .. } | Content::Interactive { text, .. } => markup::plain(text, &mentions),
-            content => self.name_tokens(&markup::plain(&content.full_summary(), &mentions)),
+            Content::Unsupported { .. } => crate::chats::symbol(&message.content.summary()).1,
+            content => self.name_tokens(&markup::plain(&engine::more::preview(content).0, &mentions)),
         };
         crate::text::one_line(&text)
     }

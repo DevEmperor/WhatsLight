@@ -1,7 +1,7 @@
 # Architecture
 
 How WhatsLight is put together and why. Based on reading the source code of ZapFast 0.22.2, whatsapp-rust 0.9.0,
-oxidezap and whatevr-kde on 2026-12-24. Only numbers marked with a date were measured.
+oxidezap and whatevr-kde on 2026-12-24. The engine is that of ZapFast 0.23.0 since 2026-12-28. Only numbers marked with a date were measured.
 
 ## Overview
 
@@ -111,8 +111,9 @@ git merge vendor/zapfast
 
 - `engine/compat/egui` and `engine/compat/fastframe-shell` are small stand-ins with plain data types under the names
   ZapFast's files expect. Without them, around 70 places would differ from ZapFast.
-- `a11y`, `app`, `notify`, `ui` and `updates` are our own small modules. `updates` never downloads anything, ZapFast
-  would install its own releases there.
+- `a11y`, `app`, `bounded_image`, `notify`, `ui` and `updates` are our own small modules. `updates` never downloads anything,
+  ZapFast would install its own releases there.
+- `keep_awake` is not taken over. It needs an older D-Bus library, and `app/desktop/callsession.cpp` does the same.
 - Drawing code was cut from `markup`, `animation`, `wallpaper`, `opener`, `settings` and `util`.
 - Folders are `~/.config/whatslight`, `~/.local/state/whatslight` and `~/.cache/whatslight`, keys are in the keyring under
   `net.devemperor.WhatsLight`. Data of an installed ZapFast is never read or moved.
@@ -125,8 +126,8 @@ cargo test --no-run -p whatslight-engine                # prints the path of the
 cd engine && ../tools/isolated.sh <test program>
 ```
 
-On 26 December 2026, 1,482 tests passed and none failed. 17 are skipped, they need a file, a device or the network.
-ZapFast's own run had 2,968, the others belong to its interface. One of the skipped ones turns on the camera
+On 28 December 2026, 1,769 tests passed and none failed. 19 are skipped, they need a file, a device or the network.
+ZapFast has many more, the others belong to its interface. One of the skipped ones turns on the camera
 (`hardware_pipeline_starts_pauses_and_stops_the_camera`), so never run all of them with `--ignored`.
 
 `tools/sample.sh` runs the real app with a made-up linked account: encrypted archive, password store and home folder
@@ -136,16 +137,18 @@ of its own, no network, invisible screen. It shows what the demo cannot, for exa
 `LIVE=1` it takes the account itself. `core/src/guard.rs` then lets nothing out that others could notice, and messages only into the chat with
 yourself. Pictures of that never belong into the project.
 
-Changed compared with ZapFast 0.22.2:
+Changed compared with ZapFast 0.23.0:
 
 | Change | Reason |
 |---|---|
-| whatsapp-rust 0.9 instead of the revision of 9 December | About 30 fixes for calls, new functions |
+| whatsapp-rust a few commits newer | Small repairs |
 | `session.db` is encrypted, its key is in the keyring | It holds the keys of the linked device |
 | Photos lose place, camera and other notes and are sent upright | ZapFast sends JPEG files unchanged, with GPS position |
 | Transcripts of voice messages in the archive | Found by the search, deleted with their message |
 | Index for the search in the archive | ZapFast reads every message for every search, see [Search](#search) |
 | Backup and restore of the archive | Moving to another computer without the phone |
+| Clearing a chat can also delete starred messages | ZapFast always keeps them, the dialog of WhatsApp Web asks |
+| Files over 48 MB are sent without loading them as a whole | The index of such videos is moved in `app/desktop/outbox.cpp`, that of smaller ones by ZapFast |
 | Sharing the screen in a call | `engine/src/screen.rs` |
 | Everything in `engine/src/more.rs` | See below |
 
@@ -178,7 +181,7 @@ encrypt their copy with a key they never tell. Such a file opens nowhere else, n
 
 `engine/src/archive/index.rs` keeps an FTS5 table in the encrypted archive that knows for every three letters in a row
 which messages contain them, with case and accents folded away. It only narrows a search down, the messages it names are
-compared with the words as before. So parts of words are found, and an answer is never wrong because of the index.
+compared with the words as before. So parts of words are found, in any order, and an answer is never wrong because of the index.
 Fewer than three letters read everything. Triggers keep it right for messages and transcripts, whoever writes.
 
 With 100,000 messages of eight words each, a rare word takes 1 ms instead of 250 ms, in a build without optimisation
@@ -208,6 +211,9 @@ at home. `tools/screen.sh` checks this part with a made-up stream and a PipeWire
 3. The changes reach the interface thread as one JSON text. `Core` in C++ puts them into generic list models and the
    values in `Core.state`, QML is bound to both.
 4. Actions in QML become requests, `core` turns them into commands for the engine.
+
+A message can arrive before the key that opens it. `core/src/closed.rs` holds its notification back until the words are there,
+for 15 seconds at most. Then it says "New message", and the words follow once they can be read.
 
 There are no locks between interface and state, and a list is never rebuilt because of a single change.
 

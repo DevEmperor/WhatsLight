@@ -99,6 +99,10 @@ impl Worker {
         self.emit(Event::More(tell));
     }
 
+    pub(super) fn done(&self, what: &str) {
+        self.voice().done(what);
+    }
+
     fn voice(&self) -> Voice {
         Voice {
             events: self.events.clone(),
@@ -168,7 +172,7 @@ impl Worker {
                 });
             }
             Ask::Retry { chat, id } => self.retry(&chat, &id),
-            Ask::PinFor { chat, id, time } => self.set_pin_for(chat, id, Some(time)),
+            Ask::PinFor { chat, id, time } => self.set_pin(chat, id, Some(time.into())),
             Ask::Keep { chat, id, on } => self.keep(chat, id, on),
             Ask::KeptHere { chat, id, on } => self.kept_here(&chat, &id, on),
             Ask::RevokeAsAdmin { chat, id } => self.revoke_as_admin(chat, id),
@@ -220,14 +224,13 @@ impl Worker {
             Ask::OrderLists { ids } => self.order_lists(&ids),
             Ask::OrderFavorites { ids } => self.order_favorite_chats(&ids),
             Ask::PutInList { id, chat, on } => self.put_in_list(id, chat, on),
-            Ask::ClearChatKeeping { chat } => self.clear_chat_keeping(chat),
-            Ask::ClearedKeeping { chat, through } => self.cleared_keeping(&chat, through),
+            Ask::ClearChatWhole { chat } => self.clear_chat_whole(chat),
+            Ask::ClearedWhole { chat, through } => self.cleared_whole(&chat, through),
 
             Ask::LoadAccount => self.emit_account_facts(),
             Ask::LoadPerson { id } => self.load_person(id),
             Ask::FindUsername { name, key } => self.find_username(name, key),
-            Ask::ForgetContact { id } => self.forget_contact(id),
-            Ask::Forgotten { id } => self.forgotten(&id),
+            Ask::ForgetContact { id } => self.remove_contact(id),
             Ask::LoadSecurityCode { id } => self.load_security_code(id),
             Ask::DefaultTimer { seconds } => self.default_timer(seconds),
             Ask::DefaultTimerSet { seconds } => self.default_timer_set(seconds),

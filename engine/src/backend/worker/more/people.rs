@@ -166,30 +166,6 @@ impl Worker {
         });
     }
 
-    /// Takes somebody out of the address book, here and on the phone.
-    pub(super) fn forget_contact(&mut self, id: ChatId) {
-        let Some((client, jid)) = self.line_to(&id) else { return };
-        let voice = self.voice();
-        self.in_background("Could not delete the contact", async move {
-            client.chat_actions().remove_contact(&jid).await?;
-            voice.ask(Ask::Forgotten { id });
-            Ok::<_, whatsapp_rust::AppStateError>(())
-        });
-    }
-
-    pub(super) fn forgotten(&mut self, id: &str) {
-        let Some(jid) = Self::jid_of(id) else { return };
-        self.on_contact_removed(&jid);
-        let _ = self.archive.forget_contact_name(id);
-        if let Some(contact) = self.contacts.get_mut(id) {
-            contact.full_name = None;
-            contact.first_name = None;
-        }
-        self.emit(Event::Contacts(self.contacts.values().cloned().collect()));
-        self.emit_chat(id);
-        self.voice().done("Contact deleted");
-    }
-
     /// The sixty digits two people compare to be sure that nobody reads along.
     pub(super) fn load_security_code(&mut self, id: ChatId) {
         let Some((client, jid)) = self.line_to(&id) else { return };
@@ -231,6 +207,7 @@ impl Worker {
     pub(super) fn about(&mut self, text: String, emoji: String, seconds: u64) {
         let Some(client) = self.connected_client() else { return self.voice().offline() };
         let commands = self.commands.clone();
+        let session = self.account_session;
         self.in_background("Could not change your about text", async move {
             let expiry = match seconds {
                 0 => TextStatusExpiry::Never,
@@ -240,7 +217,7 @@ impl Worker {
             let emoji = Some(emoji.trim()).filter(|emoji| !emoji.is_empty());
             client.profile().set_text_status(&text, emoji, expiry).await?;
             let shown = [emoji.unwrap_or_default(), &text].join(" ").trim().to_owned();
-            let _ = commands.send(Command::MeInfo { about: Some(shown).filter(|about| !about.is_empty()) });
+            let _ = commands.send(Command::MeInfo { session, about: Some(shown).filter(|about| !about.is_empty()) });
             Ok::<_, whatsapp_rust::ProfileError>(())
         });
     }

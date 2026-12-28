@@ -1,5 +1,5 @@
 //! Lists of chats as WhatsApp keeps them: made here or on the phone, the same on every device. And clearing a chat
-//! without its starred messages.
+//! with its starred messages.
 
 use super::*;
 use whatsapp_rust::{ChatLabel, ClearChatOptions, MediaDeletion, StarredMessages};
@@ -120,8 +120,8 @@ impl Worker {
         }
     }
 
-    /// Empties a chat here and on the phone, except for what is starred.
-    pub(super) fn clear_chat_keeping(&mut self, chat: ChatId) {
+    /// Empties a chat here and on the phone, with what is starred in it. `Command::ClearChat` keeps that.
+    pub(super) fn clear_chat_whole(&mut self, chat: ChatId) {
         let Some((client, jid)) = self.line_to(&chat) else { return };
         let Some(through) = clear_boundary(self.archive.messages(&chat, None, 1)) else {
             return self.sorry("Could not clear the chat", "Its messages could not be read");
@@ -129,24 +129,18 @@ impl Worker {
         let voice = self.voice();
         self.in_background("Could not clear the chat", async move {
             let options = ClearChatOptions::default()
-                .with_starred_messages(StarredMessages::Keep)
+                .with_starred_messages(StarredMessages::Delete)
                 .with_media(MediaDeletion::Delete);
             let range = whatsapp_rust::message_range(through, None, Vec::new());
             client.chat_actions().clear_chat_with_options(&jid, options, Some(range)).await?;
-            voice.ask(Ask::ClearedKeeping { chat, through });
+            voice.ask(Ask::ClearedWhole { chat, through });
             Ok::<_, whatsapp_rust::AppStateError>(())
         });
     }
 
-    pub(super) fn cleared_keeping(&mut self, chat: &str, through: i64) {
-        let media = match self.archive.clear_unstarred(chat, through) {
-            Ok(media) => media,
-            Err(error) => return self.sorry("Could not clear the chat", error),
-        };
-        self.drop_cached_media(&media);
-        self.emit(Event::ChatCleared { chat: chat.to_owned(), through });
-        self.load_chat(chat.to_owned(), None);
-        self.emit_chat(chat);
-        self.emit(Event::ChatSharedChanged(chat.to_owned()));
+    pub(super) fn cleared_whole(&mut self, chat: &str, through: i64) {
+        if !self.empty_chat(chat, through, true, true) {
+            self.sorry("Could not clear the chat", "The phone has cleared it, but it is still on this computer");
+        }
     }
 }

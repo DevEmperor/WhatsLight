@@ -91,7 +91,7 @@ impl Demo {
                 self.later(100, Event::ChatUpdated(Box::new(chat)));
                 self.later(150, Event::SubgroupJoined { community, subgroup, error: None });
             }
-            Command::JoinInvite(code) => {
+            Command::JoinInvite(target) => {
                 let id = "120363000000000099@g.us";
                 self.add(id, "Board game nights", |_| {}, |chat| {
                     chat.last_activity = util::now();
@@ -99,7 +99,7 @@ impl Demo {
                 });
                 let chat = self.chats.last().expect("just added").clone();
                 self.later(100, Event::ChatUpdated(Box::new(chat)));
-                self.later(150, Event::InviteJoined { code, result: Ok((id.into(), false)) });
+                self.later(150, Event::InviteJoined { target, result: Ok((id.into(), false)) });
             }
 
             Command::SetBlocked { chat, blocked } => {

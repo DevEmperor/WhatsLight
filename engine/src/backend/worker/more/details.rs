@@ -17,7 +17,7 @@ impl Worker {
         let channel = message.chat.ends_with("@newsletter");
         let wanted = message.forwarded
             || channel
-            || matches!(message.content, Content::Unsupported { .. } | Content::Poll { .. });
+            || matches!(message.content, Content::Unsupported { .. } | Content::GroupInvitation { .. } | Content::Poll { .. });
         if !wanted {
             return None;
         }

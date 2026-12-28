@@ -2,7 +2,7 @@
 # Upstream's reasons for pinned revisions and features are in its own Cargo.toml (branch vendor/zapfast).
 [package]
 name = "whatslight-engine"
-version = "0.22.2" # the version of ZapFast it is based on
+version = "0.23.0" # the version of ZapFast it is based on
 description = "WhatsApp engine of WhatsLight, based on ZapFast"
 edition.workspace = true
 rust-version.workspace = true
@@ -23,6 +23,7 @@ http = "1"
 ureq = { version = "3", default-features = false, features = ["rustls", "socks-proxy"] }
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls-no-provider", "socks"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+tokio-rustls = { version = "0.26", default-features = false }
 
 # Archive and encryption. SQLCipher needs the bundled OpenSSL
 rusqlite = { version = "0.43", features = ["bundled-sqlcipher-vendored-openssl", "functions"] }
@@ -41,6 +42,7 @@ zeroize = "1"
 
 # Pictures and stickers
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
 rasterlottie = { version = "0.2.4", default-features = false, features = ["images", "text"] }
 webp-animation = "0.10"
 libwebp-sys2 = { version = "0.2", features = ["1_2"] }
@@ -68,7 +70,7 @@ emojis = "0.9"
 phonenumber = "0.3.10"
 jiff = "1.0"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 mime_guess2 = "2"
 tempfile = "3"
 flate2 = "1"

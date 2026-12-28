@@ -232,7 +232,7 @@ impl Worker {
                     (content, Vec::new())
                 })
                 .map_err(|error| format!("Could not change the caption: {error}"));
-            let _ = commands.send(Command::EditSettled { chat, id, generation, accepted });
+            let _ = commands.send(Command::EditSettled { chat, id, generation, text, accepted });
         });
     }
 

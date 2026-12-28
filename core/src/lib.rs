@@ -8,6 +8,7 @@ mod accounts;
 mod app;
 mod calls;
 mod chats;
+mod closed;
 mod dates;
 mod demo;
 mod emoji;

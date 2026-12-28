@@ -4,13 +4,14 @@ use std::path::PathBuf;
 use std::time::Instant;
 
 use engine::backend::{Event, LinkStatus, Refusal, Unsent};
-use engine::model::{Chat, Content, Media, MediaState, Message};
+use engine::model::{Chat, Content, InviteTarget, Media, MediaState, Message};
 use engine::more::Ask;
 use engine::privacy::PrivacyKind;
 use engine::{group_admin, new_group, util};
 use serde_json::json;
 
 use crate::app::{App, Presence, Typing};
+use crate::closed::is_closed;
 use crate::names::LOCALE;
 use crate::panes::MAIN;
 
@@ -59,18 +60,23 @@ impl App {
                 self.kept_gone(&chat, None);
                 self.changed_everywhere();
             }
-            Event::ChatCleared { chat, through } => {
+            Event::ChatCleared { chat, through, delete_starred, .. } => {
                 self.kept_gone(&chat, None);
+                let stars = if delete_starred { None } else { self.stars.get(&chat).cloned() }.unwrap_or_default();
                 if let Some(conversation) = self.conversations.get_mut(&chat) {
-                    conversation.messages.retain(|message| message.timestamp > through);
+                    conversation.messages.retain(|message| message.timestamp > through || stars.contains(&message.id));
                     conversation.complete = true;
                 }
-                self.pins.remove(&chat);
-                self.stars.remove(&chat);
-                self.starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
-                self.in_every_pane(|app| {
-                    app.chat_starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
-                });
+                if delete_starred {
+                    self.stars.remove(&chat);
+                    self.starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                    self.in_every_pane(|app| {
+                        app.chat_starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                    });
+                }
+                if let Some(pins) = self.pins.get_mut(&chat) {
+                    pins.retain(|pin| stars.contains(&pin.id));
+                }
                 self.in_pane_of(&chat, |app| app.divider = None);
                 self.changed_everywhere();
             }
@@ -145,6 +151,9 @@ impl App {
             Event::Messages { chat, messages, older, complete } => {
                 if messages.iter().any(|message| matches!(message.content, Content::Call { .. })) {
                     self.send(engine::backend::Command::LoadCallLog);
+                }
+                if !older {
+                    messages.iter().for_each(|message| self.words_came(message));
                 }
                 self.messages_arrived(&chat, messages, older, complete);
             }
@@ -226,8 +235,8 @@ impl App {
                 self.pins.insert(chat, items);
                 self.timeline_changed = true;
             }
-            Event::PinChanged { chat, pinned, .. } => {
-                self.toast(if pinned { "Message pinned" } else { "Message unpinned" });
+            Event::PinChanged { chat, duration, .. } => {
+                self.toast(if duration.is_some() { "Message pinned" } else { "Message unpinned" });
                 self.send(engine::backend::Command::LoadPins(chat));
             }
             Event::SearchHits { query, messages } => {
@@ -237,14 +246,21 @@ impl App {
                     self.changes.chats = true;
                 }
             }
-            Event::ChatHits { chat, query, messages, .. } => {
+            Event::ChatHits { chat, request, messages, .. } => {
                 self.in_pane_of(&chat, |app| {
-                    if query == app.chat_search.trim() {
+                    if request == app.chat_search_request {
                         app.chat_search_hits = messages;
                         app.changes.side = true;
                     }
                 });
             }
+            // What was found before does not belong to the words that are there now
+            Event::ChatSearchFailed(request) => self.in_every_pane(|app| {
+                if request == app.chat_search_request {
+                    app.chat_search_hits.clear();
+                    app.changes.side = true;
+                }
+            }),
             Event::Receipts(receipts) => {
                 let message = self.find(&receipts.message).cloned();
                 let pane = message.as_ref().and_then(|message| self.pane_of(&message.chat)).unwrap_or(self.pane);
@@ -255,6 +271,11 @@ impl App {
                     }
                 });
             }
+            Event::CallLogClearFailed => self.fail("The call history could not be cleared"),
+            Event::UnlinkRefused => {
+                self.fail("Your chats can't be opened, so they can't be deleted either. Log out on your phone under Linked devices");
+            }
+            Event::ChatsKept(kept) => self.more.chats_kept = kept,
             Event::ForwardLimit { limit, .. } => self.out.event("forward_limit", json!({ "limit": limit })),
             Event::SendRefused { chat, quoting, unsent, reason } => self.refused(&chat, quoting, unsent, reason),
             Event::PollCreated { error, .. } => {
@@ -446,16 +467,16 @@ impl App {
                 self.devices = *devices;
                 self.changes.side = true;
             }
-            Event::CallLog(calls) => {
-                self.call_log = calls;
+            Event::CallLog { entries, .. } => {
+                self.call_log = entries;
                 self.changes.chats = true;
                 self.changes.side = true;
             }
             Event::CallVideo { local, remote, from } => self.call_picture(local, remote, from),
 
             // Groups and new contacts
-            Event::InvitePreview { code, result } => {
-                let Some(pane) = self.pane_invited(&code) else { return };
+            Event::InvitePreview { target, result } => {
+                let Some(pane) = self.pane_invited(&target) else { return };
                 self.changes.side = true;
                 self.in_pane(pane, |app| {
                     if let Some(invite) = &mut app.invite {
@@ -466,8 +487,8 @@ impl App {
                     }
                 });
             }
-            Event::InviteJoined { code, result } => {
-                let Some(pane) = self.pane_invited(&code) else { return };
+            Event::InviteJoined { target, result } => {
+                let Some(pane) = self.pane_invited(&target) else { return };
                 self.changes.side = true;
                 self.in_pane(pane, |app| match result {
                     Ok((chat, waiting)) => {
@@ -596,6 +617,9 @@ impl App {
                 self.more.pin_limit = limit;
                 self.changes.side = true;
             }
+            Event::EditRefused { chat, id, text } => {
+                self.in_pane_of(&chat, |app| app.edit(&id, Some(&text)));
+            }
             Event::ArchiveFailed { failure, .. } => log::warn!("archiving a chat failed: {failure:?}"),
             Event::Info(text) => self.toast(text),
             Event::Error(text) => self.fail(text),
@@ -647,8 +671,13 @@ impl App {
                     });
                     self.out.event("notify", view);
                 }
+                let kept = self.more.chats_kept;
                 self.forget_account();
-                self.fail("This device was unlinked from your phone");
+                self.fail(if kept {
+                    "This device was unlinked from your phone, but its chats could not be deleted from this computer"
+                } else {
+                    "This device was unlinked from your phone"
+                });
             }
             LinkStatus::Failed(error) if !error.contains("keyring") => self.fail(error.clone()),
             _ => {}
@@ -666,6 +695,7 @@ impl App {
         self.contacts.clear();
         self.communities.clear();
         self.conversations.clear();
+        self.closed.clear();
         self.held.clear();
         self.avatars.clear();
         self.large_avatars.clear();
@@ -720,8 +750,9 @@ impl App {
         !locked || self.pane == MAIN && self.may_show(true)
     }
 
-    fn pane_invited(&mut self, code: &str) -> Option<u64> {
-        self.pane_where(|app| app.invite.as_ref().is_some_and(|invite| invite.code == code))
+    fn pane_invited(&mut self, target: &InviteTarget) -> Option<u64> {
+        let InviteTarget::Link(code) = target else { return None };
+        self.pane_where(|app| app.invite.as_ref().is_some_and(|invite| invite.code == *code))
     }
 
     fn chat_updated(&mut self, chat: Chat) {
@@ -751,6 +782,7 @@ impl App {
     }
 
     fn message_updated(&mut self, message: Message) {
+        self.words_came(&message);
         if matches!(message.content, Content::Revoked) {
             self.kept_gone(&message.chat, Some(&message.id));
             if let Some(stars) = self.stars.get_mut(&message.chat) {
@@ -949,10 +981,21 @@ impl App {
     }
 
     fn notify(&mut self, id: &str, message: &Message) {
+        if util::now() - message.timestamp > FRESH {
+            return;
+        }
+        if is_closed(message) {
+            return self.wait_for_words(id, message);
+        }
+        self.notify_with(id, message, self.plain(message));
+    }
+
+    pub(crate) fn notify_with(&mut self, id: &str, message: &Message, mut body: String) {
         let Some(chat) = self.chat(id) else { return };
         let now = util::now();
-        let quiet = chat.archived || chat.locked || chat.unread == 0 || now - message.timestamp > FRESH;
         let for_us = chat.is_group() && self.addresses_us(message);
+        // An archived group speaks up only for us, as on the phone
+        let quiet = chat.archived && !for_us || chat.locked || chat.unread == 0;
         let reading = self.sees(id);
         let group = chat.is_group();
         let wanted = self.settings.notifications && !self.quiet_now() && (!group || for_us || self.settings.notify_groups);
@@ -966,7 +1009,6 @@ impl App {
             }
             self.more.announced.insert(id.to_owned(), now);
         }
-        let mut body = self.plain(message);
         if group {
             body = format!("{}: {body}", self.short(&message.sender, message.sender_name.as_deref()));
         }

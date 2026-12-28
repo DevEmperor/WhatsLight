@@ -129,7 +129,12 @@ impl Demo {
                     options: vec!["Jane Austen".into(), "George Eliot".into(), "Emily Brontë".into()],
                     state: PollState { selectable: 1, counts: vec![1, 2, 0], voters: 3, can_vote: true, history_complete: true, ..PollState::default() },
                 });
-                s.show(4 * 1440 + 50, OLIVIA, unsupported("group invite"));
+                s.show(4 * 1440 + 50, OLIVIA, Content::GroupInvitation {
+                    name: Some("Poetry nights".into()),
+                    caption: Some("Follow this link to join my WhatsApp group".into()),
+                    expires: Some(util::now() + 2 * 86_400),
+                    missing_join_fields: false,
+                });
                 s.show(4 * 1440 + 45, HARBOUR, unsupported("product"));
                 s.show(4 * 1440 + 40, NOAH, unsupported("call"));
                 s.say(4 * 1440 + 30, OLIVIA, "Call the shop at +44 7700 900110 or write to books@example.org, they open on 12 January at 10:00");
@@ -357,7 +362,9 @@ impl Demo {
                     self.change_message(&chat, &id, after, |message| message.status = status);
                 }
             }
-            Ask::PinFor { chat, id, .. } => self.answer(Command::SetMessagePinned { chat, message: id, pinned: true }),
+            Ask::PinFor { chat, id, time } => {
+                self.answer(Command::SetMessagePinned { chat, message: id, duration: Some(time.into()) });
+            }
             Ask::Keep { chat, id, on } => {
                 let kept = self.extra.kept.entry(chat.clone()).or_default();
                 kept.retain(|known| *known != id);
@@ -649,20 +656,7 @@ impl Demo {
                     chat.labels.push(id);
                 }
             }),
-            Ask::ClearChatKeeping { chat } => {
-                let stars = self.stars.clone();
-                if let Some(messages) = self.messages.get_mut(&chat) {
-                    let gone: Vec<String> = messages
-                        .iter()
-                        .filter(|message| !stars.contains(&(chat.clone(), message.id.clone())))
-                        .map(|message| message.id.clone())
-                        .collect();
-                    messages.retain(|message| !gone.contains(&message.id));
-                    for id in gone {
-                        self.later(40, Event::MessageDeleted { chat: chat.clone(), id });
-                    }
-                }
-            }
+            Ask::ClearChatWhole { chat } => self.clear_chat(chat, true),
 
             Ask::LoadAccount => {
                 let facts = json!({ "timer": self.extra.timer, "no_previews": self.extra.no_previews });

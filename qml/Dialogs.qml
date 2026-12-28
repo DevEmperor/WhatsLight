@@ -171,7 +171,7 @@ Item {
             text: qsTr("This chat will be empty but will remain in your chat list")
             confirm: qsTr("Clear chat")
             danger: true
-            onConfirmed: Core.send({ do: keep.checked ? "clear_chat_keeping" : "clear_chat", chat: given.chat })
+            onConfirmed: Core.send({ do: keep.checked ? "clear_chat" : "clear_chat_whole", chat: given.chat })
             Choice { id: keep; box: true; text: qsTr("Keep starred messages"); onClicked: checked = !checked }
         }
     }

@@ -17,6 +17,16 @@ holds("a photo in the chat", () => last().media.length > 0)
 const photo = { messageId: last().messageId }
 holds("the quote is not wider than the photo", () => { const found = row(photo.messageId); return found && found.hasQuote && found.bubble.width === found.pictureWidth + 6 })
 picture("photo-quote")
+// A picture one can look through stays that way
+Ui.filesRequested([work + "ring.png"], false)
+hand.wait(700)
+click("Send", 1500)
+holds("a see-through picture in the chat", () => last().messageId !== photo.messageId && last().media.length > 0)
+hand.check("is still a PNG", last().media.endsWith(".png"))
+picture("photo-see-through")
+Core.send({ do: "delete", messages: [last().messageId], everyone: false })
+holds("and is gone again", () => last().messageId === photo.messageId)
+
 Ui.viewerRequested(photo.messageId)
 holds("the viewer opens", () => viewer.visible && viewer.path !== "")
 hand.wait(500)
@@ -147,11 +157,17 @@ Ui.set("storage_limit", 1024 * 1024 * 1024)
 holds("the limit is kept", () => Ui.settings.storage_limit === 1024 * 1024 * 1024)
 Ui.set("storage_limit", 0)
 
-// Recorders write the index of a video last, and some phones refuse to play that
+// Recorders write the index of a video last, and some phones refuse to play that. In a large file the window moves it, in
+// a small one the engine does.
 Ui.go("chats")
 open("Emma Clarke")
-Ui.filesRequested([work + "slow.mp4"], false)
-hand.move(700, 300)
-hand.wait(900)
-click("Send", 500)
-holds("the index comes first", () => /\/outbox\/.*\/Video .*\.mp4$/.test(last().media))
+const sendVideo = name => {
+    Ui.filesRequested([work + name], false)
+    hand.move(700, 300)
+    hand.wait(900)
+    click("Send", 500)
+}
+sendVideo("large.mp4")
+holds("the index of a large video comes first", () => /\/outbox\/.*\/Video .*\.mp4$/.test(last().media))
+sendVideo("slow.mp4")
+holds("a small one goes to the engine as it is", () => last().media.endsWith("/slow.mp4"))

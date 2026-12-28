@@ -103,6 +103,14 @@ why, in the hint and in the large view. Nothing turns without an end.
 The knob, the played part and the microphone have the accent colour. WhatsApp's blue does not go with an accent of one's own.
 Bars start and end on whole pixels, so all are equally wide.
 
+The microphone tells who listened (`ptt-status` in WhatsApp Web):
+
+| Where | Not heard yet | Heard |
+|---|---|---|
+| Message of somebody else | accent | grey, blue in WhatsApp Web |
+| Own message | grey | accent, blue in WhatsApp Web |
+| Chat list, whoever sent it | accent | grey |
+
 ## Menu of a message
 
 The arrow appears with the pointer and never covers anything: on a picture it is white on a dark disc, in a bubble of one line

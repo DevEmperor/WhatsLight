@@ -21,6 +21,7 @@ use serde_json::json;
 use crate::demo::Demo;
 use crate::extra::{Deleting, Locks};
 use crate::guard;
+use crate::closed::Closed;
 use crate::held::Held;
 use crate::keep::Keep;
 use crate::media::Media;
@@ -192,6 +193,9 @@ pub(crate) struct App {
     pub show_message: Option<String>,
     pub chat_search: String,
     pub chat_search_hits: Vec<Message>,
+    /// The search in the chat whose answer is awaited, 0 for none
+    pub chat_search_request: u64,
+    pub chat_searches: u64,
     pub starred: Vec<Starred>,
     /// The chat whose starred messages the drawer shows, and those
     pub starred_in: Option<String>,
@@ -232,6 +236,8 @@ pub(crate) struct App {
     /// No notices for now, one for several chats follows
     pub silent: bool,
     pub deleting: Option<Deleting>,
+    /// New messages that could not be decrypted yet, nobody was told about them
+    pub closed: Vec<Closed>,
     /// What we sent but can still take back, in order
     pub held: Vec<Held>,
     pub held_count: u64,
@@ -331,6 +337,8 @@ impl App {
             show_message: None,
             chat_search: String::new(),
             chat_search_hits: Vec::new(),
+            chat_search_request: 0,
+            chat_searches: 0,
             starred: Vec::new(),
             starred_in: None,
             chat_starred: Vec::new(),
@@ -362,6 +370,7 @@ impl App {
             media: Media::default(),
             locks,
             deleting: None,
+            closed: Vec::new(),
             held: Vec::new(),
             held_count: 0,
             exporting: None,
@@ -429,6 +438,7 @@ impl App {
         self.search_hits_for.clear();
         self.chat_search.clear();
         self.chat_search_hits.clear();
+        self.chat_search_request = 0;
         self.preview = None;
         self.info = None;
         self.invite = None;
@@ -496,7 +506,8 @@ impl App {
         }
         let reminder = self.keep.pause().filter(|_| !self.quiet_now());
         let speech = self.speech.pause(self.speech_rest());
-        for own in [self.voice.pause(), speech, self.more.pause(), self.pause_extra(), self.pause_held(), reminder].into_iter().flatten() {
+        let own = [self.voice.pause(), speech, self.more.pause(), self.pause_extra(), self.pause_held(), self.pause_closed(), reminder];
+        for own in own.into_iter().flatten() {
             pause = pause.min(own);
         }
         pause
@@ -530,6 +541,7 @@ impl App {
         self.tick_more();
         self.tick_extra();
         self.tick_held();
+        self.tick_closed();
         self.tick_keep();
     }
 

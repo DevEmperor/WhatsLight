@@ -188,10 +188,15 @@ impl App {
             }
             LinkStatus::LoggedOut => "unlinked",
             // Without its key the archive stays closed, so there is nothing to show in the window
+            LinkStatus::KeyLost(error) => {
+                view["reason"] = json!(error);
+                view["linked"] = json!(false);
+                "key_missing"
+            }
             LinkStatus::Failed(error) if error.contains("keyring") => {
                 view["reason"] = json!(error);
                 view["linked"] = json!(false);
-                if error.starts_with("Unlock your") { "locked" } else { "key_missing" }
+                "locked"
             }
             LinkStatus::Failed(error) => {
                 view["reason"] = json!(error);

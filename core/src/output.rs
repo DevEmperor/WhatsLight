@@ -247,6 +247,12 @@ impl Output {
             self.batch.clear();
         }
     }
+
+    /// What the window would hear next.
+    #[cfg(test)]
+    pub fn take(&mut self) -> Vec<serde_json::Value> {
+        self.batch.drain(..).map(|line| serde_json::from_str(&line).unwrap()).collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]

@@ -18,7 +18,8 @@ impl Outbox {
 }
 
 impl Worker {
-    /// Files an outgoing message, and sends it now or as soon as there is a connection.
+    /// Files an outgoing message, and sends it now or as soon as there is a connection. False if it could not be filed,
+    /// and then it is not sent either.
     pub(in crate::backend::worker) fn dispatch(
         &mut self,
         client: Arc<Client>,
@@ -28,18 +29,21 @@ impl Worker {
         message: wa::Message,
         expiration: Option<u32>,
         done: Option<oneshot::Sender<()>>,
-    ) {
+    ) -> bool {
         let (chat, id) = (row.chat.clone(), row.id.clone());
-        self.store_message(row, Some(raw), None);
+        if !self.store_message(row, Some(raw), None) {
+            return false;
+        }
         if let Err(error) = self.archive.put_outbox(&chat, &id, expiration) {
             log::warn!("could not note a message as waiting: {error}");
         }
         if !client.is_socket_connected() {
             log::info!("outbox: a message waits for the connection");
-            return;
+            return true;
         }
         self.more.outbox.sending.insert((chat.clone(), id.clone()), self.more.outbox.connection);
         tokio::spawn(send_outgoing(client, self.commands.clone(), chat, jid, id, message, expiration, done));
+        true
     }
 
     /// Takes the answer to a message. True if it failed only because the connection was lost, so it goes on waiting.
@@ -120,9 +124,12 @@ impl Worker {
     /// Sends a failed message again.
     pub(super) fn retry(&mut self, chat: &str, id: &str) {
         let raw = self.archive.raw(chat, id).ok().flatten();
-        let expiration = raw
-            .and_then(|raw| wa::Message::decode_from_slice(&raw).ok())
-            .map(|message| message.base_message().get_ephemeral_expiration().filter(|seconds| *seconds > 0));
+        let message = raw.and_then(|raw| wa::Message::decode_from_slice(&raw).ok());
+        if message.as_ref().is_some_and(never_uploaded) {
+            return self.send_sticker_again(chat, id);
+        }
+        let expiration =
+            message.map(|message| message.base_message().get_ephemeral_expiration().filter(|seconds| *seconds > 0));
         let Some(expiration) = expiration else {
             return self.sorry("Message not sent", "The original message is not stored on this computer");
         };
@@ -136,4 +143,27 @@ impl Worker {
         self.emit_chat(chat);
         self.flush_outbox();
     }
+
+    /// The new one takes the place of the one that failed.
+    fn send_sticker_again(&mut self, chat: &str, id: &str) {
+        if self.connected_client().is_none() {
+            return self.sorry("Message not sent", "Not connected to WhatsApp");
+        }
+        let Some(row) = self.archive.message(chat, id).ok().flatten() else { return };
+        let Some(path) = row.content.media().and_then(|media| media.path.clone()).filter(|path| path.exists()) else {
+            return self.sorry("Message not sent", "The sticker is not stored on this computer");
+        };
+        if !self.archive.delete_message(chat, id).unwrap_or(false) {
+            return;
+        }
+        self.emit(Event::MessageDeleted { chat: chat.to_owned(), id: id.to_owned() });
+        self.emit_chat(chat);
+        let quoting = row.quoted.map(|quoted| crate::model::ReplyTarget { id: quoted.id, chat: quoted.chat });
+        self.send_sticker(chat.to_owned(), path, quoting);
+    }
+}
+
+/// Stickers are filed before their upload, so one that failed has no address yet that others could load it from.
+fn never_uploaded(message: &wa::Message) -> bool {
+    message.base_message().sticker_message.as_option().is_some_and(|sticker| sticker.media_key.is_none())
 }

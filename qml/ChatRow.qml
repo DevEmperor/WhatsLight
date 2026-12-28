@@ -115,7 +115,7 @@ Item {
                     visible: !!item.row.symbol && !item.row.activity
                     iconName: Ui.symbolIcon(item.row.symbol)
                     size: 17
-                    color: item.row.symbol && item.row.symbol.endsWith("missed") ? Theme.negative : Theme.contentDim
+                    color: item.row.symbol && item.row.symbol.endsWith("missed") ? Theme.negative : item.row.unheard ? Theme.accent : Theme.contentDim
                 }
                 Label {
                     id: last

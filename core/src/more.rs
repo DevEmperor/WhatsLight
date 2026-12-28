@@ -39,6 +39,8 @@ pub(crate) struct CallExtras {
 
 #[derive(Default)]
 pub(crate) struct More {
+    /// The archive could not be cleared when the account was unlinked
+    pub chats_kept: bool,
     /// More about messages than their content says, by their ids
     pub details: HashMap<String, Value>,
     /// Disappearing messages somebody kept, by chat

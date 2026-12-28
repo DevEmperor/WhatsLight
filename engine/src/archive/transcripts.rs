@@ -84,17 +84,17 @@ mod tests {
         let archive = Archive::in_memory().unwrap();
         archive.ensure_chat(CHAT, "Fixture").unwrap();
         let spoken = |id: &str| Spoken { text: format!("Über den Hügel {id}"), times: vec![0, 4, 9, 15] };
-        for id in ["a", "b"] {
+        for id in ["one", "two"] {
             archive.insert_message(&message(id, Content::text("…")), None).unwrap();
             archive.save_transcript(CHAT, id, &spoken(id)).unwrap();
         }
         archive.save_transcript(CHAT, "unknown", &spoken("nobody")).unwrap();
         assert_eq!(archive.transcripts().unwrap().len(), 2);
-        assert_eq!(archive.search_messages("hugel b", 10).unwrap().len(), 1);
+        assert_eq!(archive.search_messages("two hugel", 10).unwrap().len(), 1);
 
-        archive.execute_for_tests("DELETE FROM messages WHERE id = 'a'");
-        assert_eq!(archive.transcripts().unwrap(), [("b".to_owned(), spoken("b"))]);
-        archive.execute_for_tests("UPDATE messages SET content = '{\"kind\":\"revoked\"}' WHERE id = 'b'");
+        archive.execute_for_tests("DELETE FROM messages WHERE id = 'one'");
+        assert_eq!(archive.transcripts().unwrap(), [("two".to_owned(), spoken("two"))]);
+        archive.execute_for_tests("UPDATE messages SET content = '{\"kind\":\"revoked\"}' WHERE id = 'two'");
         assert!(archive.transcripts().unwrap().is_empty());
     }
 

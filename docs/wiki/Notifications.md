@@ -16,5 +16,8 @@ to go to the message. As soon as you have read the chat, also on the phone, its 
 - **Tone for messages** and **Tone for groups**, from WhatsLight or a file of your own. A chat can have its own under **Notification tone** in its
   info
 
-Muted and archived chats do not notify you, and the chat you are reading does not either. If your desktop is set to do not disturb, WhatsLight is
-quiet as well.
+Muted and archived chats do not notify you, except when somebody in a group mentions you or answers you. The chat you are reading does not notify
+you either. If your desktop is set to do not disturb, WhatsLight is quiet as well.
+
+Sometimes a message arrives before the key that opens it. WhatsLight then waits up to 15 seconds, so that the notification can say what was
+written.

@@ -25,6 +25,19 @@ click("mic", 600)
 click("Delete", 300)
 holds("deleted", () => (!voice()))
 
+// The list tells as well whether somebody listened to it
+const mia = () => chats().find(row => row.title === "Mia Fischer")
+const newest = () => pane.view.itemAtRow(pane.view.source.count - 1).message
+hand.check("a new one stands out in the list", mia().symbol === "mic" && mia().unheard === true)
+open("Mia Fischer")
+picture("voice-unheard")
+Core.send({ do: "play", message: newest().messageId })
+holds("grey once it was heard", () => !mia().unheard && newest().played)
+Core.send({ do: "play", message: newest().messageId })
+hand.wait(300)
+picture("voice-heard")
+open("Emma Clarke")
+
 // A recording that does not get through is not lost
 const sent = last().messageId
 Core.send({ do: "lose" })

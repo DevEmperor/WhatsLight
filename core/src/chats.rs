@@ -85,6 +85,9 @@ pub(crate) struct Row {
     /// Its time has come
     #[serde(skip_serializing_if = "no")]
     pub due: bool,
+    /// A voice message nobody listened to yet: we did not, or the others did not listen to ours
+    #[serde(skip_serializing_if = "no")]
+    pub unheard: bool,
     /// Colours of the tags of a message
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub marks: Vec<Mark>,
@@ -109,9 +112,14 @@ pub(crate) fn status(delivery: Delivery) -> &'static str {
     }
 }
 
+fn unheard(symbol: &str, status: Delivery) -> bool {
+    symbol == "mic" && status != Delivery::Played
+}
+
 /// Splits "Photo: at the lake" into the symbol of a photo and the words. Without own words the label stays.
 pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
-    const LABELS: [(&str, &str); 22] = [
+    const LABELS: [(&str, &str); 23] = [
+        ("Group invite", "group"),
         ("Photo", "photo"),
         ("Video message", "video"),
         ("Video call", "videocall"),
@@ -136,7 +144,7 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
         ("Unsupported message", "deleted"),
     ];
     // What the engine cannot show by itself has cards of our own
-    const CARDS: [(&str, &str, &str); 7] = [
+    const CARDS: [(&str, &str, &str); 8] = [
         ("event", "calendar", "Event"),
         ("group invite", "group", "Group invite"),
         ("channel invite", "channels", "Channel admin invite"),
@@ -144,6 +152,7 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
         ("payment", "deleted", "Payment"),
         ("call", "call", "Scheduled call"),
         ("message", "phone", "Open your phone to see this message"),
+        (engine::model::WAITING_FOR_MESSAGE, "timer", "Waiting for this message"),
     ];
     for (what, symbol, words) in CARDS {
         if summary.strip_prefix("Unsupported message (").and_then(|rest| rest.strip_suffix(')')) == Some(what) {
@@ -365,6 +374,7 @@ impl App {
             // Only labels like "Photo" become symbols, never words somebody typed
             let (symbol, text) = if last.labelled { symbol(&last.full) } else { ("", last.full.clone()) };
             row.symbol = symbol;
+            row.unheard = unheard(symbol, last.status);
             row.text = one_line(&self.name_tokens(&markup::plain(&text, &[])));
             if last.from_me {
                 row.status = if symbol.contains("call") || symbol == "deleted" || symbol == "timer" { "" } else { status(last.status) };
@@ -519,6 +529,7 @@ impl App {
             time: util::chat_stamp(LOCALE, hit.timestamp),
             found: occurrences(&text, query),
             symbol,
+            unheard: unheard(symbol, hit.status),
             sender,
             text,
             ..Row::default()
@@ -572,6 +583,7 @@ impl App {
                     _ => symbol(&row.text),
                 };
                 (row.symbol, row.text, row.sender) = (symbol, text, String::new());
+                row.unheard = unheard(symbol, message.status);
                 Line::new(row.key.clone(), &row)
             })
             .collect()
@@ -597,6 +609,7 @@ impl App {
                     _ => symbol(&row.text),
                 };
                 (row.symbol, row.text, row.sender) = (symbol, text, String::new());
+                row.unheard = unheard(symbol, message.status);
                 Line::new(row.key.clone(), &row)
             })
             .collect()
@@ -753,9 +766,24 @@ mod tests {
             ("Video call", "videocall", "Video call"),
             ("Photography is nice", "", "Photography is nice"),
             ("Live location ended", "location", "Live location ended"),
+            ("Unsupported message (event)", "calendar", "Event"),
+            ("Group invite: Poetry nights", "group", "Poetry nights"),
+            ("Group invite", "group", "Group invite"),
+            (
+                "Unsupported message (Waiting for this message. Open WhatsApp on your phone)",
+                "timer",
+                "Waiting for this message",
+            ),
         ] {
             assert_eq!(symbol(summary), (expected, text.to_owned()), "{summary}");
         }
+    }
+
+    #[test]
+    fn a_microphone_stands_out_until_somebody_listened() {
+        assert!(unheard("mic", Delivery::Read));
+        assert!(!unheard("mic", Delivery::Played));
+        assert!(!unheard("photo", Delivery::Read));
     }
 
     #[test]

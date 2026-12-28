@@ -318,6 +318,40 @@ impl Context {
     }
 }
 
+/// How egui hands files around.
+pub mod load {
+    use std::sync::Arc;
+
+    #[derive(Clone, Debug)]
+    pub enum Bytes {
+        Static(&'static [u8]),
+        Shared(Arc<[u8]>),
+    }
+
+    impl std::ops::Deref for Bytes {
+        type Target = [u8];
+
+        fn deref(&self) -> &[u8] {
+            match self {
+                Self::Static(bytes) => bytes,
+                Self::Shared(bytes) => bytes,
+            }
+        }
+    }
+
+    impl AsRef<[u8]> for Bytes {
+        fn as_ref(&self) -> &[u8] {
+            self
+        }
+    }
+
+    impl From<Vec<u8>> for Bytes {
+        fn from(bytes: Vec<u8>) -> Self {
+            Self::Shared(bytes.into())
+        }
+    }
+}
+
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }

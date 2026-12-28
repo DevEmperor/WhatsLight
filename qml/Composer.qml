@@ -264,11 +264,13 @@ Item {
                 composer.focusField()
                 break
             case "editing":
+                if (data.refused && (data.chat !== composer.chatId || field.text || Ui.editing))
+                    break
                 Ui.reply = null
                 Ui.editing = data.message
                 composer.before = data.text
                 composer.mentions = data.mentions || []
-                composer.setText(data.text)
+                composer.setText(data.refused || data.text)
                 composer.focusField()
                 break
             case "unsent":

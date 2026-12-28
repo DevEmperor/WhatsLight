@@ -9,7 +9,9 @@ What changes for the people who use WhatsLight.
 - Status videos that were a photo with music play, and links in a status open
 - The key brings a window that is behind others to the front, instead of hiding it
 - Undo sending is set with a slider, and the button to react opens all emoji
+- The chat list shows with a green microphone which voice messages nobody has heard yet
 - Many small repairs of the look, after a walk through every page with real chats
+- The engine of ZapFast 0.23.0 with more than a hundred repairs
 
 Earlier photos begin with the first change that this version sees, because WhatsApp only has the current one. **Settings → Chats → Keep earlier
 profile photos** switches it off.
@@ -26,6 +28,15 @@ Repaired as well:
 - Longer descriptions in the settings, and shared documents and links, are easier to read
 - Videos whose index is at the end of the file, as many recorders write it, are sent in a way every phone can open
 - Copies of files that were sent are removed after a restart in every case
+- A notification waits until a message can be read, instead of saying that it is not supported
+- Muted and archived groups notify you when somebody mentions or answers you
+- The search finds messages that have all the words, in any order
+- An edit that could not be sent comes back into the text field
+- A sticker appears in the chat at once, and one that failed can be sent again
+- A picture with a see-through background keeps it
+- A message that was deleted for everyone stays deleted when it arrives once more
+- Audio interfaces with more than two inputs record your voice
+- What you see in the status on your phone counts as seen here, also if it arrives later
 
 ## 0.7.0 (28 December 2026)
 

@@ -3,7 +3,8 @@
 ## In all chats
 
 Ctrl+F or Ctrl+K goes into the search above the chat list. It finds chats, contacts and messages, also with parts of words and without accents.
-The buttons below look only for photos, videos, links, voice messages, documents, polls and other kinds.
+Several words may stand anywhere in a message, in any order. The buttons below look only for photos, videos, links, voice messages, documents,
+polls and other kinds.
 
 ![The search with its buttons](pictures/search.webp)
 

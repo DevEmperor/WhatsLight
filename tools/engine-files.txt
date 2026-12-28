@@ -21,7 +21,6 @@ src/diagnostics.rs
 src/downloaded.rs
 src/group_admin.rs
 src/i18n.rs
-src/keep_awake.rs
 src/lottie.rs
 src/markup.rs
 src/mentions.rs

@@ -47,6 +47,42 @@ fn a_failed_message_waits_again_after_a_retry() {
     assert_eq!(worker.archive.outbox().unwrap().len(), 1);
 }
 
+#[test]
+fn a_sticker_that_was_never_uploaded_does_not_go_out_without_its_picture() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    let mut raw = wa::Message::default();
+    raw.sticker_message = MessageField::some(wa::message::StickerMessage::default());
+    let row = message(PEER, "s", true, Delivery::Failed, Content::text("a sticker"));
+    worker.archive.insert_message(&row, Some(&raw.encode_to_vec())).unwrap();
+    worker.handle_more(Ask::Retry { chat: PEER.into(), id: "s".into() });
+    // Without a connection it stays as it is
+    assert_eq!(worker.archive.message(PEER, "s").unwrap().unwrap().status, Delivery::Failed);
+    assert!(worker.archive.outbox().unwrap().is_empty());
+    assert!(events.try_iter().any(|event| format!("{event:?}").contains("Not connected")));
+}
+
+#[test]
+fn an_invitation_to_a_group_keeps_what_its_card_shows() {
+    let (worker, _events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    let mut invite = wa::message::GroupInviteMessage::default();
+    invite.group_jid = Some("120363000000000098@g.us".into());
+    invite.group_name = Some("Poetry nights".into());
+    invite.invite_code = Some("AbCdEf".into());
+    invite.invite_expiration = Some(crate::util::now() + 60);
+    let content = super::super::group_invites::content(&invite);
+    let mut raw = wa::Message::default();
+    raw.group_invite_message = MessageField::some(invite);
+    let row = message(PEER, "i", false, Delivery::Read, content);
+    worker.archive.insert_message(&row, Some(&raw.encode_to_vec())).unwrap();
+    let details = worker.details_of(std::slice::from_ref(&row));
+    assert_eq!(details[0].1["invite"]["code"], "AbCdEf");
+    // The list of chats says what it is, not only what the group is called
+    let last = worker.archive.chat(PEER).unwrap().unwrap().last.unwrap();
+    assert_eq!((last.full.as_str(), last.labelled), ("Group invite: Poetry nights", true));
+}
+
 fn picture(caption: Option<&str>) -> (Message, Vec<u8>) {
     let content: Content = serde_json::from_value(serde_json::json!({
         "kind": "image", "caption": caption, "media": { "mime": "image/jpeg", "size": 1, "width": 2, "height": 2, "path": null },
@@ -455,18 +491,17 @@ fn reminders_and_tags_come_back_as_they_are_kept() {
 }
 
 #[test]
-fn starred_messages_survive_a_cleared_chat() {
+fn a_chat_can_be_cleared_with_its_starred_messages() {
     let (mut worker, events, _inbox, _wa) = worker();
-    worker.privacy_ready = true;
     worker.archive.ensure_chat(PEER, "Fixture").unwrap();
     for id in ["a", "b"] {
         worker.archive.insert_message(&message(PEER, id, false, Delivery::None, Content::text(id)), None).unwrap();
     }
     worker.archive.set_star(PEER, "b", true, 100, false).unwrap();
-    worker.handle_more(Ask::ClearedKeeping { chat: PEER.into(), through: 100 });
-    let left: Vec<_> = worker.archive.messages(PEER, None, 10).unwrap().into_iter().map(|row| row.id).collect();
-    assert_eq!(left, ["b"]);
-    assert!(events.try_iter().any(|event| matches!(event, Event::Messages { messages, .. } if messages.len() == 1)));
+    worker.handle_more(Ask::ClearedWhole { chat: PEER.into(), through: 100 });
+    assert!(worker.archive.messages(PEER, None, 10).unwrap().is_empty());
+    assert!(worker.archive.chat(PEER).unwrap().is_some());
+    assert!(events.try_iter().any(|event| matches!(event, Event::ChatCleared { delete_starred: true, .. })));
 }
 
 #[test]

@@ -36,6 +36,7 @@ pub(crate) struct View {
     pub show_message: Option<String>,
     pub chat_search: String,
     pub chat_search_hits: Vec<Message>,
+    pub chat_search_request: u64,
     pub chat_hunt: Hunt,
     pub starred_in: Option<String>,
     pub chat_starred: Vec<Starred>,
@@ -61,6 +62,7 @@ impl View {
             show_message: None,
             chat_search: String::new(),
             chat_search_hits: Vec::new(),
+            chat_search_request: 0,
             chat_hunt: Hunt::default(),
             starred_in: None,
             chat_starred: Vec::new(),
@@ -88,6 +90,7 @@ impl App {
         swap(&mut self.show_message, &mut view.show_message);
         swap(&mut self.chat_search, &mut view.chat_search);
         swap(&mut self.chat_search_hits, &mut view.chat_search_hits);
+        swap(&mut self.chat_search_request, &mut view.chat_search_request);
         swap(&mut self.more.chat_hunt, &mut view.chat_hunt);
         swap(&mut self.starred_in, &mut view.starred_in);
         swap(&mut self.chat_starred, &mut view.chat_starred);

@@ -6024,7 +6024,7 @@ dependencies = [
 
 [[package]]
 name = "whatslight-engine"
-version = "0.22.2"
+version = "0.23.0"
 dependencies = [
  "aes 0.9.4",
  "anyhow",
@@ -6084,7 +6084,9 @@ dependencies = [
  "sonora-aec3",
  "symphonia",
  "tempfile",
+ "tiny-skia",
  "tokio",
+ "tokio-rustls",
  "tokio-websockets",
  "unicode-segmentation",
  "ureq",

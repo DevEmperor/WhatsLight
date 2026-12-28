@@ -447,6 +447,7 @@ impl Demo {
             |s| {
                 s.say(3 * 1440, MIA, "👍");
                 s.say(3 * 1440 - 1, MIA, "Bis morgen!");
+                s.show(3 * 1440 - 2, MIA, Script::voice(s.folder, 17, 4));
             },
             |chat| chat.marked_unread = true,
         );
@@ -883,21 +884,24 @@ impl Demo {
                 let items = self.pins.iter().filter(|pin| pin.chat == chat).cloned().collect();
                 self.later(0, Event::Pins { chat, items });
             }
-            Command::SetMessagePinned { chat, message, pinned } => {
+            Command::SetMessagePinned { chat, message, duration } => {
                 self.pins.retain(|pin| pin.id != message);
-                if pinned && let Some(found) = self.message_mut(&chat, &message).cloned() {
+                if let Some(duration) = duration && let Some(found) = self.message_mut(&chat, &message).cloned() {
                     self.pins.push(Pinned {
                         chat: chat.clone(),
                         id: message.clone(),
                         pinned_at: util::now(),
-                        expires_at: util::now() + 604_800,
+                        expires_at: util::now() + duration.secs(),
                         text: found.summary(),
                         from_me: found.from_me,
                         sent_at: found.timestamp,
                         pinner: Pinner::here(),
                     });
                 }
-                self.later(80, Event::PinChanged { chat, message, pinned });
+                self.later(80, Event::PinChanged { chat, message, duration });
+            }
+            Command::MarkPlayed { chat, message, .. } => {
+                self.change_message(&chat, &message, 20, |message| message.status = Delivery::Played);
             }
             Command::SendText { chat, text, quoting, mentions, .. } => {
                 self.mentions = mentions
@@ -1011,7 +1015,7 @@ impl Demo {
                 self.change_chat(&chat, |chat| chat.group_description = Some(description));
             }
             Command::DeleteChat(chat) => self.later(60, Event::ChatRemoved { chat }),
-            Command::ClearChat(chat) => self.later(60, Event::ChatCleared { chat, through: util::now() }),
+            Command::ClearChat(chat) => self.clear_chat(chat, false),
             Command::SearchMessages { query } => {
                 let key = query.to_lowercase();
                 let mut messages: Vec<Message> = self
@@ -1024,12 +1028,12 @@ impl Demo {
                 messages.sort_by_key(|message| std::cmp::Reverse(message.timestamp));
                 self.later(20, Event::SearchHits { query, messages });
             }
-            Command::SearchChatMessages { chat, query, from, until } => {
+            Command::SearchChatMessages { chat, query, from, until, request, .. } => {
                 let key = query.to_lowercase();
                 let mut messages: Vec<Message> = self.messages.get(&chat).cloned().unwrap_or_default();
                 messages.retain(|message| message.text_matching(&key).is_some());
                 messages.reverse();
-                self.later(20, Event::ChatHits { chat, query, from, until, messages, truncated: false });
+                self.later(20, Event::ChatHits { chat, query, from, until, request, messages, truncated: false });
             }
             Command::ListChatShared { chat, request } => {
                 let rows = self.messages.get(&chat).cloned().unwrap_or_default();
@@ -1062,7 +1066,7 @@ impl Demo {
                     .cloned()
                     .collect();
                 calls.sort_by_key(|call| std::cmp::Reverse(call.timestamp));
-                self.later(0, Event::CallLog(calls));
+                self.later(0, Event::CallLog { entries: calls, session: 0 });
             }
             Command::LoadStatuses => self.statuses_changed(),
             Command::RefreshCommunities => {
@@ -1224,18 +1228,28 @@ impl Demo {
                 };
                 self.later(50, Event::StorageStats { stats: Some(stats), token, cleared: false });
             }
-            Command::PreviewInvite(code) => {
+            Command::PreviewInvite(target) => {
                 let result = Ok(engine::model::InviteInfo {
                     id: "120363000000000099@g.us".into(),
                     subject: "Board game nights".into(),
                     description: Some("Every second Friday".into()),
-                    members: 23,
+                    members: Some(23),
                     approval: false,
                 });
-                self.later(200, Event::InvitePreview { code, result });
+                self.later(200, Event::InvitePreview { target, result });
             }
             command => self.answer_people(command),
         }
+    }
+
+    fn clear_chat(&mut self, chat: String, delete_starred: bool) {
+        let stars = &self.stars;
+        let mut kept_starred = false;
+        if let Some(messages) = self.messages.get_mut(&chat) {
+            messages.retain(|message| !delete_starred && stars.contains(&(chat.clone(), message.id.clone())));
+            kept_starred = !messages.is_empty();
+        }
+        self.later(60, Event::ChatCleared { chat, through: util::now(), delete_starred, kept_starred });
     }
 
     pub fn transcribe(&mut self, id: &str) {
@@ -1281,13 +1295,15 @@ impl Demo {
 }
 
 fn last_of(message: &Message) -> LastMessage {
+    let (full, labelled) = engine::more::preview(&message.content);
     LastMessage {
         from_me: message.from_me,
         sender: message.sender.clone(),
         sender_name: message.sender_name.clone(),
         summary: message.summary(),
-        full: message.content.full_summary(),
-        labelled: message.content.labelled(),
+        full,
+        labelled,
+        missed_call: message.content.is_missed_call(),
         status: message.status,
     }
 }

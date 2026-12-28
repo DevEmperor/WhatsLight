@@ -19,7 +19,13 @@ pub struct AppDirs {
 }
 
 impl AppDirs {
+    /// The platform's folders, or the ones `WHATSLIGHT_CONFIG_DIR`,
+    /// `WHATSLIGHT_STATE_DIR` and `WHATSLIGHT_CACHE_DIR` name (#1147).
     pub fn discover() -> Self {
+        Self::platform().with_overrides(|key| std::env::var_os(key))
+    }
+
+    fn platform() -> Self {
         match Self::of("whatslight") {
             Some(dirs) => dirs,
             None => {
@@ -32,6 +38,28 @@ impl AppDirs {
                 }
             }
         }
+    }
+
+    /// Each variable is the folder itself, as an absolute path: a relative one
+    /// would name another folder with every place WhatsLight starts from.
+    fn with_overrides(mut self, lookup: impl Fn(&str) -> Option<std::ffi::OsString>) -> Self {
+        let mut moved = false;
+        for (key, dir) in [
+            ("WHATSLIGHT_CONFIG_DIR", &mut self.config),
+            ("WHATSLIGHT_STATE_DIR", &mut self.state),
+            ("WHATSLIGHT_CACHE_DIR", &mut self.cache),
+        ] {
+            if let Some(path) = lookup(key).map(PathBuf::from).filter(|p| p.is_absolute()) {
+                *dir = path;
+                moved = true;
+            }
+        }
+        // Both keep a `stickers` folder: the saved ones and the phone's,
+        // which may be deleted.
+        if moved && self.cache == self.state {
+            self.cache.push("cache");
+        }
+        self
     }
 
     /// Standard platform directories for the app.
@@ -104,7 +132,9 @@ impl AppDirs {
     /// When the account folder already holds a linked session, the files at
     /// the root are not a setup waiting to move: nothing here writes there,
     /// so a build from before 0.19 made them after the move (#620). Both stay
-    /// as they are and the account folder is the one used.
+    /// as they are and the account folder is the one used. Only an archive
+    /// left without its session, beside an account folder without an archive,
+    /// is the rest of an interrupted move and follows.
     pub fn adopt_single_account(&self) -> std::io::Result<()> {
         self.adopt_single_account_with(|from, to| {
             crate::archive::copy_archive_key(from, to)
@@ -132,7 +162,14 @@ impl AppDirs {
             .filter(|name| self.state.join(name).exists())
             .collect();
         let dest = self.account(&AccountId::first());
-        if !pending.is_empty() && dest.session_db().exists() {
+        // The session moves before the archive, so a move that stopped between
+        // them leaves only the archive here and none in the account folder. A
+        // linked account that has started once has an archive of its own, and
+        // an older build beside it makes both databases here.
+        let interrupted = pending.contains(&"archive.db")
+            && pending.iter().all(|name| name.starts_with("archive.db"))
+            && !dest.archive_db().exists();
+        if !pending.is_empty() && dest.session_db().exists() && !interrupted {
             log::warn!(
                 "single-account files beside a linked account folder are left alone: an older \
                  WhatsLight may still be installed"
@@ -576,6 +613,65 @@ mod tests {
         );
         assert!(!dirs.archive_db().exists());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    /// The session database moves before the archive, so a stop between them
+    /// leaves a linked account folder that never had an archive.
+    #[test]
+    fn a_move_interrupted_after_the_session_still_brings_the_archive() {
+        for log_moved in [false, true] {
+            let (root, dirs) = legacy("interrupted-late");
+            let account = dirs.account(&AccountId::first());
+            account.ensure().unwrap();
+            std::fs::rename(dirs.session_db(), account.session_db()).unwrap();
+            if log_moved {
+                std::fs::rename(
+                    dirs.state.join("archive.db-wal"),
+                    account.state.join("archive.db-wal"),
+                )
+                .unwrap();
+            }
+            dirs.adopt_single_account_with(|_, _| Ok(())).unwrap();
+            assert_eq!(std::fs::read(account.session_db()).unwrap(), b"session");
+            assert_eq!(
+                std::fs::read(account.archive_db()).unwrap(),
+                b"encrypted pages"
+            );
+            assert_eq!(
+                std::fs::read(account.state.join("archive.db-wal")).unwrap(),
+                b"committed"
+            );
+            assert!(!dirs.archive_db().exists());
+            std::fs::remove_dir_all(root).unwrap();
+        }
+    }
+
+    /// An older WhatsLight's files beside a linked account folder stay, whichever
+    /// of its two databases it left there.
+    #[test]
+    fn a_linked_account_folder_takes_nothing_from_an_older_install() {
+        for (session_there, account_archive) in [(false, true), (true, false)] {
+            let (root, dirs) = legacy("older-install");
+            let account = dirs.account(&AccountId::first());
+            account.ensure().unwrap();
+            std::fs::write(account.session_db(), b"linked").unwrap();
+            if account_archive {
+                std::fs::write(account.archive_db(), b"another history").unwrap();
+            }
+            if !session_there {
+                std::fs::remove_file(dirs.session_db()).unwrap();
+            }
+            dirs.adopt_single_account_with(|_, _| panic!("no key is copied"))
+                .unwrap();
+            assert_eq!(dirs.session_db().exists(), session_there);
+            assert_eq!(
+                std::fs::read(dirs.archive_db()).unwrap(),
+                b"encrypted pages"
+            );
+            assert_eq!(std::fs::read(account.session_db()).unwrap(), b"linked");
+            assert_eq!(account.archive_db().exists(), account_archive);
+            std::fs::remove_dir_all(root).unwrap();
+        }
     }
 
     #[test]

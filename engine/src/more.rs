@@ -21,6 +21,16 @@ pub fn sticker_name(sticker: &std::path::Path) -> Option<String> {
     Some(format!("{}.webp", crate::backend::sticker_store::content_hash(&bytes)))
 }
 
+/// The words of a message for the list of chats, and whether they begin with what it is. ZapFast shows an invitation as the
+/// bare name of its group, which reads like something the person wrote.
+pub fn preview(content: &Content) -> (String, bool) {
+    match content {
+        Content::GroupInvitation { name: Some(name), .. } => (format!("Group invite: {name}"), true),
+        Content::GroupInvitation { .. } => ("Group invite".to_owned(), true),
+        _ => (content.full_summary(), content.labelled()),
+    }
+}
+
 /// A password on its way, which no log ever shows.
 pub struct Secret(zeroize::Zeroizing<String>);
 
@@ -50,12 +60,12 @@ pub enum PinTime {
     Month,
 }
 
-impl PinTime {
-    pub fn seconds(self) -> i64 {
-        match self {
-            Self::Day => 86_400,
-            Self::Week => 7 * 86_400,
-            Self::Month => 30 * 86_400,
+impl From<PinTime> for crate::model::PinDuration {
+    fn from(time: PinTime) -> Self {
+        match time {
+            PinTime::Day => Self::Hours24,
+            PinTime::Week => Self::Days7,
+            PinTime::Month => Self::Days30,
         }
     }
 }
@@ -239,8 +249,8 @@ pub enum Ask {
     OrderLists { ids: Vec<String> },
     OrderFavorites { ids: Vec<ChatId> },
     PutInList { id: String, chat: ChatId, on: bool },
-    /// Empties a chat but keeps what is starred
-    ClearChatKeeping { chat: ChatId },
+    /// Empties a chat together with what is starred in it
+    ClearChatWhole { chat: ChatId },
 
     // People and the account
     /// The timer of new chats and whether links are looked at
@@ -433,9 +443,7 @@ pub enum Ask {
     #[serde(skip)]
     Joined { chat: ChatId },
     #[serde(skip)]
-    ClearedKeeping { chat: ChatId, through: i64 },
-    #[serde(skip)]
-    Forgotten { id: ChatId },
+    ClearedWhole { chat: ChatId, through: i64 },
     #[serde(skip)]
     DefaultTimerSet { seconds: u32 },
     /// The file of a status update is uploaded

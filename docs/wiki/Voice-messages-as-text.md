@@ -30,3 +30,6 @@ A graphics card needs its Vulkan driver, see [Troubleshooting](Troubleshooting#t
 
 The microphone beside the text field records. You can pause, listen before sending, and throw it away. The number beside a voice message changes
 its speed. The next one plays by itself, also while you read another chat, and the media keys of your keyboard pause it.
+
+The small microphone tells who listened. In the chat list it is green until the message was heard, and grey from then on. In the chat it is green
+on a message you have not heard, and turns green on your own once the other person listened.

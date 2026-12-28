@@ -8,8 +8,13 @@ pub(super) struct Photo {
     pub jpeg: Vec<u8>,
 }
 
-/// Keeps the pixels of a JPEG untouched where possible. Everything else is encoded anew.
-pub(super) fn prepare(bytes: &[u8]) -> Result<Photo, String> {
+/// The pixels the way the file says they are to be seen.
+pub(super) fn upright(bytes: &[u8]) -> Result<DynamicImage, String> {
+    read(bytes).map(|(picture, ..)| picture)
+}
+
+/// The same, with whether it is a JPEG and how it had to be turned.
+fn read(bytes: &[u8]) -> Result<(DynamicImage, bool, Orientation), String> {
     let reader = ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|error| error.to_string())?;
@@ -19,6 +24,12 @@ pub(super) fn prepare(bytes: &[u8]) -> Result<Photo, String> {
     let mut picture =
         DynamicImage::from_decoder(decoder).map_err(|error| error.to_string())?;
     picture.apply_orientation(orientation);
+    Ok((picture, is_jpeg, orientation))
+}
+
+/// Keeps the pixels of a JPEG untouched where possible. Everything else is encoded anew.
+pub(super) fn prepare(bytes: &[u8]) -> Result<Photo, String> {
+    let (mut picture, is_jpeg, orientation) = read(bytes)?;
     if picture.color().has_alpha() {
         picture = on_white(&picture);
     }

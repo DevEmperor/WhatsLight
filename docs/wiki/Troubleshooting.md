@@ -99,7 +99,7 @@ The end of the [log](#report-something-else) names the card that was used.
 
 - **Do not disturb** in WhatsLight and in the desktop both keep them away
 - **Quieter groups** leaves ten minutes between two notifications of a group
-- Muted and archived chats never notify, and a chat you are reading does not either
+- Muted and archived chats only notify when somebody in a group mentions or answers you, and a chat you are reading never does
 
 ## Sharing the screen does not start
 

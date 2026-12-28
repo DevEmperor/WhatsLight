@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use engine::backend::Command;
 use engine::group_admin::{MemberChange, Permission};
-use engine::model::{Content, Gif, MediaState, MentionRef, PollDraft, ReplyTarget};
+use engine::model::{Content, Gif, InviteTarget, MediaState, MentionRef, PinDuration, PollDraft, ReplyTarget};
 use engine::more::{Ask, FileSet, Hunt, SetFile};
 use engine::{opener, util};
 use serde::Deserialize;
@@ -25,6 +25,8 @@ use crate::timeline::{Divider, caption, caption_mut};
 
 /// How long a file that nobody had is not asked for again without a click
 const LOST: Duration = Duration::from_secs(30 * 60);
+/// How many messages a search in a chat finds at most
+const CHAT_HITS: usize = 200;
 
 #[derive(Debug, Deserialize)]
 pub(crate) struct OutFile {
@@ -400,11 +402,15 @@ impl App {
                 let query = self.chat_search.trim().to_owned();
                 let wanted = !query.is_empty() || day > 0 || !kind.is_empty() || !sender.is_empty();
                 self.more.chat_hunt = Hunt::default();
+                self.chat_search_request = 0;
                 if let Some(chat) = self.open().filter(|_| wanted) {
                     let bounds = util::day_key(day).filter(|_| day > 0).and_then(util::day_bounds);
                     let (from, until) = (bounds.map(|(from, _)| from), bounds.map(|(_, until)| until));
                     if kind.is_empty() && sender.is_empty() {
-                        self.send(Command::SearchChatMessages { chat, query, from, until });
+                        self.chat_searches += 1;
+                        self.chat_search_request = self.chat_searches;
+                        let request = self.chat_search_request;
+                        self.send(Command::SearchChatMessages { chat, query, from, until, limit: CHAT_HITS, request });
                     } else {
                         self.hunt(Hunt { chat, text: query, kind, sender, from, until, ..Hunt::default() });
                     }
@@ -469,24 +475,7 @@ impl App {
                     Command::More(Ask::EditCaption { chat, id: message, text })
                 });
             }
-            Request::EditSource { message } => {
-                let Some(message) = self.find(&message) else { return };
-                let text = match &message.content {
-                    Content::Text { text, .. } => text,
-                    content => match caption(content) {
-                        Some(caption) => caption,
-                        None => return,
-                    },
-                };
-                let mentions: Vec<Value> = message
-                    .mentions
-                    .iter()
-                    .map(|mention| json!({ "id": mention.id, "name": self.mention_name(&mention.id) }))
-                    .collect();
-                let text = engine::markup::name_mentions(text, &self.mentions(&message.mentions));
-                let id = message.id.clone();
-                self.out.event("editing", json!({ "message": id, "text": text, "mentions": mentions }));
-            }
+            Request::EditSource { message } => self.edit(&message, None),
             Request::SendFiles { chat, files, documents, view_once, reply, mentions } => {
                 if files.is_empty() {
                     return;
@@ -579,7 +568,7 @@ impl App {
             }
             Request::PinMessage { message, on } => {
                 let Some(chat) = self.find(&message).map(|found| found.chat.clone()) else { return };
-                self.send(Command::SetMessagePinned { chat, message, pinned: on });
+                self.send(Command::SetMessagePinned { chat, message, duration: on.then(PinDuration::default) });
             }
             Request::Delete { messages, everyone } => {
                 if !everyone {
@@ -914,7 +903,7 @@ impl App {
                     invite.error.clear();
                 }
                 self.changes.side = true;
-                self.send(Command::JoinInvite(code));
+                self.send(Command::JoinInvite(InviteTarget::Link(code)));
             }
             Request::CloseInvite => {
                 self.invite = None;
@@ -1229,6 +1218,7 @@ impl App {
         self.keep.peeking = false;
         self.chat_search.clear();
         self.chat_search_hits.clear();
+        self.chat_search_request = 0;
         self.unfolded.clear();
     }
 
@@ -1491,10 +1481,33 @@ impl App {
         }
     }
 
+    /// Puts a message into the text field to change it. `refused` is a change WhatsApp did not take, which is kept
+    /// unless something else is written there by now.
+    pub(crate) fn edit(&mut self, message: &str, refused: Option<&str>) {
+        let Some(message) = self.find(message) else { return };
+        let text = match &message.content {
+            Content::Text { text, .. } => text,
+            content => match caption(content) {
+                Some(caption) => caption,
+                None => return,
+            },
+        };
+        let mentions: Vec<Value> = message
+            .mentions
+            .iter()
+            .map(|mention| json!({ "id": mention.id, "name": self.mention_name(&mention.id) }))
+            .collect();
+        let named = |text: &str| engine::markup::name_mentions(text, &self.mentions(&message.mentions));
+        let view = json!({
+            "chat": message.chat, "message": message.id, "text": named(text), "refused": refused.map(named), "mentions": mentions,
+        });
+        self.out.event("editing", view);
+    }
+
     fn preview_invite(&mut self, code: String) {
         self.invite = Some(Invite { code: code.clone(), found: None, error: String::new(), joining: false });
         self.changes.side = true;
-        self.send(Command::PreviewInvite(code));
+        self.send(Command::PreviewInvite(InviteTarget::Link(code)));
     }
 
     fn search_gifs(&mut self, query: String, more: bool) {

@@ -9,7 +9,7 @@ use rusqlite::{Connection, OptionalExtension};
 use super::{Batch, Result, SEARCHED_TEXT};
 
 /// Goes up when the text of [`SEARCHED_TEXT`] or the way it is folded changes, so older archives are read again.
-const VERSION: &str = "1";
+const VERSION: &str = "2";
 const VERSION_KEY: &str = "message_search";
 /// More tell nothing new
 const MOST: usize = 24;
@@ -20,11 +20,26 @@ CREATE VIRTUAL TABLE IF NOT EXISTS message_search USING fts5(
     text, content = '', contentless_delete = 1, detail = none, tokenize = 'trigram case_sensitive 1'
 );";
 
+/// Lets the triggers fold text as [`crate::util::search_key`] does. Archives of before know the function by this name.
+pub(super) fn register(connection: &Connection) -> Result<()> {
+    use rusqlite::functions::FunctionFlags;
+    connection.create_scalar_function(
+        "search_key",
+        1,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |context| {
+            let text = context.get_raw(0).as_str_or_null();
+            let text = text.map_err(|error| rusqlite::Error::UserFunctionError(error.into()))?;
+            Ok(text.map(crate::util::search_key))
+        },
+    )
+}
+
 /// Keeps the index right whoever writes. A transcript belongs to the text of its message.
 fn triggers() -> String {
     let read = |which: &str| {
         format!(
-            "INSERT INTO message_search (rowid, text) SELECT rowid, {SEARCHED_TEXT} FROM messages
+            "INSERT INTO message_search (rowid, text) SELECT rowid, search_key({SEARCHED_TEXT}) FROM messages
              WHERE {which} AND json_valid(content);"
         )
     };
@@ -80,7 +95,8 @@ pub(super) fn prepare(connection: &Connection) -> Result<()> {
     batch.execute_batch(&triggers())?;
     batch.execute(
         &format!(
-            "INSERT INTO message_search (rowid, text) SELECT rowid, {SEARCHED_TEXT} FROM messages WHERE json_valid(content)"
+            "INSERT INTO message_search (rowid, text)
+             SELECT rowid, search_key({SEARCHED_TEXT}) FROM messages WHERE json_valid(content)"
         ),
         [],
     )?;
@@ -88,19 +104,20 @@ pub(super) fn prepare(connection: &Connection) -> Result<()> {
     batch.commit()
 }
 
-/// The question for the index, or nothing if the words are too short for it.
+/// The question for the index, or nothing if all words are too short for it. The words may stand in any order.
 pub(super) fn question(needle: &str) -> Option<String> {
-    let folded = crate::util::search_key(needle.trim());
-    let letters: Vec<char> = folded.chars().collect();
     let mut parts: Vec<String> = Vec::new();
-    for three in letters.windows(3) {
-        // SQLite ends a text at a zero
-        if three.contains(&'\0') {
-            return None;
-        }
-        let part = format!("\"{}\"", three.iter().collect::<String>().replace('"', "\"\""));
-        if !parts.contains(&part) {
-            parts.push(part);
+    for word in crate::util::search_terms(needle) {
+        let letters: Vec<char> = word.chars().collect();
+        for three in letters.windows(3) {
+            // SQLite ends a text at a zero
+            if three.contains(&'\0') {
+                return None;
+            }
+            let part = format!("\"{}\"", three.iter().collect::<String>().replace('"', "\"\""));
+            if !parts.contains(&part) {
+                parts.push(part);
+            }
         }
     }
     // Spread over all of the words, neighbours say almost the same
@@ -205,9 +222,12 @@ mod tests {
         ] {
             assert_eq!(found(&archive, needle), [id], "{needle}");
         }
-        assert!(found(&archive, "off today").is_empty());
-        // The letters are there, but not in this order
-        assert_eq!(found(&archive, "gel hu"), Vec::<String>::new());
+        // Words in any order, letters not
+        assert_eq!(found(&archive, "today 50%"), ["b"]);
+        assert_eq!(found(&archive, "gel hu"), ["a"]);
+        assert!(found(&archive, "gelhu").is_empty());
+        // Every one of them has to be there
+        assert!(found(&archive, "hugel today").is_empty());
     }
 
     #[test]

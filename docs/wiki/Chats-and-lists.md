@@ -18,7 +18,7 @@ Click a chat with the right mouse button for its menu:
 | Mark as unread | Puts the dot back |
 | Add to favorites, add to list | Sorts it |
 | Lock chat | Takes it out of the list, see [Privacy and locks](Privacy-and-locks#locked-chats) |
-| Clear chat, delete chat | Removes the messages on your devices |
+| Clear chat, delete chat | Removes the messages on your devices. Clearing can keep the ones with a star |
 
 **Select chats** in the menu at the top does the same with several of them at once.
 

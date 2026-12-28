@@ -193,31 +193,6 @@ impl Archive {
         Ok(())
     }
 
-    /// Empties a chat except for its starred messages. Returns the files nobody needs any more.
-    pub fn clear_unstarred(&self, chat: &str, through: i64) -> Result<Vec<std::path::PathBuf>> {
-        const GONE: &str = "timestamp <= ?2 AND NOT EXISTS (SELECT 1 FROM stars
-            WHERE stars.chat = messages.chat AND stars.id = messages.id AND stars.starred = 1)";
-        let transaction = super::Batch::begin(&self.connection)?;
-        self.connection.execute(
-            "INSERT INTO chat_removals (chat, through) VALUES (?1, ?2)
-             ON CONFLICT(chat) DO UPDATE SET through = MAX(through, excluded.through)",
-            params![chat, through],
-        )?;
-        let media = self.cached_media(
-            "m.chat = ?1 AND m.timestamp <= ?2 AND NOT EXISTS (SELECT 1 FROM stars
-                WHERE stars.chat = m.chat AND stars.id = m.id AND stars.starred = 1)",
-            params![chat, through],
-        )?;
-        self.connection.execute(&format!("DELETE FROM messages WHERE chat = ?1 AND {GONE}"), params![chat, through])?;
-        self.connection.execute(
-            "UPDATE chats SET unread = 0, marked_unread = 0, pending_read = NULL, pending_unread = NULL WHERE id = ?1",
-            params![chat],
-        )?;
-        self.clear_notices(chat, through)?;
-        transaction.commit()?;
-        Ok(media)
-    }
-
     /// Under which address an event was made. Answers are encrypted for it.
     pub fn put_event_creator(&self, chat: &str, id: &str, creator: &str) -> Result<()> {
         self.connection.execute(
@@ -391,12 +366,6 @@ impl Archive {
         Ok(())
     }
 
-    /// Forgets the name somebody had in the address book.
-    pub fn forget_contact_name(&self, id: &str) -> Result<()> {
-        self.connection.execute("UPDATE contacts SET full_name = NULL, saved = 0 WHERE id = ?1", [id])?;
-        Ok(())
-    }
-
     /// Keeps what a channel says about a post, but not our own reaction, which it does not name.
     pub fn put_channel_post(&self, chat: &str, id: &str, post: &ChannelPost) -> Result<()> {
         self.connection.execute(
@@ -556,14 +525,14 @@ impl Archive {
             _ => "timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC",
         };
         let mine = hunt.sender == "me" || me.contains(&hunt.sender);
-        let needle = super::search_pattern(&hunt.text);
+        let needle = super::search_words(&hunt.text);
         let question = super::index::question(&hunt.text);
         let sql = format!(
             "SELECT {} FROM messages
              WHERE {} AND (?1 = '' OR chat = ?1) AND timestamp >= ?2 AND timestamp < ?3 AND json_valid(content)
                AND (?4 = '' OR (?5 AND from_me = 1) OR (NOT ?5 AND from_me = 0 AND sender = ?4))
                AND {kind}
-               AND (?6 IS NULL OR {} LIKE ?6 ESCAPE '\\')
+               AND (?6 IS NULL OR holds_words({}, ?6))
                AND (?1 != '' OR NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = messages.chat AND c.locked = 1))
              ORDER BY {order} LIMIT ?7 OFFSET ?8",
             super::SEARCH_COLUMNS,
