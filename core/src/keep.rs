@@ -1,7 +1,7 @@
 //! What somebody keeps about messages for themself: reminders, tags and earlier versions. And how much the others hear of
 //! what is read here.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use engine::archive::Starred;
@@ -25,10 +25,13 @@ const MOST_WORDS: usize = 1500;
 #[derive(Debug, Deserialize)]
 #[serde(tag = "do", rename_all = "snake_case")]
 pub(crate) enum KeepRequest {
-    /// Reminds of a message at a moment, or no more. `chat` is needed for one that is not on the screen
-    Remind { message: String, #[serde(default)] chat: Option<String>, #[serde(default)] at: i64 },
+    /// Reminds of a message at a moment, or no more. `chat` is needed for one that is not on the screen, and for a chat as
+    /// a whole, which has no message
+    Remind { #[serde(default)] message: String, #[serde(default)] chat: Option<String>, #[serde(default)] at: i64 },
     /// The same as a button of a notification
-    RemindLater { message: String, chat: String },
+    RemindLater { #[serde(default)] message: String, chat: String },
+    /// Tells once when a person is online, or does not any more
+    TellOnline { chat: String, on: bool },
     /// Adds a tag, or changes the one with this id, and puts it on messages
     SaveMark { #[serde(default)] id: String, name: String, colour: String, #[serde(default)] messages: Vec<String> },
     DeleteMark { id: String },
@@ -68,11 +71,15 @@ pub(crate) struct Keep {
     pub peeking: bool,
     /// Deleted messages that can be shown, and when they were deleted: {chat: {message: time}}
     pub deleted: HashMap<String, HashMap<String, i64>>,
+    /// Who is to be told about once they are online. It is written down nowhere
+    pub awaited: HashSet<String>,
 }
 
 impl Keep {
     fn reminder(&self, message: &Message) -> Option<&Reminder> {
-        self.reminders.iter().find(|one| one.message.id == message.id && one.message.chat == message.chat)
+        self.reminders
+            .iter()
+            .find(|one| one.chat == message.chat && one.message.as_ref().is_some_and(|known| known.id == message.id))
     }
 
     /// The tags of a message in the order of all tags.
@@ -91,7 +98,9 @@ impl Keep {
 
     /// Whether anything here belongs to a message, or to any of a chat.
     fn knows(&self, chat: &str, id: Option<&str>) -> bool {
-        self.reminders.iter().any(|one| one.message.chat == chat && id.is_none_or(|id| one.message.id == id))
+        self.reminders
+            .iter()
+            .any(|one| one.chat == chat && id.is_none_or(|id| one.message.as_ref().is_some_and(|known| known.id == id)))
             || self.marked.get(chat).is_some_and(|known| id.is_none_or(|id| known.contains_key(id)))
     }
 }
@@ -175,7 +184,7 @@ impl App {
         match request {
             KeepRequest::Remind { message, chat, at } => {
                 let Some(chat) = chat.or_else(|| self.chat_of(&message)) else { return };
-                self.close_reminder(&message);
+                self.close_reminder(&chat, &message);
                 if at > 0 {
                     let words = moment(at);
                     self.toast(format!("Reminder set for {}", words.replace("Today", "today").replace("Tomorrow", "tomorrow")));
@@ -187,6 +196,7 @@ impl App {
             KeepRequest::RemindLater { message, chat } => {
                 self.ask(Ask::Remind { chat, id: message, at: util::now() + LATER });
             }
+            KeepRequest::TellOnline { chat, on } => self.await_online(chat, on),
             KeepRequest::SaveMark { id, name, colour, messages } => {
                 let name = name.trim().to_owned();
                 let twin = |mark: &&Mark| mark.id != id && mark.name.to_lowercase() == name.to_lowercase();
@@ -401,42 +411,46 @@ impl App {
         if self.quiet_now() {
             return;
         }
-        let due: Vec<Message> = self
+        let due: Vec<Reminder> = self
             .keep
             .reminders
             .iter_mut()
             .filter(|one| !one.told && one.at <= now)
             .map(|one| {
                 one.told = true;
-                one.message.clone()
+                one.clone()
             })
             .collect();
-        for message in due {
-            self.announce_reminder(&message);
-            self.ask(Ask::Reminded { chat: message.chat, id: message.id });
+        for Reminder { chat, message, .. } in due {
+            self.announce_reminder(&chat, message.as_ref());
+            self.ask(Ask::Reminded { chat, id: message.map(|message| message.id).unwrap_or_default() });
             self.changes.chats = true;
             self.changes.side = true;
             self.timeline_changed = true;
         }
     }
 
-    fn announce_reminder(&mut self, message: &Message) {
-        let Some(chat) = self.chat(&message.chat) else { return };
+    /// Without a message it is about the chat as a whole.
+    fn announce_reminder(&mut self, chat: &str, message: Option<&Message>) {
+        let Some(chat) = self.chat(chat) else { return };
         let hidden = !self.settings.previews || self.locks.app || chat.locked;
-        let mut body = self.plain(message);
-        if message.from_me {
-            body = format!("You: {body}");
-        } else if chat.is_group() {
-            body = format!("{}: {body}", self.short(&message.sender, message.sender_name.as_deref()));
-        }
+        let body = match message {
+            None => "You wanted to come back to this chat".to_owned(),
+            Some(message) if message.from_me => format!("You: {}", self.plain(message)),
+            Some(message) if chat.is_group() => {
+                format!("{}: {}", self.short(&message.sender, message.sender_name.as_deref()), self.plain(message))
+            }
+            Some(message) => self.plain(message),
+        };
+        let id = message.map(|message| message.id.as_str()).unwrap_or_default();
         let title = self.title(chat);
         let picture = self.dirs.avatar_file(&chat.id, false);
         let picture = picture.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(picture);
         let tone = self.settings.tones.get(&chat.id).unwrap_or(&self.settings.message_tone);
         let data = json!({
-            "chat": chat.id, "message": message.id, "about": about(&message.id), "stays": true,
+            "chat": chat.id, "message": id, "about": about(&chat.id, id), "stays": true,
             "title": if hidden { "Reminder".to_owned() } else { format!("Reminder: {title}") },
-            "body": if hidden { "A message waits for you".to_owned() } else { body },
+            "body": if !hidden { body } else if id.is_empty() { "A chat waits for you".into() } else { "A message waits for you".into() },
             "picture": picture.filter(|_| !hidden),
             "tone": tone,
             "buttons": [{ "name": "reminder_done", "text": "Done" }, { "name": "reminder_later", "text": "In an hour" }],
@@ -444,14 +458,14 @@ impl App {
         self.out.event("notify", data);
     }
 
-    fn close_reminder(&mut self, message: &str) {
-        self.out.event("notify_close", json!({ "chat": about(message) }));
+    fn close_reminder(&mut self, chat: &str, message: &str) {
+        self.out.event("notify_close", json!({ "chat": about(chat, message) }));
     }
 
     /// The other messages somebody keeps, besides the starred ones.
     pub(crate) fn kept_messages(&self) -> impl Iterator<Item = &Message> {
         let marked = self.keep.with_mark.iter().map(|one| &one.message);
-        self.keep.reminders.iter().map(|one| &one.message).chain(marked)
+        self.keep.reminders.iter().filter_map(|one| one.message.as_ref()).chain(marked)
     }
 
     /// A message has a clock while a reminder waits, and its tags.
@@ -481,13 +495,28 @@ impl App {
 
     /// The next reminder in a chat: its time in words, and whether that has come.
     pub(crate) fn reminder_in(&self, chat: &str) -> Option<(String, bool)> {
-        let next = self.keep.reminders.iter().filter(|one| one.message.chat == chat).min_by_key(|one| one.at)?;
+        let next = self.keep.reminders.iter().filter(|one| one.chat == chat).min_by_key(|one| one.at)?;
         Some((moment(next.at), next.at <= util::now()))
+    }
+
+    /// Whoever opens a chat they wanted to come back to has done so.
+    pub(crate) fn came_back(&mut self, chat: &str) {
+        let due = |one: &Reminder| one.chat == chat && one.message.is_none() && one.at <= util::now();
+        if self.keep.reminders.iter().any(due) {
+            self.close_reminder(chat, "");
+            self.ask(Ask::ForgetReminder { chat: chat.to_owned(), id: String::new() });
+        }
+    }
+
+    /// The reminder of a chat as a whole.
+    pub(crate) fn reminder_of_chat(&self, chat: &str) -> Option<Value> {
+        let one = self.keep.reminders.iter().find(|one| one.chat == chat && one.message.is_none())?;
+        Some(json!({ "at": one.at, "time": moment(one.at), "due": one.at <= util::now() }))
     }
 
     pub(crate) fn keep_view(&self) -> Value {
         let now = util::now();
-        let open = |message: &Message| self.chat(&message.chat).is_some_and(|chat| self.may_show(chat.locked));
+        let open = |chat: &str| self.chat(chat).is_some_and(|chat| self.may_show(chat.locked));
         let mut counts: HashMap<&str, usize> = HashMap::new();
         for id in self.keep.marked.values().flat_map(HashMap::values).flatten() {
             *counts.entry(id).or_default() += 1;
@@ -501,7 +530,7 @@ impl App {
                 json!({ "id": mark.id, "name": mark.name, "colour": mark.colour, "count": count })
             })
             .collect();
-        let reminders: Vec<&Reminder> = self.keep.reminders.iter().filter(|one| open(&one.message)).collect();
+        let reminders: Vec<&Reminder> = self.keep.reminders.iter().filter(|one| open(&one.chat)).collect();
         json!({
             "marks": marks, "kind": self.keep.kind, "reminders": reminders.len(),
             "due": reminders.iter().filter(|one| one.at <= now).count(),
@@ -576,13 +605,72 @@ impl App {
 
     /// Whether others see that we are here.
     pub(crate) fn tell_online(&mut self) {
-        self.send(Command::SetOnline(self.in_use() && self.settings.appear_online));
+        let online = self.in_use() && self.settings.appear_online;
+        self.send(Command::SetOnline(online));
+        // WhatsApp said nothing about them in the meantime
+        if online {
+            for chat in self.keep.awaited.iter().cloned().collect::<Vec<_>>() {
+                self.ask(Ask::WatchOnline { chat });
+            }
+        }
+    }
+
+    /// Whether it can be told when somebody is online. Groups, channels and bots never are.
+    pub(crate) fn can_await(&self, chat: &Chat) -> bool {
+        !chat.is_group()
+            && !chat.is_channel()
+            && !self.is_me(&chat.id)
+            && !engine::model::is_bot(&chat.id)
+            && !self.blocklist.contains(&chat.id)
+    }
+
+    fn await_online(&mut self, chat: String, on: bool) {
+        self.changes.side = true;
+        if !on {
+            self.keep.awaited.remove(&chat);
+            return;
+        }
+        if !self.chat(&chat).is_some_and(|known| self.can_await(known)) {
+            return;
+        }
+        if !self.settings.appear_online {
+            return self.fail("WhatsApp only tells who is online while \"Appear online\" is turned on in the privacy settings");
+        }
+        let name = self.title_of(&chat);
+        // What stands above the open chat is true right now
+        if self.pane_of(&chat).is_some() && self.presence.get(&chat).is_some_and(|known| known.online) {
+            return self.toast(format!("{name} is online right now"));
+        }
+        self.keep.awaited.insert(chat.clone());
+        self.toast(format!("You will hear once when {name} is online"));
+        self.ask(Ask::WatchOnline { chat });
+    }
+
+    /// Somebody is online: told once, and then forgotten. Whoever does not want to be disturbed hears of the next time.
+    pub(crate) fn now_online(&mut self, id: &str) {
+        if self.quiet_now() || !self.keep.awaited.remove(id) {
+            return;
+        }
+        self.changes.side = true;
+        let Some(chat) = self.chat(id) else { return };
+        let hidden = !self.settings.previews || self.locks.app || chat.locked;
+        let picture = self.dirs.avatar_file(id, false);
+        let picture = picture.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(picture);
+        let data = json!({
+            "chat": id, "message": "", "about": format!("online {id}"),
+            "title": if hidden { "WhatsLight".to_owned() } else { self.title(chat) },
+            "body": if hidden { "Somebody is online now" } else { "Online now" },
+            "picture": picture.filter(|_| !hidden),
+            "tone": self.settings.tones.get(id).unwrap_or(&self.settings.message_tone),
+            "reply": !hidden && chat.can_send(),
+        });
+        self.out.event("notify", data);
     }
 }
 
-/// The name of a reminder's notification.
-fn about(message: &str) -> String {
-    format!("reminder {message}")
+/// The name of a reminder's notification. That of a whole chat has no message.
+fn about(chat: &str, message: &str) -> String {
+    format!("reminder {}", if message.is_empty() { chat } else { message })
 }
 
 /// Whether a message can have a reminder and tags.

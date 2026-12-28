@@ -270,6 +270,65 @@ fn a_reminder_waits_for_its_time_and_for_the_end_of_the_quiet() {
 }
 
 #[test]
+fn a_reminder_of_a_whole_chat_is_done_when_it_is_opened() {
+    let (mut window, _folder) = demo();
+    window.wait("the one that is there", |window| window.values["keep"]["reminders"] == 1);
+    let come_back = |window: &Window| {
+        let row = window.rows("chats").iter().find(|row| row["id"] == HIKE);
+        row.map(|row| row["come_back"].clone()).unwrap_or_default()
+    };
+    window.ask(json!({ "do": "remind", "chat": HIKE, "at": now() + 1 }));
+    window.wait("the clock in the list", |window| come_back(window)["due"] == false);
+    window.wait("its time", |window| come_back(window)["due"] == true);
+    window.wait("the notification", |window| window.events.iter().any(|(name, _)| name == "notify"));
+    let (_, told) = window.events.iter().find(|(name, _)| name == "notify").unwrap().clone();
+    assert_eq!((&told["title"], &told["message"]), (&json!("Reminder: Weekend hike 🥾"), &json!("")));
+    window.ask(json!({ "do": "open_chat", "chat": HIKE }));
+    window.wait("nothing to come back to", |window| come_back(window).is_null() && window.values["keep"]["reminders"] == 1);
+    let closed = |(name, with): &(String, Value)| name == "notify_close" && with["chat"] == told["about"];
+    assert!(window.events.iter().any(closed));
+}
+
+#[test]
+fn somebody_who_comes_online_is_told_about_once() {
+    let (mut window, _folder) = demo();
+    const NOAH: &str = "447700900102@s.whatsapp.net";
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.ask(json!({ "do": "open_chat", "chat": NOAH }));
+    window.wait("the chat", |window| window.values["chat"]["awaitable"] == true);
+    window.ask(json!({ "do": "tell_online", "chat": NOAH, "on": true }));
+    window.wait("it is noted", |window| window.values["chat"]["awaited"] == true);
+    let told = |window: &Window| window.events.iter().filter(|(name, with)| name == "notify" && with["body"] == "Online now").count();
+    window.wait("the notification", |window| told(window) == 1);
+    window.wait("then it is forgotten", |window| window.values["chat"]["awaited"] == false);
+    // By now that stands above the chat
+    window.ask(json!({ "do": "tell_online", "chat": NOAH, "on": true }));
+    window.wait("a word instead", |window| {
+        window.events.iter().any(|(name, with)| name == "toast" && with["text"] == "Noah Bennett is online right now")
+    });
+    assert!(told(&window) == 1 && window.values["chat"]["awaited"] == false);
+    // Groups never are
+    window.ask(json!({ "do": "open_chat", "chat": HIKE }));
+    window.wait("the group", |window| window.values["chat"]["id"] == HIKE);
+    assert_eq!(window.values["chat"]["awaitable"], false);
+}
+
+#[test]
+fn an_open_chat_closes_before_it_is_marked_as_unread() {
+    let (mut window, _folder) = demo();
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.ask(json!({ "do": "open_chat", "chat": HIKE }));
+    window.wait("read", |window| window.values["chat"]["id"] == HIKE && unread(window, HIKE) == 0);
+    window.ask(json!({ "do": "mark_unread", "chat": HIKE }));
+    let marked = |window: &Window| window.rows("chats").iter().any(|row| row["id"] == HIKE && row["marked"] == true);
+    window.wait("closed and marked", |window| window.values["chat"].is_null() && marked(window));
+    std::thread::sleep(Duration::from_millis(400));
+    window.ask(json!({ "do": "set", "key": "theme", "value": "dark" }));
+    window.wait("everything before it", |window| window.values["settings"]["theme"] == "dark");
+    assert!(marked(&window));
+}
+
+#[test]
 fn a_chat_that_is_only_looked_at_stays_unread() {
     let (mut window, _folder) = demo();
     let before = unread(&window, HIKE);

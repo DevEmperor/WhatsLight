@@ -283,6 +283,19 @@ mod tests {
     }
 
     #[test]
+    fn a_chat_that_is_marked_as_unread_loses_its_window() {
+        let mut app = app();
+        let id = chat(&app, 0);
+        app.own_window(id.clone());
+        let pane = app.pane_of(&id).unwrap();
+        app.in_pane(pane, |app| app.forget_unread(&id));
+        // From the list of the other window
+        app.request(&json!({ "do": "mark_unread", "chat": id }).to_string());
+        app.sweep();
+        assert!(app.views.is_empty() && app.chat(&id).unwrap().marked_unread);
+    }
+
+    #[test]
     fn a_locked_chat_gets_no_window() {
         let mut app = app();
         let id = chat(&app, 0);

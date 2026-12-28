@@ -28,8 +28,8 @@ impl Worker {
 
     pub(super) fn emit_reminders(&self) {
         let mut reminders = self.archive.reminders().unwrap_or_default();
-        for reminder in &mut reminders {
-            self.polish(&mut reminder.message);
+        for message in reminders.iter_mut().filter_map(|one| one.message.as_mut()) {
+            self.polish(message);
         }
         self.tell(Tell::Reminders(reminders));
     }

@@ -85,6 +85,9 @@ pub(crate) struct Row {
     /// Its time has come
     #[serde(skip_serializing_if = "no")]
     pub due: bool,
+    /// The reminder of the chat as a whole: {at, time, due}
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub come_back: Option<serde_json::Value>,
     /// A voice message nobody listened to yet: we did not, or the others did not listen to ours
     #[serde(skip_serializing_if = "no")]
     pub unheard: bool,
@@ -355,6 +358,7 @@ impl App {
             waits: self.waits(chat),
             untold: chat.untold,
             apart: self.pane_of(&chat.id).is_some_and(|pane| pane != MAIN),
+            come_back: self.reminder_of_chat(&chat.id),
             ..Row::default()
         };
         if let Some((words, due)) = self.reminder_in(&chat.id) {
@@ -553,15 +557,17 @@ impl App {
 
     /// The starred messages, those with a reminder or those with a tag, whatever its page shows.
     pub(crate) fn starred_rows(&self) -> Vec<Line> {
-        let shown: Vec<&Message> = match self.keep.kind.as_str() {
-            "" => self.starred.iter().map(|star| &star.message).collect(),
-            "reminders" => self.keep.reminders.iter().map(|one| &one.message).collect(),
-            _ => self.keep.with_mark.iter().map(|one| &one.message).collect(),
+        // Without a message it is a chat as a whole
+        let shown: Vec<(&str, Option<&Message>)> = match self.keep.kind.as_str() {
+            "" => self.starred.iter().map(|star| (star.message.chat.as_str(), Some(&star.message))).collect(),
+            "reminders" => self.keep.reminders.iter().map(|one| (one.chat.as_str(), one.message.as_ref())).collect(),
+            _ => self.keep.with_mark.iter().map(|one| (one.message.chat.as_str(), Some(&one.message))).collect(),
         };
         shown
             .into_iter()
-            .filter(|message| self.chat(&message.chat).is_none_or(|chat| self.may_show(chat.locked)))
-            .map(|message| {
+            .filter(|(chat, _)| self.chat(chat).is_none_or(|chat| self.may_show(chat.locked)))
+            .map(|(chat, message)| {
+                let Some(message) = message else { return self.come_back_row(chat) };
                 let mut row = self.hit_row(message, "");
                 let (reminder, marks) = self.kept_view(message);
                 if let Some(reminder) = reminder {
@@ -587,6 +593,25 @@ impl App {
                 Line::new(row.key.clone(), &row)
             })
             .collect()
+    }
+
+    /// A chat somebody wants to come back to, between the messages.
+    fn come_back_row(&self, id: &str) -> Line {
+        let come_back = self.reminder_of_chat(id).unwrap_or_default();
+        let row = Row {
+            key: format!("chat {id}"),
+            kind: "message",
+            id: id.to_owned(),
+            title: self.title_of(id),
+            group: self.chat(id).is_some_and(Chat::is_group),
+            channel: self.chat(id).is_some_and(Chat::is_channel),
+            text: "The whole chat".into(),
+            reminder: come_back["time"].as_str().unwrap_or_default().to_owned(),
+            due: come_back["due"] == true,
+            come_back: Some(come_back),
+            ..Row::default()
+        };
+        Line::new(row.key.clone(), &row)
     }
 
     /// The same for the drawer of one chat, whose name is above them already.

@@ -60,6 +60,9 @@ END;
 CREATE TRIGGER IF NOT EXISTS delete_chat_marks AFTER DELETE ON chats BEGIN
     DELETE FROM answered WHERE chat = OLD.id;
 END;
+CREATE TRIGGER IF NOT EXISTS delete_chat_reminder AFTER DELETE ON chats BEGIN
+    DELETE FROM reminders WHERE chat = OLD.id AND id = '';
+END;
 ";
 
 /// What people in groups say to somebody. It names columns that migrations add, so it is created after them.
@@ -88,11 +91,12 @@ fn words(content: &Content) -> Option<&str> {
 }
 
 impl Archive {
-    /// Sets or moves the reminder of a message. False if the message is gone.
+    /// Sets or moves the reminder of a message, or of the chat itself without an id. False if it is gone.
     pub fn put_reminder(&self, chat: &str, id: &str, at: i64) -> Result<bool> {
         let put = self.connection.execute(
             "INSERT INTO reminders (chat, id, at) SELECT ?1, ?2, ?3
              WHERE EXISTS (SELECT 1 FROM messages WHERE chat = ?1 AND id = ?2)
+                OR ?2 = '' AND EXISTS (SELECT 1 FROM chats WHERE id = ?1)
              ON CONFLICT (chat, id) DO UPDATE SET at = excluded.at, told = 0",
             params![chat, id, at],
         )?;
@@ -119,8 +123,9 @@ impl Archive {
             .collect::<Result<_>>()?;
         let mut reminders = Vec::new();
         for (chat, id, at, told) in rows {
-            if let Some(message) = self.message(&chat, &id)? {
-                reminders.push(Reminder { message, at, told });
+            let message = self.message(&chat, &id)?;
+            if message.is_some() || id.is_empty() {
+                reminders.push(Reminder { chat, message, at, told });
             }
         }
         Ok(reminders)
@@ -342,7 +347,7 @@ pub(super) fn follow(transaction: &Batch<'_>, source: &str, target: &str) -> Res
         transaction.execute(
             &format!(
                 "INSERT OR IGNORE INTO {table} (chat, {columns}) SELECT ?2, {columns} FROM {table}
-                 WHERE chat = ?1 AND id IN (SELECT id FROM messages WHERE chat = ?2)"
+                 WHERE chat = ?1 AND (id = '' OR id IN (SELECT id FROM messages WHERE chat = ?2))"
             ),
             params![source, target],
         )?;
@@ -423,6 +428,25 @@ mod tests {
         assert_eq!((reminders.len(), reminders[0].at, reminders[0].told), (1, 90, false));
         archive.set_content(EMMA, "a", &Content::Revoked, false).unwrap();
         assert!(archive.reminders().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_reminder_of_a_whole_chat_stays_until_the_chat_is_deleted() {
+        let archive = archive();
+        assert!(!archive.put_reminder("nobody", "", 50).unwrap());
+        put(&archive, message(EMMA, "a", 10, EMMA, "The address?"));
+        assert!(archive.put_reminder(EMMA, "", 50).unwrap());
+        assert!(archive.put_reminder(EMMA, "a", 40).unwrap());
+        archive.told_reminder(EMMA, "").unwrap();
+        let of_it = || {
+            let list = archive.reminders().unwrap();
+            list.into_iter().map(|one| (one.chat, one.message.is_some(), one.told)).collect::<Vec<_>>()
+        };
+        assert_eq!(of_it(), [(EMMA.to_owned(), true, false), (EMMA.to_owned(), false, true)]);
+        archive.delete_message(EMMA, "a").unwrap();
+        assert_eq!(of_it(), [(EMMA.to_owned(), false, true)]);
+        archive.connection.execute("DELETE FROM chats WHERE id = ?1", [EMMA]).unwrap();
+        assert!(of_it().is_empty());
     }
 
     #[test]
@@ -539,11 +563,13 @@ mod tests {
         archive.put_mark(&Mark { id: "1".into(), name: "Plans".into(), colour: "#00f".into() }).unwrap();
         archive.mark_message("1", LID, "a", true, 11).unwrap();
         archive.put_reminder(LID, "a", 99).unwrap();
+        archive.put_reminder(LID, "", 100).unwrap();
         archive.keep_version(LID, "a", &Content::text("at seven"), &[], 20).unwrap();
         archive.put_untold(LID, &[("a".into(), LID.into())]).unwrap();
         archive.put_lid("77", "447700900101").unwrap();
         assert_eq!(archive.marked().unwrap(), [(EMMA.to_owned(), "a".to_owned(), "1".to_owned())]);
-        assert_eq!(archive.reminders().unwrap()[0].message.chat, EMMA);
+        let reminders: Vec<_> = archive.reminders().unwrap().into_iter().map(|one| (one.chat, one.at)).collect();
+        assert_eq!(reminders, [(EMMA.to_owned(), 99), (EMMA.to_owned(), 100)]);
         assert_eq!(archive.versions(EMMA, "a").unwrap().len(), 2);
         assert!(archive.has_untold(EMMA).unwrap());
     }

@@ -64,7 +64,7 @@ Rectangle {
         IconButton {
             iconName: "more"
             hint: qsTr("Menu")
-            onClicked: Ui.menu(Ui.chatEntries(header.chat, true), this, width, height + 4)
+            onClicked: Ui.menu(Ui.chatEntries(header.chat, true, mapToItem(null, width, height + 4)), this, width, height + 4)
         }
     }
     Divider { anchors.bottom: parent.bottom; width: parent.width; visible: Theme.dark }

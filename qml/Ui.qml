@@ -233,6 +233,9 @@ QtObject {
             // The composer forgets the answer of the chat before
             Qt.callLater(() => answerIn(next.chat, next.reply))
         }
+        // What stood beside it goes with it
+        if (!chat)
+            drawer = ""
     }
 
     // An answer to something outside the open chat waits until its chat is there
@@ -376,7 +379,8 @@ QtObject {
         return list
     }
     function remind(id, chat, at) { Core.send({ do: "remind", message: id, chat: chat, at: at }) }
-    // Offers moments at a point of the window. reminder: the one the message has, {at, time, due}
+    // Offers moments at a point of the window. reminder: the one the message has, {at, time, due}. Without an id it is
+    // about the whole chat
     function remindMenu(id, chat, reminder, point) {
         const today = new Date().toDateString()
         const entries = [{ heading: true, text: reminder ? qsTr("Reminder: %1").arg(reminder.time) : qsTr("Remind me") }]
@@ -624,8 +628,8 @@ QtObject {
         return result + safe(text.slice(at))
     }
 
-    // The menu of a chat, in the list and in its header
-    function chatEntries(row, open) {
+    // The menu of a chat, in the list and in its header. point: where it opens in the window, another one follows there
+    function chatEntries(row, open, point) {
         const id = row.id
         const send = request => () => Core.send(Object.assign({ chat: id }, request))
         const entries = []
@@ -651,8 +655,13 @@ QtObject {
             entries.push(row.unread > 0 || row.marked ? { icon: "mail-read", text: qsTr("Mark as read"), run: send({ do: "mark_read" }) }
                                                       : { icon: "mail-unread", text: qsTr("Mark as unread"), run: send({ do: "mark_unread" }) })
         } else if (!row.channel) {
+            entries.push({ icon: "mail-unread", text: qsTr("Mark as unread"), run: send({ do: "mark_unread" }) })
             entries.push({ icon: "timer", text: qsTr("Disappearing messages"), run: () => dialog("disappearing", { chat: id, seconds: row.disappearing || 0 }) })
         }
+        entries.push({ icon: "alarm", text: row.come_back ? qsTr("Reminder") : qsTr("Remind me"), run: () => remindMenu("", id, row.come_back, point) })
+        if (row.awaitable)
+            entries.push(row.awaited ? { icon: "eye-off", text: qsTr("Do not tell me when online"), run: send({ do: "tell_online", on: false }) }
+                                     : { icon: "eye", text: qsTr("Tell me when online"), run: send({ do: "tell_online", on: true }) })
         if (row.untold)
             entries.push({ icon: "eye", text: qsTr("Send read receipt"), run: send({ do: "tell_read" }) })
         if (row.waits)

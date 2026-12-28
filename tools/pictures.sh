@@ -188,6 +188,14 @@ info("Emma Clarke")
 until(() => hand.sees("Earlier photos"))
 quiet()
 picture("portraits")
+// He comes online four seconds later
+info("Noah Bennett")
+reach("Tell me when online", window.width - 200, 600)
+hand.wheel(window.width - 200, 400, -2)
+hand.wait(500)
+click("Tell me when online", 300)
+quiet()
+picture("online")
 END
 take windows light <<'END'
 const waiting = chats().find(row => row.unread > 0 && !row.channel && !row.muted)

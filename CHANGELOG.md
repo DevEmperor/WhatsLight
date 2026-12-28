@@ -8,7 +8,7 @@ What changes for the people who use WhatsLight.
 - Earlier profile photos stay in the contact info when somebody changes theirs
 - Status videos that were a photo with music play, and links in a status open
 - The key brings a window that is behind others to the front, instead of hiding it
-- Undo sending is set with a slider, and the button to react opens all emoji
+- Whole chats can have a reminder, and one notification tells you when somebody is online
 - The chat list shows with a green microphone which voice messages nobody has heard yet
 - Many small repairs of the look, after a walk through every page with real chats
 - The engine of ZapFast 0.23.0 with more than a hundred repairs
@@ -16,7 +16,12 @@ What changes for the people who use WhatsLight.
 Earlier photos begin with the first change that this version sees, because WhatsApp only has the current one. **Settings → Chats → Keep earlier
 profile photos** switches it off.
 
-Repaired as well:
+**Tell me when online** is in the contact info. It works while you are online yourself, tells you once, and keeps no record.
+
+Smaller changes and repairs:
+
+- Undo sending is set with a slider, and the button to react opens all emoji
+- An open chat closes when you mark it as unread, so that it stays unread
 
 - A photo or voice message that answers a long text is no longer in a bubble wider than itself
 - Deleted messages lose what they quoted, their reactions and their ticks

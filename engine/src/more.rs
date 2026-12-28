@@ -367,8 +367,11 @@ pub enum Ask {
     /// Ends the running call for the one that is ringing beside it, or turns that one away
     AnswerSecond { on: bool },
 
+    /// Wants to hear when a person is online, whether their chat is open or not
+    WatchOnline { chat: ChatId },
+
     // What only this computer knows about messages
-    /// Reminds of a message at a moment, or at another one than before
+    /// Reminds of a message at a moment, or at another one than before. Without an id it is the chat as a whole
     Remind { chat: ChatId, id: String, at: i64 },
     /// The reminder was shown and waits to be ticked off
     Reminded { chat: ChatId, id: String },
@@ -524,10 +527,11 @@ pub struct Scheduled {
     pub reveal: Option<String>,
 }
 
-/// A message somebody wants to come back to.
+/// A message somebody wants to come back to, or a chat as a whole.
 #[derive(Clone, Debug)]
 pub struct Reminder {
-    pub message: Message,
+    pub chat: ChatId,
+    pub message: Option<Message>,
     pub at: i64,
     /// It was shown already and waits to be ticked off
     pub told: bool,

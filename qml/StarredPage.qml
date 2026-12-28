@@ -68,7 +68,7 @@ Item {
     }
     EmptyNote {
         readonly property var words: page.mark ? ["tag", qsTr("No messages with this tag"), qsTr("Tag a message in its menu to find it again here")]
-            : page.keep.kind === "reminders" ? ["alarm", qsTr("No reminders"), qsTr("Choose \"Remind me\" in the menu of a message, and it comes back at the right time")]
+            : page.keep.kind === "reminders" ? ["alarm", qsTr("No reminders"), qsTr("Choose \"Remind me\" in the menu of a message or a chat, and it comes back at the right time")]
             : ["star", qsTr("No starred messages"), qsTr("Star a message in its menu to find it again here")]
         anchors.fill: list
         visible: !Core.starred.count

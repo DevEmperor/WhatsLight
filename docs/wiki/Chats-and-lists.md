@@ -15,7 +15,8 @@ Click a chat with the right mouse button for its menu:
 | Read without receipt | Shows the chat without telling anybody, see [below](#read-without-a-receipt) |
 | Open in own window | See [below](#chats-in-their-own-windows) |
 | No answer needed | Takes the chat out of the filter **Unanswered** |
-| Mark as unread | Puts the dot back |
+| Mark as unread | Puts the dot back. A chat that is open closes first |
+| Remind me | Brings the chat back later, see [Reminders](Messages#reminders) |
 | Add to favorites, add to list | Sorts it |
 | Lock chat | Takes it out of the list, see [Privacy and locks](Privacy-and-locks#locked-chats) |
 | Clear chat, delete chat | Removes the messages on your devices. Clearing can keep the ones with a star |
@@ -43,6 +44,16 @@ Your phone knows nothing of these settings. If you open a chat there, it sends r
 
 The filter **Unanswered** shows the people who wrote last, and the groups in which somebody mentioned or answered you since your last message. It
 looks back 14 days. A reaction counts as an answer, and **No answer needed** takes a chat out of it.
+
+## Told when somebody is online
+
+**Tell me when online** in the contact info, or in the menu at the top of the open chat, sends you one notification as soon as this person is
+online. Then it is off again. WhatsLight does not write down when somebody was online, and it forgets who you are waiting for when it closes.
+
+WhatsApp only says so while you are online yourself. The notification therefore comes while a window of WhatsLight is in front of you and
+**Settings → Privacy → Appear online** is switched on, and only if you and the other person both share when you are online.
+
+![Waiting for somebody to come online](pictures/online.webp)
 
 ## Chats in their own windows
 

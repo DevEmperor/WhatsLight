@@ -120,7 +120,11 @@ impl Demo {
             .keep
             .reminders
             .iter()
-            .filter_map(|(chat, id, at, told)| Some(Reminder { message: self.starred(chat, id)?, at: *at, told: *told }))
+            .filter_map(|(chat, id, at, told)| {
+                let message = self.starred(chat, id);
+                let there = message.is_some() || id.is_empty();
+                there.then(|| Reminder { chat: chat.clone(), message, at: *at, told: *told })
+            })
             .collect();
         self.later(20, Event::More(Tell::Reminders(list)));
     }
@@ -148,19 +152,24 @@ impl Demo {
     pub(super) fn answer_keep(&mut self, ask: Ask) -> Option<Ask> {
         match ask {
             Ask::Remind { chat, id, at } => {
-                self.keep.reminders.retain(|(_, known, _, _)| *known != id);
+                self.keep.reminders.retain(|(there, known, _, _)| (there, known) != (&chat, &id));
                 self.keep.reminders.push((chat, id, at, false));
                 self.tell_reminders();
             }
-            Ask::Reminded { id, .. } => {
-                for reminder in self.keep.reminders.iter_mut().filter(|(_, known, _, _)| *known == id) {
+            Ask::Reminded { chat, id } => {
+                let of_it = |one: &&mut (String, String, i64, bool)| one.0 == chat && one.1 == id;
+                for reminder in self.keep.reminders.iter_mut().filter(of_it) {
                     reminder.3 = true;
                 }
                 self.tell_reminders();
             }
-            Ask::ForgetReminder { id, .. } => {
-                self.keep.reminders.retain(|(_, known, _, _)| *known != id);
+            Ask::ForgetReminder { chat, id } => {
+                self.keep.reminders.retain(|(there, known, _, _)| (there, known) != (&chat, &id));
                 self.tell_reminders();
+            }
+            // Noah comes online a moment later
+            Ask::WatchOnline { chat } if chat == NOAH => {
+                self.later(4000, Event::Presence { id: chat, online: true, last_seen: None });
             }
             Ask::LoadReminders => self.tell_reminders(),
             Ask::SaveMark(mark) => {

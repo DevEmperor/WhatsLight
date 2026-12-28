@@ -235,5 +235,5 @@ Item {
         }
     }
 
-    function showMenu(x, y, from) { Ui.menu(Ui.chatEntries(row, false), from, x, y) }
+    function showMenu(x, y, from) { Ui.menu(Ui.chatEntries(row, false, from.mapToItem(null, x, y)), from, x, y) }
 }

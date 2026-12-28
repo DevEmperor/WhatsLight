@@ -312,6 +312,11 @@ impl Worker {
             // Answered in `handle_command`, they have to wait for something
             Ask::ScreenChosen { .. } | Ask::AnswerSecond { .. } | Ask::FullHistory { .. } => {}
 
+            Ask::WatchOnline { chat } => {
+                // Asked for anew, WhatsApp also says how it is right now
+                self.presence_subscribed.remove(&chat);
+                self.subscribe_presence(chat);
+            }
             Ask::Remind { chat, id, at } => self.remind(&chat, &id, at),
             Ask::Reminded { chat, id } => self.reminded(&chat, &id),
             Ask::ForgetReminder { chat, id } => self.forget_reminder(&chat, &id),

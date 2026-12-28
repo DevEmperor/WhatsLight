@@ -21,9 +21,15 @@ Item {
 
     function show() { Ui.openChat(chat, row.message) }
     function showMenu(from, x, y) {
-        const { message, starred, reminder, due } = row
+        const { message, starred, reminder, due, come_back } = row
         const chat = item.chat
         const point = from.mapToItem(null, x, y)
+        // The reminder of a whole chat
+        if (!message)
+            return Ui.menu([
+                { icon: "chats", text: qsTr("Open chat"), run: () => Ui.openChat(chat) },
+                { icon: "alarm", text: qsTr("Reminder"), run: () => Ui.remindMenu("", chat, come_back, point) }
+            ], from, x, y)
         const tagged = [{ id: message, marks: marks.map(mark => mark.id) }]
         const known = reminder ? { time: reminder, due: due, at: row.at || 0 } : null
         Ui.menu([

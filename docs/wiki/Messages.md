@@ -47,6 +47,9 @@ gets a small clock, and you get a notification with **Done** and **In an hour**.
 
 ![The menu for a reminder](pictures/reminder.webp)
 
+**Remind me** in the menu of a chat does the same for the chat as a whole. It has a clock in the chat list, and once the time has come, opening the
+chat is enough to tick the reminder off.
+
 ## Tags
 
 **Tag** in the same menu puts a tag of your own on a message, with a name and a color, for example "To pay". A message can have several. The page

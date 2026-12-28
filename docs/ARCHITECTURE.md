@@ -126,7 +126,7 @@ cargo test --no-run -p whatslight-engine                # prints the path of the
 cd engine && ../tools/isolated.sh <test program>
 ```
 
-On 28 December 2026, 1,769 tests passed and none failed. 19 are skipped, they need a file, a device or the network.
+On 28 December 2026, 1,771 tests passed and none failed. 19 are skipped, they need a file, a device or the network.
 ZapFast has many more, the others belong to its interface. One of the skipped ones turns on the camera
 (`hardware_pipeline_starts_pauses_and_stops_the_camera`), so never run all of them with `--ignored`.
 
@@ -227,7 +227,8 @@ backup, and go with their message.
 
 | What | How |
 |---|---|
-| Reminders | `core/src/keep.rs` waits for the next one. It comes late if WhatsLight was not running, and waits for the end of "Do not disturb" |
+| Reminders | `core/src/keep.rs` waits for the next one. It comes late if WhatsLight was not running, and waits for the end of "Do not disturb". One without a message is about the chat as a whole and ends when that is opened |
+| Told when somebody is online | `Ask::WatchOnline` subscribes to a person anew each time we come online, because WhatsApp says nothing in between. Who is waited for is only in the memory of the core |
 | Tags | Any number on a message. The page of the starred messages shows them too |
 | Earlier versions | Kept from every edit that arrives. WhatsApp only sends the new words, so nothing is known from before |
 | Deleted messages | `engine/src/archive/deleted.rs` copies a message before somebody else's deletion empties it, with what its file is downloaded with. The file stays in use as long as the copy. In the chat, the core puts the copy in the place of the message while it is shown (`Conversation::shown`), so everything that works on messages works on it, except for what needs the others |
@@ -327,7 +328,7 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 |---|---|
 | `tools/test.sh` | Builds and runs all of the following, before a release |
 | `tools/unit.sh [core\|engine]` | Engine, core and the made-up chats, with `cargo test` in `tools/isolated.sh` |
-| `tools/click.sh [test …]` | The interface: 57 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=840x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
+| `tools/click.sh [test …]` | The interface: 59 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=840x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
 | `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |

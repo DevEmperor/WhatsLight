@@ -12,6 +12,18 @@ holds("and back", () => Ui.chat && Ui.chat.id === second)
 press("Ctrl+W")
 holds("closed", () => !Ui.chat)
 
+// An open chat closes before it is marked as unread, otherwise it would be read again at once
+const again = chats().find(row => row.id === second)
+open(again.title)
+Ui.showInfo(second)
+holds("its details beside it", () => Ui.drawer === "info")
+press("Ctrl+Shift+U", 500)
+holds("it is closed with what stood beside it", () => !Ui.chat && Ui.drawer === "")
+hand.wait(500)
+hand.check("and stays unread", chats().find(row => row.id === second).marked)
+picture("marked-unread")
+Core.send({ do: "mark_read", chat: second })
+
 // From every page straight back to the chats
 for (const page of ["status", "channels", "communities", "calls", "media", "settings", "profile"]) {
     until(() => Ui.covers === 0 && hand.still())

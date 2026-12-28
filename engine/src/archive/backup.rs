@@ -106,8 +106,10 @@ fn add(archive: &Connection, there: &[String]) -> Result<Added> {
     let here = tables(archive, "main")?;
     let copy = archive.unchecked_transaction()?;
     let mut added = Added::default();
-    // The messages first, the rest depends on them
-    let order = there.iter().filter(|table| *table == "messages").chain(there.iter().filter(|table| *table != "messages"));
+    // The messages and chats first, the rest depends on them
+    const FIRST: [&str; 2] = ["messages", "chats"];
+    let first = FIRST.iter().filter_map(|name| there.iter().find(|table| table == name));
+    let order = first.chain(there.iter().filter(|table| !FIRST.contains(&table.as_str())));
     for table in order.filter(|table| here.contains(table)) {
         if table == META || LEFT_OUT.contains(&table.as_str()) || index::owns(table) {
             continue;
@@ -140,7 +142,8 @@ fn add(archive: &Connection, there: &[String]) -> Result<Added> {
             // The others were ticked off long ago
             "reminders" => {
                 "t.at > CAST(strftime('%s', 'now') AS INTEGER)
-                 AND EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.id)"
+                 AND (EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.id)
+                      OR t.id = '' AND EXISTS (SELECT 1 FROM main.chats c WHERE c.id = t.chat))"
             }
             // Stars, transcripts, receipts and the like of a message that is gone
             _ if has("chat") && has("id") => "EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.id)",

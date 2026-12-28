@@ -756,6 +756,10 @@ impl App {
 
             Request::MarkRead { chat } => self.mark_read(&chat),
             Request::MarkUnread { chat } => {
+                // As long as it is open it would be read again at once
+                while let Some(pane) = self.pane_of(&chat) {
+                    self.in_pane(pane, Self::close_chat);
+                }
                 if let Some(known) = self.chat_mut(&chat).filter(|known| known.unread == 0) {
                     known.marked_unread = true;
                     self.changes.chats = true;
@@ -1183,6 +1187,7 @@ impl App {
             }
         }
         self.keep.peeking = peeking;
+        self.came_back(&chat);
         if self.focused {
             self.read_if_seen(&chat);
         }

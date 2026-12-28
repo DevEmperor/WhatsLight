@@ -318,6 +318,9 @@ impl App {
             "favorite": chat.favorite,
             "locked": chat.locked,
             "leavable": chat.can_leave(&self.our_ids()),
+            "come_back": self.reminder_of_chat(&chat.id),
+            "awaitable": self.can_await(chat),
+            "awaited": self.keep.awaited.contains(&chat.id),
             "disappearing": chat.disappearing_timer(),
             "stranger": !chat.is_group() && !chat.is_channel() && !self.is_me(&chat.id)
                 && self.contacts.get(&chat.id).is_none_or(|contact| contact.full_name.is_none()),
@@ -496,6 +499,8 @@ impl App {
             "tone": self.settings.tones.get(&info.chat),
             "folder": self.settings.folders.get(&info.chat),
             "voiceSpeed": self.settings.voice_speeds.get(&info.chat),
+            "awaitable": self.can_await(chat),
+            "awaited": self.keep.awaited.contains(&info.chat),
         });
         let mut view = json!({
             "id": info.chat,
