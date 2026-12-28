@@ -22,7 +22,6 @@ Smaller changes and repairs:
 
 - Undo sending is set with a slider, and the button to react opens all emoji
 - An open chat closes when you mark it as unread, so that it stays unread
-
 - A photo or voice message that answers a long text is no longer in a bubble wider than itself
 - Deleted messages lose what they quoted, their reactions and their ticks
 - The menu of a deleted message has no line at its top, and no entries that do nothing
