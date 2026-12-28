@@ -273,7 +273,7 @@ fn leading_number(text: &str) -> Option<(u64, &str)> {
 /// [`crate::transport`] put in the error chain (`Failed to connect: {err:#}`).
 ///
 /// A fresh install must first fetch the WhatsApp Web version, so a device that
-/// cannot reach web.whatsapp.com stays at "Connecting" (crmne/zapfast#271).
+/// cannot reach web.whatsapp.com stays at "Connecting" (crmne/whatslight#271).
 fn connect_summary(lower: &str) -> Option<Cow<'static, str>> {
     if lower.contains("version fetch timed out") {
         return Some("timed out fetching the WhatsApp Web version".into());
@@ -480,7 +480,7 @@ mod tests {
         assert!(is_protocol_target("wacore::appstate"));
         assert!(is_protocol_target("wacore_noise::handshake"));
         assert!(is_protocol_target("whatsapp_rust_sqlite_storage::store"));
-        assert!(!is_protocol_target("zapfast::backend::worker"));
+        assert!(!is_protocol_target("whatslight::backend::worker"));
     }
 
     #[test]
