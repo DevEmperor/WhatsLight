@@ -86,7 +86,6 @@ Item {
             case "files": files.add(data.paths, !!data.documents, data.caption || ""); break
             case "picture_full": if (face.wantedPicture === data.id) { viewer.showPicture(data.path, face.wantedName); face.wantedPicture = "" } break
             case "reactions": if (data.people.length) flyout.show("people", data, Ui.reactedAt, false); break
-            case "votes": dialogs.show("votes", data); break
             case "versions": dialogs.show("versions", data); break
             case "receipts": Ui.receipts = data; break
             case "call_link": dialogs.show("callLink", data); break

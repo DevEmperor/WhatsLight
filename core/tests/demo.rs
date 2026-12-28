@@ -305,6 +305,29 @@ fn an_open_chat_closes_before_it_is_marked_as_unread() {
 }
 
 #[test]
+fn the_votes_of_a_poll_stay_up_to_date() {
+    let (mut window, _folder) = demo();
+    let poll = "120363000000000001-6";
+    window.ask(json!({ "do": "open_chat", "chat": HIKE }));
+    window.wait("the poll", |window| window.rows("timeline").iter().any(|row| row["id"] == poll && row["kind"] == "poll"));
+    window.ask(json!({ "do": "votes", "message": poll }));
+    window.wait("its votes", |window| window.values["votes"]["message"] == poll);
+    let votes = &window.values["votes"];
+    assert_eq!((&votes["voters"], &votes["members"]), (&json!(6), &json!(6)));
+    let people = votes["options"][1]["people"].as_array().unwrap();
+    assert_eq!(people.len(), 3);
+    assert_eq!(people[0]["name"], "You");
+    // Another answer while they are shown
+    window.ask(json!({ "do": "vote", "message": poll, "choices": [0] }));
+    window.wait("our vote moves", |window| {
+        let options = &window.values["votes"]["options"];
+        options[0]["votes"] == 3 && options[0]["people"][0]["name"] == "You" && options[1]["people"].as_array().unwrap().len() == 2
+    });
+    window.ask(json!({ "do": "votes", "message": "" }));
+    window.wait("nothing any more", |window| window.values["votes"].is_null());
+}
+
+#[test]
 fn a_chat_that_is_only_looked_at_stays_unread() {
     let (mut window, _folder) = demo();
     let before = unread(&window, HIKE);

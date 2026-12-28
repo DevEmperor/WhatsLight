@@ -12,6 +12,7 @@ echo "Shopping: bread, apples" >"$work/list.txt"
     cat "$root/tests/click/prelude.js"
     cat <<'EOF'
 // Every step waits for what the commands below ask for
+hand.check("the first one runs", true)
 holds("--open status", () => Ui.page === "status")
 Ui.go("chats")
 holds("--open new-chat", () => Ui.top && Ui.top.page === "newChat")
@@ -45,7 +46,7 @@ export XDG_CONFIG_HOME=$work
 first=$!
 reached() { for _ in {1..150}; do grep -qF "ok      $1" "$work/log" && return; sleep 0.1; done; echo "never reached: $1"; exit 1; }
 second() { "$app" --demo --outside "$@"; }
-sleep 2
+reached "the first one runs"
 second --open status
 reached "--open status"
 second --open new-chat

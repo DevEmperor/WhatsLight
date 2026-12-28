@@ -214,7 +214,7 @@ New since the tables below were written, and not in WhatsApp Web:
 | Location | Map picture, name, address, open in map app | Z | 1 |
 | Live location | Last known position. The library cannot follow it further | Z+ | 5 |
 | Contact cards | All contacts of a card, message, save. ZapFast shows only the first | Z+ | 1 |
-| Poll and quiz | Vote, bars, voters, right answer in a quiz, end date | Z+ | 2 |
+| Poll and quiz | Vote, bars, voters beside the chat, right answer in a quiz, end date | Z+ | 2 |
 | Event | Card with date, place, answers, add to calendar | L | 4 |
 | Events page | All own events and invitations in one place | L + N | 5 |
 | Shared song | Card with title and artist, listen where possible | N | 5 |

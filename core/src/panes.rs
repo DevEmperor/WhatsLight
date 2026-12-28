@@ -41,6 +41,7 @@ pub(crate) struct View {
     pub starred_in: Option<String>,
     pub chat_starred: Vec<Starred>,
     pub receipts: Option<MessageReceipts>,
+    pub votes_of: Option<String>,
     pub info: Option<Info>,
     pub invite: Option<Invite>,
     pub composing: bool,
@@ -67,6 +68,7 @@ impl View {
             starred_in: None,
             chat_starred: Vec::new(),
             receipts: None,
+            votes_of: None,
             info: None,
             invite: None,
             composing: false,
@@ -95,6 +97,7 @@ impl App {
         swap(&mut self.starred_in, &mut view.starred_in);
         swap(&mut self.chat_starred, &mut view.chat_starred);
         swap(&mut self.receipts, &mut view.receipts);
+        swap(&mut self.votes_of, &mut view.votes_of);
         swap(&mut self.info, &mut view.info);
         swap(&mut self.invite, &mut view.invite);
         swap(&mut self.composing, &mut view.composing);

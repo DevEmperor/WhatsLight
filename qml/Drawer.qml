@@ -1,7 +1,7 @@
 import QtQuick
 import WhatsLight
 
-// The right column: details, search in the chat or message info. It slides in and out within its place.
+// The right column: details, search in the chat, message info or the votes of a poll. It slides in and out within its place.
 Item {
     id: drawer
 
@@ -28,7 +28,7 @@ Item {
             id: slot
             anchors { fill: parent; leftMargin: 1 }
             enabled: Ui.drawer !== ""
-            sourceComponent: drawer.page === "info" ? info : drawer.page === "search" ? search : drawer.page === "receipts" ? receipts : null
+            sourceComponent: drawer.page === "info" ? info : drawer.page === "search" ? search : drawer.page === "receipts" ? receipts : drawer.page === "votes" ? votes : null
             onLoaded: if (drawer.shown === 1) entrance.restart()
         }
         Entrance { id: entrance; item: slot }
@@ -36,4 +36,5 @@ Item {
     Component { id: info; InfoDrawer {} }
     Component { id: search; SearchDrawer {} }
     Component { id: receipts; ReceiptsDrawer {} }
+    Component { id: votes; VotesDrawer {} }
 }

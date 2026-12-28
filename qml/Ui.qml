@@ -20,12 +20,15 @@ QtObject {
     readonly property var top: stack.length ? stack[stack.length - 1] : null
 
     readonly property var chat: Core.state.chat
+    // What the drawer says about one message does not belong to another chat
+    readonly property string chatId: chat ? chat.id : ""
+    onChatIdChanged: if (drawer === "votes" || drawer === "receipts") closeDrawer()
     readonly property var settings: Core.state.settings
     // Lists, scheduled messages, limits and other things that belong to the account
     readonly property var more: Core.state.more || ({ lists: [], scheduled: [], failed: [], mutedStatus: [], limits: {}, audience: {} })
     // Names of days and months in the language of the app, clock with 24 hours
     readonly property var locale: Qt.locale("en_GB")
-    // Contact info, search or message info on the right: "", "info", "search", "receipts"
+    // Contact info, search, message info or the votes of a poll on the right: "", "info", "search", "receipts", "votes"
     property string drawer: ""
     // In a narrow window the chat list hides by itself. Somebody can bring it back, until the window is wide again
     readonly property int chatRoom: 440
@@ -315,6 +318,8 @@ QtObject {
             Core.send({ do: "search_chat", text: "" })
         if (drawer === "receipts")
             Core.send({ do: "receipts", message: "" })
+        if (drawer === "votes")
+            Core.send({ do: "votes", message: "" })
         drawer = ""
         composerFocusRequested()
     }

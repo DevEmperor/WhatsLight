@@ -5,7 +5,7 @@ use engine::app::PAGE;
 use engine::backend::{Command, LinkStatus};
 use engine::model::{
     CallStatus, Content, Delivery, InteractiveAction, InteractiveCard, Media, MediaState, Message, OnceMedia,
-    Quoted, phone_of,
+    PollState, PollVoter, Quoted, phone_of,
 };
 use engine::more::{Ask, Notice};
 use engine::util;
@@ -221,7 +221,7 @@ pub(crate) struct Row {
     file: Option<File>,
     /// What only this kind of message has
     #[serde(skip_serializing_if = "Value::is_null")]
-    extra: Value,
+    pub extra: Value,
     /// Which actions the menu offers
     #[serde(skip_serializing_if = "Vec::is_empty")]
     can: Vec<&'static str>,
@@ -660,13 +660,7 @@ impl App {
                     .enumerate()
                     .map(|(index, option)| {
                         let votes = state.counts.get(index).copied().unwrap_or_default();
-                        let voters: Vec<&str> = state
-                            .votes
-                            .iter()
-                            .filter(|vote| vote.choices.contains(&index))
-                            .map(|vote| vote.id.as_str())
-                            .take(3)
-                            .collect();
+                        let voters: Vec<&str> = voters(state, index).iter().take(3).map(|vote| vote.id.as_str()).collect();
                         json!({
                             "text": option, "votes": votes, "share": votes as f64 / most as f64,
                             "mine": state.selected.contains(&index), "voters": voters,
@@ -1206,6 +1200,13 @@ impl App {
         self.wanted = Some((message.clone(), true));
         self.send(Command::LoadUntil { chat, id: message, before });
     }
+}
+
+/// Who chose an answer of a poll: we first, then the latest.
+pub(crate) fn voters(poll: &PollState, option: usize) -> Vec<&PollVoter> {
+    let mut voters: Vec<&PollVoter> = poll.votes.iter().filter(|vote| vote.choices.contains(&option)).collect();
+    voters.sort_by_key(|vote| (!vote.from_me, std::cmp::Reverse(vote.timestamp)));
+    voters
 }
 
 pub(crate) fn caption(content: &Content) -> Option<&str> {

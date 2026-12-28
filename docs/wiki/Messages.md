@@ -88,6 +88,11 @@ has a time, a place and a call link, and others answer whether they come.
 
 ![A poll in a group](pictures/poll.webp)
 
+**View votes** shows how the poll stands in a column beside the chat, the answer with the most votes first. A click on an answer lists who chose
+it and when, and the column follows while more people vote.
+
+![The votes of a poll beside the chat](pictures/votes.webp)
+
 ## Send later
 
 If WhatsApp allows it for your account, a click with the right mouse button on the button for sending schedules a message for up to 14 days

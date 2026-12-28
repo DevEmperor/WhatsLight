@@ -2,6 +2,11 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.8.2 (28 December 2026)
+
+- The votes of a poll stand beside the chat, the leading answer first, and a click shows names
+- Polls have the round ticks of WhatsApp Web, and all ticks are sharper and centred
+
 ## 0.8.1 (28 December 2026)
 
 - **Tell me when online** is gone again, it only worked while you were online yourself

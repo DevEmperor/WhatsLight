@@ -29,7 +29,7 @@ Item {
         contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, clearCache: clearCache,
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
-        speech: speech, removeMember: removeMember, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
+        speech: speech, removeMember: removeMember, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
         newCallLink: newCallLink, clearCalls: clearCalls, inviteAdmins: inviteAdmins, acceptAdmin: acceptAdmin,
         deleteUsername: deleteUsername, requestReport: requestReport, uninstall: uninstall
     })
@@ -652,39 +652,6 @@ Item {
             confirm: qsTr("Remove")
             danger: true
             onConfirmed: Core.send({ do: "member", chat: given.chat, member: given.member, change: "remove" })
-        }
-    }
-    Component {
-        id: votes
-        Dialog {
-            id: dialog
-            property var given: ({})
-            title: given.question
-            cancel: qsTr("Close")
-            SmoothPage {
-                width: parent.width
-                height: Math.min(420, voteColumn.height)
-                contentHeight: voteColumn.height
-                Column {
-                    id: voteColumn
-                    width: parent.width
-                    Repeater {
-                        model: dialog.given.options
-                        Column {
-                            id: option
-                            required property var modelData
-                            width: voteColumn.width
-                            Item {
-                                width: parent.width
-                                height: 40
-                                Label { width: parent.width - 80; anchors.verticalCenter: parent.verticalCenter; text: option.modelData.text; size: 15; strong: true }
-                                Label { anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: option.modelData.votes === 1 ? qsTr("1 vote") : qsTr("%1 votes").arg(option.modelData.votes || 0); size: 13; dim: true }
-                            }
-                            Repeater { model: option.modelData.people; PersonRow { required property var modelData; width: option.width; margin: 0; person: modelData.id; title: modelData.name; text: modelData.time } }
-                        }
-                    }
-                }
-            }
         }
     }
     Component {

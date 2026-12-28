@@ -20,7 +20,7 @@ const quiz = row(id(2)).message.extra
 hand.clickOn(quiz.options[quiz.correct === 0 ? 1 : 0].text)
 hand.wait(700)
 picture("cards-quiz")
-holds("right answer shown", () => (hand.sees("check-circle") && hand.sees("error")))
+holds("right answer shown", () => (hand.sees("mark-circle") && hand.sees("mark-wrong")))
 
 pane.show(id(3))
 hand.wait(300)

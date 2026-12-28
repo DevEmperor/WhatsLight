@@ -201,6 +201,8 @@ pub(crate) struct App {
     pub starred_in: Option<String>,
     pub chat_starred: Vec<Starred>,
     pub receipts: Option<MessageReceipts>,
+    /// The poll whose votes the drawer shows
+    pub votes_of: Option<String>,
     pub info: Option<Info>,
     pub invite: Option<Invite>,
 
@@ -343,6 +345,7 @@ impl App {
             starred_in: None,
             chat_starred: Vec::new(),
             receipts: None,
+            votes_of: None,
             info: None,
             invite: None,
             composing: false,
@@ -443,6 +446,7 @@ impl App {
         self.info = None;
         self.invite = None;
         self.receipts = None;
+        self.votes_of = None;
         self.page = "chats".into();
         self.show_archived = false;
         self.kept_unread.clear();

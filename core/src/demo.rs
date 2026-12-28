@@ -468,11 +468,47 @@ impl Demo {
                 s.say((6 + index as i64) * 1440, id, "Thanks, talk to you soon");
             }, |chat| chat.archived = *id == SAM);
         }
+        // Enough people for a poll with many votes
+        let names = ["Ada", "Ben", "Chloe", "Dan", "Ella", "Finn", "Gwen", "Hugo", "Iris", "Jack", "Kate", "Leo", "Maya", "Ned", "Orla", "Paul", "Ruth"];
+        let neighbours: Vec<(String, &str)> = [(GRACE.to_owned(), ""), (ME.to_owned(), ""), (NOAH.to_owned(), "")]
+            .into_iter()
+            .chain(names.iter().enumerate().map(|(at, name)| (format!("4477009002{at:02}@s.whatsapp.net"), *name)))
+            .collect();
         self.add("120363000000000011@g.us", "Riverside neighbours", |s| {
+            let options = [
+                "Tuesday 12 January, 16:00 to 18:00 (right after the market)", "Wednesday 13 January, 16:00 to 18:00",
+                "Tuesday 19 January, 14:00 to 16:00", "Monday 25 January, 16:00 to 18:00 (with tea at the mill)",
+            ];
+            let votes: Vec<PollVoter> = neighbours
+                .iter()
+                .enumerate()
+                .map(|(at, (id, name))| PollVoter {
+                    id: id.clone(),
+                    name: (*name).into(),
+                    from_me: id == ME,
+                    timestamp: s.now - (13_040 - at as i64 * 7) * 60,
+                    choices: (0..options.len()).filter(|option| [at != 1 && at % 9 != 8, at % 2 == 1, at % 5 == 1, at % 4 != 3][*option]).collect(),
+                })
+                .collect();
+            let count = |option: usize| votes.iter().filter(|vote| vote.choices.contains(&option)).count();
+            s.show(9 * 1440 + 90, NOAH, Content::Poll {
+                question: "When can you help to paint the boathouse?".into(),
+                options: options.map(str::to_owned).to_vec(),
+                state: PollState {
+                    selectable: 0,
+                    counts: (0..options.len()).map(count).collect(),
+                    selected: votes[1].choices.clone(),
+                    voters: votes.len(),
+                    can_vote: true,
+                    history_complete: true,
+                    votes: votes.clone(),
+                    ..PollState::default()
+                },
+            });
             s.say(9 * 1440, GRACE, "The bridge is closed on Sunday morning because of the run");
         }, |chat| {
             chat.parent_group_jid = Some(VILLAGE.into());
-            chat.participants = [GRACE, ME, NOAH].map(str::to_owned).to_vec();
+            chat.participants = neighbours.iter().map(|(id, _)| id.clone()).chain([LIAM, MIA, SAM].map(str::to_owned)).collect();
             chat.admin = true;
         });
         self.add(NEWS, "Mountain weather", |s| {

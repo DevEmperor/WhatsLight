@@ -126,6 +126,7 @@ pub(crate) enum Request {
     Copy { messages: Vec<String> },
     Receipts { message: String },
     Reactions { message: String },
+    /// The poll whose votes the drawer shows, empty for none
     Votes { message: String },
     Download {
         message: String,
@@ -640,27 +641,8 @@ impl App {
                 self.out.event("reactions", json!({ "message": message, "people": people }));
             }
             Request::Votes { message } => {
-                let Some(found) = self.find(&message) else { return };
-                let Content::Poll { question, options, state } = &found.content else { return };
-                let options: Vec<Value> = options
-                    .iter()
-                    .enumerate()
-                    .map(|(index, option)| {
-                        let people: Vec<Value> = state
-                            .votes
-                            .iter()
-                            .filter(|vote| vote.choices.contains(&index))
-                            .map(|vote| {
-                                json!({
-                                    "id": vote.id, "time": util::moment_stamp(LOCALE, vote.timestamp),
-                                    "name": if vote.from_me { "You".into() } else { self.person(&vote.id, Some(&vote.name)) },
-                                })
-                            })
-                            .collect();
-                        json!({ "text": option, "votes": state.counts.get(index), "people": people })
-                    })
-                    .collect();
-                self.out.event("votes", json!({ "question": question, "options": options }));
+                self.votes_of = Some(message).filter(|message| !message.is_empty());
+                self.changes.side = true;
             }
             Request::Download { message, quiet } => {
                 self.download(&message, true);
@@ -1224,6 +1206,7 @@ impl App {
         self.chat_search.clear();
         self.chat_search_hits.clear();
         self.chat_search_request = 0;
+        self.votes_of = None;
         self.unfolded.clear();
     }
 

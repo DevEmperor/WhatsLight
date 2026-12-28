@@ -15,7 +15,7 @@ use crate::names::{LOCALE, colour};
 use crate::output::Line;
 use crate::pictures;
 use crate::text::{one_line, seen, styled};
-use crate::timeline::short_number;
+use crate::timeline::{short_number, voters};
 
 fn qr(text: &str) -> Value {
     let Ok(code) = qrcode::QrCode::with_error_correction_level(text, qrcode::EcLevel::M) else {
@@ -59,6 +59,8 @@ impl App {
         self.out.set("chat", &header);
         let info = self.info_view();
         self.out.set("info", &info);
+        let votes = self.votes_view();
+        self.out.set("votes", &votes);
 
         let found = self.chat_search_rows();
         let of = self.chat_search.clone();
@@ -632,6 +634,43 @@ impl App {
             view["remaining"] = json!(receipts.remaining());
         }
         self.out.event("receipts", view);
+    }
+
+    /// The poll the drawer shows, with everybody who voted.
+    fn votes_view(&self) -> Option<Value> {
+        let message = self.find(self.votes_of.as_deref()?)?;
+        let Content::Poll { state, .. } = &message.content else { return None };
+        let chat = self.chat(&message.chat)?;
+        let mut view = self.message_row(chat, message, chat.is_group()).extra;
+        let hidden = state.hide_voter_names || view["hidden"] == true;
+        let options = view["options"].as_array_mut()?;
+        let answered = options.iter().any(|option| option["mine"] == true);
+        for (index, option) in options.iter_mut().enumerate() {
+            let people: Vec<Value> = voters(state, index)
+                .into_iter()
+                .filter(|_| !hidden)
+                .map(|vote| {
+                    json!({
+                        "id": vote.id, "time": util::moment_stamp(LOCALE, vote.timestamp),
+                        "name": if vote.from_me { "You".into() } else { self.person(&vote.id, Some(&vote.name)) },
+                    })
+                })
+                .collect();
+            option["people"] = json!(people);
+        }
+        // Nobody learns the right answer of a quiz before their own
+        if (answered || view["over"] == true)
+            && let Some(right) = view["correct"].as_u64()
+            && let Some(option) = view["options"].get_mut(right as usize)
+        {
+            option["correct"] = json!(true);
+        }
+        let members = chat.participants.iter().collect::<HashSet<_>>().len();
+        view["message"] = json!(message.id);
+        view["hidden"] = json!(hidden);
+        // Those who left the group are among the voters, but no longer among the members
+        view["members"] = json!(Some(members).filter(|members| chat.is_group() && *members >= state.voters.max(2)));
+        Some(view)
     }
 
     /// The same in short, for the pictures beside a message under the pointer. Who listened to it has read it too.
