@@ -34,7 +34,7 @@ body:
     attributes:
       label: Version of WhatsLight
       description: Settings, About WhatsLight
-      placeholder: 0.6.0
+      placeholder: 0.7.0
     validations:
       required: true
   - type: input

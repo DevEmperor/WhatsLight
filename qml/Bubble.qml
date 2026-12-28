@@ -24,6 +24,8 @@ Item {
     property bool pictureCorner: false
     property bool boxCorner: false
     property bool canTranscribe: false
+    // Between the name, or another line above, and the content. A text has that room in its line
+    property real headGap: 5
 
     default property alias content: contentItem.data
     readonly property alias bubble: bubble
@@ -37,7 +39,18 @@ Item {
     // Makes room for the boxes to tick
     readonly property real shift: Ui.selecting ? 32 : 0
 
-    implicitHeight: bubble.height + (message.reactionCount ? 22 : 0) + (message.lastInGroup ? 12 : 2)
+    // Tags stand below the bubble, since only we see them: [{id, name, colour}]
+    readonly property var marks: message.extra.marks || []
+    readonly property int marksRoom: marks.length ? 23 : 0
+    // It is not sent yet and can be taken back: {ends, wait, symbol}
+    readonly property var held: message.extra.held || null
+    readonly property int heldRoom: held ? 30 : 0
+    // Somebody deleted it, but it was here before: {shown, time}
+    readonly property var gone: message.extra.deleted || null
+
+    // What hangs below it lies over the next message
+    z: readers.below && readers.wanted ? 1 : 0
+    implicitHeight: bubble.height + (message.reactionCount ? 22 : 0) + marksRoom + heldRoom + (message.lastInGroup ? 12 : 2)
     Accessible.role: Accessible.ListItem
     Accessible.name: Desktop.readAloud ? Ui.spoken(message) : ""
     Accessible.onPressAction: showMenu(bubble.x, 30, row)
@@ -48,9 +61,9 @@ Item {
     }
     // The message as an answer in another chat shows it
     function quoted() {
-        return { id: message.messageId, chat: Ui.chat.id, author: message.author, colour: message.authorColor, text: Ui.describe(message), thumbnail: message.thumbnail }
+        return { id: message.messageId, chat: Ui.chat.id, author: message.author, colour: message.authorColor, text: Ui.summary(message), symbol: Ui.symbolOf(message), thumbnail: message.thumbnail }
     }
-    // For the shortcuts: "reply", "private", "forward" or "star"
+    // For the shortcuts: "reply", "private", "forward", "star" or "keep_in_mind"
     function act(what) {
         const can = message.can
         const id = message.messageId
@@ -61,7 +74,12 @@ Item {
         case "private": Ui.answerIn(message.sender, quoted()); break
         case "forward": Ui.dialog("forward", { messages: [id] }); break
         case "star": Core.send({ do: "star", messages: [id], on: !message.starred }); break
+        case "keep_in_mind": Ui.remindMenu(id, Ui.chat.id, message.extra.reminder, bubble.mapToItem(null, 0, Math.min(30, bubble.height))); break
         }
+    }
+    function showInfo(id) {
+        Core.send({ do: "receipts", message: id || message.messageId })
+        Ui.drawer = "receipts"
     }
     function showMenu(x, y, from) {
         const id = message.messageId
@@ -77,7 +95,7 @@ Item {
         if (can.includes("retry"))
             entries.push({ icon: "refresh", text: qsTr("Try again"), run: () => Core.send({ do: "retry", chat: chat, id: id }) })
         if (can.includes("info"))
-            entries.push({ icon: "info", text: qsTr("Message info"), run: () => { Core.send({ do: "receipts", message: id }); Ui.drawer = "receipts" } })
+            entries.push({ icon: "info", text: qsTr("Message info"), run: () => showInfo(id) })
         if (can.includes("reply"))
             entries.push({ icon: "undo", text: qsTr("Reply"), run: () => Ui.answer(reply) })
         if (can.includes("comment"))
@@ -122,6 +140,18 @@ Item {
         if (can.includes("star"))
             entries.push(message.starred ? { icon: "star-off", text: qsTr("Unstar"), run: () => Core.send({ do: "star", messages: [id], on: false }) }
                                          : { icon: "star", text: qsTr("Star"), run: () => Core.send({ do: "star", messages: [id], on: true }) })
+        if (can.includes("keep_in_mind")) {
+            const point = from.mapToItem(null, x, y)
+            const reminder = message.extra.reminder
+            const marks = row.marks.map(mark => mark.id)
+            entries.push({ icon: "alarm", text: reminder ? qsTr("Reminder") : qsTr("Remind me"), run: () => Ui.remindMenu(id, chat, reminder, point) })
+            entries.push({ icon: "tag", text: qsTr("Tag"), run: () => Ui.tagMenu([{ id: id, marks: marks }], point) })
+        }
+        if (can.includes("versions"))
+            entries.push({ icon: "history", text: qsTr("Edit history"), run: send({ do: "versions" }) })
+        if (row.gone)
+            entries.push(row.gone.shown ? { icon: "eye-off", text: qsTr("Hide deleted message"), run: send({ do: "show_deleted", on: false }) }
+                                        : { icon: "eye", text: qsTr("Show deleted message"), run: send({ do: "show_deleted", on: true }) })
         entries.push({ separator: true })
         entries.push({ icon: "select", text: qsTr("Select"), run: () => Ui.select(id) })
         if (row.background)
@@ -137,7 +167,7 @@ Item {
         visible: opacity > 0
         opacity: row.selected || Ui.highlighted !== "" && Ui.highlighted === row.message.messageId ? 1 : 0
         color: Qt.alpha(Theme.accent, 0.16)
-        Behavior on opacity { NumberAnimation { duration: 220 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.time(220) } }
     }
 
     HoverHandler { id: hover; onHoveredChanged: hovered ? Ui.pointed = row : row.leave() }
@@ -169,15 +199,20 @@ Item {
 
         // Parts above the content, from top to bottom
         readonly property real authorBottom: author.visible ? row.paddingTop + author.height : row.paddingTop
-        readonly property real forwardedBottom: authorBottom + (forwarded.visible ? 20 : 0)
-        readonly property real quoteTop: author.visible || forwarded.visible ? forwardedBottom + 3 : 4
-        readonly property real quoteBottom: quote.visible ? quoteTop + quote.height + 6 : forwardedBottom
+        readonly property real deletedBottom: authorBottom + (deleted.visible ? 20 : 0)
+        readonly property real forwardedBottom: deletedBottom + (forwarded.visible ? 20 : 0)
+        readonly property bool headed: author.visible || deleted.visible || forwarded.visible
+        readonly property real quoteTop: headed ? forwardedBottom + 5 : 4
+        readonly property real quoteBottom: quote.visible ? quoteTop + quote.height + 6 : forwardedBottom + (headed ? row.headGap : 0)
         readonly property real contentTop: quoteBottom + (oddLinks.visible ? 24 : 0)
 
+        // Beside it, up to the edge of the chat
+        readonly property real room: row.message.outgoing ? x : row.width - x - width
         x: row.message.outgoing ? row.width - row.side - width : row.side + row.shift
         width: Math.min(row.maximumBubbleWidth,
                         Math.max(row.contentWidth + row.paddingLeft + row.paddingRight,
                                  author.visible ? author.implicitWidth + 18 + (tag.visible ? tag.width + 8 : 0) : 0,
+                                 deleted.visible && deleted.item ? deleted.item.implicitWidth + 18 : 0,
                                  forwarded.visible ? (row.message.extra.often ? 190 : 118) : 0,
                                  oddLinks.visible && oddLinks.item ? oddLinks.item.implicitWidth + 18 : 0,
                                  quote.visible && quote.item ? quote.item.naturalWidth + 8 : 0))
@@ -244,10 +279,38 @@ Item {
             dim: true
         }
 
+        // The others see "This message was deleted" instead
+        Lazy {
+            id: deleted
+            x: 9
+            y: bubble.authorBottom
+            wanted: row.gone !== null && row.gone.shown
+            sourceComponent: Item {
+                implicitWidth: hide.x + hide.implicitWidth
+                implicitHeight: 20
+                Icon { iconName: "deleted"; size: 16 }
+                Text {
+                    id: when
+                    x: 20
+                    text: row.gone && row.gone.time ? qsTr("Deleted · %1").arg(row.gone.time) : qsTr("Deleted")
+                    color: Theme.contentDim
+                    font { pointSize: Theme.smallSize; italic: true }
+                    renderType: Text.NativeRendering
+                }
+                BubbleLink {
+                    id: hide
+                    x: when.x + when.implicitWidth + 10
+                    text: qsTr("Hide")
+                    size: 13
+                    onActivated: Core.send({ do: "show_deleted", message: row.message.messageId, on: false })
+                }
+            }
+        }
+
         Lazy {
             id: forwarded
             x: 9
-            y: bubble.authorBottom
+            y: bubble.deletedBottom
             wanted: row.message.forwarded
             sourceComponent: Item {
                 implicitHeight: 20
@@ -318,12 +381,34 @@ Item {
 
             x: parent.width - width - row.metaRight
             y: parent.height - row.metaBottom - 15
-            readonly property int keptAt: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0)
+            readonly property var reminder: row.message.extra.reminder || null
+            readonly property int alarmAt: 4 + (pin.visible ? 15 : 0) + (star.visible ? 15 : 0)
+            readonly property int keptAt: alarmAt + (alarm.wanted ? 16 : 0)
             readonly property int viewsAt: keptAt + (kept.visible ? 15 : 0)
             width: viewsAt + (views.visible ? views.implicitWidth + 22 : 0) + (edited.visible ? edited.implicitWidth + 4 : 0)
                    + time.implicitWidth + (ticks.visible ? 19 : 0)
             height: 15
 
+            // In colour once its time has come and nobody has ticked it off
+            Lazy {
+                id: alarm
+                x: meta.alarmAt - 1
+                wanted: !!meta.reminder
+                sourceComponent: Icon {
+                    id: clock
+                    y: 1
+                    iconName: "alarm"
+                    size: 14
+                    color: !meta.reminder || !meta.reminder.due ? meta.tint : row.lightMeta ? Theme.accentOnDark : Theme.link
+                    Accessible.role: Accessible.Button
+                    Accessible.name: remindHint.text
+                    Accessible.onPressAction: open()
+                    function open() { Ui.remindMenu(row.message.messageId, Ui.chat.id, meta.reminder, mapToItem(null, 0, 18)) }
+                    Hint { id: remindHint; shown: over.hovered; text: meta.reminder ? qsTr("Reminder: %1").arg(meta.reminder.time) : "" }
+                    HoverHandler { id: over; margin: 3; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { enabled: !Ui.selecting; margin: 3; onTapped: clock.open() }
+                }
+            }
             Icon {
                 id: kept
                 x: meta.keptAt
@@ -369,8 +454,13 @@ Item {
                 visible: row.message.edited
                 text: qsTr("Edited")
                 color: meta.tint
-                font: time.font
+                font { pointSize: Theme.metaSize; underline: before.hovered }
                 renderType: Text.NativeRendering
+                Accessible.role: before.enabled ? Accessible.Button : Accessible.StaticText
+                Accessible.name: before.enabled ? qsTr("Edited, show the edit history") : text
+                Accessible.onPressAction: Core.send({ do: "versions", message: row.message.messageId })
+                HoverHandler { id: before; enabled: !Ui.selecting && row.message.can.includes("versions"); cursorShape: Qt.PointingHandCursor }
+                TapHandler { enabled: before.enabled; onTapped: Core.send({ do: "versions", message: row.message.messageId }) }
             }
             Text {
                 id: time
@@ -395,9 +485,9 @@ Item {
             }
         }
         Lazy {
-            x: -36
+            x: -38
             y: (parent.height - 30) / 2
-            wanted: row.message.outgoing && row.message.status === MessageStatus.Failed && row.message.can.includes("retry")
+            wanted: row.retries
             sourceComponent: SideButton {
                 iconName: "refresh"
                 tint: Theme.negative
@@ -407,11 +497,14 @@ Item {
             }
         }
 
-        // Opens the menu, appears with the pointer
+        // Opens the menu, appears with the pointer. In a single line the time is in its place, so it stands outside then
         Lazy {
+            id: inner
             anchors { right: parent.right; top: parent.top }
             z: 2
-            wanted: hover.hovered && !Ui.selecting && row.message.can.length > 0
+            readonly property bool usable: hover.hovered && !Ui.selecting && row.message.can.length > 0
+            readonly property bool apart: row.background && bubble.height < 40 && row.buttonsEnd + 36 <= bubble.room
+            wanted: usable && !apart
             sourceComponent: Item {
                 id: opener
                 // Three grounds: a dark disc on pictures, none above the time of a single line, otherwise the text fades out
@@ -437,7 +530,8 @@ Item {
                 Rectangle {
                     anchors { right: parent.right; top: parent.top; rightMargin: opener.onBox ? 4 : 0; topMargin: opener.onBox ? 4 : 0 }
                     width: 52
-                    height: 26
+                    // A picture below the first line keeps its corner
+                    height: bubble.contentTop > 16 ? Math.min(26, bubble.contentTop) : 26
                     topRightRadius: opener.onBox ? 6 : surface.topRightRadius
                     visible: !opener.onPicture && !opener.low
                     gradient: Gradient {
@@ -467,9 +561,13 @@ Item {
         fill: Theme.dark ? Theme.bubbleIncoming : Qt.rgba(11 / 255, 20 / 255, 26 / 255, 0.35)
     }
 
-    // Quick reaction beside the bubble, and next to it the button that turns a voice message into text
+    // Buttons beside the bubble: sends again, turns a voice message into text, reacts, opens the menu
+    readonly property bool retries: message.outgoing && message.status === MessageStatus.Failed && message.can.includes("retry")
+    readonly property int afterText: (retries ? 36 : 0) + (canTranscribe ? 36 : 0)
+    readonly property int buttonsEnd: afterText + (message.can.includes("react") ? 36 : 0) + 8
+    function besides(before) { return message.outgoing ? bubble.x - 38 - before : bubble.x + bubble.width + 8 + before }
     Lazy {
-        x: row.message.outgoing ? bubble.x - 38 : bubble.x + bubble.width + 8
+        x: row.besides(row.retries ? 36 : 0)
         y: Math.max(0, (bubble.height - 30) / 2)
         wanted: hover.hovered && !Ui.selecting && row.canTranscribe
         sourceComponent: SideButton {
@@ -480,14 +578,49 @@ Item {
         }
     }
     Lazy {
-        readonly property int beside: row.canTranscribe ? 36 : 0
-        x: row.message.outgoing ? bubble.x - 38 - beside : bubble.x + bubble.width + 8 + beside
+        x: row.besides(row.afterText)
         y: Math.max(0, (bubble.height - 30) / 2)
         wanted: hover.hovered && !Ui.selecting && row.message.can.includes("react")
         sourceComponent: SideButton {
             iconName: "emoji"
             hint: qsTr("React")
             onClicked: Ui.menu([], this, row.message.outgoing ? -330 : 0, -60, { id: row.message.messageId, mine: row.message.myReaction })
+        }
+    }
+
+    Lazy {
+        x: row.besides(row.buttonsEnd - 8)
+        y: Math.max(0, (bubble.height - 30) / 2)
+        wanted: inner.usable && inner.apart
+        sourceComponent: SideButton {
+            iconName: "chevron-down"
+            iconSize: 22
+            hint: qsTr("Message menu")
+            onClicked: row.showMenu(0, 34, this)
+        }
+    }
+
+    // Who read our message in a group. Without room beside it, it hangs from its lower edge
+    Lazy {
+        id: readers
+        readonly property real edge: bubble.x - row.buttonsEnd - (inner.apart ? 36 : 0)
+        readonly property bool below: edge < 150
+        x: (below ? bubble.x + bubble.width : edge) - width
+        y: below ? bubble.height + 3 : Math.max(0, (bubble.height - height) / 2)
+        z: 3
+        // The pointer may go on to it, although it lies outside of its message then
+        property bool held: false
+        readonly property bool shown: (hover.hovered || held) && !Ui.selecting && row.message.can.includes("readers")
+        // It stays until it has faded away
+        wanted: shown || item !== null && item.opacity > 0
+        sourceComponent: Readers {
+            message: row.message.messageId
+            chat: Ui.chat ? Ui.chat.id : ""
+            room: readers.below ? Math.min(300, row.width - 40) : readers.edge - 12
+            shown: readers.shown
+            hangs: readers.below
+            onPointedChanged: readers.held = pointed
+            onMore: row.showInfo()
         }
     }
 
@@ -509,13 +642,23 @@ Item {
         x: row.message.outgoing ? bubble.x + bubble.width - width - 8 : bubble.x + 8
         y: bubble.height - 4
         wanted: row.message.reactionCount > 0
+        // It pops up when somebody reacts, but not when the row is used again for a message that had its reactions before
+        readonly property string now: row.message.messageId + " " + row.message.reactions
+        property string whose
+        onNowChanged: {
+            if (whose === row.message.messageId && row.message.reactionCount)
+                pop.restart()
+            whose = row.message.messageId
+        }
+        NumberAnimation { id: pop; target: reactions; property: "scale"; from: 0.5; to: 1; duration: Theme.time(170); easing.type: Easing.OutBack }
         sourceComponent: Rectangle {
+            id: badge
             implicitWidth: emoji.implicitWidth + (number.visible ? number.implicitWidth + 4 : 0) + 12
             implicitHeight: 24
             radius: 12
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Reactions: %1").arg(row.message.reactions)
-            Accessible.onPressAction: Core.send({ do: "reactions", message: row.message.messageId })
+            Accessible.onPressAction: Ui.whoReacted(row.message.messageId, badge)
             color: Theme.bubbleIncoming
             border { width: 1; color: Theme.wallpaper }
             Text {
@@ -537,8 +680,43 @@ Item {
                 renderType: Text.NativeRendering
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: Core.send({ do: "reactions", message: row.message.messageId }) }
+            TapHandler { onTapped: Ui.whoReacted(row.message.messageId, badge) }
         }
+    }
+
+    Lazy {
+        x: row.message.outgoing ? bubble.x + bubble.width - width : bubble.x
+        y: bubble.height + (row.message.reactionCount ? 22 : 0) + 4
+        wanted: row.marks.length > 0
+        sourceComponent: Row {
+            id: tagRow
+            // More than fit beside each other are only counted
+            readonly property int most: row.maximumBubbleWidth > 380 ? 4 : 2
+            spacing: 4
+            Repeater {
+                model: row.marks.slice(0, tagRow.most)
+                TagLabel {
+                    required property var modelData
+                    text: modelData.name
+                    colour: modelData.colour
+                    most: 110
+                    onClicked: Ui.showKept(modelData.id)
+                }
+            }
+            TagLabel {
+                visible: row.marks.length > tagRow.most
+                text: "+" + (row.marks.length - tagRow.most)
+                colour: "grey"
+                onClicked: Ui.tagMenu([{ id: row.message.messageId, marks: row.marks.map(mark => mark.id) }], mapToItem(null, 0, height + 4))
+            }
+        }
+    }
+
+    Lazy {
+        x: bubble.x + bubble.width - width
+        y: bubble.height + 4
+        wanted: row.held !== null && row.held.ends > 0
+        sourceComponent: HeldBar { messageId: row.message.messageId; held: row.held || ({}) }
     }
 
     // While messages are chosen, a click anywhere in the row counts

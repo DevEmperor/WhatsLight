@@ -350,6 +350,10 @@ pub struct Chat {
     /// The oldest unread message that mentions us (or everyone), which the
     /// chat list marks with "@" and opening the chat shows.
     pub unread_mention: Option<String>,
+    /// The message that still waits for an answer of ours, and its time.
+    pub unanswered: Option<(String, i64)>,
+    /// Messages were read here and their senders have not been told.
+    pub untold: bool,
     /// This chat's own voice message speed; `None` follows Settings.
     pub voice_speed: Option<f32>,
     /// Parent WhatsApp Community JID when this group belongs to a community.
@@ -448,6 +452,8 @@ impl Chat {
             labels: Vec::new(),
             notification_sound: None,
             unread_mention: None,
+            unanswered: None,
+            untold: false,
             voice_speed: None,
             parent_group_jid: None,
             is_parent_group: false,

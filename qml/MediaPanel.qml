@@ -19,8 +19,11 @@ Item {
         closed()
     }
 
-    onPageChanged: load()
-    Component.onCompleted: load()
+    onPageChanged: { load(); turned.restart() }
+    Component.onCompleted: { load(); entrance.restart() }
+    transform: entrance.shift
+    Entrance { id: entrance; item: panel; fromY: 40; time: 160 }
+    Entrance { id: turned; item: pages; time: 110 }
     function load() {
         if (page === "sticker")
             Core.send({ do: "stickers" })
@@ -34,20 +37,24 @@ Item {
         color: Theme.surfaceElevated
         clip: true
 
-        EmojiGrid {
+        Item {
+            id: pages
             anchors { fill: parent; bottomMargin: 46 }
-            visible: panel.page === "emoji"
-            onChosen: emoji => panel.emojiChosen(emoji)
-        }
-        Loader {
-            anchors { fill: parent; bottomMargin: 46 }
-            active: panel.page === "gif"
-            sourceComponent: GifPage { onChosen: id => panel.send({ do: "send_gif", id: id }) }
-        }
-        Loader {
-            anchors { fill: parent; bottomMargin: 46 }
-            active: panel.page === "sticker"
-            sourceComponent: StickerPage { onChosen: path => panel.send({ do: "send_sticker", path: path }) }
+            EmojiGrid {
+                anchors.fill: parent
+                visible: panel.page === "emoji"
+                onChosen: emoji => panel.emojiChosen(emoji)
+            }
+            Loader {
+                anchors.fill: parent
+                active: panel.page === "gif"
+                sourceComponent: GifPage { onChosen: id => panel.send({ do: "send_gif", id: id }) }
+            }
+            Loader {
+                anchors.fill: parent
+                active: panel.page === "sticker"
+                sourceComponent: StickerPage { onChosen: path => panel.send({ do: "send_sticker", path: path }) }
+            }
         }
 
         Item {

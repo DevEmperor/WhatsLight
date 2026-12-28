@@ -1,13 +1,17 @@
 #include "hand.h"
 
+#include "desktop.h"
 #include "messagetext.h"
 
 #include <QAccessible>
+#include <QAction>
 #include <QDateTime>
 #include <QFile>
 #include <QGuiApplication>
 #include <QKeySequence>
+#include <QMenu>
 #include <QMetaEnum>
+#include <QPainter>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QSignalSpy>
@@ -80,12 +84,36 @@ void Hand::run(QQmlEngine *engine, const QString &name)
 
 QQuickWindow *Hand::shown() const
 {
-    // A call has its own window
+    // A call has its own window, and a chat may have one
     for (QWindow *other : QGuiApplication::topLevelWindows()) {
-        if (auto *quick = qobject_cast<QQuickWindow *>(other); quick && quick != m_window && quick->isVisible())
+        auto *quick = qobject_cast<QQuickWindow *>(other);
+        if (quick && quick->isVisible() && (m_title.isEmpty() ? quick != m_window : quick->title().contains(m_title)))
             return quick;
     }
     return m_window;
+}
+
+QStringList Hand::windows() const
+{
+    QStringList titles;
+    for (const QWindow *window : QGuiApplication::topLevelWindows()) {
+        if (window->isVisible() && qobject_cast<const QQuickWindow *>(window))
+            window->isActive() ? titles.prepend(window->title()) : titles.append(window->title());
+    }
+    return titles;
+}
+
+void Hand::resize(int width, int height)
+{
+    shown()->resize(width, height);
+    wait(300);
+    painted();
+}
+
+void Hand::closeWindow()
+{
+    shown()->close();
+    wait(300);
 }
 
 QQuickItem *Hand::search(const QString &text, bool hints) const
@@ -224,7 +252,7 @@ bool Hand::sees(const QString &text)
 
 bool Hand::still() const
 {
-    const QList<QObject *> objects = m_window->findChildren<QObject *>();
+    const QList<QObject *> objects = shown()->findChildren<QObject *>();
     return std::ranges::none_of(objects, [](const QObject *object) {
         return object->inherits("QQuickPopup") && object->property("visible").toBool() != object->property("opened").toBool();
     });
@@ -290,6 +318,69 @@ QStringList Hand::spoken()
             found.append(nameless(u"Silent"_s, item, item->mapToScene({}).toPoint()));
     }
     return found;
+}
+
+QStringList Hand::trayMenu() const
+{
+    QStringList found;
+    const auto walk = [&found](auto &&walk, const QMenu *menu, const QString &before) -> void {
+        const QList<QAction *> entries = menu ? menu->actions() : QList<QAction *>();
+        for (const QAction *entry : entries) {
+            if (!entry->isVisible() || entry->isSeparator())
+                continue;
+            const bool drawn = !entry->icon().isNull() || entry->isCheckable();
+            found.append(before + entry->text() + (drawn ? QString() : u" ?"_s));
+            walk(walk, entry->menu(), before + entry->text() + u'/');
+        }
+    };
+    walk(walk, Desktop::instance()->trayMenu(), {});
+    return found;
+}
+
+bool Hand::trayClick(const QString &entry)
+{
+    const QMenu *menu = Desktop::instance()->trayMenu();
+    const QStringList way = entry.split(u'/');
+    for (qsizetype i = 0; menu && i < way.size(); ++i) {
+        const QList<QAction *> entries = menu->actions();
+        const auto at = std::ranges::find_if(entries, [&](const QAction *one) { return one->isVisible() && one->text() == way[i]; });
+        if (at == entries.end())
+            break;
+        if (i + 1 == way.size()) {
+            (*at)->trigger();
+            wait(300);
+            return true;
+        }
+        menu = (*at)->menu();
+    }
+    qWarning().noquote() << "script: the tray has no" << entry;
+    return false;
+}
+
+void Hand::trayPicture(const QString &file, const QString &entry)
+{
+    QMenu *menu = Desktop::instance()->trayMenu();
+    if (!menu)
+        return;
+    QPixmap picture = menu->grab();
+    const QList<QAction *> entries = menu->actions();
+    for (QAction *one : entries) {
+        if (one->text() != entry || !one->menu())
+            continue;
+        menu->setActiveAction(one);
+        const QPixmap left = menu->grab();
+        const QPixmap right = one->menu()->grab();
+        const qreal ratio = left.devicePixelRatio();
+        const int top = menu->actionGeometry(one).top();
+        const QSize size(menu->width() + one->menu()->width(), qMax(menu->height(), top + one->menu()->height()));
+        picture = QPixmap(size * ratio);
+        picture.setDevicePixelRatio(ratio);
+        picture.fill(Qt::transparent);
+        QPainter painter(&picture);
+        painter.drawPixmap(0, 0, left);
+        painter.drawPixmap(menu->width(), top, right);
+    }
+    picture.save(file);
 }
 
 void Hand::picture(const QString &file)

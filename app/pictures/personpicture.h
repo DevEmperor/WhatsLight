@@ -1,7 +1,10 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
 #include <qqmlregistration.h>
+
+class Core;
 
 // Address of the picture of a person or group. The core is asked for it when somebody comes into view, and the
 // address changes when they choose another one.
@@ -33,6 +36,7 @@ Q_SIGNALS:
 private:
     void refresh();
 
+    QPointer<Core> m_core;
     QString m_person;
     QString m_url;
     bool m_large = false;

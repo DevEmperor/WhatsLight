@@ -2,24 +2,32 @@ import QtQuick
 import QtMultimedia
 import WhatsLight
 
-// Sound and picture of a status update. It has no controls, the viewer around it stops and goes on
+// Sound and picture of one status update. It has no controls, the viewer around it stops and goes on
 Item {
     id: root
 
-    property string path
+    required property string path
     property bool paused: false
     property bool mute: false
+    readonly property alias duration: player.duration
+    // It can be heard, and seen if there is something to see
+    readonly property bool begun: loaded && (!player.hasVideo || output.sourceRect.width > 0)
+    // It never will be
+    readonly property bool broken: player.error !== MediaPlayer.NoError || player.mediaStatus === MediaPlayer.InvalidMedia || late
+    property bool loaded: false
+    property bool late: false
 
     onPausedChanged: paused ? player.pause() : player.play()
 
     MediaPlayer {
         id: player
-        source: root.path ? "file://" + encodeURI(root.path).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
+        source: "file://" + encodeURI(root.path).replace(/#/g, "%23").replace(/\?/g, "%3F")
         videoOutput: output
         audioOutput: AudioOutput { muted: root.mute || !Desktop.real }
-        onSourceChanged: if (!root.paused) play()
+        onMediaStatusChanged: if (mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) root.loaded = true
         Component.onCompleted: if (!root.paused) play()
     }
     VideoOutput { id: output; anchors.fill: parent }
-    Label { anchors.centerIn: parent; visible: player.error !== MediaPlayer.NoError; text: qsTr("This status update can't be played"); size: 15; color: "white" }
+    // Some files open and then show nothing
+    Timer { interval: 8000; running: !root.begun && !root.broken && !root.paused; onTriggered: root.late = true }
 }

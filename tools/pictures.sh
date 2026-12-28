@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes the pictures of the README and the wiki anew, with made-up chats and on an invisible screen, in twice the size.
 # Usage: tools/pictures.sh [folder [part …]]      without a folder into docs/pictures
-# Parts: light, dark, chats, pages, settings, link, tray, updates
+# Parts: light, dark, chats, messages, windows, pages, settings, link, tray, updates
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
@@ -11,7 +11,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-pictures.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 shift || true
-parts=" ${*:-light dark chats pages settings link tray updates} "
+parts=" ${*:-light dark chats messages windows pages settings link tray updates} "
 
 take() { # <part> <theme>, the steps come from standard input
     [[ $parts == *" $1 "* ]] || { cat >/dev/null; return 0; }
@@ -94,7 +94,7 @@ quiet()
 picture("poll")
 open("Emma Clarke")
 open("Weekend hike 🥾")
-hand.type("That was so good :tea")
+hand.type("That was so good :heart")
 hand.wait(500)
 quiet()
 picture("emoji-strip")
@@ -137,6 +137,91 @@ hand.type("lake")
 hand.wait(800)
 quiet()
 picture("search")
+END
+take messages light <<'END'
+open("Weekend hike 🥾")
+seek("Tickets Saturday.pdf")
+const document = row(last().messageId).mapToItem(null, row(last().messageId).width - 120, 60)
+hand.move(document.x, document.y)
+hand.wait(900)
+picture("readers")
+hand.press("Ctrl+G")
+opened()
+hand.press("Left")
+quiet()
+picture("date")
+hand.press("Escape")
+until(() => Ui.covers === 0)
+seek("8:12 train")
+choose("8:12 train", "Remind me", 500)
+picture("reminder")
+hand.press("Escape")
+until(() => Ui.covers === 0)
+hand.wait(300)
+const trips = Core.state.keep.marks.find(mark => mark.name === "Trips")
+Ui.showKept(trips.id)
+hand.wait(700)
+quiet()
+picture("tags")
+Ui.go("chats")
+Ui.set("undo_send", 30)
+hand.type("Shall we meet at eight?")
+hand.press("Return")
+hand.wait(700)
+quiet()
+picture("undo-send")
+click("Undo", 400)
+hand.press("Ctrl+A")
+hand.press("Backspace")
+Ui.set("undo_send", 0)
+open("Emma Clarke")
+seek("Can you send me the address again?")
+choose("Can you send me the address again?", "Edit history", 700)
+picture("versions")
+hand.press("Escape")
+until(() => Ui.covers === 0)
+seek("This message was deleted")
+click("Show", 500)
+quiet()
+picture("deleted")
+END
+take windows light <<'END'
+const waiting = chats().find(row => row.unread > 0 && !row.channel && !row.muted)
+choose(waiting.title, "Read without receipt", 700)
+quiet()
+picture("quiet")
+Ui.set("compact_list", true)
+open("Weekend hike 🥾")
+quiet()
+picture("compact")
+Ui.set("compact_list", false)
+open("City choir")
+const sticker = () => {
+    for (let at = 0; at < pane.view.source.count; ++at) {
+        const row = pane.view.itemAtRow(at)
+        if (row && row.message && row.message.media && row.message.extra && row.message.extra.animated !== undefined)
+            return row
+    }
+    return null
+}
+for (let i = 0; i < 30 && !(sticker() && sticker().mapToItem(null, 0, 0).y > 300); ++i) {
+    hand.wheel(window.width - 200, 300, 1)
+    hand.wait(150)
+}
+until(() => !pane.view.moving)
+const middle = sticker().mapToItem(null, 120, 90)
+hand.click(middle.x, middle.y)
+opened()
+picture("sticker")
+hand.press("Escape")
+until(() => Ui.covers === 0)
+open("Emma Clarke")
+click("Menu")
+click("Open in own window", 900)
+hand.turnTo("Emma Clarke")
+hand.wait(500)
+quiet()
+picture("own-window")
 END
 take pages light <<'END'
 Ui.go("status")

@@ -133,7 +133,7 @@ impl Archive {
         self.with_messages(rows)
     }
 
-    fn with_messages(&self, rows: Vec<(i64, String, String)>) -> Result<Vec<Starred>> {
+    pub(super) fn with_messages(&self, rows: Vec<(i64, String, String)>) -> Result<Vec<Starred>> {
         let mut list = Vec::new();
         for (starred_at, chat, id) in rows {
             if let Some(message) = self.message(&chat, &id)? {

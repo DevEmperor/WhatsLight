@@ -6,7 +6,8 @@ import WhatsLight
 Item {
     id: commands
 
-    required property Item sidebar
+    // None in the window of a single chat
+    property Item sidebar: null
     required property Item pane
     // Off while something else has the keys
     property bool active: true
@@ -54,13 +55,14 @@ Item {
     // {group, text, icon, keys, when(), run()}. Those with "elsewhere" are only listed: the field to write in and the
     // window of a call look after their keys themselves. "quiet" ones are missing in the list of shortcuts.
     readonly property var list: [
-        { group: "chats", text: qsTr("Search chats"), icon: "search", keys: ["Ctrl+F", "Ctrl+K"], run: () => sidebar.focusSearch() },
+        { group: "chats", text: qsTr("Search chats"), icon: "search", keys: ["Ctrl+F", "Ctrl+K"], when: () => !!sidebar, run: () => sidebar.focusSearch() },
         { group: "chats", text: qsTr("New chat"), icon: "new-chat", keys: ["Ctrl+N"], run: () => { Ui.go("chats"); Ui.push("newChat") } },
         { group: "chats", text: qsTr("New group"), icon: "group-add", keys: ["Ctrl+Shift+N"], run: () => { Ui.go("chats"); Ui.push("newGroup") } },
-        { group: "chats", text: qsTr("Next chat"), keys: ["Ctrl+Tab", "Ctrl+]", "Alt+Down"], palette: false, run: () => sidebar.step(1) },
-        { group: "chats", text: qsTr("Previous chat"), keys: ["Ctrl+Shift+Tab", "Ctrl+[", "Alt+Up"], palette: false, run: () => sidebar.step(-1) },
+        { group: "chats", text: qsTr("Next chat"), keys: ["Ctrl+Tab", "Ctrl+]", "Alt+Down"], when: () => !!sidebar, palette: false, run: () => sidebar.step(1) },
+        { group: "chats", text: qsTr("Previous chat"), keys: ["Ctrl+Shift+Tab", "Ctrl+[", "Alt+Up"], when: () => !!sidebar, palette: false, run: () => sidebar.step(-1) },
         { group: "chats", text: qsTr("Open chat 1 to 9"), keys: ["Ctrl+1…9"], elsewhere: true },
-        { group: "chats", text: settings.list_hidden ? qsTr("Show chat list") : qsTr("Hide chat list"), icon: settings.list_hidden ? "list-show" : "list-hide", keys: ["Alt+H"], run: () => Ui.set("list_hidden", !settings.list_hidden) },
+        { group: "chats", text: Ui.listHidden ? qsTr("Show chat list") : qsTr("Hide chat list"), icon: Ui.listHidden ? "list-show" : "list-hide", keys: ["Alt+H"], when: () => !!sidebar, run: () => Ui.showList(Ui.listHidden) },
+        { group: "chats", text: qsTr("Open chat in own window"), icon: "open-in-new", keys: ["Ctrl+Shift+O"], when: () => !!chat && !!sidebar && !chat.locked, run: () => Ui.openWindow(chat.id) },
         { group: "chats", text: qsTr("Close chat"), icon: "close", keys: ["Ctrl+W", "Ctrl+F4"], when: () => !!chat, run: () => Ui.closeChat() },
         { group: "chats", text: qsTr("Archive chat"), icon: "archive", keys: ["Ctrl+Shift+A"], when: () => !!chat && !chat.channel, run: () => onChat({ do: "archive", on: !chat.archived }) },
         { group: "chats", text: qsTr("Mute notifications"), icon: "mute", keys: ["Ctrl+Shift+M"], when: () => !!chat, run: () => chat.muted ? onChat({ do: "mute" }) : Ui.dialog("mute", { chat: chat.id, title: chat.title }) },
@@ -71,10 +73,13 @@ Item {
         { group: "chats", text: qsTr("Block"), icon: "block", keys: ["Ctrl+Shift+B"], when: () => !!chat && !chat.group && !chat.channel && !chat.me && !chat.blocked, run: () => Ui.dialog("block", { chat: chat.id, title: chat.title }) },
 
         { group: "messages", text: qsTr("Search in chat"), icon: "search", keys: ["Ctrl+Shift+F"], when: () => !!chat, run: () => { Ui.drawer = "search" } },
+        { group: "messages", text: qsTr("Go to a date"), icon: "calendar", keys: ["Ctrl+G"], when: () => !!chat, run: () => pane.pickDay(0, null) },
         { group: "messages", text: qsTr("Reply"), icon: "undo", keys: ["Alt+R"], when: () => writes, palette: false, run: () => message("reply") },
         { group: "messages", text: qsTr("Reply privately"), icon: "undo", keys: ["Ctrl+Alt+R"], when: () => !!chat && !!chat.group, palette: false, run: () => message("private") },
         { group: "messages", text: qsTr("Forward"), icon: "forwarded", keys: ["Ctrl+Alt+D"], when: () => !!chat, palette: false, run: () => message("forward") },
         { group: "messages", text: qsTr("Star"), icon: "star", keys: ["Alt+8"], when: () => !!chat, palette: false, run: () => message("star") },
+        { group: "messages", text: qsTr("Remind me"), icon: "alarm", keys: ["Alt+9"], when: () => !!chat, palette: false, run: () => message("keep_in_mind") },
+        { group: "messages", text: qsTr("Take back a message that waits"), icon: "undo", keys: ["Ctrl+Z"], elsewhere: true },
         { group: "messages", text: qsTr("Edit last message"), icon: "edit", keys: ["Ctrl+Up"], elsewhere: true },
 
         { group: "writing", text: qsTr("Attach"), icon: "add", keys: ["Alt+A"], when: () => writes && !chat.channel, run: () => pane.composer.openAttachments() },
@@ -121,6 +126,8 @@ Item {
         { text: qsTr("New list"), icon: "list", run: () => Ui.dialog("list") },
         { text: qsTr("Mark all as read"), icon: "mail-read", run: () => Ui.dialog("markAllRead") },
         { text: qsTr("Starred messages"), icon: "star", run: () => { Ui.go("chats"); Ui.push("starred") } },
+        { text: qsTr("Reminders"), icon: "alarm", run: () => Ui.showKept("reminders") },
+        { text: qsTr("Unanswered chats"), icon: "undo", run: () => { Ui.go("chats"); Ui.set("filter", "unanswered") } },
         { text: qsTr("Archived"), icon: "archive", run: () => { Ui.go("chats"); Ui.push("archived") } },
         { text: qsTr("Chats"), icon: "chats", run: () => Ui.go("chats") },
         { text: qsTr("Calls"), icon: "call", run: () => Ui.go("calls") },
@@ -157,7 +164,7 @@ Item {
         Shortcut {
             required property int index
             sequence: "Ctrl+" + (index + 1)
-            enabled: commands.active
+            enabled: commands.active && !!commands.sidebar
             onActivated: commands.sidebar.openAt(index + 1)
         }
     }

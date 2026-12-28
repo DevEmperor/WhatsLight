@@ -187,7 +187,7 @@ mod tests {
         let mut sealed = Vec::new();
         encryptor.update(clear, &mut sealed);
         let info = encryptor.finalize(&mut sealed).unwrap();
-        (sealed, info.media_key, info.streaming_sidecar.unwrap())
+        (sealed, *info.media_key.as_bytes(), info.streaming_sidecar.unwrap().into_vec())
     }
 
     #[test]

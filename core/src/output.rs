@@ -27,17 +27,20 @@ struct List {
     lines: Vec<Line>,
 }
 
-/// What the desktop shows outside the window, for every account.
-const OUTSIDE: [&str; 4] = ["notify", "notify_close", "call", "call_answered"];
+/// What the desktop shows outside the window, for every account, and the windows themselves. All of it goes to the window
+/// with the list of chats.
+const OUTSIDE: [&str; 7] = ["notify", "notify_close", "call", "call_answered", "pane_opened", "pane_closed", "pane_raise"];
 /// The call has a window of its own and may belong to another account than the chats.
 const CALL: [&str; 2] = ["call", "devices"];
 const DURING_CALL: [&str; 3] = ["picture", "call_level", "toast"];
 /// Not the name of anything a list can belong to, so the next rows start from scratch.
 const NOTHING: &str = "\u{0}";
 
-/// What one account tells the window. Of an account that is not shown only notifications and calls get through.
+/// What one account tells one window. Of an account that is not shown only notifications and calls get through.
 pub(crate) struct Output {
     window: Window,
+    /// Which window, see `panes.rs`
+    pub pane: u64,
     pub account: String,
     /// Name of the account in notifications, empty if it is the only one
     pub label: String,
@@ -50,6 +53,8 @@ pub(crate) struct Output {
     /// Values the window still has from the account it showed before
     left: Vec<&'static str>,
     batch: Vec<String>,
+    /// From the window of a single chat: what belongs to the desktop
+    outside: Vec<String>,
 }
 
 /// What the window knows of an account that it no longer shows.
@@ -75,6 +80,7 @@ impl Output {
     pub fn new(window: Window, account: &str) -> Self {
         Self {
             window,
+            pane: 0,
             account: account.to_owned(),
             label: String::new(),
             muted: false,
@@ -84,7 +90,13 @@ impl Output {
             lists: HashMap::new(),
             left: Vec::new(),
             batch: Vec::new(),
+            outside: Vec::new(),
         }
+    }
+
+    /// For another window of the same account. It always shows this one.
+    pub fn for_pane(main: &Self, pane: u64) -> Self {
+        Self { pane, label: main.label.clone(), muted: main.muted, shown: true, ..Self::new(main.window, &main.account) }
     }
 
     pub fn shown(&self) -> bool {
@@ -163,7 +175,8 @@ impl Output {
             }
             with["account"] = self.account.as_str().into();
             with["label"] = self.label.as_str().into();
-            self.batch.push(serde_json::to_string(&Happened { event: name, with }).unwrap_or_default());
+            let batch = if self.pane == 0 { &mut self.batch } else { &mut self.outside };
+            batch.push(serde_json::to_string(&Happened { event: name, with }).unwrap_or_default());
         } else if self.shown || self.calls && DURING_CALL.contains(&name) {
             self.batch.push(serde_json::to_string(&Happened { event: name, with }).unwrap_or_default());
         }
@@ -221,8 +234,16 @@ impl Output {
     }
 
     pub fn flush(&mut self) {
+        if !self.outside.is_empty() {
+            self.window.changed(&format!("[{}]", self.outside.join(",")));
+            self.outside.clear();
+        }
         if !self.batch.is_empty() {
-            self.window.changed(&format!("[{}]", self.batch.join(",")));
+            let batch = self.batch.join(",");
+            self.window.changed(&match self.pane {
+                0 => format!("[{batch}]"),
+                pane => format!("{{\"pane\":{pane},\"changes\":[{batch}]}}"),
+            });
             self.batch.clear();
         }
     }

@@ -15,6 +15,7 @@ Item {
         anchors.fill: parent
         topMargin: 12
         bottomMargin: 6
+        lively: Theme.lively
 
         TimelineDelegate { kind: MessageKind.Day; ChipRow {} }
         TimelineDelegate { kind: MessageKind.Unread; ChipRow {} }
@@ -70,9 +71,11 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: 12
         text: view.dayLabel
-        opacity: dayTimer.running && text && view.firstVisibleRow > 0 && !view.dayAtTop ? 1 : 0
+        dayed: true
+        onClicked: Ui.dayRequested(view.source.dayAt(view.firstVisibleRow), this)
+        opacity: (dayTimer.running || hovered) && text && view.firstVisibleRow > 0 && !view.dayAtTop ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 200 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.time(200) } }
 
         Timer { id: dayTimer; interval: 1500 }
     }
@@ -124,7 +127,7 @@ Item {
         Accessible.name: qsTr("Newest messages")
         Accessible.description: root.unread === 1 ? qsTr("1 unread message") : root.unread ? qsTr("%1 unread messages").arg(root.unread) : ""
         Accessible.onPressAction: view.showEnd()
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: Theme.time(120); easing.type: Easing.OutCubic } }
 
         Rectangle {
             z: -1

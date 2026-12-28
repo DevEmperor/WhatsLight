@@ -24,6 +24,10 @@ Item {
     function favoritesMenu(item) {
         Ui.menu([{ icon: "drag", text: qsTr("Change the order"), run: () => Ui.dialog("favorites") }], item, 0, item.height + 4)
     }
+    function answeredMenu(item) {
+        if (counts && counts.unanswered)
+            Ui.menu([{ icon: "check", text: qsTr("No answer needed in all"), run: () => Core.send({ do: "no_answer", on: true }) }], item, 0, item.height + 4)
+    }
     function runSearch() {
         searchTimer.stop()
         Core.send({ do: "search", text: search.text, kind: searchKind })
@@ -32,6 +36,11 @@ Item {
         search.clear()
         searchKind = ""
         runSearch()
+    }
+    function leaveSearch() {
+        endSearch()
+        search.focus = false
+        sought = false
     }
     // Next or previous chat, for the keyboard
     function step(by) {
@@ -80,7 +89,7 @@ Item {
         width: parent.width
         topPadding: 12
         spacing: 4
-        IconButton { anchors.horizontalCenter: parent.horizontalCenter; iconName: "list-show"; hint: qsTr("Show chat list"); onClicked: Ui.set("list_hidden", false) }
+        IconButton { anchors.horizontalCenter: parent.horizontalCenter; iconName: "list-show"; hint: qsTr("Show chat list"); onClicked: Ui.showList(true) }
         IconButton { anchors.horizontalCenter: parent.horizontalCenter; iconName: "search"; hint: qsTr("Search"); onClicked: page.focusSearch() }
         Icon {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -112,12 +121,13 @@ Item {
                 hint: qsTr("Menu")
                 onClicked: Ui.menu([
                     { icon: "group-add", text: qsTr("New group"), run: () => Ui.push("newGroup") },
-                    { icon: "star", text: qsTr("Starred messages"), run: () => Ui.push("starred") },
+                    { icon: "star", text: qsTr("Starred messages"), run: () => Ui.showKept("") },
+                    { icon: "alarm", text: qsTr("Reminders"), note: Core.state.keep && Core.state.keep.reminders ? String(Core.state.keep.reminders) : "", run: () => Ui.showKept("reminders") },
                     { icon: "select", text: qsTr("Select chats"), run: () => { Ui.picking = true } },
                     { icon: "list", text: qsTr("Lists"), run: () => Ui.dialog("lists") },
                     { icon: "mail-read", text: qsTr("Mark all as read"), run: () => Ui.dialog("markAllRead") },
                     { icon: "archive", text: qsTr("Archived"), run: () => Ui.push("archived") },
-                    { icon: "list-hide", text: qsTr("Hide chat list"), run: () => Ui.set("list_hidden", true) },
+                    { icon: "list-hide", text: qsTr("Hide chat list"), run: () => Ui.showList(false) },
                     { separator: true },
                     { icon: "lock", text: qsTr("Lock WhatsLight"), run: () => Ui.settings.app_lock ? Core.send({ do: "lock" }) : Ui.dialog("code", { kind: "app_lock" }) },
                     { icon: "logout", text: qsTr("Log out"), danger: true, run: () => Ui.dialog("unlink") }
@@ -202,6 +212,7 @@ Item {
                 model: [
                     { name: "all", text: qsTr("All"), count: 0 },
                     { name: "unread", text: qsTr("Unread"), count: page.counts ? page.counts.chats : 0 },
+                    { name: "unanswered", text: qsTr("Unanswered"), count: page.counts ? page.counts.unanswered || 0 : 0 },
                     { name: "favorites", text: qsTr("Favorites"), count: page.counts ? page.counts.favorites : 0 },
                     { name: "groups", text: qsTr("Groups"), count: page.counts ? page.counts.groups : 0 }
                 ]
@@ -211,7 +222,7 @@ Item {
                     text: modelData.text + (modelData.count ? " " + modelData.count : "")
                     chosen: page.filter === modelData.name
                     onClicked: Ui.set("filter", modelData.name)
-                    onMenuRequested: if (modelData.name === "favorites") page.favoritesMenu(chip)
+                    onMenuRequested: modelData.name === "favorites" ? page.favoritesMenu(chip) : modelData.name === "unanswered" ? page.answeredMenu(chip) : undefined
                 }
             }
             Repeater {
@@ -271,9 +282,10 @@ Item {
         property string iconName
         property string text
         property string count
+        readonly property bool compact: !!Ui.settings && !!Ui.settings.compact_list
         signal clicked()
         width: parent ? parent.width : 0
-        height: 48
+        height: compact ? 40 : 48
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: text
@@ -285,8 +297,9 @@ Item {
             radius: 12
             color: folderHover.hovered || folder.activeFocus ? Theme.surfaceHighlight : "transparent"
         }
-        Icon { x: 34; anchors.verticalCenter: parent.verticalCenter; iconName: folder.iconName; size: 21; color: Theme.link }
-        Label { x: 83; anchors.verticalCenter: parent.verticalCenter; text: folder.text; size: 16 }
+        // Below the pictures and the names of the chats
+        Icon { x: folder.compact ? 29 : 34; anchors.verticalCenter: parent.verticalCenter; iconName: folder.iconName; size: folder.compact ? 20 : 21; color: Theme.link }
+        Label { x: folder.compact ? 72 : 83; anchors.verticalCenter: parent.verticalCenter; text: folder.text; size: folder.compact ? 15 : 16 }
         Label { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } text: folder.count; size: 12; strong: true; color: Theme.link }
         HoverHandler { id: folderHover; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: folder.clicked() }
@@ -327,8 +340,8 @@ Item {
             chosen: !!Ui.picked[row.id]
             onClicked: page.open(row)
         }
-        move: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
-        displaced: Transition { NumberAnimation { property: "y"; duration: 160; easing.type: Easing.OutCubic } }
+        move: Transition { NumberAnimation { property: "y"; duration: Theme.time(160); easing.type: Easing.OutCubic } }
+        displaced: Transition { NumberAnimation { property: "y"; duration: Theme.time(160); easing.type: Easing.OutCubic } }
 
         EmptyNote {
             // Icon, title, text
@@ -337,6 +350,7 @@ Item {
                 : page.kind === "locked" ? ["lock", qsTr("No locked chats"), qsTr("Lock a chat from its menu to hide it behind a code")]
                 : page.kind === "channels" ? ["channels", qsTr("No channels yet"), qsTr("Channels you follow appear here")]
                 : page.filter === "unread" ? ["mail-read", qsTr("No unread chats"), qsTr("You have read everything")]
+                : page.filter === "unanswered" ? ["check-circle", qsTr("Everything answered"), qsTr("Chats where somebody waits for your answer appear here")]
                 : page.filter === "favorites" ? ["heart", qsTr("No favorites yet"), qsTr("Add people and groups to your favorites from their menu")]
                 : page.filter === "groups" ? ["group", qsTr("No groups yet"), qsTr("Groups you are in appear here")]
                 : page.filter !== "all" ? ["list", qsTr("No chats in this list"), qsTr("Add a chat to the list from its menu")]

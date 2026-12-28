@@ -113,7 +113,7 @@ mod tests {
                     action.starred = Some(true);
                     action
                 }))
-                .from_full_sync(true)
+                .sync_origin(wa_events::AppStateSyncOrigin::FullSync)
                 .build(),
         );
         assert!(

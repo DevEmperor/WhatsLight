@@ -8,9 +8,13 @@ Bubble {
     readonly property bool wide: link !== null && message.thumbnail.length > 0
     readonly property real cardHeight: card.visible && card.item ? card.item.implicitHeight + 6 : 0
     readonly property int moreHeight: message.folded ? 22 : 0
+    // Something else than text that waits to be sent
+    readonly property string symbol: message.extra.held && message.extra.held.symbol || ""
 
     pictureCorner: wide
     boxCorner: link !== null
+    headGap: link !== null ? 7 : 0
+    paddingLeft: symbol ? 34 : 9
     contentWidth: link ? Math.max(body.implicitWidth, Math.min(maximumContentWidth, wide ? 330 : 300)) : body.implicitWidth
     contentHeight: cardHeight + body.implicitHeight + moreHeight
 
@@ -24,6 +28,11 @@ Bubble {
             link: row.link || ({})
             thumbnail: row.message.thumbnail
         }
+    }
+    Lazy {
+        x: -25
+        wanted: row.symbol !== ""
+        sourceComponent: Icon { iconName: row.symbol; size: 19; color: Theme.contentDim }
     }
     BodyText {
         id: body

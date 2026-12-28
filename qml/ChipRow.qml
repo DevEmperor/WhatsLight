@@ -8,21 +8,21 @@ Item {
     required property MessageData message
     readonly property bool encryption: message.kind === MessageKind.Encryption
 
-    implicitHeight: chip.height + 12
+    // The one above the unread messages has more room around it, so it stands out without a bar across the chat
+    readonly property bool unread: message.kind === MessageKind.Unread
 
-    Rectangle {
-        width: parent.width
-        height: chip.height
-        visible: row.message.kind === MessageKind.Unread
-        color: Theme.surfaceHighlight
-    }
+    implicitHeight: chip.y + chip.height + (unread ? 16 : 12)
+
     Chip {
         id: chip
         anchors.horizontalCenter: parent.horizontalCenter
+        y: row.unread ? 8 : 0
         maximumWidth: Math.min(row.width * 0.82, 560)
         text: row.encryption ? qsTr("Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them.") : row.message.text
         iconName: row.encryption ? "lock-filled" : ""
         color: row.encryption ? Theme.bubbleEncryption : Theme.bubbleSystem
-        textColor: row.encryption ? Theme.contentEncryption : Theme.contentDim
+        textColor: row.encryption ? Theme.contentEncryption : row.unread ? Theme.content : Theme.contentDim
+        dayed: row.message.kind === MessageKind.Day
+        onClicked: Ui.dayRequested(row.message.extra.at || 0, chip)
     }
 }

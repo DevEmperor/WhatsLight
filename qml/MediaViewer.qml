@@ -16,7 +16,9 @@ Rectangle {
     readonly property var item: items[current] || null
     readonly property string path: single || (item ? item.path || "" : "")
     readonly property bool isVideo: !single && !!item && item.video
-    readonly property bool canAnswer: !!item && !String(item.chat).endsWith("@newsletter") && !String(item.chat).endsWith("@broadcast")
+    // Nobody else has a deleted one any more
+    readonly property bool shared: !!item && !item.gone
+    readonly property bool canAnswer: shared && !String(item.chat).endsWith("@newsletter") && !String(item.chat).endsWith("@broadcast")
 
     function openMessage(message) { Core.send({ do: "gallery", message: message }) }
     function showGallery(data) {
@@ -58,6 +60,8 @@ Rectangle {
         current += by
         start = 0
         reset()
+        turned.fromX = by > 0 ? 40 : -40
+        turned.restart()
         load()
     }
     function reset() { frame.zoom = 1; frame.x = 0; frame.y = 0; frame.turn = 0 }
@@ -118,6 +122,8 @@ Rectangle {
         anchors { top: viewer.full ? parent.top : bar.bottom; left: parent.left; right: parent.right; bottom: viewer.full ? parent.bottom : strip.top }
         anchors { leftMargin: viewer.full ? 0 : 76; rightMargin: viewer.full ? 0 : 76; topMargin: viewer.full ? 0 : 8; bottomMargin: viewer.full ? 0 : 8 }
         clip: frame.zoom > 1
+        transform: turned.shift
+        Entrance { id: turned; item: stage }
 
         // Moves and grows, the picture in it only turns
         Item {
@@ -136,7 +142,7 @@ Rectangle {
             Accessible.role: Accessible.Graphic
             Accessible.name: qsTr("Photo")
             scale: zoom
-            Behavior on scale { NumberAnimation { duration: 120 } }
+            Behavior on scale { NumberAnimation { duration: Theme.time(120) } }
             DragHandler { enabled: frame.zoom > 1 }
             TapHandler { onDoubleTapped: frame.zoom > 1 ? frame.zoomTo(1) : frame.zoomTo(2.5) }
             WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: event => frame.zoomTo(frame.zoom * (event.angleDelta.y > 0 ? 1.15 : 1 / 1.15)) }
@@ -161,7 +167,7 @@ Rectangle {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 retainWhileLoading: true
-                Behavior on rotation { enabled: frame.turn !== 0; NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on rotation { enabled: frame.turn !== 0; NumberAnimation { duration: Theme.time(160); easing.type: Easing.OutCubic } }
             }
         }
         Image {
@@ -241,14 +247,14 @@ Rectangle {
             IconButton { visible: !!viewer.item; iconName: "chats"; hint: qsTr("Go to message"); onClicked: viewer.goTo() }
             IconButton { visible: viewer.canAnswer; iconName: "undo"; hint: qsTr("Reply"); onClicked: viewer.reply() }
             IconButton {
-                visible: !!viewer.item
+                visible: viewer.shared
                 iconName: "emoji"
                 hint: qsTr("React")
                 fill: viewer.item && viewer.item.reaction ? Theme.accentDim : "transparent"
                 onClicked: reactions.visible = !reactions.visible
             }
-            IconButton { visible: !!viewer.item; iconName: viewer.item && viewer.item.starred ? "star-filled" : "star"; hint: viewer.item && viewer.item.starred ? qsTr("Unstar") : qsTr("Star"); onClicked: viewer.star() }
-            IconButton { visible: !!viewer.item; iconName: "forwarded"; hint: qsTr("Forward"); onClicked: { const message = viewer.item.message; viewer.close(); Ui.dialog("forward", { messages: [message] }) } }
+            IconButton { visible: viewer.shared; iconName: viewer.item && viewer.item.starred ? "star-filled" : "star"; hint: viewer.item && viewer.item.starred ? qsTr("Unstar") : qsTr("Star"); onClicked: viewer.star() }
+            IconButton { visible: viewer.shared; iconName: "forwarded"; hint: qsTr("Forward"); onClicked: { const message = viewer.item.message; viewer.close(); Ui.dialog("forward", { messages: [message] }) } }
             IconButton { visible: !viewer.isVideo && viewer.path !== ""; iconName: "copy"; hint: qsTr("Copy"); onClicked: { Desktop.copyPicture(viewer.path); Ui.toast(qsTr("Image copied")) } }
             IconButton { visible: !!viewer.item; iconName: "download"; hint: qsTr("Save as…"); onClicked: Core.send({ do: "save_as", message: viewer.item.message }) }
             IconButton { iconName: "close"; hint: qsTr("Close"); onClicked: viewer.close() }
@@ -285,6 +291,7 @@ Rectangle {
                     TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: viewer.react(choice.modelData) }
                 }
             }
+            IconButton { iconName: "add"; tint: Theme.contentDim; hint: qsTr("More reactions"); onClicked: Ui.pickEmoji(reactions, emoji => viewer.react(emoji), true) }
         }
     }
     IconButton { anchors { left: parent.left; leftMargin: 18; verticalCenter: stage.verticalCenter } visible: !viewer.full && viewer.current > 0; fill: Theme.surfaceHighlight; iconName: "chevron-left"; hint: qsTr("Previous"); onClicked: viewer.step(-1) }

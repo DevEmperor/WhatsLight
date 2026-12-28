@@ -16,7 +16,9 @@ you.
 | Own title bar | In the colors of WhatsLight instead of the one of your desktop |
 | Scroll speed | For the wheel and the touchpad |
 
-A click on the tray icon shows and hides the window. Its menu has your accounts, **Do not disturb**, the lock, and **Quit**.
+A click on the tray icon shows and hides the window. Its menu, with the right mouse button, starts a new chat, opens one of the last chats, the
+calls or the status, marks everything as read, and has your accounts, **Do not disturb**, the lock and the settings. While somebody calls, you can
+accept and decline there too.
 
 The icon tells you two things:
 
@@ -31,6 +33,11 @@ On KDE Plasma, **Settings → General → Global shortcuts** opens the settings 
 example Meta+W. It starts WhatsLight if it is not running, shows its window, and hides it again. Three more keys accept, end and mute a call.
 
 On other desktops, make a shortcut of your own with the command `~/.local/bin/whatslight --toggle`.
+
+## Chats in the start menu
+
+On KDE Plasma, type the name of a chat into the start menu or KRunner, and Enter opens it. That works while WhatsLight is running and not locked.
+Locked chats never appear there. **Settings → General → Find chats in the start menu** switches it off.
 
 ## Files from elsewhere
 

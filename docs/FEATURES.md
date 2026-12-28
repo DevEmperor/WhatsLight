@@ -40,8 +40,30 @@ What does not work, or only in part:
 | Strict account settings, two-step verification, list of linked devices | Explained | WhatsApp offers them on the phone only |
 | Encrypted media | The archive and the keys are encrypted, downloaded files are not | Other programs could not open them |
 
-Later or only on request: chat in its own window, own colour themes from files, earlier versions of edited messages,
-search from the desktop, other languages.
+Later or only on request: own colour themes from files, other languages.
+
+## Version 0.7
+
+New since the tables below were written, and not in WhatsApp Web:
+
+| Feature | Description |
+|---|---|
+| Read without a receipt | Look at a chat that stays unread, or send receipts only with an answer or never, for all chats or single ones. Those of others still arrive |
+| Who has read it | Pictures of the readers beside an own message in a group, while the pointer is on it |
+| Go to a date | A calendar for the open chat, with Ctrl+G, from its menu or with a click on a day |
+| What others notice | Receipts for messages, voice messages and status, typing and being online, each with a switch for this computer |
+| Deleted messages | What others delete for everyone can be shown again at its place, with its file, if it had arrived before |
+| Edit history | Every version of a message that arrived here, with what is new in it |
+| Reminders | A message comes back at a time, as a notification that can be ticked off or put off |
+| Tags | Own names and colours on messages, with a list for each |
+| Unanswered | A filter for people who wrote last and groups that asked for us |
+| Undo sending | A message waits for 3 to 30 seconds, off by default |
+| Links without tracking | Known marks are taken out of pasted and opened links, off by default |
+| Chats in their own windows | As many as wanted, each with its own drawer and field to write |
+| Search from the desktop | The start menu of KDE Plasma finds chats |
+| Tray menu | Recent chats, new chat, calls, status, mark all as read |
+| Compact chat list | Lower rows, off by default |
+| Animations | For chats, menus and dialogs, can be switched off |
 
 ## How to read the tables
 
@@ -453,7 +475,7 @@ The numbers are targets. They are measured for the first time at the end of stag
 | Meta AI pages, image generation, assistants | Not in the library beyond plain chat. Writing with Meta AI as a normal chat works |
 | Opening view-once media | The phone never shares the content with linked devices, they only get a marker. WhatsApp Web shows the same notice: "you can only open it on your phone" |
 | Summaries of voice messages or chats | Left out on purpose, transcription is enough |
-| Showing deleted messages, invisible reading, bulk or automatic messages | Against the expectation of the other side or a risk for the account |
+| Bulk or automatic messages | A risk for the account |
 | Sending to broadcast lists | Refused by the library, one of the known reasons for bans |
 
 ## Risks

@@ -114,7 +114,7 @@ impl App {
             | Ask::SendPlace { chat, .. }
             | Ask::PostToChannel { chat, .. } => {
                 let chat = chat.clone();
-                self.sent(&chat);
+                return self.send_out(&chat, Command::More(ask));
             }
             Ask::StatusVideo { attempt, .. } | Ask::StatusVoice { attempt, .. } | Ask::StatusText { attempt, .. } => {
                 self.status_attempt += 1;
@@ -127,6 +127,12 @@ impl App {
 
     pub(crate) fn told(&mut self, tell: Tell) {
         match tell {
+            Tell::Reminders(_)
+            | Tell::Marks { .. }
+            | Tell::MarkedWith { .. }
+            | Tell::Versions { .. }
+            | Tell::Deleted(_)
+            | Tell::ShowDeleted(_) => self.kept(tell),
             Tell::UploadFailed { files, chat, name, error } => {
                 let id = self.next_request();
                 self.more.failed.push(Failed { id, chat, name, error, files: *files });
@@ -165,8 +171,8 @@ impl App {
                     self.search_hits = messages;
                     self.search_hits_for = hunt.text;
                     self.changes.chats = true;
-                } else if hunt == self.more.chat_hunt {
-                    self.chat_search_hits = messages;
+                } else if let Some(pane) = self.pane_where(|app| app.more.chat_hunt == hunt) {
+                    self.in_pane(pane, |app| app.chat_search_hits = messages);
                     self.changes.side = true;
                 }
             }
@@ -195,6 +201,8 @@ impl App {
                     .collect();
                 self.out.event("status_viewers", json!({ "id": id, "people": people }));
             }
+            Tell::Readers(receipts) => self.tell_readers(&receipts),
+            Tell::FoundDay { chat, from, found } => self.found_day(&chat, from, found),
             Tell::SecondCall(call) => self.second_call(call.map(|call| *call)),
             Tell::Open(chat) => self.open_chat(chat, None),
             Tell::Done(text) => self.toast(text),
@@ -215,7 +223,7 @@ impl App {
             }
             "channel" => {
                 if let Some(id) = value["id"].as_str().map(str::to_owned) {
-                    let looking = self.info.as_ref().is_some_and(|info| info.chat == id);
+                    let looking = self.pane_where(|app| app.info.as_ref().is_some_and(|info| info.chat == id)).is_some();
                     if looking && matches!(value["role"].as_str(), Some("owner" | "admin")) {
                         self.ask(Ask::LoadFollowers { chat: id.clone() });
                         self.ask(Ask::LoadInsights { chat: id.clone() });

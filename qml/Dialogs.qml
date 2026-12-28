@@ -24,12 +24,12 @@ Item {
 
     readonly property var components: ({
         mute: mute, disappearing: disappearing, block: block, clear: clear, leave: leave, deleteChat: deleteChat,
-        deleteChats: deleteChats, deleteList: deleteList, forgetContact: forgetContact,
-        markAllRead: markAllRead, unlink: unlink, reaction: reaction, forward: forward, deleteMessages: deleteMessages,
+        deleteChats: deleteChats, deleteList: deleteList, deleteTag: deleteTag, forgetContact: forgetContact,
+        markAllRead: markAllRead, unlink: unlink, forward: forward, deleteMessages: deleteMessages,
         contacts: contacts, saveContact: saveContact, callAgain: callAgain, joinSubgroup: joinSubgroup, choose: choose, input: input, sendTo: sendTo, clearCache: clearCache,
         about: about, photoStatus: photoStatus, muteStatus: muteStatus, deleteStatus: deleteStatus,
         unlinkGroup: unlinkGroup, deactivateCommunity: deactivateCommunity, findChannel: findChannel, newChannel: newChannel, deleteChannel: deleteChannel, addMembers: addMembers, inviteLink: inviteLink,
-        speech: speech, removeMember: removeMember, reactions: reactions, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
+        speech: speech, removeMember: removeMember, votes: votes, invite: invite, joinCall: joinCall, newCall: newCall, callLink: callLink, person: person,
         newCallLink: newCallLink, clearCalls: clearCalls, inviteAdmins: inviteAdmins, acceptAdmin: acceptAdmin,
         deleteUsername: deleteUsername, requestReport: requestReport, uninstall: uninstall
     })
@@ -201,6 +201,17 @@ Item {
         }
     }
     Component {
+        id: deleteTag
+        Dialog {
+            property var given: ({})
+            title: qsTr("Delete tag \"%1\"?").arg(given.name)
+            text: given.count ? qsTr("The messages with it stay where they are and only lose the tag") : ""
+            confirm: qsTr("Delete tag")
+            danger: true
+            onConfirmed: Core.send({ do: "delete_mark", id: given.id })
+        }
+    }
+    Component {
         id: requestReport
         Dialog {
             property var given: ({})
@@ -298,18 +309,6 @@ Item {
             confirm: qsTr("Log out")
             danger: true
             onConfirmed: Core.send(several ? { do: "remove_account", account: account.id } : { do: "unlink" })
-        }
-    }
-    Component {
-        id: reaction
-        Dialog {
-            id: dialog
-            property var given: ({})
-            wide: 420
-            margin: 12
-            cancel: ""
-            onAboutToShow: grid.focusSearch()
-            EmojiGrid { id: grid; width: parent.width; height: dialog.fitting(400); onChosen: emoji => { Core.send({ do: "react", message: dialog.given.message, emoji: emoji }); dialog.close() } }
         }
     }
     Component {
@@ -524,7 +523,7 @@ Item {
             onAboutToShow: channelName.forceActiveFocus()
             onConfirmed: Core.send({ do: "create_channel", name: channelName.text.trim(), text: channelText.text.trim() })
             LineField { id: channelName; width: parent.width; maximumLength: 100; placeholderText: qsTr("Channel name") }
-            LineField { id: channelText; width: parent.width; maximumLength: 2048; placeholderText: qsTr("Description (optional)") }
+            TextBox { id: channelText; width: parent.width; most: 8; placeholderText: qsTr("Description (optional)") }
         }
     }
     Component {
@@ -651,36 +650,6 @@ Item {
             confirm: qsTr("Remove")
             danger: true
             onConfirmed: Core.send({ do: "member", chat: given.chat, member: given.member, change: "remove" })
-        }
-    }
-    Component {
-        id: reactions
-        Dialog {
-            id: dialog
-            property var given: ({})
-            title: given.people.length === 1 ? qsTr("1 reaction") : qsTr("%1 reactions").arg(given.people.length)
-            wide: 380
-            cancel: qsTr("Close")
-            SmoothList {
-                width: parent.width
-                height: Math.min(360, contentHeight)
-                model: dialog.given.people
-                delegate: Item {
-                    id: entry
-                    required property var modelData
-                    width: ListView.view.width
-                    height: 64
-                    PersonRow {
-                        anchors.fill: parent
-                        margin: 0
-                        person: entry.modelData.id
-                        title: entry.modelData.name
-                        text: entry.modelData.me ? qsTr("Click to remove") : ""
-                        onClicked: if (entry.modelData.me) { Core.send({ do: "react", message: dialog.given.message, emoji: "" }); dialog.close() }
-                    }
-                    Text { anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter } text: entry.modelData.emoji; font.pointSize: Theme.points(22); renderType: Text.NativeRendering }
-                }
-            }
         }
     }
     Component {

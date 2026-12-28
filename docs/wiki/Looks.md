@@ -18,6 +18,11 @@ single chat can have a look of its own, under **Chat theme** in its info. Only y
 
 ![Choosing a chat theme](pictures/chat-theme.webp)
 
+## Animations
+
+Chats, menus and dialogs slide and fade in. **Settings → Chats → Animations** switches that off, and says whether stickers and GIFs move by
+themselves.
+
 ## Size
 
 **Settings → General → Zoom** makes everything larger or smaller, and so do Ctrl and plus, minus or 0.

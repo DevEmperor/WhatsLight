@@ -14,8 +14,8 @@ All people and chats in the pictures are made up.
 
 | Page | What it is about |
 |---|---|
-| [Chats and lists](Chats-and-lists) | Filters, lists, pinning, archiving, locked chats |
-| [Messages](Messages) | Writing, answering, reactions, polls, events, scheduled messages |
+| [Chats and lists](Chats-and-lists) | Filters, lists, reading without a receipt, chats in their own windows |
+| [Messages](Messages) | Writing, answering, reminders, tags, deleted messages, polls, events |
 | [Photos, videos and files](Photos-videos-and-files) | Send, edit, look at and save them |
 | [Emoji, GIFs and stickers](Emoji-GIFs-and-stickers) | Search, suggestions while typing, your own stickers |
 | [Voice messages as text](Voice-messages-as-text) | Read what somebody said, on your own computer |

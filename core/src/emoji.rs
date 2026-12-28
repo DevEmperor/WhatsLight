@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 /// Keywords in English from Unicode CLDR, one emoji per line, see THIRD-PARTY.md.
 const KEYWORDS: &str = include_str!("../assets/emoji-keywords-en.tsv");
 
-/// `[{name, items: [[emoji, words, tones]]}]`. `tones` has the five skin tones, or nothing.
+/// `[{name, items: [[emoji, words, tones, names]]}]`. `tones` has the five skin tones, or nothing. `names` are what it
+/// is called itself, `words` also has what else it is found by.
 pub(crate) fn list() -> Value {
     let bare = |emoji: &str| emoji.replace('\u{fe0f}', "");
     let keywords: HashMap<String, &str> =
@@ -53,7 +54,9 @@ pub(crate) fn list() -> Value {
                         })
                         .map(|tone| tone.as_str())
                         .collect();
-                    json!([emoji.as_str(), words, tones])
+                    let names: Vec<String> =
+                        emoji.shortcodes().chain([emoji.name()]).map(|name| name.to_lowercase().replace('_', " ")).collect();
+                    json!([emoji.as_str(), words, tones, names])
                 })
                 .collect();
             json!({ "name": name, "items": items })

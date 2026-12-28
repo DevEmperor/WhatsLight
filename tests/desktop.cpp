@@ -303,10 +303,15 @@ private Q_SLOTS:
         if (qEnvironmentVariable("SCREEN") == u"none"_s)
             QSKIP("KWin keeps the keys, and it does not run without a graphics card");
         QVERIFY(qEnvironmentVariable("XDG_CONFIG_HOME").startsWith(qEnvironmentVariable("XDG_RUNTIME_DIR")));
-        // An installed package has the key for the window in a file, see tests/window.sh
-        const QByteArray folders = qgetenv("XDG_DATA_DIRS");
+        // An installed WhatsLight has the key for the window in a file, see tests/window.sh. The one of this computer is
+        // in the folder of the system or in that of the user
+        const QByteArray folders = qgetenv("XDG_DATA_DIRS"), own = qgetenv("XDG_DATA_HOME");
         qputenv("XDG_DATA_DIRS", qgetenv("XDG_RUNTIME_DIR"));
-        const auto back = qScopeGuard([&] { folders.isEmpty() ? qunsetenv("XDG_DATA_DIRS") : qputenv("XDG_DATA_DIRS", folders); });
+        qputenv("XDG_DATA_HOME", qgetenv("XDG_RUNTIME_DIR"));
+        const auto back = qScopeGuard([&] {
+            folders.isEmpty() ? qunsetenv("XDG_DATA_DIRS") : qputenv("XDG_DATA_DIRS", folders);
+            own.isEmpty() ? qunsetenv("XDG_DATA_HOME") : qputenv("XDG_DATA_HOME", own);
+        });
         const auto ask = [](const QString &path, const QString &interface, const QString &method, const QVariantList &arguments) {
             QDBusMessage message = QDBusMessage::createMethodCall(u"org.kde.kglobalaccel"_s, path, interface, method);
             message.setArguments(arguments);

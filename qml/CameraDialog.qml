@@ -25,7 +25,7 @@ Dialog {
     function done(path) {
         close()
         if (kind === "note") {
-            Desktop.sendFiles({ do: "send_files", chat: Ui.chat.id, files: [{ path: path, note: true }], reply: Ui.reply ? { id: Ui.reply.id } : undefined })
+            Desktop.sendFiles({ do: "send_files", pane: Core.pane, account: Ui.account, chat: Ui.chat.id, files: [{ path: path, note: true }], reply: Ui.reply ? { id: Ui.reply.id } : undefined })
             Ui.reply = null
         } else {
             given.chosen ? given.chosen(path) : Ui.filesRequested([path], false)

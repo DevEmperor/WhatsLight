@@ -87,7 +87,7 @@ Item {
         property bool shown: false
         opacity: shown ? 1 : 0
         visible: opacity > 0
-        Behavior on opacity { NumberAnimation { duration: 120 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.time(120) } }
         gradient: Gradient {
             GradientStop { position: 0; color: fade.below ? Qt.alpha(fade.ground, 0) : fade.ground }
             GradientStop { position: 1; color: fade.below ? fade.ground : Qt.alpha(fade.ground, 0) }

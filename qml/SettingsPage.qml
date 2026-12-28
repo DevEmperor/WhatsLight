@@ -18,12 +18,12 @@ Item {
 
     // The titles as the pages show them. The test "settings" compares them.
     readonly property var entries: ({
-        general: [qsTr("Start with the desktop"), qsTr("Start without a window"), qsTr("Keep running in the tray"), qsTr("Tray icon in one color"), qsTr("Dot only for new messages"), qsTr("Zoom"), qsTr("Scroll speed"), qsTr("Own title bar"), qsTr("Check once a day"), qsTr("What is new")].concat(Installation.portable ? [qsTr("Installation")] : [], GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("KLIPY key")]),
+        general: [qsTr("Start with the desktop"), qsTr("Start without a window"), qsTr("Find chats in the start menu"), qsTr("Keep running in the tray"), qsTr("Tray icon in one color"), qsTr("Dot only for new messages"), qsTr("Zoom"), qsTr("Scroll speed"), qsTr("Own title bar"), qsTr("Check once a day"), qsTr("What is new")].concat(Installation.portable ? [qsTr("Installation")] : [], GlobalKeys.available ? [qsTr("Global shortcuts")] : [], [qsTr("Proxy"), qsTr("KLIPY key")]),
         privacy: [qsTr("Default message timer"), qsTr("Link previews"), qsTr("Show when I am typing"), qsTr("Security notifications"), qsTr("App lock"), qsTr("Privacy screen"),
                   qsTr("Hide locked chats"), qsTr("Blocked contacts"), qsTr("Account information"), qsTr("Channels activity")].concat(((Core.state.privacy || {}).rows || []).map(row => row.label)),
-        chats: [qsTr("Theme"), qsTr("Accent color"), qsTr("Default chat theme"), qsTr("Enter is send"), qsTr("Replace text with emoji"), qsTr("Send photos in HD"), qsTr("Stickers"), qsTr("GIFs"), qsTr("Load older messages"), qsTr("Keep chats archived")],
+        chats: [qsTr("Theme"), qsTr("Accent color"), qsTr("Compact chat list"), qsTr("Default chat theme"), qsTr("Enter is send"), qsTr("Replace text with emoji"), qsTr("Undo sending"), qsTr("Remove tracking from links"), qsTr("Send photos in HD"), qsTr("Window"), qsTr("Stickers"), qsTr("GIFs"), qsTr("Load older messages"), qsTr("Keep deleted messages"), qsTr("Keep chats archived")],
         notifications: [qsTr("Show notifications"), qsTr("Do not disturb"), qsTr("Groups"), qsTr("Quieter groups"), qsTr("Reactions"), qsTr("Incoming calls"), qsTr("Show previews"), qsTr("Tone for messages"), qsTr("Tone for groups"),
-                        qsTr("Sent messages"), qsTr("Ringtone")],
+                        qsTr("Button to react"), qsTr("Sent messages"), qsTr("Ringtone")],
         calls: [qsTr("Microphone"), qsTr("Speaker"), qsTr("Camera"), qsTr("Noise suppression"), qsTr("Pause other players"), qsTr("Always in front"), qsTr("Silence unknown callers")],
         speech: [],
         storage: [qsTr("Photos"), qsTr("Audio"), qsTr("Videos"), qsTr("Documents"), qsTr("Folder for saved files"), qsTr("Downloaded files"), qsTr("Upper limit"), qsTr("Large files"), qsTr("Back up chats"), qsTr("Restore backup")]
@@ -35,7 +35,9 @@ Item {
         [qsTr("Tone for messages")]: qsTr("sound"), [qsTr("Tone for groups")]: qsTr("sound"), [qsTr("Send photos in HD")]: qsTr("quality resolution pictures"),
         [qsTr("Start with the desktop")]: qsTr("autostart login"), [qsTr("Privacy screen")]: qsTr("blur hide"), [qsTr("Microphone")]: qsTr("audio device input"),
         [qsTr("Speaker")]: qsTr("audio device output"), [qsTr("Folder for saved files")]: qsTr("downloads"), [qsTr("Upper limit")]: qsTr("storage space cache delete"),
-        [qsTr("Own title bar")]: qsTr("window frame decoration border"), [qsTr("Load older messages")]: qsTr("background history archive"), [qsTr("Accent color")]: qsTr("green colour red blue"), [qsTr("Tray icon in one color")]: qsTr("monochrome symbolic panel colour"), [qsTr("Dot only for new messages")]: qsTr("tray icon badge unread indicator"),[qsTr("Quieter groups")]: qsTr("mute calm"),
+        [qsTr("Own title bar")]: qsTr("window frame decoration border"), [qsTr("Load older messages")]: qsTr("background history archive"), [qsTr("Accent color")]: qsTr("green colour red blue"), [qsTr("Tray icon in one color")]: qsTr("monochrome symbolic panel colour"), [qsTr("Dot only for new messages")]: qsTr("tray icon badge unread indicator"),
+        [qsTr("Compact chat list")]: qsTr("dense small rows height"), [qsTr("Window")]: qsTr("animations motion movement effects"), [qsTr("Stickers")]: qsTr("animations"), [qsTr("GIFs")]: qsTr("animations"), [qsTr("Undo sending")]: qsTr("delay cancel seconds unsend"),
+        [qsTr("Remove tracking from links")]: qsTr("privacy url clean"), [qsTr("Keep deleted messages")]: qsTr("show revoked unsent recover"), [qsTr("Find chats in the start menu")]: qsTr("krunner launcher search plasma"), [qsTr("Button to react")]: qsTr("emoji quick reaction"), [qsTr("Quieter groups")]: qsTr("mute calm"),
         [qsTr("Check once a day")]: qsTr("update new version upgrade release"), [qsTr("What is new")]: qsTr("changelog version update"), [qsTr("Installation")]: qsTr("install uninstall remove appimage"),
         [qsTr("Account information")]: qsTr("report request data gdpr"), [qsTr("Channels activity")]: qsTr("report request data gdpr"), [qsTr("Back up chats")]: qsTr("backup export save"), [qsTr("Restore backup")]: qsTr("backup import")
     })

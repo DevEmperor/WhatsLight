@@ -6,12 +6,6 @@
 PersonPicture::PersonPicture(QObject *parent)
     : QObject(parent)
 {
-    if (Core *core = Core::instance()) {
-        connect(core, &Core::pictureChanged, this, [this](const QString &id) {
-            if (id == m_person)
-                refresh();
-        });
-    }
 }
 
 void PersonPicture::setPerson(const QString &person)
@@ -40,9 +34,19 @@ void PersonPicture::setRadius(int radius)
 
 void PersonPicture::refresh()
 {
-    if (Core *core = Core::instance(); core && !m_person.isEmpty()) {
-        const Core::Picture usual = core->picture(m_person);
-        const Core::Picture large = m_large ? core->largePicture(m_person) : Core::Picture();
+    // Only now it is known to which window this belongs
+    if (!m_core) {
+        m_core = Core::of(this);
+        if (m_core) {
+            connect(m_core, &Core::pictureChanged, this, [this](const QString &id) {
+                if (id == m_person)
+                    refresh();
+            });
+        }
+    }
+    if (m_core && !m_person.isEmpty()) {
+        const Core::Picture usual = m_core->picture(m_person);
+        const Core::Picture large = m_large ? m_core->largePicture(m_person) : Core::Picture();
         const Core::Picture &picture = large.path.isEmpty() ? usual : large;
         m_url = Pictures::file(picture.path, m_radius, picture.version);
     } else {

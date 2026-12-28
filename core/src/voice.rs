@@ -213,7 +213,7 @@ impl App {
     /// The sender sees that we listened to it, once.
     fn tell_played(&mut self, id: &str) {
         let Some(message) = self.find(id) else { return };
-        if message.from_me || message.status == Delivery::Played {
+        if message.from_me || message.status == Delivery::Played || self.is_shown_deleted(message) {
             return;
         }
         let (chat, sender) = (message.chat.clone(), message.sender.clone());
@@ -224,13 +224,15 @@ impl App {
             message.status = Delivery::Played;
         }
         self.timeline_changed = true;
-        self.send(Command::MarkPlayed { chat, message: id.to_owned(), sender, receipts: true });
+        let receipts = self.may_tell_played(&chat);
+        self.send(Command::MarkPlayed { chat, message: id.to_owned(), sender, receipts });
     }
 
     /// The next voice message of somebody else that nobody listened to yet, if nothing else is in between.
     fn next_voice(&self, finished: &str) -> Option<String> {
-        let chat = self.open_chat.as_ref()?;
-        let messages = &self.conversations.get(chat)?.messages;
+        let chat = self.find(finished)?.chat.clone();
+        self.pane_of(&chat)?;
+        let messages = &self.conversations.get(&chat)?.messages;
         let position = messages.iter().position(|message| message.id == finished)?;
         messages[position + 1..]
             .iter()
@@ -439,7 +441,7 @@ impl App {
             return self.send_spoken_status(&samples, background);
         }
         let quoting = reply.map(|reply| ReplyTarget { id: reply.id, chat: reply.chat });
-        self.send(Command::SendVoice { chat, samples, view_once: once, quoting });
+        self.send_out(&chat.clone(), Command::SendVoice { chat, samples, view_once: once, quoting });
     }
 
     /// The engine takes a status update from a file.

@@ -7,7 +7,7 @@ import WhatsLight
 Item {
     id: face
 
-    // The window from Main.qml
+    // The window from Main.qml, or the one from ChatWindow.qml with a single chat and without the list
     required property var frame
     readonly property var settings: Core.state.settings || null
     readonly property var chat: Core.state.chat || null
@@ -21,7 +21,7 @@ Item {
     function notice(text, error) { toasts.show(text, error) }
     // Keys nobody wanted: with an open chat they belong into its message
     function typed(event) {
-        if (!keys || !chat || files.visible || statuses.visible || event.text < " " || event.text === "\u007f"
+        if (!keys || !chat || Ui.peeking || files.visible || statuses.visible || event.text < " " || event.text === "\u007f"
                 || event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
             return
         event.accepted = pane.composer.typed(event.text)
@@ -46,6 +46,7 @@ Item {
             if (dialogs.current)
                 dialogs.current.close()
             menu.close()
+            flyout.close()
             palette.close()
             if (viewer.visible)
                 viewer.close()
@@ -63,10 +64,10 @@ Item {
     }
     // A downloaded file offers once to install itself
     function settle() {
-        if (!frame.locked && Installation.shouldAsk())
+        if (!Ui.single && !frame.locked && Installation.shouldAsk())
             dialogs.show("install", {})
     }
-    Connections { target: Desktop; function onNotPrepared(error) { toasts.show(error, true) } }
+    Connections { target: Desktop; function onNotPrepared(error, pane) { if (pane === Core.pane) toasts.show(error, true) } }
     Connections {
         target: Core
         function onHappened(name, data) {
@@ -84,12 +85,15 @@ Item {
             case "paper": paper.show(data); break
             case "files": files.add(data.paths, !!data.documents, data.caption || ""); break
             case "picture_full": if (face.wantedPicture === data.id) { viewer.showPicture(data.path, face.wantedName); face.wantedPicture = "" } break
-            case "reactions": dialogs.show("reactions", data); break
+            case "reactions": if (data.people.length) flyout.show("people", data, Ui.reactedAt, false); break
             case "votes": dialogs.show("votes", data); break
+            case "versions": dialogs.show("versions", data); break
             case "receipts": Ui.receipts = data; break
             case "call_link": dialogs.show("callLink", data); break
+            case "sticker": Ui.stickerMenu(data); break
             case "sticker_pack": dialogs.show("stickerPack", data); break
-            case "sent": pane.view.showEnd(); break
+            case "sent": if (!data.waited) pane.view.showEnd(); break
+            case "held": pane.view.showEnd(); break
             }
         }
     }
@@ -99,6 +103,7 @@ Item {
         target: Ui
         function onMenuRequested(entries, at, header) { menu.show(entries, at, header) }
         function onDialogRequested(name, data) { dialogs.show(name, data) }
+        function onFlyoutRequested(kind, data, at, covering) { flyout.show(kind, data, at, covering) }
         function onToastRequested(text, error) { toasts.show(text, error) }
         function onOfferRequested(text, label, run) { toasts.show(text, false, run, label) }
         function onViewerRequested(message) { viewer.start = Ui.resumeAt; Ui.resumeAt = 0; viewer.openMessage(message) }
@@ -146,50 +151,72 @@ Item {
         // Handlers get every click at their place, also when a menu or dialog lies above them
         enabled: Ui.covers === 0
 
-        NavBar { id: nav; height: parent.height }
-        Sidebar {
-            id: sidebar
-            x: nav.width
-            property real dragged: 0
-            // Pulled further than it can shrink, the list hides
-            readonly property bool pushed: dragged > 0 && dragged < 200
-            hidden: dragged ? pushed : !!face.settings && face.settings.list_hidden
-            width: narrow ? 90 : face.clamp(dragged || face.settings && face.settings.list_width || face.width * 0.3)
+        Loader {
+            id: left
+            active: !Ui.single
             height: parent.height
-            function settle() {
-                if (!dragged)
-                    return
-                if (!pushed)
-                    Ui.set("list_width", width)
-                if (pushed !== face.settings.list_hidden)
-                    Ui.set("list_hidden", pushed)
-                dragged = 0
+            // As wide as what is in it, which a width here would overrule
+            sourceComponent: Item {
+                readonly property alias sidebar: sidebar
+                width: sidebar.x + (sidebar.covers ? 90 : sidebar.width)
+                NavBar { id: nav; height: parent.height }
+                Sidebar {
+                    id: sidebar
+                    x: nav.width
+                    property real dragged: 0
+                    // Pulled further than it can shrink, the list hides
+                    readonly property bool pushed: dragged > 0 && dragged < 200
+                    hidden: dragged ? pushed : Ui.listHidden
+                    // It gives way to the chat, until only the pictures are left
+                    readonly property real most: dragged ? 566 : Math.max(320, face.width - nav.width - Ui.chatRoom)
+                    readonly property real rest: face.width - nav.width
+                    // Nothing of the chat could be read beside it
+                    readonly property bool covers: !narrow && rest > 0 && rest - 320 < 340
+                    width: narrow ? 90 : covers ? rest : Math.min(most, face.clamp(dragged || face.settings && face.settings.list_width || face.width * 0.3))
+                    Binding { target: Ui; property: "cramped"; value: sidebar.rest > 0 && sidebar.rest - 320 < Ui.chatRoom }
+                    Binding { target: Ui; property: "pageCovers"; value: sidebar.covers }
+                    height: parent.height
+                    function settle() {
+                        if (!dragged)
+                            return
+                        if (!pushed)
+                            Ui.set("list_width", width)
+                        if (pushed !== Ui.listHidden)
+                            Ui.showList(!pushed)
+                        dragged = 0
+                    }
+                }
             }
         }
         Item {
             id: middle
-            anchors { left: sidebar.right; right: drawer.covers ? parent.right : drawer.left; top: parent.top; bottom: parent.bottom }
+            // The messages are laid out once for the new width, not again and again while the drawer slides
+            anchors { left: left.right; right: drawer.covers || !Ui.drawer ? parent.right : drawer.left; top: parent.top; bottom: parent.bottom }
             clip: true
-            visible: !Ui.drawerCovers
-            Welcome { anchors.fill: parent; visible: !face.chat }
+            // Under a page that takes all the room it stays as it is, so that it is there at once afterwards
+            visible: !Ui.drawerCovers && !Ui.pageCovers
+            Welcome { id: welcome; anchors.fill: parent; visible: !face.chat && !Ui.single }
+            Entrance { item: welcome; on: welcome.visible }
             ChatPane { id: pane; anchors.fill: parent; visible: !!face.chat }
             FilesPanel { id: files; anchors.fill: parent; onFinished: pane.composer.focusField(); onMore: pane.composer.attach(documents ? "document" : "photos") }
+            Curtain { of: files }
         }
         Drawer {
             id: drawer
             readonly property real wide: face.clamp(face.width * 0.3)
-            readonly property real room: main.width - nav.width - sidebar.width
+            readonly property real room: main.width - left.width
             // Without room for both, it takes the place of the chat
             readonly property bool covers: room - wide < 340
             Binding { target: Ui; property: "drawerCovers"; value: drawer.covers && Ui.drawer !== "" }
             anchors.right: parent.right
             height: parent.height
-            width: !Ui.drawer ? 0 : covers ? room : wide
-            visible: width > 0
+            width: covers ? room : wide
         }
         // Drag the line between the columns. It lies above both, but below what covers the whole window.
         MouseArea {
-            x: sidebar.x + sidebar.width - 3
+            readonly property Item sidebar: left.item ? left.item.sidebar : null
+            visible: !!sidebar && !Ui.pageCovers
+            x: left.width - 3
             width: 6
             height: parent.height
             cursorShape: Qt.SplitHCursor
@@ -197,13 +224,16 @@ Item {
             onPressed: mouse => from = mapToItem(main, mouse.x, 0).x - sidebar.width
             onPositionChanged: mouse => { if (pressed) sidebar.dragged = Math.max(1, mapToItem(main, mouse.x, 0).x - from) }
             onReleased: sidebar.settle()
-            onDoubleClicked: face.settings.list_hidden ? Ui.set("list_hidden", false) : Ui.set("list_width", 0)
+            onDoubleClicked: Ui.listHidden ? Ui.showList(true) : Ui.set("list_width", 0)
         }
         VoiceBar { anchors { horizontalCenter: middle.horizontalCenter; top: parent.top; topMargin: Theme.headerHeight + 8 } }
         CornerVideo {}
         MediaViewer { id: viewer; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
         PdfViewer { id: paper; anchors.fill: parent; onVisibleChanged: if (!visible) pane.composer.focusField() }
         StatusViewer { id: statuses; anchors.fill: parent }
+        Curtain { of: viewer }
+        Curtain { of: paper }
+        Curtain { of: statuses }
     }
 
     readonly property bool blurred: !!settings && settings.privacy_screen && !inUse && !near.hovered
@@ -218,15 +248,16 @@ Item {
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Loading your chats"); size: 15; dim: true }
     }
 
-    Toasts { id: toasts; anchors { left: parent.left; bottom: parent.bottom; leftMargin: Theme.navWidth + 20; bottomMargin: Ui.pageButtons ? 84 : 20 } }
+    Toasts { id: toasts; anchors { left: parent.left; bottom: parent.bottom; leftMargin: (Ui.single ? 0 : Theme.navWidth) + 20; bottomMargin: Ui.pageButtons ? 84 : 20 } }
     PopupMenu { id: menu }
+    Flyout { id: flyout }
     Dialogs { id: dialogs; anchors.fill: parent; property bool inviting: false }
     LockScreen { id: lock }
     Palette { id: palette }
 
     // A bubble picture, the files to send and the like have their own keys
     readonly property bool keys: frame.ready && Ui.covers === 0 && !viewer.visible && !paper.visible
-    Commands { sidebar: sidebar; pane: pane; active: face.keys && !files.visible && !statuses.visible; onPaletteWanted: palette.open() }
+    Commands { sidebar: left.item ? left.item.sidebar : null; pane: pane; active: face.keys && !files.visible && !statuses.visible; onPaletteWanted: palette.open() }
     Shortcut {
         sequence: "Escape"
         enabled: face.keys
@@ -240,7 +271,8 @@ Item {
             else if (face.chat && pane.composer.cancel()) return
             else if (Ui.drawer) Ui.closeDrawer()
             else if (Ui.top) Ui.pop()
-            else if (face.chat) Ui.closeChat()
+            // A whole window would be gone too easily
+            else if (face.chat && !Ui.single) Ui.closeChat()
         }
     }
     Shortcut { sequences: [StandardKey.Quit]; enabled: !face.keys; onActivated: Qt.quit() }

@@ -5,6 +5,7 @@
 #include "installation.h"
 #include "messagetext.h"
 #include "outbox.h"
+#include "traymenu.h"
 
 #include <KNotification>
 #include <KNotificationReplyAction>
@@ -63,7 +64,6 @@ Desktop::Desktop(QObject *parent)
     : QObject(parent)
 {
     theDesktop = this;
-    connect(this, &Desktop::menuChanged, this, &Desktop::refreshMenu);
     connect(qGuiApp->styleHints(), &QStyleHints::colorSchemeChanged, this, &Desktop::refreshTray);
     QAccessible::installActivationObserver(this);
     Outbox::clear();
@@ -91,6 +91,47 @@ bool Desktop::outside()
 void Desktop::setWindow(QWindow *window)
 {
     m_window = window;
+}
+
+void Desktop::setChatWindow(const QString &account, const QString &chat, QWindow *window)
+{
+    if (window)
+        m_chatWindows.insert({account, chat}, window);
+    else
+        m_chatWindows.remove({account, chat});
+}
+
+bool Desktop::hasWindow(const QString &account, const QString &chat) const
+{
+    return m_chatWindows.contains({account, chat});
+}
+
+bool Desktop::raiseChat(const QString &account, const QString &chat)
+{
+    for (auto it = m_chatWindows.cbegin(); it != m_chatWindows.cend(); ++it) {
+        if (it.key().second == chat && (account.isEmpty() || it.key().first == account) && *it) {
+            bring(*it);
+            return true;
+        }
+    }
+    return false;
+}
+
+void Desktop::handOver(const QString &account, const QString &chat, const QString &what, const QVariantMap &data)
+{
+    // Objects of a script belong to its window and mean nothing in another one
+    Q_EMIT handedOver(account, chat, what, Core::plain(data).toMap());
+}
+
+void Desktop::setBusy(int pane, bool busy)
+{
+    const bool before = this->busy();
+    if (busy)
+        m_busy.insert(pane);
+    else
+        m_busy.remove(pane);
+    if (before != this->busy())
+        Q_EMIT busyChanged();
 }
 
 QString Desktop::version() const
@@ -165,18 +206,13 @@ void Desktop::showTray(bool on)
         m_tray->setStatus(KStatusNotifierItem::Active);
         m_tray->setStandardActionsEnabled(false);
         // The tray deletes its menu
-        auto *menu = new QMenu;
-        connect(menu->addAction(tr("Open WhatsLight")), &QAction::triggered, this, &Desktop::raise);
-        m_quietAction = menu->addAction(tr("Do not disturb"));
-        m_quietAction->setCheckable(true);
-        connect(m_quietAction, &QAction::triggered, this, &Desktop::quietRequested);
-        m_lockAction = menu->addAction(tr("Lock"));
-        connect(m_lockAction, &QAction::triggered, this, &Desktop::lockRequested);
-        refreshMenu();
-        menu->addSeparator();
-        connect(menu->addAction(tr("Quit")), &QAction::triggered, this, &Desktop::quitRequested);
-        m_tray->setContextMenu(menu);
-        connect(m_tray, &KStatusNotifierItem::activateRequested, this, &Desktop::toggleRequested);
+        m_trayMenu = new TrayMenu(this);
+        m_trayMenu->refresh(m_menu, m_quiet);
+        m_tray->setContextMenu(m_trayMenu);
+        connect(m_tray, &KStatusNotifierItem::activateRequested, this, [this] {
+            allowTray();
+            Q_EMIT toggleRequested();
+        });
         refreshTray();
     } else {
         delete std::exchange(m_tray, nullptr);
@@ -207,44 +243,19 @@ void Desktop::refreshToolTip()
     m_tray->setToolTip(u"net.devemperor.whatslight"_s, u"WhatsLight"_s, m_quiet ? tr("Do not disturb. %1").arg(unread) : unread);
 }
 
-void Desktop::refreshMenu()
+void Desktop::setMenu(const QVariantMap &menu)
 {
-    if (!m_quietAction || !m_lockAction)
+    if (menu == m_menu)
         return;
-    m_quietAction->setChecked(m_quiet);
-    m_lockAction->setVisible(m_lockable);
-    for (const QPointer<QAction> &action : std::exchange(m_accountActions, {}))
-        delete action;
-    auto *menu = qobject_cast<QMenu *>(m_quietAction->parent());
-    if (!menu || m_accounts.size() < 2)
-        return;
-    const auto insert = [this, menu](QAction *action) {
-        menu->insertAction(m_quietAction, action);
-        m_accountActions += action;
-    };
-    const auto separator = [insert, menu] {
-        auto *line = new QAction(menu);
-        line->setSeparator(true);
-        insert(line);
-    };
-    separator();
-    for (const QVariant &entry : std::as_const(m_accounts)) {
-        const QVariantMap account = entry.toMap();
-        const QString phone = account.value(u"phone"_s).toString();
-        QString name = account.value(u"name"_s, phone).toString();
-        if (name.isEmpty())
-            name = phone.isEmpty() ? tr("New account") : phone;
-        // A single "&" would underline the next letter
-        name.replace(u'&', u"&&"_s);
-        const int messages = account.value(u"messages"_s).toInt();
-        auto *action = new QAction(messages > 0 ? tr("%1 (%2)").arg(name).arg(messages) : name, menu);
-        action->setCheckable(true);
-        action->setChecked(account.value(u"shown"_s).toBool());
-        connect(action, &QAction::triggered, this,
-                [this, id = account.value(u"id"_s).toString()] { Q_EMIT accountRequested(id); });
-        insert(action);
-    }
-    separator();
+    m_menu = menu;
+    if (m_trayMenu)
+        m_trayMenu->refresh(m_menu, m_quiet);
+    Q_EMIT menuChanged();
+}
+
+QMenu *Desktop::trayMenu() const
+{
+    return m_trayMenu;
 }
 
 void Desktop::setPlainTray(bool plain)
@@ -270,7 +281,8 @@ void Desktop::setQuiet(bool quiet)
     if (m_quiet == quiet)
         return;
     m_quiet = quiet;
-    refreshMenu();
+    if (m_trayMenu)
+        m_trayMenu->refresh(m_menu, m_quiet);
     refreshTray();
     refreshToolTip();
     Q_EMIT trayChanged();
@@ -339,9 +351,13 @@ void Desktop::notify(const QVariantMap &data)
     const QString chat = data.value(u"chat"_s).toString();
     const QString message = data.value(u"message"_s).toString();
     // One for every message. The desktop only changes the text of one it has already shown, and nobody would see that.
-    auto *notification = new KNotification(u"message"_s, KNotification::CloseOnTimeout, this);
+    const bool stays = data.value(u"stays"_s).toBool();
+    auto *notification = new KNotification(u"message"_s, stays ? KNotification::Persistent : KNotification::CloseOnTimeout, this);
     notification->setComponentName(u"whatslight"_s);
-    QList<QPointer<KNotification>> &shown = m_notifications[{account, chat}];
+    connect(notification, &KNotification::xdgActivationTokenChanged, this, [notification] { allow(notification->xdgActivationToken()); });
+    // What it is about, if that is not simply the chat. It closes together with others about the same.
+    const QString about = data.value(u"about"_s, chat).toString();
+    QList<QPointer<KNotification>> &shown = m_notifications[{account, about}];
     shown.removeIf([](const QPointer<KNotification> &one) { return !one; });
     if (shown.size() >= 50)
         shown.takeFirst()->close();
@@ -360,9 +376,17 @@ void Desktop::notify(const QVariantMap &data)
     }
     connect(notification->addDefaultAction(tr("Open")), &KNotificationAction::activated, this,
             [this, account, chat, message] { Q_EMIT openChat(account, chat, message); });
-    if (!chat.isEmpty()) {
+    if (!chat.isEmpty() && about == chat) {
         connect(notification->addAction(tr("Mark as read")), &KNotificationAction::activated, this,
                 [this, account, chat] { Q_EMIT markRead(account, chat); });
+    }
+    const QVariantList buttons = data.value(u"buttons"_s).toList();
+    for (const QVariant &entry : buttons) {
+        const QVariantMap button = entry.toMap();
+        connect(notification->addAction(button.value(u"text"_s).toString()), &KNotificationAction::activated, this,
+                [this, account, chat, message, name = button.value(u"name"_s).toString()] {
+                    Q_EMIT notificationAction(account, chat, message, name);
+                });
     }
     if (data.value(u"reply"_s).toBool()) {
         auto answer = std::make_unique<KNotificationReplyAction>(tr("Reply"));
@@ -416,6 +440,7 @@ void Desktop::announceCall(const QVariantMap &data)
     closeCall();
     m_call = new KNotification(u"call"_s, KNotification::Persistent, this);
     m_call->setComponentName(u"whatslight"_s);
+    connect(m_call, &KNotification::xdgActivationTokenChanged, this, [call = m_call.data()] { allow(call->xdgActivationToken()); });
     m_call->setTitle(data.value(u"title"_s).toString());
     m_call->setText(data.value(u"body"_s).toString().toHtmlEscaped());
     m_call->setIconName(u"net.devemperor.whatslight"_s);
@@ -604,7 +629,7 @@ void Desktop::sendFiles(const QVariantMap &request)
                     --theDesktop->m_preparing;
                     Q_EMIT theDesktop->preparingChanged();
                     if (!errors.isEmpty())
-                        Q_EMIT theDesktop->notPrepared(errors.join(u'\n'));
+                        Q_EMIT theDesktop->notPrepared(errors.join(u'\n'), ready.value(u"pane"_s).toInt());
                 }
                 if (Core *core = Core::instance(); core && !ready.value(u"files"_s).toList().isEmpty())
                     core->send(ready);
@@ -642,15 +667,45 @@ void Desktop::showFile(const QString &path)
 
 void Desktop::raise()
 {
-    if (!m_window)
+    bring(m_window);
+}
+
+void Desktop::bring(QWindow *window)
+{
+    if (!window)
         return;
-    if (m_window->visibility() == QWindow::Minimized)
-        m_window->showNormal();
+    if (window->visibility() == QWindow::Minimized)
+        window->showNormal();
     else
-        m_window->show();
-    m_window->raise();
-    KWindowSystem::updateStartupId(m_window);
-    KWindowSystem::activateWindow(m_window);
+        window->show();
+    window->raise();
+    if (KWindowSystem::isPlatformX11()) {
+        KWindowSystem::updateStartupId(window);
+        KWindowSystem::activateWindow(window);
+    } else {
+        // The AppImage has KWindowSystem only for X11, on Wayland it would do nothing there
+        window->requestActivate();
+    }
+}
+
+void Desktop::allow(const QString &token)
+{
+    if (token.isEmpty())
+        return;
+    // Qt takes it from there with the next window that wants to the front. An old one would only be refused
+    qputenv("XDG_ACTIVATION_TOKEN", token.toUtf8());
+    QTimer::singleShot(3000, qApp, [token] {
+        if (qEnvironmentVariable("XDG_ACTIVATION_TOKEN") == token)
+            qunsetenv("XDG_ACTIVATION_TOKEN");
+    });
+}
+
+void Desktop::allowTray()
+{
+    if (const QString token = m_tray ? m_tray->providedToken() : QString(); token != m_trayToken) {
+        m_trayToken = token;
+        allow(token);
+    }
 }
 
 void Desktop::tidy()

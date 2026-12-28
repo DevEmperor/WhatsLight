@@ -28,7 +28,10 @@ Item {
             field.Accessible.announce(chosen.name || chosen.emoji)
     }
 
-    function focusField() { field.forceActiveFocus() }
+    // Nobody writes in a chat they only look at
+    readonly property bool looking: Ui.peeking
+    onLookingChanged: if (looking) field.focus = false
+    function focusField() { if (!looking) field.forceActiveFocus() }
     // Letters typed while nothing has the cursor
     function typed(text) {
         if (!field.visible || recordingHere)
@@ -104,8 +107,8 @@ Item {
             suggestions = found.slice(0, 40).map(member => ({ id: member.id, name: member.name, length: person[1].length + 1 }))
             return
         }
-        const emoji = before.match(/(?:^|\s):([a-z_]{2,20})$/)
-        suggestions = emoji ? emojiNames.matching(emoji[1].replace(/_/g, " "), Math.min(12, Math.floor((column.width - 12) / 44))).map(text => ({ emoji: text, length: emoji[1].length + 1 })) : []
+        const emoji = before.match(/(?:^|\s):([A-Za-z_]{2,20})$/)
+        suggestions = emoji ? emojiNames.matching(emoji[1].replace(/_/g, " ")).map(text => ({ emoji: text, length: emoji[1].length + 1 })) : []
     }
     function take(entry) {
         const end = field.cursorPosition
@@ -175,20 +178,64 @@ Item {
         ":-O": "😮", ":O": "😮", ":-o": "😮", ":-*": "😘", ":*": "😘", ":-/": "😕", ":-|": "😐", ":|": "😐", "8-)": "😎", "B-)": "😎", "<3": "❤️", "(y)": "👍", "(Y)": "👍", "(n)": "👎", "(N)": "👎"
     })
     property int wrote: 0 // length of the text before the last change
+    // The one that has just become an emoji, {at, typed, emoji}, until anything else changes
+    property var replaced: null
+    property bool takingBack: false
     function replaceEmoticon() {
         const typed = field.text.length === wrote + 1
         wrote = field.text.length
-        if (!typed || Ui.settings && Ui.settings.emoticons === false)
+        replaced = null
+        if (!typed || takingBack || Ui.settings && Ui.settings.emoticons === false)
             return
         const at = field.cursorPosition
         const word = field.text.slice(Math.max(0, at - 4), at).match(/(?:^|\s)(\S{2,3})$/)
         const emoji = word && emoticons[word[1]]
-        if (emoji)
-            replace(at - word[1].length, at, emoji)
+        if (emoji) {
+            const from = at - word[1].length
+            replace(from, at, emoji)
+            replaced = { at: from, typed: word[1], emoji: emoji }
+        }
+    }
+    // Backspace right after it brings back what was typed
+    function keepEmoticon() {
+        const last = replaced
+        if (!last || field.selectedText || field.cursorPosition !== last.at + last.emoji.length)
+            return false
+        takingBack = true
+        replace(last.at, last.at + last.emoji.length, last.typed)
+        takingBack = false
+        return true
     }
     function schedule() {
         const chat = chatId
         Ui.dialog("schedule", { chat: chat, text: field.text.trim(), done: () => { if (chat === composer.chatId) setText("") ; Core.send({ do: "compose", chat: chat, text: "" }) } })
+    }
+    // Addresses that were pasted lose the marks of who shared them. Whoever takes that back keeps them as they were
+    property var untouched: []
+    function look(pasted) {
+        if (Ui.settings && Ui.settings.clean_links && /https?:\/\//.test(pasted))
+            Core.send({ do: "pasted", text: pasted })
+    }
+    function clean(links) {
+        const done = []
+        for (const [link, cleaned] of links) {
+            const at = field.text.lastIndexOf(link)
+            if (at < 0 || untouched.includes(link))
+                continue
+            const cursor = field.cursorPosition
+            replace(at, at + link.length, cleaned)
+            field.cursorPosition = cursor <= at ? cursor : Math.max(at, cursor - link.length + cleaned.length)
+            done.push([link, cleaned])
+        }
+        untouched = untouched.concat(done.map(pair => pair[0]))
+        if (done.length)
+            Ui.offer(done.length === 1 ? qsTr("Tracking removed from the link") : qsTr("Tracking removed from %1 links").arg(done.length), qsTr("Undo"), () => {
+                for (const [link, cleaned] of done) {
+                    const at = field.text.lastIndexOf(cleaned)
+                    if (at >= 0)
+                        replace(at, at + cleaned.length, link)
+                }
+            })
     }
     property alias attachments: attachments
     function attach(kind) { attachments.choose(kind) }
@@ -197,8 +244,13 @@ Item {
         panel = ""
         mentions = []
         suggestions = []
+        untouched = []
     }
-    EmojiModel { id: emojiNames }
+    EmojiModel {
+        id: emojiNames
+        recent: Ui.settings ? Ui.settings.recent_emoji || [] : []
+        tone: Ui.settings ? Ui.settings.skin_tone || 0 : 0
+    }
 
     Connections {
         target: Core
@@ -219,6 +271,17 @@ Item {
                 composer.setText(data.text)
                 composer.focusField()
                 break
+            case "unsent":
+                if (data.chat !== composer.chatId)
+                    break
+                Ui.editing = ""
+                composer.mentions = composer.mentions.concat(data.mentions || [])
+                if (data.reply)
+                    Ui.reply = data.reply
+                composer.setText(data.text)
+                composer.focusField()
+                break
+            case "cleaned": composer.clean(data.links); break
             case "restore":
                 if (data.chat === composer.chatId && !field.text)
                     composer.setText(data.text)
@@ -237,36 +300,46 @@ Item {
         anchors { left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 12; top: parent.top }
         spacing: 0
 
-        // Emoji to choose from, side by side
+        // Emoji to choose from, side by side. All that fit, so the row scrolls
         Rectangle {
-            width: emojiRow.width + 12
+            width: Math.min(parent.width, composer.suggestions.length * 44 + 12)
             height: visible ? 56 : 0
             visible: composer.suggestions.length > 0 && !!composer.suggestions[0].emoji
             radius: 16
             color: Theme.composer
-            Row {
+            ListView {
                 id: emojiRow
-                anchors.centerIn: parent
-                Repeater {
-                    model: parent.parent.visible ? composer.suggestions : []
-                    Rectangle {
-                        id: fitting
-                        required property var modelData
-                        required property int index
-                        width: 44
-                        height: 44
-                        radius: 10
-                        color: index === composer.suggestion || fittingHover.hovered ? Theme.surfaceHighlight : "transparent"
-                        Accessible.role: Accessible.ListItem
-                        Accessible.name: modelData.emoji || ""
-                        Accessible.selected: index === composer.suggestion
-                        Accessible.onPressAction: composer.take(modelData)
-                        Text { anchors.centerIn: parent; text: fitting.modelData.emoji || ""; font.pointSize: Theme.points(24); renderType: Text.NativeRendering }
-                        HoverHandler { id: fittingHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: composer.take(fitting.modelData) }
-                    }
+                anchors { fill: parent; margins: 6 }
+                orientation: ListView.Horizontal
+                boundsBehavior: Flickable.StopAtBounds
+                clip: true
+                model: parent.visible ? composer.suggestions : []
+                currentIndex: composer.suggestion
+                // The arrow keys always show what comes next
+                highlightRangeMode: ListView.ApplyRange
+                preferredHighlightBegin: 44
+                preferredHighlightEnd: width - 44
+                highlightMoveDuration: Theme.time(90)
+                SmoothScroll { target: emojiRow }
+                delegate: Rectangle {
+                    id: fitting
+                    required property var modelData
+                    required property int index
+                    width: 44
+                    height: 44
+                    radius: 10
+                    color: index === composer.suggestion || fittingHover.hovered ? Theme.surfaceHighlight : "transparent"
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: modelData.emoji || ""
+                    Accessible.selected: index === composer.suggestion
+                    Accessible.onPressAction: composer.take(modelData)
+                    Text { anchors.centerIn: parent; text: fitting.modelData.emoji || ""; font.pointSize: Theme.points(24); renderType: Text.NativeRendering }
+                    HoverHandler { id: fittingHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: composer.take(fitting.modelData) }
                 }
             }
+            EdgeFade { row: emojiRow; ground: Theme.composer }
+            EdgeFade { row: emojiRow; ground: Theme.composer; atStart: true }
         }
         // People to choose from
         Rectangle {
@@ -346,6 +419,7 @@ Item {
                     author: Ui.reply ? Ui.reply.author : ""
                     colour: Ui.reply ? Ui.reply.colour : 0
                     text: Ui.editing ? composer.before : Ui.reply ? Ui.reply.text : ""
+                    symbol: Ui.reply && !Ui.editing ? Ui.reply.symbol || "" : ""
                     thumbnail: Ui.reply ? Ui.reply.thumbnail || "" : ""
                     onClosed: composer.cancel()
                 }
@@ -393,7 +467,7 @@ Item {
                 iconName: "add"
                 hint: qsTr("Attach")
                 rotation: attachments.visible ? 45 : 0
-                Behavior on rotation { NumberAnimation { duration: 120 } }
+                Behavior on rotation { NumberAnimation { duration: Theme.time(120) } }
                 onClicked: attachments.toggle()
             }
             // Not inside the button, or it would turn away with it
@@ -430,8 +504,10 @@ Item {
                     id: field
                     objectName: "composer"
                     Accessible.name: placeholderText
-                    topPadding: Math.max(10, (40 - contentHeight) / 2)
-                    bottomPadding: topPadding
+                    // An emoji makes its line higher, the words stay where they are
+                    FontMetrics { id: words; font: field.font }
+                    topPadding: Math.max(10, (40 - words.height) / 2) - spelling.drop
+                    bottomPadding: Math.max(lineCount > 1 ? 10 : 0, 40 - topPadding - contentHeight)
                     leftPadding: 0
                     rightPadding: 8
                     wrapMode: TextArea.Wrap
@@ -450,8 +526,12 @@ Item {
                         // A new field says once that it is empty, which would throw away the draft
                         if (composer.restoring || !text && !composer.wrote)
                             return
+                        const more = text.length - composer.wrote
                         composer.replaceEmoticon()
                         composer.findSuggestions()
+                        // Nobody types that much at once
+                        if (more > 12)
+                            composer.look(text.slice(Math.max(0, cursorPosition - more), cursorPosition))
                         if (!Ui.editing)
                             Core.send({ do: "compose", chat: composer.chatId, text: text })
                     }
@@ -478,6 +558,8 @@ Item {
                             // Went on with the list
                         } else if (event.key === Qt.Key_Escape && composer.cancel()) {
                             // Done
+                        } else if (event.key === Qt.Key_Backspace && event.modifiers === Qt.NoModifier && composer.keepEmoticon()) {
+                            // The emoji is ":-)" again
                         } else if (event.key === Qt.Key_Up && (!text || control) && Core.timeline.lastEditable()) {
                             Core.send({ do: "edit_source", message: Core.timeline.lastEditable() })
                         } else if (control && shift && event.key === Qt.Key_V) {
@@ -488,6 +570,8 @@ Item {
                                 Ui.filesRequested(files, false)
                             else
                                 event.accepted = false
+                        } else if (event.matches(StandardKey.Undo) && !text && !canUndo && Core.timeline.waits()) {
+                            Core.send({ do: "unsend" })
                         } else if (event.matches(StandardKey.Copy) && !selectedText && Desktop.copySelection()) {
                             // Text of a message was selected
                         } else if (control && event.key === Qt.Key_B) {
@@ -533,6 +617,7 @@ Item {
                 mentions: composer.mentions.map(person => person.name)
                 linkColor: Theme.link
                 markColor: Theme.contentDim
+                emojiSize: Theme.points(21)
             }
 
             RecordingBar {

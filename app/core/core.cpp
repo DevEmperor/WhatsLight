@@ -14,7 +14,7 @@ Core *theCore = nullptr;
 // Values that were never set would make "undefined" out of every binding, and no binding would notice the first one
 constexpr const char *values[] = {"link", "me", "settings", "chat", "info", "statuses", "communities", "call", "voice",
                                   "devices", "speech", "invite", "preview", "uploads", "stickers", "gifs", "privacy", "storage",
-                                  "counts", "more", "library", "files", "accounts"};
+                                  "counts", "more", "library", "files", "accounts", "keep"};
 constexpr const char *lists[] = {"chats", "contacts", "found", "starred", "chat_starred", "calls"};
 } // namespace
 
@@ -27,7 +27,29 @@ Core::Core(QObject *parent)
 #endif
     , m_timeline(new LiveTimeline(this))
 {
+    prepare();
     theCore = this;
+}
+
+Core::Core(Core *main, int pane, QQmlEngine *engine)
+    : QObject(nullptr)
+#if QT_VERSION >= QT_VERSION_CHECK(6, 11, 0)
+    , m_state(QQmlPropertyMap::create(this))
+#else
+    , m_state(new QQmlPropertyMap(this))
+#endif
+    , m_timeline(new LiveTimeline(this))
+    , m_main(main)
+    , m_pane(pane)
+    , m_engine(engine)
+    , m_demo(main->m_demo)
+{
+    prepare();
+    main->m_panes.insert(pane, this);
+}
+
+void Core::prepare()
+{
     for (const char *name : values)
         m_state->insert(QString::fromLatin1(name), QVariant::fromValue(nullptr));
     for (const char *name : lists)
@@ -36,6 +58,12 @@ Core::Core(QObject *parent)
 
 Core::~Core()
 {
+    if (m_pane) {
+        // The other one may have gone first
+        if (theCore)
+            theCore->m_panes.remove(m_pane);
+        return;
+    }
     stop();
     theCore = nullptr;
 }
@@ -45,10 +73,20 @@ Core *Core::instance()
     return theCore;
 }
 
-Core *Core::create(QQmlEngine *, QJSEngine *)
+Core *Core::of(const QObject *object)
 {
-    QJSEngine::setObjectOwnership(theCore, QJSEngine::CppOwnership);
-    return theCore;
+    return theCore ? create(qmlEngine(object), nullptr) : nullptr;
+}
+
+Core *Core::create(QQmlEngine *engine, QJSEngine *)
+{
+    Core *core = theCore;
+    for (Core *pane : std::as_const(theCore->m_panes)) {
+        if (engine && pane->m_engine == engine)
+            core = pane;
+    }
+    QJSEngine::setObjectOwnership(core, QJSEngine::CppOwnership);
+    return core;
 }
 
 void Core::start(const QVariantMap &options)
@@ -56,9 +94,21 @@ void Core::start(const QVariantMap &options)
     m_demo = options.value(u"demo"_s).toBool();
     const auto changed = [](void *context, const char *json, size_t length) {
         // Reading JSON takes a moment for a long list, so it happens on the core's thread
-        const QJsonArray changes = QJsonDocument::fromJson(QByteArray::fromRawData(json, qsizetype(length))).array();
+        const QJsonDocument document = QJsonDocument::fromJson(QByteArray::fromRawData(json, qsizetype(length)));
         auto *core = static_cast<Core *>(context);
-        QMetaObject::invokeMethod(core, [core, changes] { core->apply(changes); }, Qt::QueuedConnection);
+        if (document.isArray()) {
+            const QJsonArray changes = document.array();
+            QMetaObject::invokeMethod(core, [core, changes] { core->apply(changes); }, Qt::QueuedConnection);
+            return;
+        }
+        // {"pane": …, "changes": […]} is for a window with a single chat
+        const int pane = document[u"pane"].toInt();
+        const QJsonArray changes = document[u"changes"].toArray();
+        const auto handOn = [core, pane, changes] {
+            if (Core *other = core->m_panes.value(pane))
+                other->apply(changes);
+        };
+        QMetaObject::invokeMethod(core, handOn, Qt::QueuedConnection);
     };
     const auto frame = [](void *context, const char *slot, uint32_t width, uint32_t height, const uint8_t *rgba) {
         QImage image;
@@ -87,7 +137,7 @@ void Core::stop()
 }
 
 // Compiled QML hands over lists and objects of a script as they are, and JSON knows nothing of those
-static QVariant plain(const QVariant &value)
+QVariant Core::plain(const QVariant &value)
 {
     if (value.metaType() == QMetaType::fromType<QJSValue>())
         return plain(value.value<QJSValue>().toVariant());
@@ -108,6 +158,11 @@ static QVariant plain(const QVariant &value)
 
 void Core::send(const QVariantMap &request)
 {
+    if (m_main) {
+        QVariantMap ours = request;
+        ours.insert(u"pane"_s, m_pane);
+        return m_main->send(ours);
+    }
     if (!m_core)
         return;
     QJsonObject object;
@@ -123,7 +178,7 @@ void Core::send(const QVariantMap &request)
 const Core::Picture &Core::ask(QHash<QString, Picture> &pictures, const QString &id, const QString &request)
 {
     Picture &picture = pictures[id];
-    if (!picture.asked && !id.isEmpty() && m_core) {
+    if (!picture.asked && !id.isEmpty() && (m_core || m_main)) {
         picture.asked = true;
         send({{u"do"_s, request}, {u"id"_s, id}});
     }

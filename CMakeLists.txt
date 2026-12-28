@@ -86,6 +86,8 @@ qt_add_qml_module(whatslight_ui
         app/core/whatslight_core.h
         app/core/rowmodel.cpp app/core/rowmodel.h
         app/desktop/callsession.cpp app/desktop/callsession.h
+        app/desktop/chatsearch.cpp app/desktop/chatsearch.h
+        app/desktop/chatwindows.cpp app/desktop/chatwindows.h
         app/desktop/composerformat.cpp app/desktop/composerformat.h
         app/desktop/desktop.cpp app/desktop/desktop.h
         app/desktop/globalkeys.cpp app/desktop/globalkeys.h
@@ -96,6 +98,7 @@ qt_add_qml_module(whatslight_ui
         app/desktop/pictureeditor.cpp app/desktop/pictureeditor.h
         app/desktop/placesearch.cpp app/desktop/placesearch.h
         app/desktop/pressoutside.cpp app/desktop/pressoutside.h
+        app/desktop/traymenu.cpp app/desktop/traymenu.h
         app/desktop/updater.cpp app/desktop/updater.h
         app/desktop/windowplace.cpp app/desktop/windowplace.h
         app/pictures/animatedpicture.cpp app/pictures/animatedpicture.h
@@ -120,6 +123,7 @@ qt_add_resources(whatslight_ui notifications PREFIX /knotifications6 FILES packa
 qt_add_resources(whatslight_ui desktop PREFIX /desktop BASE packaging FILES
     packaging/net.devemperor.whatslight.desktop
     packaging/net.devemperor.whatslight.window.desktop
+    packaging/net.devemperor.whatslight.search.desktop
     packaging/whatslight-send.desktop
     packaging/release-key.der
 )
@@ -177,6 +181,8 @@ file(READ packaging/net.devemperor.whatslight.window.desktop WINDOW_KEY)
 string(REPLACE "Type=Application\n" "Type=Application\nNoDisplay=true\n" WINDOW_KEY "${WINDOW_KEY}")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/applications/net.devemperor.whatslight.window.desktop "${WINDOW_KEY}")
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/applications/net.devemperor.whatslight.window.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+# Chats in the search of the start menu
+install(FILES packaging/net.devemperor.whatslight.search.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/krunner/dbusplugins RENAME net.devemperor.whatslight.desktop)
 install(FILES packaging/whatslight-send.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/kio/servicemenus)
 install(FILES icons/app/whatslight.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME net.devemperor.whatslight.svg)
 # For a tray in one colour, see Desktop::refreshTray for the names

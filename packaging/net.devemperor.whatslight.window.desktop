@@ -4,6 +4,11 @@ Type=Application
 # run. The other keys are for a call and do nothing then.
 Name=WhatsLight
 Icon=net.devemperor.whatslight
+# Without the first one KDE does not allow the window to come to the front. The second one is for the icon beside the
+# pointer: every press of a key starts the program for a moment, and it would bounce each time. The AppImage turns it on
+# while WhatsLight does not run, see Installation::announceStart
+StartupNotify=true
+X-KDE-StartupNotify=false
 # Without this KDE adds one more key, which only starts it
 X-KDE-GlobalShortcutType=Service
 Actions=toggle;mute;accept;end;

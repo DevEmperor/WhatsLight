@@ -224,12 +224,15 @@ impl Worker {
             from_me,
             content,
             background,
-            viewed: from_me || viewed,
+            viewed: from_me || viewed || self.status_seen_elsewhere(&info.id),
             download_failed: false,
         };
         if let Err(error) = self.archive.put_status(&status) {
             log::warn!("could not store a status update: {error}");
             return false;
+        }
+        if !from_me {
+            self.keep_status_address(info);
         }
         if let Err(error) = self
             .archive
@@ -301,6 +304,9 @@ impl Worker {
             return;
         };
         let sender = status.sender.clone();
+        // While it loads it has not failed, and a file that is gone is no longer named.
+        let _ = self.archive.set_status_download_failed(&id, false);
+        self.emit_statuses();
         self.download_status_media(&id, &sender, media);
     }
 
@@ -485,7 +491,7 @@ impl Worker {
                     .map_err(|error| error.to_string())?;
                 let sent = client
                     .status()
-                    .send_image(upload, thumbnail, caption.as_deref(), &recipients, options)
+                    .send_image(upload, thumbnail.into(), caption.as_deref(), &recipients, options)
                     .await
                     .map_err(|error| error.to_string())?;
                 Ok::<_, String>((sent, width, height))
@@ -550,23 +556,12 @@ impl Worker {
         self.emit_statuses();
     }
 
-    /// Marks one status viewed here and, when read receipts are on and the
-    /// account privacy allows them, tells WhatsApp so its poster sees it.
-    pub(super) fn mark_status_viewed(&mut self, id: String, sender: String, receipts: bool) {
+    /// Marks one status viewed here and tells WhatsApp, so that it is viewed
+    /// on the phone too. Its poster only hears of it when read receipts are on
+    /// and the account privacy allows them (see `more/status.rs`).
+    pub(super) fn mark_status_viewed(&mut self, id: String, receipts: bool) {
         let _ = self.archive.mark_status_viewed(&id);
-        if let (Some(client), Ok(jid)) = (self.client.clone(), sender.parse::<Jid>()) {
-            let commands = self.commands.clone();
-            tokio::spawn(async move {
-                let status = Jid::status_broadcast();
-                if !receipts || !receipt_allowed(&client, &status, &commands, true).await {
-                    return;
-                }
-                let ids = [id.as_str()];
-                if let Err(error) = client.mark_as_read(&status, Some(&jid), &ids).await {
-                    log::debug!("status read receipt not sent: {error}");
-                }
-            });
-        }
+        self.queue_status_read(&id, receipts);
         self.emit_statuses();
     }
 

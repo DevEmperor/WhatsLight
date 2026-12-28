@@ -3,6 +3,8 @@
 #include <QHash>
 #include <QJsonArray>
 
+#include <algorithm>
+
 using namespace Qt::StringLiterals;
 
 namespace {
@@ -135,9 +137,29 @@ int LiveTimeline::rowOf(const QString &message) const
     return -1;
 }
 
+QStringList LiveTimeline::tagsOf(const QString &message) const
+{
+    QStringList ids;
+    if (const int row = rowOf(message); row >= 0) {
+        const QVariantList marks = m_rows[row].extra.value(u"marks"_s).toList();
+        for (const QVariant &mark : marks)
+            ids += mark.toMap().value(u"id"_s).toString();
+    }
+    return ids;
+}
+
 int LiveTimeline::unreadRow() const
 {
     return rowOf(u"unread"_s);
+}
+
+double LiveTimeline::dayAt(int row) const
+{
+    for (qsizetype at = qMin<qsizetype>(row, m_rows.size() - 1); at >= 0; --at) {
+        if (m_rows[at].kind == MessageKind::Day)
+            return m_rows[at].extra.value(u"at"_s).toDouble();
+    }
+    return 0;
 }
 
 QString LiveTimeline::lastEditable() const
@@ -147,6 +169,13 @@ QString LiveTimeline::lastEditable() const
             return m_rows[row].can.contains("edit"_L1) ? m_rows[row].id : QString();
     }
     return {};
+}
+
+bool LiveTimeline::waits() const
+{
+    return std::any_of(m_rows.cbegin(), m_rows.cend(), [](const Message &row) {
+        return row.extra.value(u"held"_s).toMap().value(u"ends"_s).toDouble() > 0;
+    });
 }
 
 void LiveTimeline::apply(const QJsonObject &change)

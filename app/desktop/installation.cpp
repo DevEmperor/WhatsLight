@@ -1,5 +1,6 @@
 #include "installation.h"
 
+#include "chatsearch.h"
 #include "desktop.h"
 #include "updater.h"
 
@@ -9,6 +10,7 @@
 #include <QDBusMessage>
 #include <QDBusMetaType>
 #include <QDBusPendingCall>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -33,6 +35,9 @@ QString inside;
 // The version that is installed, if this one is newer
 std::optional<QString> older;
 
+const QString keysFile = u"net.devemperor.whatslight.window.desktop"_s;
+const QString menuFile = u"net.devemperor.whatslight.desktop"_s;
+
 QString place() { return QDir::homePath() + u"/.local/bin/whatslight"_s; }
 
 // The home folder may be a link, and the start of an AppImage follows it
@@ -56,15 +61,15 @@ QList<Entry> entries()
     const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     const QString icons = data + u"/icons/hicolor/"_s;
     const QString drawings = u":/qt/qml/WhatsLight/icons/app/"_s;
-    const QString menu = u"net.devemperor.whatslight.desktop"_s;
-    const QString keys = u"net.devemperor.whatslight.window.desktop"_s;
+    const QString menu = menuFile;
     // For a tray in one colour, see Desktop::refreshTray for the names
     const auto tray = [&](const QString &kind) {
         return Entry{drawings + kind + u".svg"_s, icons + u"symbolic/apps/net.devemperor.whatslight-"_s + kind + u".svg"_s};
     };
     return {{u":/desktop/"_s + menu, data + u"/applications/"_s + menu},
-            {u":/desktop/"_s + keys, data + u"/applications/"_s + keys, false, true},
-            {u":/desktop/"_s + keys, data + u"/kglobalaccel/"_s + keys},
+            {u":/desktop/"_s + keysFile, data + u"/applications/"_s + keysFile, false, true},
+            {u":/desktop/"_s + keysFile, data + u"/kglobalaccel/"_s + keysFile},
+            {u":/desktop/net.devemperor.whatslight.search.desktop"_s, data + u"/krunner/dbusplugins/"_s + menu},
             {u":/desktop/whatslight-send.desktop"_s, data + u"/kio/servicemenus/whatslight-send.desktop"_s, true},
             {u":/knotifications6/whatslight.notifyrc"_s, data + u"/knotifications6/whatslight.notifyrc"_s},
             {drawings + u"whatslight.svg"_s, icons + u"scalable/apps/net.devemperor.whatslight.svg"_s},
@@ -256,6 +261,30 @@ void Installation::outlast()
     QDBusConnection::sessionBus().asyncCall(call);
 }
 
+void Installation::announceStart(bool on)
+{
+    // KWin reads these files again for every key that starts something, and for every button of a notification
+    for (const QString &name : {keysFile, menuFile}) {
+        QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/applications/"_s + name);
+        if (!file.open(QIODevice::ReadWrite | QIODevice::ExistingOnly))
+            continue;
+        const QByteArray text = file.readAll();
+        // Both are equally long, so nobody ever finds half a file
+        const QByteArray yes = "\nX-KDE-StartupNotify=true \n";
+        const QByteArray no = "\nX-KDE-StartupNotify=false\n";
+        const qsizetype at = text.indexOf(on ? no : yes);
+        const QByteArray ours = "\nExec=" + quoted(program()).toUtf8();
+        if (at < 0 || !(text.contains(ours + " --toggle\n") || text.contains(ours + " %u\n")))
+            continue;
+        // With a new date the desktop would read all its menu entries again
+        const QDateTime date = file.fileTime(QFileDevice::FileModificationTime);
+        file.seek(at);
+        file.write(on ? yes : no);
+        file.flush();
+        file.setFileTime(date, QFileDevice::FileModificationTime);
+    }
+}
+
 QString Installation::folder() const
 {
     return u"~/.local/bin"_s;
@@ -289,6 +318,9 @@ bool Installation::write(QString *problem)
         text.replace("Exec=whatslight", command);
         if (entry.hidden)
             text.replace("Type=Application\n", "Type=Application\nNoDisplay=true\n");
+        // Only for KDE, others would not bring the window to the front without the first one. The file for the keys has both
+        if (!text.contains("\nX-KDE-StartupNotify="))
+            text.replace("\nStartupNotify=true\n", "\nStartupNotify=true\nX-KDE-StartupNotify=true \n");
         QDir().mkpath(QFileInfo(entry.target).path());
         QSaveFile target(entry.target);
         if (!target.open(QIODevice::WriteOnly) || target.write(text) != text.size() || !target.commit()) {
@@ -299,7 +331,9 @@ bool Installation::write(QString *problem)
         if (entry.runs)
             QFile::setPermissions(entry.target, QFile::permissions(entry.target) | QFileDevice::ExeOwner);
     }
+    announceStart(false);
     Updater::remember(u"settled_as"_s, QCoreApplication::applicationVersion());
+    ChatSearch::list(true);
     // So that links to WhatsApp find the way here. Without this program the desktop does it a little later
     QProcess::startDetached(u"/bin/sh"_s, {u"-c"_s, u"command -v update-desktop-database >/dev/null && exec update-desktop-database -q \"$1\""_s, u"sh"_s,
                                           QFileInfo(entries().constFirst().target).path()});
@@ -358,6 +392,7 @@ void Installation::leave()
         QFile::remove(entry.target);
     if (inPlace())
         QFile::remove(place());
+    ChatSearch::list(false);
     Updater::remember(u"settled_as"_s, {});
     Q_EMIT changed();
 }

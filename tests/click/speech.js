@@ -45,7 +45,9 @@ hand.wait(300)
 picture("speech-text")
 
 // Another one, which is stopped before it is finished
-const other = pane.view.itemAtRow(Core.timeline.rowOf(id) - 1)
+// After midnight the day stands between them
+const above = by => pane.view.itemAtRow(Core.timeline.rowOf(id) - by)
+const other = above(1) && above(1).message ? above(1) : above(2)
 const mine = other && find(other, "transcript")
 holds("another voice message", () => !!mine && mine.message.outgoing && mine.message.kind === 11)
 Ui.transcribe(mine.message.messageId)

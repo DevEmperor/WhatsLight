@@ -41,6 +41,10 @@ public:
     // Whatever ends the session also ends the process that holds the file open, which would tear the program away from
     // itself while it still says goodbye. After this, that process stays until the program has ended.
     static void outlast();
+    // Whether KDE shows that something starts when the key for the window or a button of a notification is pressed. Only
+    // while nothing runs: otherwise the window is there at once, goes or stays closed, and the icon beside the pointer
+    // would bounce in vain.
+    static void announceStart(bool on);
 
     bool settled() const;
     QString folder() const;

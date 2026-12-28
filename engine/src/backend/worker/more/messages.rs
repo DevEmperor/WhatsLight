@@ -105,7 +105,7 @@ impl Worker {
         if let Some(name) = poll.correct.and_then(|index| draft.options.get(index)) {
             let mut correct = option(name);
             let hash = whatsapp_rust::wacore::poll::compute_option_hash(name);
-            correct.option_hash = Some(hash.iter().map(|byte| format!("{byte:02x}")).collect());
+            correct.option_hash = Some(super::channels::hexed(hash.as_slice()));
             creation.correct_answer = MessageField::some(correct);
             creation.poll_type = Some(wa::message::PollType::QUIZ);
         }
@@ -178,6 +178,7 @@ impl Worker {
             self.alt_jid(&sender).filter(|other| jid.is_group() && other.is_lid()).or(Some(sender))
         });
         let secret = self.archive.raw(&chat, &id).ok().flatten().and_then(|raw| message_secret_from_raw(&raw));
+        let secret = secret.and_then(|secret| whatsapp_rust::MessageSecret::try_from(secret).ok());
         let Some((creator, secret)) = creator.zip(secret) else {
             return self.sorry("Could not answer", "The original event is not stored on this computer");
         };

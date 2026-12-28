@@ -111,7 +111,7 @@ async fn prepare_sticker_pack(
     let zip =
         create_sticker_pack_zip(&pack_id, &inputs, &cover).map_err(|error| error.to_string())?;
     // The zip and its thumbnail share one media key, so upload both together.
-    let key: [u8; 32] = rand::random();
+    let key = whatsapp_rust::MediaKey::from_bytes(rand::random());
     let (zip_upload, thumbnail_upload) = tokio::try_join!(
         client.upload(
             zip.zip_bytes.clone(),
@@ -279,8 +279,8 @@ async fn push_favorite(client: &Client, push: FavoritePush) -> Result<Vec<u8>, S
         action = {
             let mut proto = wa::sync_action_value::StickerAction::default();
             proto.url = Some(upload.url);
-            proto.file_enc_sha256 = Some(upload.file_enc_sha256.to_vec());
-            proto.media_key = Some(upload.media_key.to_vec());
+            proto.file_enc_sha256 = Some(upload.file_enc_sha256.as_bytes().to_vec());
+            proto.media_key = Some(upload.media_key.as_bytes().to_vec());
             proto.mimetype = Some("image/webp".to_owned());
             proto.width = size.map(|(width, _)| width);
             proto.height = size.map(|(_, height)| height);
@@ -654,7 +654,7 @@ impl Worker {
     /// or fetched into the favorites folder, and fetched again on the next
     /// connection until its file arrives.
     pub(super) fn favorite_sticker_update(&mut self, update: &wa_events::FavoriteStickerUpdate) {
-        let source = if update.from_full_sync {
+        let source = if update.sync_origin.is_full_sync() {
             "phone (full sync)"
         } else {
             "phone"
@@ -1281,7 +1281,7 @@ mod tests {
             .filehash(filehash)
             .timestamp(whatsapp_rust::wacore::time::from_millis_or_now(at_ms))
             .action(Box::new(action))
-            .from_full_sync(false)
+            .sync_origin(wa_events::AppStateSyncOrigin::Incremental)
             .build()
     }
 

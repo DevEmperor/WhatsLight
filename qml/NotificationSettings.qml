@@ -8,14 +8,6 @@ Column {
     readonly property var settings: Ui.settings || ({})
     readonly property bool wanted: !!settings.notifications
 
-    // Eight in the morning, when "until tomorrow" ends
-    function tomorrow() {
-        const day = new Date()
-        day.setDate(day.getDate() + 1)
-        day.setHours(8, 0, 0, 0)
-        return Math.floor(day.getTime() / 1000)
-    }
-
     component Tone: SettingRow {
         property string key
         iconName: "music"
@@ -33,11 +25,11 @@ Column {
         on: !!Ui.more.quiet
         onClicked: {
             if (on)
-                return Ui.set("quiet_until", 0)
+                return Ui.quiet("")
             Ui.dialog("choose", {
                 title: title, chosen: "",
                 choices: [{ key: "hour", label: qsTr("For 1 hour") }, { key: "tomorrow", label: qsTr("Until tomorrow") }, { key: "always", label: qsTr("Until you turn it off") }],
-                run: key => Ui.set("quiet_until", key === "hour" ? Math.floor(Date.now() / 1000) + 3600 : key === "tomorrow" ? page.tomorrow() : -1)
+                run: key => Ui.quiet(key)
             })
         }
     }
@@ -48,6 +40,24 @@ Column {
     SettingRow { iconName: "emoji"; title: qsTr("Reactions"); text: qsTr("To your own messages"); available: page.wanted; toggles: true; on: page.settings.notify_reactions; onClicked: Ui.set("notify_reactions", !on) }
     SettingRow { iconName: "call"; title: qsTr("Incoming calls"); text: qsTr("With buttons to accept and decline"); available: page.wanted; toggles: true; on: page.settings.notify_calls; onClicked: Ui.set("notify_calls", !on) }
     SettingRow { iconName: "eye"; title: qsTr("Show previews"); text: qsTr("Name and text of the message"); available: page.wanted; toggles: true; on: page.settings.previews; onClicked: Ui.set("previews", !on) }
+
+    SettingRow {
+        id: thumb
+        readonly property string emoji: page.settings.quick_reaction || ""
+        readonly property var usual: ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+        readonly property var all: !emoji || usual.includes(emoji) ? usual : usual.concat(emoji)
+        iconName: "thumb"
+        title: qsTr("Button to react")
+        text: qsTr("Answers a message with an emoji, right from its notification")
+        available: page.wanted
+        value: emoji || qsTr("Off")
+        arrow: true
+        onClicked: Ui.dialog("choose", {
+            title: title, chosen: emoji,
+            choices: [{ key: "", label: qsTr("Off") }].concat(all.map(one => ({ key: one, label: one })), [{ key: "more", label: qsTr("Another emoji…") }]),
+            run: key => key === "more" ? Ui.pickEmoji(thumb, one => Ui.set("quick_reaction", one)) : Ui.set("quick_reaction", key)
+        })
+    }
 
     SettingTitle { text: qsTr("Sounds") }
     Tone { title: qsTr("Tone for messages"); key: "message_tone" }

@@ -15,7 +15,7 @@ check() { # <what> <command …>
 check "Rust parts" "$root/tools/unit.sh"
 check "Parts for the desktop" "$root/tools/headless.sh" "$app/whatslight-desktop-test" -silent
 check "Window, light" "$root/tools/click.sh"
-check "Window, dark and small" env THEME=dark SIZE=800x600 "$root/tools/click.sh"
+check "Window, dark and small" env THEME=dark SIZE=840x600 "$root/tools/click.sh"
 for test in "$root"/tests/*.sh; do
     check "$(basename "$test")" "$test"
 done

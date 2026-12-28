@@ -1,9 +1,10 @@
 import QtQuick
 import WhatsLight
 
-// One line of settings: an icon, a title with a second line, and at the right what is set, a button, a switch or an arrow
+// One line of settings: an icon, a title with a second line, and at the right what is set, a button, a switch or an arrow.
+// What only some lines have is made for those alone, or a page full of them would open noticeably later.
 Item {
-    id: item
+    id: line
 
     property string iconName
     property string title
@@ -17,7 +18,7 @@ Item {
     property bool on: false
     property bool available: true
     property real progress: -1 // of something that takes a while, from 0 to 1
-    // A button for something else than the row itself. With an icon the words are its hint.
+    // A button for something else than the line itself. With an icon the words are its hint.
     property string action
     property string actionIcon
     property bool actionReady: true
@@ -25,7 +26,7 @@ Item {
     signal clicked()
     signal acted()
 
-    // Shows which row somebody looked for
+    // Shows which line somebody looked for
     function lightUp() { light.restart() }
 
     width: parent ? parent.width : 0
@@ -44,102 +45,115 @@ Item {
     Keys.onReturnPressed: if (available) clicked()
 
     Rectangle {
-        anchors { fill: parent; leftMargin: item.margin; rightMargin: item.margin }
+        anchors { fill: parent; leftMargin: line.margin; rightMargin: line.margin }
         radius: 12
         color: hover.hovered ? Theme.surfaceHighlight : "transparent"
-        border { width: item.activeFocus ? 2 : 0; color: Theme.accent }
+        border { width: line.activeFocus ? 2 : 0; color: Theme.accent }
     }
     Rectangle {
         id: shine
-        anchors { fill: parent; leftMargin: item.margin; rightMargin: item.margin }
+        anchors { fill: parent; leftMargin: line.margin; rightMargin: line.margin }
         radius: 12
         color: Theme.accentDim
         opacity: 0
         SequentialAnimation {
             id: light
-            NumberAnimation { target: shine; property: "opacity"; to: 1; duration: 150 }
+            NumberAnimation { target: shine; property: "opacity"; to: 1; duration: Theme.time(150) }
             PauseAnimation { duration: 900 }
-            NumberAnimation { target: shine; property: "opacity"; to: 0; duration: 500 }
+            NumberAnimation { target: shine; property: "opacity"; to: 0; duration: Theme.time(500) }
         }
     }
     Icon {
-        x: item.margin + 16
+        x: line.margin + 16
         anchors.verticalCenter: parent.verticalCenter
-        visible: item.iconName && !item.choice
-        iconName: item.iconName
-        color: item.danger ? Theme.negative : Theme.contentDim
+        visible: line.iconName && !line.choice
+        iconName: line.iconName
+        color: line.danger ? Theme.negative : Theme.contentDim
     }
-    CheckMark { x: item.margin + 18; anchors.verticalCenter: parent.verticalCenter; visible: item.choice; round: true; checked: item.on }
+    Lazy {
+        x: line.margin + 18
+        anchors.verticalCenter: parent.verticalCenter
+        wanted: line.choice
+        sourceComponent: CheckMark { round: true; checked: line.on }
+    }
     Column {
         id: words
-        x: item.margin + (item.iconName || item.choice ? 60 : 16)
-        width: parent.width - x - item.margin - 16 - (tail.width ? tail.width + 14 : 0)
+        x: line.margin + (line.iconName || line.choice ? 60 : 16)
+        width: parent.width - x - line.margin - 16 - (tail.width ? tail.width + 14 : 0)
         anchors.verticalCenter: parent.verticalCenter
         spacing: 2
-        Label { width: parent.width; text: item.title; size: 15.5; wrapMode: Text.Wrap; color: item.danger ? Theme.negative : Theme.content }
-        Label { width: parent.width; visible: text; text: item.text; size: 13.5; dim: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
-        Item {
+        Label { width: parent.width; text: line.title; size: 15.5; wrapMode: Text.Wrap; color: line.danger ? Theme.negative : Theme.content }
+        Label { width: parent.width; visible: text; text: line.text; size: 13.5; dim: true; wrapMode: Text.Wrap; elide: Text.ElideNone }
+        Lazy {
             width: parent.width
             height: 12
-            visible: item.progress >= 0
-            ProgressLine {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                progress: Math.max(0, item.progress)
-                Behavior on progress { NumberAnimation { duration: 90 } }
+            wanted: line.progress >= 0
+            sourceComponent: Item {
+                ProgressLine {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    progress: Math.max(0, line.progress)
+                    Behavior on progress { NumberAnimation { duration: 90 } }
+                }
             }
         }
     }
     Row {
         id: tail
-        anchors { right: parent.right; rightMargin: item.margin + (item.arrow ? 8 : 16); verticalCenter: parent.verticalCenter }
+        anchors { right: parent.right; rightMargin: line.margin + (line.arrow ? 8 : 16); verticalCenter: parent.verticalCenter }
         spacing: 8
         Label {
             anchors.verticalCenter: parent.verticalCenter
             visible: text !== ""
-            width: Math.min(implicitWidth, item.width * 0.42)
-            text: item.value
+            width: Math.min(implicitWidth, line.width * 0.42)
+            text: line.value
             size: 14
             dim: true
         }
-        Rectangle { anchors.verticalCenter: parent.verticalCenter; visible: item.swatch !== ""; width: 20; height: 20; radius: 10; color: item.swatch || "transparent" }
-        PushButton {
+        Rectangle { anchors.verticalCenter: parent.verticalCenter; visible: line.swatch !== ""; width: 20; height: 20; radius: 10; color: line.swatch || "transparent" }
+        Lazy {
             anchors.verticalCenter: parent.verticalCenter
-            visible: item.action !== "" && !item.actionIcon
-            enabled: item.actionReady
-            height: 32
-            leftPadding: 0
-            rightPadding: 0
-            implicitWidth: 28 + words_.implicitWidth
-            outlined: true
-            text: item.action
-            Accessible.name: item.action + " " + item.title
-            onClicked: item.acted()
-            Label { id: words_; visible: false; text: item.action; size: 14; strong: true }
+            wanted: line.action !== "" && !line.actionIcon
+            sourceComponent: PushButton {
+                enabled: line.actionReady
+                implicitHeight: 32
+                leftPadding: 0
+                rightPadding: 0
+                implicitWidth: 28 + words_.implicitWidth
+                outlined: true
+                text: line.action
+                Accessible.name: line.action + " " + line.title
+                onClicked: line.acted()
+                Label { id: words_; visible: false; text: line.action; size: 14; strong: true }
+            }
         }
-        IconButton {
+        Lazy {
             anchors.verticalCenter: parent.verticalCenter
-            visible: item.actionIcon !== ""
-            enabled: item.actionReady
-            iconName: item.actionIcon
-            iconSize: 22
-            tint: Theme.contentDim
-            hint: item.action
-            onClicked: item.acted()
+            wanted: line.actionIcon !== ""
+            sourceComponent: IconButton {
+                enabled: line.actionReady
+                iconName: line.actionIcon
+                iconSize: 22
+                tint: Theme.contentDim
+                hint: line.action
+                onClicked: line.acted()
+            }
         }
-        Toggle {
+        Lazy {
             anchors.verticalCenter: parent.verticalCenter
-            visible: item.toggles
-            checkable: false
-            // The row speaks for it
-            focusPolicy: Qt.NoFocus
-            Accessible.ignored: true
-            checked: item.on
-            enabled: item.available
-            onClicked: item.clicked()
+            wanted: line.toggles
+            sourceComponent: Toggle {
+                checkable: false
+                // The line speaks for it
+                focusPolicy: Qt.NoFocus
+                Accessible.ignored: true
+                checked: line.on
+                enabled: line.available
+                onClicked: line.clicked()
+            }
         }
-        Icon { anchors.verticalCenter: parent.verticalCenter; visible: item.arrow; iconName: "chevron-right"; size: 22; color: Theme.contentDim }
+        Icon { anchors.verticalCenter: parent.verticalCenter; visible: line.arrow; iconName: "chevron-right"; size: 22; color: Theme.contentDim }
     }
-    HoverHandler { id: hover; enabled: item.available; cursorShape: Qt.PointingHandCursor }
-    TapHandler { enabled: item.available; onTapped: item.clicked() }
+    HoverHandler { id: hover; enabled: line.available; cursorShape: Qt.PointingHandCursor }
+    TapHandler { enabled: line.available; onTapped: line.clicked() }
 }

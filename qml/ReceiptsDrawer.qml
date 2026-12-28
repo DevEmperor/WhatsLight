@@ -5,7 +5,10 @@ import WhatsLight
 Item {
     id: drawer
 
-    property var data_: Ui.receipts || ({})
+    property var data_: ({})
+    // Still to be seen for a moment when it closes
+    readonly property var told: Ui.receipts || null
+    onToldChanged: if (told) data_ = told
 
     component People: Column {
         id: people

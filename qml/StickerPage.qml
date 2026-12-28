@@ -72,7 +72,7 @@ Item {
         model: {
             const rows = []
             const word = search.text.trim().toLowerCase()
-            const emoji = new Set(word ? names.matching(word, 300).map(one => one.replace(/\uFE0F/g, "")) : [])
+            const emoji = new Set(word ? names.matching(word).map(one => one.replace(/\uFE0F/g, "")) : [])
             const add = (title, list, pack) => {
                 const found = !word || pack && title.toLowerCase().includes(word) ? list || [] : (list || []).filter(path => page.matches(path, emoji))
                 if (!found.length && (!pack || word))

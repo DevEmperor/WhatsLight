@@ -49,6 +49,14 @@ CREATE TABLE IF NOT EXISTS status_views (
     reaction TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (id, person)
 );
+CREATE TABLE IF NOT EXISTS status_reads (
+    id TEXT PRIMARY KEY,
+    at INTEGER NOT NULL,
+    address TEXT NOT NULL DEFAULT '',
+    elsewhere INTEGER NOT NULL DEFAULT 0,
+    waits INTEGER NOT NULL DEFAULT 0,
+    tell INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS channel_posts (
     chat TEXT NOT NULL,
     id TEXT NOT NULL,
@@ -82,7 +90,7 @@ END;
 pub(super) const CLEAR: &str = "
 DELETE FROM outbox; DELETE FROM kept_messages; DELETE FROM notices; DELETE FROM event_creators;
 DELETE FROM event_answers; DELETE FROM scheduled; DELETE FROM muted_status; DELETE FROM status_views;
-DELETE FROM channel_posts; DELETE FROM member_tags;
+DELETE FROM status_reads; DELETE FROM channel_posts; DELETE FROM member_tags;
 ";
 
 /// More than anybody scrolls through.
@@ -95,6 +103,18 @@ pub struct EventAnswer {
     pub answer: Answer,
     pub guests: i32,
     pub at: i64,
+}
+
+/// A status update seen here, of which WhatsApp has not heard yet.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusRead {
+    pub id: String,
+    /// Whose it is, as it is filed here
+    pub person: String,
+    /// Whose it is, as WhatsApp said. Empty if it came before this was kept.
+    pub address: String,
+    /// Whether they are to know as well, and not only our other devices
+    pub tell: bool,
 }
 
 /// What a channel counts for one post.
@@ -120,6 +140,23 @@ fn answer(name: &str) -> Answer {
 }
 
 impl Archive {
+    /// The first message of a chat from this moment on, or its last one if nothing came after that. With its time, and
+    /// whether the chat begins with it.
+    pub fn message_of_day(&self, chat: &str, from: i64) -> Result<Option<(String, i64, bool)>> {
+        let one = |query: &str, from: i64| {
+            self.connection
+                .query_row(query, params![chat, from], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)))
+                .optional()
+        };
+        let after = "SELECT id, timestamp FROM messages WHERE chat = ?1 AND timestamp >= ?2
+             ORDER BY timestamp ASC, COALESCE(history_order, 9223372036854775807) ASC, rowid ASC LIMIT 1";
+        let before = "SELECT id, timestamp FROM messages WHERE chat = ?1 AND timestamp < ?2
+             ORDER BY timestamp DESC, COALESCE(history_order, 9223372036854775807) DESC, rowid DESC LIMIT 1";
+        let earlier = one(before, from)?;
+        let first = one(after, from)?.map(|(id, at)| (id, at, earlier.is_none()));
+        Ok(first.or(earlier.map(|(id, at)| (id, at, false))))
+    }
+
     /// Keeps a notice. False if it is known already.
     pub fn put_notice(&self, chat: &str, notice: &Notice) -> Result<bool> {
         let added = self.connection.execute(
@@ -284,6 +321,74 @@ impl Archive {
         let rows = statement
             .query_map([id], |row| Ok(StatusView { person: row.get(0)?, at: row.get(1)?, reaction: row.get(2)? }))?;
         rows.collect()
+    }
+
+    /// Keeps the address an update came from, which its receipt has to go back to.
+    pub fn put_status_address(&self, id: &str, address: &str, at: i64) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO status_reads (id, at, address) VALUES (?1, ?2, ?3)
+             ON CONFLICT (id) DO UPDATE SET address = excluded.address",
+            params![id, at, address],
+        )?;
+        Ok(())
+    }
+
+    /// Notes that WhatsApp is to hear of an update that was seen here.
+    pub fn queue_status_read(&self, id: &str, tell: bool, at: i64) -> Result<()> {
+        self.connection.execute(
+            "INSERT INTO status_reads (id, at, waits, tell) VALUES (?1, ?2, 1, ?3)
+             ON CONFLICT (id) DO UPDATE SET waits = 1, tell = excluded.tell",
+            params![id, at, tell],
+        )?;
+        Ok(())
+    }
+
+    /// Updates that were seen here and of which WhatsApp has not heard yet, the oldest first.
+    pub fn waiting_status_reads(&self) -> Result<Vec<StatusRead>> {
+        let mut statement = self.connection.prepare_cached(
+            "SELECT status_reads.id, statuses.sender, address, tell FROM status_reads
+             JOIN statuses ON statuses.id = status_reads.id WHERE waits = 1 AND from_me = 0 ORDER BY timestamp, status_reads.id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(StatusRead { id: row.get(0)?, person: row.get(1)?, address: row.get(2)?, tell: row.get(3)? })
+        })?;
+        rows.collect()
+    }
+
+    pub fn status_read_sent(&self, id: &str) -> Result<()> {
+        self.connection.execute("UPDATE status_reads SET waits = 0 WHERE id = ?1", [id])?;
+        Ok(())
+    }
+
+    /// Another device of ours has shown an update. True if it was new here. One that has not arrived yet is known to be
+    /// seen as soon as it does.
+    pub fn status_read_elsewhere(&self, id: &str, at: i64) -> Result<bool> {
+        self.connection.execute(
+            "INSERT INTO status_reads (id, at, elsewhere) VALUES (?1, ?2, 1)
+             ON CONFLICT (id) DO UPDATE SET elsewhere = 1, waits = 0",
+            params![id, at],
+        )?;
+        let changed = self
+            .connection
+            .execute("UPDATE statuses SET viewed = 1 WHERE id = ?1 AND viewed = 0 AND from_me = 0", [id])?;
+        Ok(changed > 0)
+    }
+
+    pub fn was_status_read_elsewhere(&self, id: &str) -> Result<bool> {
+        self.connection.query_row(
+            "SELECT EXISTS (SELECT 1 FROM status_reads WHERE id = ?1 AND elsewhere = 1)",
+            [id],
+            |row| row.get(0),
+        )
+    }
+
+    /// Updates are gone after a day, and with them what was kept about seeing them.
+    pub fn prune_status_reads(&self, before: i64) -> Result<()> {
+        self.connection.execute(
+            "DELETE FROM status_reads WHERE at < ?1 AND id NOT IN (SELECT id FROM statuses)",
+            [before],
+        )?;
+        Ok(())
     }
 
     /// Forgets the name somebody had in the address book.
@@ -487,8 +592,13 @@ impl Archive {
     pub fn stored_files(&self) -> Result<Vec<StoredFile>> {
         let mut statement = self.connection.prepare(
             "SELECT chat, id, timestamp, json_extract(content, '$.kind'), json_extract(content, '$.media.path') AS path,
-                    coalesce(json_extract(content, '$.file_name'), '')
-             FROM messages WHERE json_valid(content) AND path IS NOT NULL ORDER BY timestamp DESC, rowid DESC",
+                    coalesce(json_extract(content, '$.file_name'), ''), rowid AS place
+             FROM messages WHERE json_valid(content) AND path IS NOT NULL
+             UNION ALL
+             SELECT chat, id, timestamp, json_extract(content, '$.kind'), json_extract(content, '$.media.path') AS path,
+                    coalesce(json_extract(content, '$.file_name'), ''), rowid AS place
+             FROM deleted_messages WHERE path IS NOT NULL
+             ORDER BY timestamp DESC, place DESC",
         )?;
         let rows = statement.query_map([], |row| {
             let kind: Option<String> = row.get(3)?;
@@ -550,6 +660,20 @@ mod tests {
         assert_eq!(archive.member_tags(CHAT).unwrap(), [("a@lid".to_owned(), "Treasurer".to_owned())]);
         archive.put_member_tag(CHAT, "a@lid", "").unwrap();
         assert!(archive.member_tags(CHAT).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_day_is_found_by_its_first_message_or_the_nearest() {
+        let archive = archive();
+        assert_eq!(archive.message_of_day(CHAT, 5).unwrap(), None);
+        for (id, at) in [("1", 10), ("2", 20), ("3", 20), ("4", 30)] {
+            archive.insert_message(&message(id, at, "a@lid", Content::text(id)), None).unwrap();
+        }
+        let found = |from: i64| archive.message_of_day(CHAT, from).unwrap().unwrap();
+        assert_eq!(found(20), ("2".to_owned(), 20, false));
+        assert_eq!(found(21), ("4".to_owned(), 30, false), "nothing on that day, so the next one");
+        assert_eq!(found(3), ("1".to_owned(), 10, true), "the chat begins later");
+        assert_eq!(found(99), ("4".to_owned(), 30, false), "nothing came after that");
     }
 
     #[test]

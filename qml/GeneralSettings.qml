@@ -11,6 +11,8 @@ Column {
     SettingRow { iconName: "laptop"; title: qsTr("Start with the desktop"); toggles: true; on: Desktop.autostart; onClicked: { Desktop.autostart = !Desktop.autostart; Ui.set("autostart", Desktop.autostart) } }
     SettingRow { iconName: "eye-off"; title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears when the desktop starts"); toggles: true; available: page.settings.tray && Desktop.autostart; on: Desktop.startsHidden; onClicked: Desktop.startsHidden = !on }
 
+    SettingRow { iconName: "search"; title: qsTr("Find chats in the start menu"); text: qsTr("In KDE Plasma, typing the name of a chat there opens it, except for locked chats"); toggles: true; on: !!page.settings.desktop_search; onClicked: Ui.set("desktop_search", !on) }
+
     SettingTitle { text: qsTr("Tray") }
     SettingRow {
         iconName: "save"

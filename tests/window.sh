@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# The window comes back where and as large as it was, and the key for it also starts the program. Runs the development
-# build with made-up chats on an invisible screen, with a home folder of its own.
+# The window comes back where and as large as it was, the key for it also starts the program, and brings it to the front
+# from behind another one. Runs the development build with made-up chats on an invisible screen, with a home folder of
+# its own. APP=…/AppRun takes the program of an AppImage instead.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-app=$(realpath "${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}/app/whatslight")
+built=$(realpath "${WHATSLIGHT_DEV:-$HOME/.cache/whatslight-dev}")
+app=$(realpath "${APP:-$built/app/whatslight}")
 
 if [[ ${1:-} != inside ]]; then
     work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-window.XXXXXX")
@@ -14,7 +16,7 @@ if [[ ${1:-} != inside ]]; then
     chmod +x "$work/bin/whatslight"
     file=net.devemperor.whatslight.window.desktop
     sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$root/packaging/$file" >"$work/share/kglobalaccel/$file"
-    sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$(dirname "$app")/applications/$file" >"$work/share/applications/$file"
+    sed "s|^Exec=whatslight|Exec=$work/bin/whatslight|" "$built/app/applications/$file" >"$work/share/applications/$file"
     # A key from the time when only the running program had it
     cat >"$work/home/.config/kglobalshortcutsrc" <<'EOF'
 [net.devemperor.whatslight]
@@ -26,9 +28,9 @@ EOF
     export XDG_CACHE_HOME=$work/home/.cache XDG_DATA_DIRS=$work/share:/usr/local/share:/usr/share OWN_HOME=1
     mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
     [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
-    result=$(WHATSLIGHT_DEV=$(dirname "$(dirname "$app")") timeout 80 "$root/tools/headless.sh" 1600x1000 "$0" inside 2>"$work/err") || true
+    result=$(WHATSLIGHT_DEV=$built timeout 80 "$root/tools/headless.sh" 1600x1000 "$0" inside 2>"$work/err") || true
     echo "$result"
-    if grep -q FAILED <<<"$result" || [[ $(grep -c "^ok" <<<"$result") != 12 ]]; then
+    if grep -q FAILED <<<"$result" || [[ $(grep -c "^ok" <<<"$result") != 14 ]]; then
         echo "✗ window"
         grep -v "portal\|dbus-daemon\|^$\|statusnotifier" "$work/err" | tail -8
         exit 1
@@ -90,6 +92,15 @@ key
 expect "the key hides it" none
 key
 expect "and brings it back to its place" "210 130 940 640 0 true"
+# Only with a window of its own KWin gives the program the right to come to the front. A desktop has one, this has not
+call org.kde.KWin /KWin org.kde.KWin showDebugConsole
+sleep 1
+echo 'import QtQuick; Window { visible: true; width: 1200; height: 900; title: "Something else" }' >"$work/other.qml"
+"$(command -v qml6 || echo /usr/lib/qt6/bin/qml)" "$work/other.qml" >/dev/null 2>&1 & other=$!
+expect "another window is in front" "210 130 940 640 0 false"
+key
+expect "the key brings it to the front" "210 130 940 640 0 true"
+kill "$other"
 quit
 start
 expect "a new start has the same place" "210 130 940 640 0 true"

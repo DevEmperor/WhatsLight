@@ -22,6 +22,12 @@ Rectangle {
         spacing: 6
         IconButton { enabled: bar.chosen.length; iconName: "copy"; hint: qsTr("Copy"); onClicked: bar.finish({ do: "copy" }) }
         IconButton { enabled: bar.chosen.length; iconName: "star"; hint: qsTr("Star"); onClicked: bar.finish({ do: "star", on: true }) }
+        IconButton {
+            enabled: bar.chosen.length
+            iconName: "tag"
+            hint: qsTr("Tag")
+            onClicked: Ui.tagMenu(bar.chosen.map(id => ({ id: id, marks: Core.timeline.tagsOf(id) })), mapToItem(null, 0, -4), () => Ui.stopSelecting())
+        }
         IconButton { enabled: bar.chosen.length; iconName: "save"; hint: qsTr("Save files"); onClicked: bar.finish({ do: "save_many" }) }
         IconButton { enabled: bar.chosen.length; iconName: "report"; hint: qsTr("Report"); onClicked: Ui.dialog("report", { chat: Ui.chat.id, messages: bar.chosen }) }
         IconButton {

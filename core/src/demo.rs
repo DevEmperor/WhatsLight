@@ -1,6 +1,7 @@
 //! Made-up chats for development, tests and pictures of the app. Nothing here connects to WhatsApp: the demo answers
 //! the commands the engine would get, a little later, the way a phone and a friend would.
 
+mod keep;
 mod more;
 mod people;
 mod second;
@@ -76,6 +77,7 @@ pub(crate) struct Demo {
     pub lose: bool,
     kind: Kind,
     extra: more::Extra,
+    keep: keep::Keep,
     shelf: stickers::Shelf,
     people: people::People,
 }
@@ -206,6 +208,7 @@ impl Demo {
             lose: false,
             kind,
             extra: more::Extra::default(),
+            keep: keep::Keep::default(),
             shelf: stickers::Shelf::default(),
             people: people::People::default(),
         };
@@ -398,6 +401,7 @@ impl Demo {
                     name: "Bookworms".into(), publisher: "Olivia Rossi".into(), count: 5, caption: None,
                 });
                 s.say(620, OLIVIA, "The hall is free from 18:30, so we can start with warming up a bit earlier");
+                s.show(600, OLIVIA, Content::Revoked);
                 s.show(540, LIAM, Content::Audio {
                     media: Media { size: 3_400_000, ..media(PathBuf::from("tenor.mp3"), "audio/mpeg", (0, 0)) },
                     seconds: Some(214), voice_note: false, waveform: Vec::new(),
@@ -514,11 +518,16 @@ impl Demo {
             push_name: Some("Alex".into()),
             saved: false,
         });
+        self.begin_keep();
+        let mut chats = self.chats.clone();
+        for chat in &mut chats {
+            self.complete_chat(chat);
+        }
         let mut events = vec![
             Event::Link(LinkStatus::Connected),
             Event::Me { id: ME.into(), lid: None, name: Some("Robin Hale".into()), about: Some("At the lake 🏔️".into()) },
             Event::Contacts(contacts),
-            Event::Chats(self.chats.clone()),
+            Event::Chats(chats),
             Event::Drafts(vec![(HARBOUR.into(), "Could we also get a table outside?".into())]),
             Event::Presence { id: EMMA.into(), online: true, last_seen: None },
             Event::Presence { id: NOAH.into(), online: false, last_seen: Some(util::now() - 4000) },
@@ -528,6 +537,28 @@ impl Demo {
         }
         events.extend(self.begin_more());
         events
+    }
+
+    /// Everybody reads a message in the order they are in the group, one after the other. The last ones only got it, as
+    /// long as it is not read by all of them.
+    fn receipts(&self, chat: String, message: String) -> MessageReceipts {
+        let sent = self.messages.get(&chat).into_iter().flatten().find(|known| known.id == message);
+        let (at, all) = sent.map_or((util::now(), false), |sent| (sent.timestamp, matches!(sent.status, Delivery::Read | Delivery::Played)));
+        let group = self.chats.iter().find(|known| known.id == chat);
+        let people: Vec<String> = group.map(|group| group.participants.iter().filter(|id| *id != ME).cloned().collect()).unwrap_or_default();
+        let readers = if all { people.len() } else { people.len().div_ceil(2) };
+        let recipients = people
+            .into_iter()
+            .enumerate()
+            .map(|(place, id)| Recipient {
+                id,
+                expected: true,
+                delivered_at: Some(at + 5),
+                read_at: (place < readers).then_some(at + 60 + 60 * place as i64),
+                played_at: None,
+            })
+            .collect();
+        MessageReceipts { chat, message, recipients }
     }
 
     fn first_statuses(&self) -> Vec<StatusUpdate> {
@@ -608,6 +639,13 @@ impl Demo {
                 **message = known.clone();
                 message.status = status;
             }
+        }
+        // Two that are loaded at once must not bring back the state of each other
+        if let Event::Statuses(statuses) = &mut event {
+            *statuses = self.extra.statuses_now();
+        }
+        if let Event::ChatUpdated(chat) = &mut event {
+            self.complete_chat(chat);
         }
         Some(event)
     }
@@ -901,10 +939,13 @@ impl Demo {
                 });
                 self.later(150, Event::PollVoted { chat, message, error: None });
             }
-            Command::EditText { chat, id, text, .. } => self.change_message(&chat, &id, 50, |message| {
-                message.content = Content::text(text);
-                message.edited = true;
-            }),
+            Command::EditText { chat, id, text, .. } => {
+                self.keep_version(&chat, &id, &text);
+                self.change_message(&chat, &id, 50, |message| {
+                    message.content = Content::text(text);
+                    message.edited = true;
+                });
+            }
             Command::Revoke { chat, id } => {
                 self.change_message(&chat, &id, 50, |message| message.content = Content::Revoked);
             }
@@ -952,8 +993,14 @@ impl Demo {
                 chat.marked_unread = false;
                 chat.unread_mention = None;
             }),
-            Command::SetPinned(chat, on) => self.change_chat(&chat, |chat| chat.pinned = on),
-            Command::SetArchived(chat, on) => self.change_chat(&chat, |chat| chat.archived = on),
+            Command::SetPinned(chat, on) => self.change_chat(&chat, |chat| {
+                chat.pinned = on;
+                chat.archived &= !on;
+            }),
+            Command::SetArchived(chat, on) => self.change_chat(&chat, |chat| {
+                chat.archived = on;
+                chat.pinned &= !on;
+            }),
             Command::SetMuted(chat, until) => self.change_chat(&chat, |chat| chat.muted_until = until),
             Command::SetFavorite(chat, on) => self.change_chat(&chat, |chat| chat.favorite = on),
             Command::SetDisappearingTimer { chat, seconds } => {
@@ -1029,28 +1076,21 @@ impl Demo {
                 let content = Content::Image { caption, media: media(path, "image/jpeg", (1200, 900)), motion: None };
                 self.post_status(attempt, content, None);
             }
-            // There is no made-up clip, so it is a video somebody sent before
+            Command::FetchStatusMedia { id } => self.load_status(&id),
             Command::DownloadMotion { chat, message } => {
-                let clip = self.messages.values().flatten().find_map(|message| match &message.content {
-                    Content::Video { media, .. } => media.path.clone(),
-                    _ => None,
-                });
-                self.later(400, Event::Motion { chat, message, result: clip.ok_or_else(|| "This photo has no clip".into()) });
+                let result = self.any_clip().ok_or_else(|| "This photo has no clip".into());
+                self.later(400, Event::Motion { chat, message, result });
             }
             Command::SearchGifs { query, offset, request, .. } => self.answer_gifs(query, offset, request),
             Command::More(engine::more::Ask::ImportStickers { .. }) => self.answer_sticker(command),
-            Command::More(ask) => self.answer_more(ask),
+            Command::More(ask) => {
+                if let Some(ask) = self.answer_keep(ask) {
+                    self.answer_more(ask);
+                }
+            }
             Command::WatchReceipts(Some((chat, message))) => {
-                let at = util::now() - 60;
-                let person = |id: &str, read: bool| Recipient {
-                    id: id.into(),
-                    expected: true,
-                    delivered_at: Some(at - 60),
-                    read_at: read.then_some(at),
-                    played_at: None,
-                };
-                let recipients = vec![person(EMMA, true), person(NOAH, true), person(MIA, false)];
-                self.later(30, Event::Receipts(MessageReceipts { chat, message, recipients }));
+                let receipts = self.receipts(chat, message);
+                self.later(30, Event::Receipts(receipts));
             }
             Command::FetchAccountPrivacy => {
                 let demo = engine::privacy::Snapshot::demo();

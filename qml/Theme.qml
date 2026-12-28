@@ -76,6 +76,12 @@ QtObject {
         : ["#b4572a", "#0f7d63", "#6a4fc4", "#8f6500", "#b83d78", "#1a6fa8",
            "#4c7a1c", "#c03a34", "#12777a", "#8a45b0", "#94591a", "#3a62c4"]
 
+    // Of tags, by the names the core stores
+    readonly property list<string> tagNames: ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "grey"]
+    readonly property var tags: dark
+        ? ({ red: "#ef8a85", orange: "#eb9c63", yellow: "#e0b83f", green: "#8fc76a", teal: "#4fc3a1", blue: "#62b5e5", purple: "#b0a3f5", pink: "#e88bb4", grey: "#a8adb0" })
+        : ({ red: "#c62f2a", orange: "#b9530f", yellow: "#8a6400", green: "#3f7a1a", teal: "#0b7a60", blue: "#1a6fa8", purple: "#6a4fc4", pink: "#b83d78", grey: "#5c6367" })
+
     // Font sizes are fractions of a pixel, which QML only accepts in points (96 points per inch of a pixel grid)
     readonly property real textSize: points(14.2)
     readonly property real smallSize: points(13)
@@ -91,7 +97,12 @@ QtObject {
 
     readonly property int headerHeight: 64
     readonly property int navWidth: 64
-    readonly property int slide: 200
+
+    // Whether the window may move at all. Every animation in it that is not itself the message, like a ring that turns
+    // while something loads, takes its milliseconds from here. They only change places, sizes and transparency, which
+    // costs next to nothing, and they are over before anybody waits for them.
+    property bool lively: true
+    function time(milliseconds) { return lively ? milliseconds : 0 }
 
     // Of a chat theme as in Looks.qml. The usual one goes with the accent.
     function coloursOf(name) {
@@ -102,6 +113,7 @@ QtObject {
     function points(pixels) { return pixels * 72 / 96 }
     // 255 is our own name
     function person(colour) { return colour === 255 ? link : people[colour % people.length] }
+    function tag(name) { return tags[name] || tags.grey }
     // Dark lines on a light ground and the other way round
     function patternOn(ground) {
         return 0.299 * ground.r + 0.587 * ground.g + 0.114 * ground.b > 0.55 ? Qt.rgba(0, 0, 0, 0.07) : Qt.rgba(1, 1, 1, 0.08)

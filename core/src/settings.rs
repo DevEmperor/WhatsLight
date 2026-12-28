@@ -70,8 +70,22 @@ pub(crate) struct Settings {
     /// Width of the chat list in pixels, 0 follows the window
     pub list_width: f64,
     pub enter_sends: bool,
+    /// So many seconds a message waits before it is really sent and can be taken back, 0 sends it at once
+    pub undo_send: u32,
+    /// Addresses lose what only says who clicked them, when they are pasted or opened
+    pub clean_links: bool,
     /// Tell others while we type
     pub typing: bool,
+    /// When others hear that we read their messages: once a chat is "opened", once it is "answered", or "never"
+    pub receipts: String,
+    /// The same for single chats that differ
+    pub receipts_for: BTreeMap<String, String>,
+    /// Tell others that we listened to their voice messages
+    pub played_receipts: bool,
+    /// Tell others that we saw their status updates
+    pub status_receipts: bool,
+    /// Others see "online" while the window is in use
+    pub appear_online: bool,
     /// Which files are downloaded without asking
     pub auto_photos: bool,
     pub auto_audio: bool,
@@ -79,6 +93,8 @@ pub(crate) struct Settings {
     pub auto_documents: bool,
     /// Moving pictures play on their own
     pub animations: bool,
+    /// Chats, menus and dialogs slide and fade in
+    pub motion: bool,
     /// ":-)" becomes an emoji
     pub emoticons: bool,
     /// Pictures are sent with 2560 instead of 1600 pixels
@@ -89,6 +105,8 @@ pub(crate) struct Settings {
     pub chat_theme: String,
     pub looks: BTreeMap<String, Look>,
     pub doodles: bool,
+    /// Lower rows in the chat list
+    pub compact_list: bool,
     /// The chat list gives its room to the open chat
     pub list_hidden: bool,
     /// WhatsLight draws the title bar itself
@@ -100,6 +118,8 @@ pub(crate) struct Settings {
     /// After a notification a group stays quiet for a while
     pub calm_groups: bool,
     pub notify_reactions: bool,
+    /// The emoji a notification offers as an answer, empty for none
+    pub quick_reaction: String,
     pub notify_calls: bool,
     /// Calls of people who are not in the contacts do not ring
     pub silence_unknown: bool,
@@ -134,6 +154,8 @@ pub(crate) struct Settings {
     /// When the first of those messages came, by account. So the dot is still there after a new start
     pub unseen_since: BTreeMap<String, i64>,
     pub autostart: bool,
+    /// The search of the start menu finds chats by their names
+    pub desktop_search: bool,
     /// Asks GitHub once a day for a newer version
     pub updates: bool,
 
@@ -156,6 +178,8 @@ pub(crate) struct Settings {
     /// GIFs play as soon as they are seen
     pub auto_gifs: bool,
     pub keep_archived: bool,
+    /// Messages others delete for everyone can be shown again
+    pub keep_deleted: bool,
     pub voice_speed: f32,
     pub voice_speeds: BTreeMap<String, f32>,
     /// The model that turns voice messages into text
@@ -194,24 +218,34 @@ impl Default for Settings {
             scroll_speed: 1.0,
             list_width: 0.0,
             enter_sends: true,
+            undo_send: 0,
+            clean_links: false,
             typing: true,
+            receipts: "opened".into(),
+            receipts_for: BTreeMap::new(),
+            played_receipts: true,
+            status_receipts: true,
+            appear_online: true,
             auto_photos: true,
             auto_audio: true,
             auto_videos: false,
             auto_documents: false,
             animations: true,
+            motion: true,
             emoticons: true,
             hd: false,
             wallpaper: "default".into(),
             chat_theme: "default".into(),
             looks: BTreeMap::new(),
             doodles: true,
+            compact_list: false,
             list_hidden: false,
             own_frame: false,
             quiet_until: 0,
             notify_groups: true,
             calm_groups: false,
             notify_reactions: true,
+            quick_reaction: "👍".into(),
             notify_calls: true,
             silence_unknown: false,
             noise_suppression: true,
@@ -233,6 +267,7 @@ impl Default for Settings {
             unseen_since: BTreeMap::new(),
             updates: true,
             autostart: false,
+            desktop_search: true,
             app_lock: String::new(),
             locked_hidden: false,
             lock_after: 0,
@@ -243,6 +278,7 @@ impl Default for Settings {
             storage_limit: 0,
             auto_gifs: false,
             keep_archived: true,
+            keep_deleted: true,
             voice_speed: 1.0,
             voice_speeds: BTreeMap::new(),
             speech_model: String::new(),

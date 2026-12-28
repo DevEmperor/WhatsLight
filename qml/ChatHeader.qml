@@ -10,7 +10,12 @@ Rectangle {
     height: Theme.headerHeight
     color: Theme.surface
 
+    // Another chat is shown
+    function enter() { entrance.restart() }
+    Entrance { id: entrance; item: whose; time: 140 }
+
     Item {
+        id: whose
         anchors { left: parent.left; right: buttons.left; top: parent.top; bottom: parent.bottom }
         Avatar {
             id: avatar

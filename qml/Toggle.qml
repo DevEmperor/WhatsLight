@@ -22,7 +22,7 @@ AbstractButton {
             height: width
             radius: width / 2
             color: toggle.checked ? Theme.contentOnAccent : Theme.contentDim
-            Behavior on x { NumberAnimation { duration: 120 } }
+            Behavior on x { NumberAnimation { duration: Theme.time(120) } }
         }
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

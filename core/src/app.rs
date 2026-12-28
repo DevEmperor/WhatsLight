@@ -6,7 +6,7 @@ use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
 use engine::archive::{Pinned, Starred};
-use engine::backend::{Backend, Command, LinkStatus, Waker};
+use engine::backend::{Backend, Command, Event, LinkStatus, Waker};
 use engine::blocking::Blocklist;
 use engine::calls::{CallUpdate, DeviceList};
 use engine::model::{
@@ -20,10 +20,13 @@ use serde_json::json;
 
 use crate::demo::Demo;
 use crate::extra::{Deleting, Locks};
+use crate::held::Held;
+use crate::keep::Keep;
 use crate::media::Media;
 use crate::more::More;
 use crate::names::LOCALE;
 use crate::output::Output;
+use crate::panes::{MAIN, View};
 use crate::settings::Settings;
 use crate::speech::Speech;
 use crate::timeline::{Conversation, Divider};
@@ -34,6 +37,8 @@ use crate::{Input, Window};
 const TYPING_TIMEOUT: Duration = Duration::from_secs(12);
 /// Our own "typing…" ends this long after the last key.
 const COMPOSING_TIMEOUT: Duration = Duration::from_secs(5);
+/// Nobody is offline who only goes from one window to another.
+const UNUSED: Duration = Duration::from_secs(1);
 /// Many events in a row, as in the first sync, update the window only this often.
 pub(crate) const PAUSE: Duration = Duration::from_millis(25);
 /// Times such as "Yesterday" and muted chats change without an event.
@@ -68,6 +73,10 @@ pub(crate) struct Stickers {
     pub recent: Vec<PathBuf>,
     pub received: Vec<PathBuf>,
     pub emojis: HashMap<PathBuf, Vec<String>>,
+    /// A message whose sticker somebody clicked on. The answer waits for the lists above, which may never have been asked for
+    pub asked: Option<String>,
+    /// A new pack by its name, and the first sticker for it
+    pub filling: Option<(String, PathBuf)>,
 }
 
 /// The drawer with details about a chat, group or person.
@@ -114,6 +123,15 @@ pub(crate) struct App {
     pub unread: (u64, u64),
     /// Chats with a message from while nobody looked at WhatsLight, and when the first one came
     pub unseen: HashMap<String, i64>,
+    /// The window that is worked with, and those that wait meanwhile. See `panes.rs`
+    pub pane: u64,
+    pub views: Vec<View>,
+    /// The window somebody used last. It gets the answers of the engine
+    pub front: u64,
+    /// The window with the list of chats should come up, something was opened there from another one
+    pub to_front: bool,
+    /// When the last window lost the keys. Going from one to another is no reason to be offline
+    pub unused: Option<Instant>,
     pub out: Output,
     pub changes: Changes,
     pub timeline_changed: bool,
@@ -205,11 +223,15 @@ pub(crate) struct App {
     pub storage: Option<StorageStats>,
     pub requests: u64,
     pub more: More,
+    pub keep: Keep,
     pub media: Media,
     pub locks: Locks,
     /// No notices for now, one for several chats follows
     pub silent: bool,
     pub deleting: Option<Deleting>,
+    /// What we sent but can still take back, in order
+    pub held: Vec<Held>,
+    pub held_count: u64,
     /// The export that runs, with its numbers so far
     pub exporting: Option<(u64, serde_json::Value)>,
 }
@@ -254,6 +276,11 @@ impl App {
             anew: None,
             unread: (0, 0),
             unseen: HashMap::new(),
+            pane: MAIN,
+            views: Vec::new(),
+            front: MAIN,
+            to_front: false,
+            unused: None,
             out: Output::new(window, account),
             changes: Changes { chats: true, contacts: true, side: true },
             timeline_changed: true,
@@ -327,9 +354,12 @@ impl App {
             storage: None,
             requests: 0,
             more: More::default(),
+            keep: Keep::default(),
             media: Media::default(),
             locks,
             deleting: None,
+            held: Vec::new(),
+            held_count: 0,
             exporting: None,
         }
     }
@@ -354,6 +384,10 @@ impl App {
         self.send(Command::LoadCallLog);
         self.send(Command::LoadStatuses);
         self.ask(Ask::LoadScheduled);
+        self.ask(Ask::LoadReminders);
+        self.ask(Ask::LoadMarks);
+        self.ask(Ask::KeepDeleted { on: self.settings.keep_deleted });
+        self.ask(Ask::LoadDeleted);
         self.ask(Ask::LoadStatusAudience);
         self.tell_folders();
         for event in self.demo.as_mut().map(Demo::beginning).unwrap_or_default() {
@@ -363,8 +397,9 @@ impl App {
 
     /// Asks the engine to end. It still takes a moment until its files are closed.
     pub(crate) fn say_goodbye(&mut self) {
+        self.release_all();
         self.finish_deleting();
-        self.stop_composing();
+        self.in_every_pane(Self::stop_composing);
         self.voice.stop();
         self.end_speech();
         self.backend.request_shutdown();
@@ -373,7 +408,7 @@ impl App {
     /// Another account is shown from now on. The open chat stays open for later.
     pub(crate) fn leave_window(&mut self) {
         self.focused = false;
-        self.send(Command::SetOnline(false));
+        self.tell_online();
         self.finish_deleting();
         self.stop_composing();
         self.voice.stop();
@@ -381,8 +416,7 @@ impl App {
         self.stop_test();
         self.hide_locked();
         if let Some(chat) = self.open_chat.clone() {
-            let text = self.drafts.get(&chat).cloned().unwrap_or_default();
-            self.send(Command::SaveDraft { chat, text });
+            self.save_draft(&chat);
         }
         self.search.clear();
         self.search_kind.clear();
@@ -401,7 +435,7 @@ impl App {
 
     pub(crate) fn enter_window(&mut self, focused: bool) {
         self.focused = focused;
-        self.send(Command::SetOnline(focused));
+        self.tell_online();
         if focused && let Some(chat) = self.open_chat.clone() {
             self.read_if_seen(&chat);
         }
@@ -418,11 +452,17 @@ impl App {
 
     pub(crate) fn collect_events(&mut self) {
         for event in self.backend.poll() {
-            self.event(event);
+            self.event_in_front(event);
         }
         while let Some(event) = self.demo.as_mut().and_then(Demo::due) {
-            self.event(event);
+            self.event_in_front(event);
         }
+    }
+
+    /// What was asked for in a window is told there.
+    fn event_in_front(&mut self, event: Event) {
+        let front = if self.has_pane(self.front) { self.front } else { MAIN };
+        self.in_pane(front, |app| app.event(event));
     }
 
     /// How long nothing can happen on its own.
@@ -431,8 +471,11 @@ impl App {
         for typing in self.typing.values().flatten() {
             pause = pause.min(TYPING_TIMEOUT.saturating_sub(typing.since.elapsed()));
         }
-        if let Some(key) = self.last_key {
+        for key in self.last_key.into_iter().chain(self.views.iter().filter_map(|view| view.last_key)) {
             pause = pause.min(COMPOSING_TIMEOUT.saturating_sub(key.elapsed()));
+        }
+        if let Some(since) = self.unused {
+            pause = pause.min(UNUSED.saturating_sub(since.elapsed()));
         }
         if let Some(until) = self.call_farewell {
             pause = pause.min(until.saturating_duration_since(Instant::now()));
@@ -443,7 +486,9 @@ impl App {
         if let Some(due) = self.demo.as_ref().and_then(Demo::next) {
             pause = pause.min(due);
         }
-        for own in [self.voice.pause(), self.speech.pause(self.speech_rest()), self.more.pause(), self.pause_extra()].into_iter().flatten() {
+        let reminder = self.keep.pause().filter(|_| !self.quiet_now());
+        let speech = self.speech.pause(self.speech_rest());
+        for own in [self.voice.pause(), speech, self.more.pause(), self.pause_extra(), self.pause_held(), reminder].into_iter().flatten() {
             pause = pause.min(own);
         }
         pause
@@ -462,14 +507,22 @@ impl App {
             self.changes.side = true;
             self.timeline_changed = true;
         }
-        if self.last_key.is_some_and(|key| key.elapsed() >= COMPOSING_TIMEOUT) {
-            self.stop_composing();
+        self.in_every_pane(|app| {
+            if app.last_key.is_some_and(|key| key.elapsed() >= COMPOSING_TIMEOUT) {
+                app.stop_composing();
+            }
+        });
+        if self.unused.is_some_and(|since| since.elapsed() >= UNUSED) {
+            self.unused = None;
+            self.tell_online();
         }
         self.tick_call();
         self.tick_voice();
         self.tick_speech();
         self.tick_more();
         self.tick_extra();
+        self.tick_held();
+        self.tick_keep();
     }
 
     pub(crate) fn stop_composing(&mut self) {
@@ -498,21 +551,32 @@ impl App {
         self.requests
     }
 
-    /// Tells the window what is different now.
+    /// Tells the windows what is different now.
     pub(crate) fn refresh(&mut self) {
+        self.sweep();
         let changes = std::mem::take(&mut self.changes);
-        if changes.chats {
-            let counters = self.counters();
+        let timeline = std::mem::take(&mut self.timeline_changed);
+        let counters = changes.chats.then(|| self.counters());
+        if let Some(counters) = &counters {
             let number = |key: &str| counters[key].as_u64().unwrap_or_default();
             self.unread = (number("chats"), number("messages"));
-            self.out.set("counts", &counters);
+            let recent = self.recent_chats();
+            self.out.set("recent", &recent);
         }
+        self.in_every_pane(|app| {
+            if let Some(counters) = &counters {
+                app.out.set("counts", counters);
+            }
+            app.refresh_pane(changes, timeline);
+        });
+    }
+
+    fn refresh_pane(&mut self, changes: Changes, timeline: bool) {
         if !self.out.shown() {
             // Everything is told anew once somebody looks
             if changes.side && self.out.calls() {
                 self.tell_call();
             }
-            self.timeline_changed = false;
             self.show_message = None;
             return;
         }
@@ -524,10 +588,10 @@ impl App {
             let lines = self.contact_rows();
             self.out.list("contacts", "", lines);
         }
-        if changes.chats || changes.side || self.timeline_changed {
+        if changes.chats || changes.side || timeline {
             self.tell_side();
         }
-        if std::mem::take(&mut self.timeline_changed) {
+        if timeline {
             match self.timeline() {
                 Some((chat, lines)) => self.out.list("timeline", &chat, lines),
                 None => self.out.list("timeline", "", Vec::new()),
@@ -536,5 +600,62 @@ impl App {
         if let Some(message) = self.show_message.take() {
             self.out.event("show", json!({ "message": message }));
         }
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use std::ffi::{c_char, c_void};
+    use std::ops::{Deref, DerefMut};
+
+    use engine::paths::AppDirs;
+
+    use super::*;
+    use crate::demo::Kind;
+
+    extern "C" fn changed(_: *mut c_void, _: *const c_char, _: usize) {}
+    extern "C" fn frame(_: *mut c_void, _: *const c_char, _: u32, _: u32, _: *const u8) {}
+
+    /// With its folder, which goes when it does.
+    pub(crate) struct Tested {
+        app: App,
+        _folder: tempfile::TempDir,
+    }
+
+    impl Deref for Tested {
+        type Target = App;
+
+        fn deref(&self) -> &App {
+            &self.app
+        }
+    }
+
+    impl DerefMut for Tested {
+        fn deref_mut(&mut self) -> &mut App {
+            &mut self.app
+        }
+    }
+
+    /// The made-up chats without a window.
+    pub(crate) fn app() -> Tested {
+        let folder = tempfile::tempdir().unwrap();
+        let dirs = AppDirs::under(folder.path());
+        let place = Place {
+            dirs: dirs.as_account(),
+            shared: dirs.state.clone(),
+            settings_file: dirs.settings_file(),
+            settings: Settings::default(),
+            demo: Some(Demo::new(&dirs.state, Kind::Usual)),
+        };
+        let window = Window { context: std::ptr::null_mut(), changed, frame };
+        let mut app = App::new("1", place, window, std::sync::mpsc::channel().0);
+        app.begin();
+        let since = Instant::now();
+        while app.chats.len() < 5 || app.link != LinkStatus::Connected {
+            assert!(since.elapsed() < Duration::from_secs(20), "the made-up chats do not come");
+            std::thread::sleep(Duration::from_millis(20));
+            app.collect_events();
+        }
+        Tested { app, _folder: folder }
     }
 }

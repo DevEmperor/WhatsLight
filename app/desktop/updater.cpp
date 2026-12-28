@@ -299,6 +299,7 @@ void Updater::tell()
         return;
     m_note = new KNotification(u"update"_s, KNotification::Persistent, this);
     m_note->setComponentName(u"whatslight"_s);
+    connect(m_note, &KNotification::xdgActivationTokenChanged, this, [note = m_note.data()] { Desktop::allow(note->xdgActivationToken()); });
     m_note->setIconName(u"net.devemperor.whatslight"_s);
     m_note->setTitle(tr("WhatsLight %1 is available").arg(m_release->version));
     m_note->setText(tr("Click here to see what is new"));
@@ -315,6 +316,7 @@ void Updater::tellDone()
         return;
     auto *note = new KNotification(u"update"_s, KNotification::CloseOnTimeout, this);
     note->setComponentName(u"whatslight"_s);
+    connect(note, &KNotification::xdgActivationTokenChanged, this, [note] { Desktop::allow(note->xdgActivationToken()); });
     note->setIconName(u"net.devemperor.whatslight"_s);
     note->setTitle(tr("WhatsLight %1 is running").arg(QCoreApplication::applicationVersion()));
     note->setText(tr("The update is complete"));

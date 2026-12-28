@@ -45,8 +45,11 @@ WhatsLight* in the file manager. It takes about 110 MB of memory, 80 MB with the
 
 **Voice messages as text.** On your computer, only when you click on it, in 25 European languages and on the graphics card if there is one.
 
-**More privacy.** Messages and keys are encrypted on the disk. Photos lose their place and camera data before they are sent. The app can ask
-for a code and blur the chats while you use another window.
+**What WhatsApp Web does not have.** Reminders for messages, tags of your own, a filter for chats that wait for an answer, chats in windows of
+their own, sending that can be undone, and the earlier words of messages that were edited or deleted.
+
+**More privacy.** Chats can be read without a receipt. Messages and keys are encrypted on the disk. Photos lose their place and camera data
+before they are sent. The app can ask for a code and blur the chats while you use another window.
 
 **Your own taste.** One accent colour replaces the green everywhere, chats can have their own background, and there is a light and a dark
 theme. Several accounts run at once, and a command palette finds everything.
@@ -89,7 +92,7 @@ Accounts with a passkey have to remove it for the moment of linking. Group calls
 once messages and restricted chats can only be read on the phone, WhatsApp keeps linked devices out.
 [docs/FEATURES.md](docs/FEATURES.md#version-05) has the whole list.
 
-Left out on purpose are bulk and automatic messages, reading without the other side knowing, and showing deleted messages.
+Left out on purpose are bulk and automatic messages.
 
 ## Transcription
 

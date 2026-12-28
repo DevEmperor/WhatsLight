@@ -12,6 +12,7 @@ use serde_json::json;
 
 use crate::app::{App, Presence, Typing};
 use crate::names::LOCALE;
+use crate::panes::MAIN;
 
 /// Older messages than this arrive after a time offline and notify nobody.
 const FRESH: i64 = 60;
@@ -50,24 +51,27 @@ impl App {
                 self.index_chats();
                 self.conversations.remove(&chat);
                 self.drafts.remove(&chat);
-                if self.open_chat.as_deref() == Some(chat.as_str()) {
-                    self.open_chat = None;
-                    self.info = None;
-                    self.divider = None;
-                }
+                self.in_pane_of(&chat, |app| {
+                    app.open_chat = None;
+                    app.info = None;
+                    app.divider = None;
+                });
+                self.kept_gone(&chat, None);
                 self.changed_everywhere();
             }
             Event::ChatCleared { chat, through } => {
+                self.kept_gone(&chat, None);
                 if let Some(conversation) = self.conversations.get_mut(&chat) {
                     conversation.messages.retain(|message| message.timestamp > through);
                     conversation.complete = true;
                 }
                 self.pins.remove(&chat);
                 self.stars.remove(&chat);
-                for list in [&mut self.starred, &mut self.chat_starred] {
-                    list.retain(|star| star.message.chat != chat || star.message.timestamp > through);
-                }
-                self.divider = None;
+                self.starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                self.in_every_pane(|app| {
+                    app.chat_starred.retain(|star| star.message.chat != chat || star.message.timestamp > through);
+                });
+                self.in_pane_of(&chat, |app| app.divider = None);
                 self.changed_everywhere();
             }
             Event::Contacts(contacts) => {
@@ -89,7 +93,7 @@ impl App {
                 if changed || known != path {
                     *self.avatar_versions.entry(id.clone()).or_default() += 1;
                     let version = self.avatar_versions[&id];
-                    self.out.event("picture", json!({ "id": id, "path": path, "version": version }));
+                    self.tell_every_pane("picture", &json!({ "id": id, "path": path, "version": version }));
                 }
             }
             Event::Blocklist { state, error } => {
@@ -128,7 +132,7 @@ impl App {
                     self.typing.remove(&chat);
                 }
                 self.changes.chats = true;
-                self.timeline_changed |= self.open_chat.as_deref() == Some(chat.as_str());
+                self.timeline_changed |= self.pane_of(&chat).is_some();
             }
             Event::Drafts(drafts) => {
                 for (chat, text) in drafts {
@@ -163,16 +167,16 @@ impl App {
             }
             Event::OlderFetched { chat, more, silent } => {
                 self.older_answered(&chat, more, silent);
-                if !silent && more && self.open_chat.as_deref() == Some(chat.as_str()) {
+                if !silent && more {
                     // What the phone sent is in the archive now
-                    self.load_older();
+                    self.in_pane_of(&chat, Self::load_older);
                 }
             }
             Event::HistoryUnavailable { chat, error } => {
                 if let Some(conversation) = self.conversations.get_mut(&chat) {
                     conversation.loading_older = false;
                 }
-                self.wanted = None;
+                self.in_pane_of(&chat, |app| app.wanted = None);
                 self.fail(error);
             }
             Event::PhoneSilent(text) => self.toast(text),
@@ -182,7 +186,7 @@ impl App {
                 self.timeline_changed = true;
             }
             Event::StarChanged { chat, message, starred, local } => {
-                if self.starred_in.as_ref() == Some(&chat) {
+                if self.pane_where(|app| app.starred_in.as_ref() == Some(&chat)).is_some() {
                     self.send(engine::backend::Command::LoadStarredIn { chat: chat.clone() });
                 }
                 self.changes.side = true;
@@ -211,10 +215,12 @@ impl App {
                 self.changes.side = true;
             }
             Event::StarredInChat { chat, list } => {
-                if self.starred_in.as_ref() == Some(&chat) {
-                    self.chat_starred = list;
-                    self.changes.side = true;
-                }
+                self.in_every_pane(|app| {
+                    if app.starred_in.as_ref() == Some(&chat) {
+                        app.chat_starred.clone_from(&list);
+                        app.changes.side = true;
+                    }
+                });
             }
             Event::Pins { chat, items } => {
                 self.pins.insert(chat, items);
@@ -232,17 +238,22 @@ impl App {
                 }
             }
             Event::ChatHits { chat, query, messages, .. } => {
-                if self.open_chat.as_deref() == Some(chat.as_str()) && query == self.chat_search.trim() {
-                    self.chat_search_hits = messages;
-                    self.changes.side = true;
-                }
+                self.in_pane_of(&chat, |app| {
+                    if query == app.chat_search.trim() {
+                        app.chat_search_hits = messages;
+                        app.changes.side = true;
+                    }
+                });
             }
             Event::Receipts(receipts) => {
                 let message = self.find(&receipts.message).cloned();
-                self.receipts = Some(receipts);
-                if let Some(message) = message {
-                    self.tell_receipts(&message);
-                }
+                let pane = message.as_ref().and_then(|message| self.pane_of(&message.chat)).unwrap_or(self.pane);
+                self.in_pane(pane, |app| {
+                    app.receipts = Some(receipts);
+                    if let Some(message) = message {
+                        app.tell_receipts(&message);
+                    }
+                });
             }
             Event::ForwardLimit { limit, .. } => self.out.event("forward_limit", json!({ "limit": limit })),
             Event::SendRefused { chat, quoting, unsent, reason } => self.refused(&chat, quoting, unsent, reason),
@@ -268,12 +279,14 @@ impl App {
                 self.timeline_changed = true;
             }
             Event::LinkPreview { url, preview } => {
-                if let Some((known, page)) = &mut self.preview
-                    && *known == url
-                {
-                    *page = preview;
-                    self.changes.side = true;
-                }
+                self.in_every_pane(|app| {
+                    if let Some((known, page)) = &mut app.preview
+                        && *known == url
+                    {
+                        page.clone_from(&preview);
+                        app.changes.side = true;
+                    }
+                });
             }
 
             // Files
@@ -320,6 +333,7 @@ impl App {
                             "time": util::moment_stamp(LOCALE, item.timestamp), "chat": chat,
                             "starred": self.stars.get(&chat).is_some_and(|stars| stars.contains(&item.id)),
                             "reaction": self.find(&item.id).and_then(|message| self.own_reaction(message)),
+                            "gone": self.find(&item.id).is_some_and(|message| self.is_shown_deleted(message)),
                             "thumbnail": item.thumbnail.as_ref().map(|bytes| crate::pictures::keep(&item.id, bytes)),
                         })
                     })
@@ -327,20 +341,23 @@ impl App {
                 self.out.event("gallery", json!({ "chat": chat, "title": title, "around": around, "items": items }));
             }
             Event::ChatShared { request, result } => {
-                if let Some(info) = self.info.as_mut().filter(|info| info.request == request)
-                    && let Ok(shared) = result
-                {
-                    info.shared = Some(shared);
+                let Ok(shared) = result else { return };
+                if let Some(pane) = self.pane_where(|app| app.info.as_ref().is_some_and(|info| info.request == request)) {
+                    self.in_pane(pane, |app| {
+                        if let Some(info) = &mut app.info {
+                            info.shared = Some(shared);
+                        }
+                    });
                     self.changes.side = true;
                 }
             }
-            Event::ChatSharedChanged(chat) => {
-                let request = self.next_request();
-                if let Some(info) = self.info.as_mut().filter(|info| info.chat == chat) {
+            Event::ChatSharedChanged(chat) => self.in_every_pane(|app| {
+                let request = app.next_request();
+                if let Some(info) = app.info.as_mut().filter(|info| info.chat == chat) {
                     info.request = request;
-                    self.send(engine::backend::Command::ListChatShared { chat, request });
+                    app.send(engine::backend::Command::ListChatShared { chat: chat.clone(), request });
                 }
-            }
+            }),
             Event::StorageStats { stats, cleared, .. } => {
                 if cleared {
                     let folder = self.dirs.media_cache_dir();
@@ -360,8 +377,14 @@ impl App {
 
             // Stickers and GIFs
             Event::Stickers { favorites, packs, recent, received, emojis } => {
-                self.stickers = crate::app::Stickers { favorites, packs, recent, received, emojis };
+                let asked = self.stickers.asked.take();
+                let filling = self.stickers.filling.take();
+                self.stickers = crate::app::Stickers { favorites, packs, recent, received, emojis, asked: None, filling };
+                self.fill_pack();
                 self.changes.side = true;
+                if let Some(message) = asked {
+                    self.tell_sticker(&message);
+                }
             }
             Event::StickerPackPreview(Ok((pack, publisher))) => {
                 let known = self.stickers.packs.iter().any(|known| known.name == pack.name);
@@ -432,42 +455,45 @@ impl App {
 
             // Groups and new contacts
             Event::InvitePreview { code, result } => {
-                if let Some(invite) = self.invite.as_mut().filter(|invite| invite.code == code) {
-                    match result {
-                        Ok(found) => invite.found = Some(found),
-                        Err(error) => invite.error = error,
+                let Some(pane) = self.pane_invited(&code) else { return };
+                self.changes.side = true;
+                self.in_pane(pane, |app| {
+                    if let Some(invite) = &mut app.invite {
+                        match result {
+                            Ok(found) => invite.found = Some(found),
+                            Err(error) => invite.error = error,
+                        }
                     }
-                    self.changes.side = true;
-                }
+                });
             }
             Event::InviteJoined { code, result } => {
-                if self.invite.as_ref().is_none_or(|invite| invite.code != code) {
-                    return;
-                }
+                let Some(pane) = self.pane_invited(&code) else { return };
                 self.changes.side = true;
-                match result {
+                self.in_pane(pane, |app| match result {
                     Ok((chat, waiting)) => {
-                        self.invite = None;
+                        app.invite = None;
                         if waiting {
-                            self.toast("Request sent. An admin has to approve it before you can join");
+                            app.toast("Request sent. An admin has to approve it before you can join");
                         } else {
-                            self.open_chat(chat, None);
+                            app.open_chat(chat, None);
                         }
                     }
                     Err(error) => {
-                        if let Some(invite) = &mut self.invite {
+                        if let Some(invite) = &mut app.invite {
                             invite.joining = false;
                             invite.error = error;
                         }
                     }
-                }
+                });
             }
             Event::GroupInviteLink { chat, reset, result } => match result {
                 Ok(link) => {
-                    if let Some(info) = self.info.as_mut().filter(|info| info.chat == chat) {
-                        info.invite_link = link.as_str().to_owned();
-                        self.changes.side = true;
-                    }
+                    self.in_every_pane(|app| {
+                        if let Some(info) = app.info.as_mut().filter(|info| info.chat == chat) {
+                            info.invite_link = link.as_str().to_owned();
+                            app.changes.side = true;
+                        }
+                    });
                     if reset {
                         self.toast("Invite link reset");
                     }
@@ -601,9 +627,11 @@ impl App {
                         self.timeline_changed = true;
                     }
                 }
-                if let Some(chat) = self.open_chat.clone() {
-                    self.ensure_loaded(&chat);
-                }
+                self.in_every_pane(|app| {
+                    if let Some(chat) = app.open_chat.clone() {
+                        app.ensure_loaded(&chat);
+                    }
+                });
                 for ask in [Ask::LoadAccount, Ask::LoadUsername, Ask::LoadLimits] {
                     self.ask(ask);
                 }
@@ -638,6 +666,7 @@ impl App {
         self.contacts.clear();
         self.communities.clear();
         self.conversations.clear();
+        self.held.clear();
         self.avatars.clear();
         self.large_avatars.clear();
         self.presence.clear();
@@ -647,21 +676,23 @@ impl App {
         self.stars.clear();
         self.pins.clear();
         self.starred.clear();
-        self.chat_starred.clear();
         self.transcripts.clear();
         self.forget_waiting();
         self.statuses.clear();
         self.call_log.clear();
         self.search_hits.clear();
-        self.chat_search_hits.clear();
         self.privacy = Default::default();
         self.poll_voting.clear();
         self.interactive_sending.clear();
         self.more = Default::default();
-        self.open_chat = None;
-        self.info = None;
-        self.invite = None;
-        self.divider = None;
+        self.in_every_pane(|app| {
+            app.chat_starred.clear();
+            app.chat_search_hits.clear();
+            app.open_chat = None;
+            app.info = None;
+            app.invite = None;
+            app.divider = None;
+        });
         (self.me, self.me_lid, self.me_name, self.me_about) = (None, None, None, None);
         crate::pictures::forget_all();
         self.changes.contacts = true;
@@ -672,15 +703,25 @@ impl App {
         self.chats = chats;
         self.index_chats();
         self.find_unseen();
-        if let Some(open) = self.open_chat.clone() {
-            if self.chat(&open).is_none_or(|chat| !self.may_show(chat.locked)) {
-                self.open_chat = None;
+        self.in_every_pane(|app| {
+            let Some(open) = app.open_chat.clone() else { return };
+            if app.chat(&open).is_none_or(|chat| !app.may_stay(chat.locked)) {
+                app.open_chat = None;
             } else {
-                self.ensure_loaded(&open);
-                self.read_if_seen(&open);
+                app.ensure_loaded(&open);
+                app.read_if_seen(&open);
             }
-        }
+        });
         self.changed_everywhere();
+    }
+
+    /// Whether a chat may stay open. No other window than the one with the list keeps a locked one.
+    fn may_stay(&self, locked: bool) -> bool {
+        !locked || self.pane == MAIN && self.may_show(true)
+    }
+
+    fn pane_invited(&mut self, code: &str) -> Option<u64> {
+        self.pane_where(|app| app.invite.as_ref().is_some_and(|invite| invite.code == code))
     }
 
     fn chat_updated(&mut self, chat: Chat) {
@@ -690,7 +731,7 @@ impl App {
             // Read on the phone
             self.out.event("notify_close", json!({ "chat": id }));
         }
-        let locked = !self.may_show(chat.locked);
+        let locked = chat.locked;
         match self.chat_mut(&id) {
             Some(known) => *known = chat,
             None => {
@@ -698,41 +739,46 @@ impl App {
                 self.index_chats();
             }
         }
-        if self.open_chat.as_deref() == Some(id.as_str()) {
-            if locked {
-                self.open_chat = None;
-                self.timeline_changed = true;
+        self.in_pane_of(&id, |app| {
+            if !app.may_stay(locked) {
+                app.open_chat = None;
+                app.timeline_changed = true;
             }
-            self.read_if_seen(&id);
-        }
+            app.read_if_seen(&id);
+        });
         self.changes.chats = true;
         self.changes.side = true;
     }
 
     fn message_updated(&mut self, message: Message) {
         if matches!(message.content, Content::Revoked) {
+            self.kept_gone(&message.chat, Some(&message.id));
             if let Some(stars) = self.stars.get_mut(&message.chat) {
                 stars.remove(&message.id);
             }
-            for list in [&mut self.starred, &mut self.chat_starred] {
+            let others = self.views.iter_mut().map(|view| &mut view.chat_starred);
+            for list in [&mut self.starred, &mut self.chat_starred].into_iter().chain(others) {
                 list.retain(|star| star.message.id != message.id || star.message.chat != message.chat);
             }
             if let Some(pins) = self.pins.get_mut(&message.chat) {
                 pins.retain(|pin| pin.id != message.id);
             }
         }
-        for star in self.starred.iter_mut().chain(&mut self.chat_starred) {
+        let others = self.views.iter_mut().flat_map(|view| &mut view.chat_starred);
+        for star in self.starred.iter_mut().chain(&mut self.chat_starred).chain(others) {
             if star.message.id == message.id && star.message.chat == message.chat {
                 star.message = message.clone();
             }
         }
         // The details of a chat and the library only care for a better picture
-        if let Some(shared) = self.info.as_mut().and_then(|info| info.shared.as_mut())
-            && let Some(known) = shared.media.iter_mut().find(|known| known.id == message.id && known.chat == message.chat)
-            && known.thumbnail != message.thumbnail
-        {
-            known.thumbnail.clone_from(&message.thumbnail);
-            self.changes.side = true;
+        let others = self.views.iter_mut().filter_map(|view| view.info.as_mut());
+        for shared in self.info.iter_mut().chain(others).filter_map(|info| info.shared.as_mut()) {
+            if let Some(known) = shared.media.iter_mut().find(|known| known.id == message.id && known.chat == message.chat)
+                && known.thumbnail != message.thumbnail
+            {
+                known.thumbnail.clone_from(&message.thumbnail);
+                self.changes.side = true;
+            }
         }
         let library = &mut self.media.library.messages;
         if let Some(known) = library.iter_mut().find(|known| known.id == message.id && known.chat == message.chat)
@@ -741,7 +787,7 @@ impl App {
             known.thumbnail.clone_from(&message.thumbnail);
             self.tell_library();
         }
-        if let Some(conversation) = self.conversations.get_mut(&message.chat) {
+        if let Some(conversation) = self.conversations.get_mut(&message.chat).filter(|known| !known.keeps(&message)) {
             let sort = match conversation.get_mut(&message.id) {
                 Some(known) => {
                     // The server's time may differ from ours
@@ -759,6 +805,7 @@ impl App {
     }
 
     fn message_deleted(&mut self, chat: &str, id: &str) {
+        self.kept_gone(chat, Some(id));
         if let Some(conversation) = self.conversations.get_mut(chat) {
             conversation.messages.retain(|message| message.id != id);
         }
@@ -768,7 +815,8 @@ impl App {
         if let Some(stars) = self.stars.get_mut(chat) {
             stars.remove(id);
         }
-        for list in [&mut self.starred, &mut self.chat_starred] {
+        let others = self.views.iter_mut().map(|view| &mut view.chat_starred);
+        for list in [&mut self.starred, &mut self.chat_starred].into_iter().chain(others) {
             list.retain(|star| star.message.id != id || star.message.chat != chat);
         }
         self.changes.side = true;
@@ -794,7 +842,7 @@ impl App {
                 media.state = MediaState::Asking;
             }
         }
-        self.out.event("file", json!({ "message": id, "asking": true }));
+        self.tell_every_pane("file", &json!({ "message": id, "asking": true }));
         self.timeline_changed = true;
     }
 
@@ -839,12 +887,15 @@ impl App {
         {
             put(media);
         }
-        if let Some(shared) = self.info.as_mut().and_then(|info| info.shared.as_mut()).filter(|shared| shared.chat == chat)
-            && let Some(row) = shared.media.iter_mut().chain(&mut shared.docs).find(|row| row.id == id)
-            && let Some(media) = row.content.media_at_mut(card)
-        {
-            put(media);
-            self.changes.side = true;
+        let others = self.views.iter_mut().filter_map(|view| view.info.as_mut());
+        let shared = self.info.iter_mut().chain(others).filter_map(|info| info.shared.as_mut());
+        for shared in shared.filter(|shared| shared.chat == chat) {
+            if let Some(row) = shared.media.iter_mut().chain(&mut shared.docs).find(|row| row.id == id)
+                && let Some(media) = row.content.media_at_mut(card)
+            {
+                put(media);
+                self.changes.side = true;
+            }
         }
         if card.is_none() {
             self.library_file(id, result.as_ref().ok());
@@ -854,11 +905,11 @@ impl App {
         }
         match &result {
             Ok(path) => {
-                self.out.event("file", json!({ "message": id, "path": path }));
+                self.tell_every_pane("file", &json!({ "message": id, "path": path }));
                 self.voice_arrived(id);
                 self.trim_files(false);
             }
-            Err(error) if card.is_none() => self.out.event("file", json!({ "message": id, "error": error })),
+            Err(error) if card.is_none() => self.tell_every_pane("file", &json!({ "message": id, "error": error })),
             Err(_) => {}
         }
         self.speech_file(id, result.as_deref());
@@ -883,7 +934,7 @@ impl App {
             Unsent::Voice(samples) => self.voice.keep(samples),
             Unsent::Files { paths, documents, caption, .. } => {
                 let files = json!({ "chat": chat, "paths": paths, "documents": documents, "caption": caption });
-                self.out.event("files", files);
+                self.tell_pane_of(chat, "files", &files);
             }
             _ => {}
         }
@@ -902,7 +953,7 @@ impl App {
         let now = util::now();
         let quiet = chat.archived || chat.locked || chat.unread == 0 || now - message.timestamp > FRESH;
         let for_us = chat.is_group() && self.addresses_us(message);
-        let reading = self.focused && self.open_chat.as_deref() == Some(id);
+        let reading = self.sees(id);
         let group = chat.is_group();
         let wanted = self.settings.notifications && !self.quiet_now() && (!group || for_us || self.settings.notify_groups);
         if quiet || reading || (chat.muted(now) && !for_us) || !wanted {
@@ -919,7 +970,7 @@ impl App {
         if group {
             body = format!("{}: {body}", self.short(&message.sender, message.sender_name.as_deref()));
         }
-        self.announce(id, &message.id, &message.sender, body, "New message");
+        self.announce(id, &message.id, &message.sender, body, "New message", true);
     }
 
     /// Somebody reacted to a message of ours.
@@ -929,7 +980,7 @@ impl App {
         let Some(chat) = self.chat(id) else { return };
         let now = util::now();
         let late = now - value["at"].as_i64().unwrap_or_default() > FRESH;
-        let reading = self.focused && self.open_chat.as_deref() == Some(id);
+        let reading = self.sees(id);
         let wanted = self.settings.notifications && self.settings.notify_reactions && !self.quiet_now();
         if late || reading || !wanted || chat.archived || chat.locked || chat.muted(now) || emoji.is_empty() {
             return;
@@ -943,11 +994,12 @@ impl App {
         if group {
             body = format!("{}: {body}", self.short(sender, None));
         }
-        self.announce(id, message, sender, body, "New reaction");
+        self.announce(id, message, sender, body, "New reaction", false);
     }
 
-    /// Shows a notification with the sound of the chat. Without previews it only says `what` happened.
-    fn announce(&mut self, id: &str, message: &str, sender: &str, body: String, what: &str) {
+    /// Shows a notification with the sound of the chat. Without previews it only says `what` happened. Nobody can react to
+    /// what they have not seen.
+    fn announce(&mut self, id: &str, message: &str, sender: &str, body: String, what: &str, react: bool) {
         let Some(chat) = self.chat(id) else { return };
         let title = self.title(chat);
         let group = chat.is_group();
@@ -958,6 +1010,8 @@ impl App {
         let usual = if group { &self.settings.group_tone } else { &self.settings.message_tone };
         let tone = self.settings.tones.get(id).unwrap_or(usual);
         let private = !self.settings.previews || self.locks.app;
+        let emoji = Some(&self.settings.quick_reaction).filter(|emoji| react && !private && !emoji.is_empty() && !chat.is_channel());
+        let buttons: Vec<_> = emoji.map(|emoji| json!({ "name": "react", "text": emoji })).into_iter().collect();
         self.out.event(
             "notify",
             json!({
@@ -968,6 +1022,7 @@ impl App {
                 "picture": picture.filter(|_| !private),
                 "tone": tone,
                 "reply": !private && self.chat(id).is_some_and(Chat::can_send),
+                "buttons": buttons,
             }),
         );
     }

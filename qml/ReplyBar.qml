@@ -9,6 +9,7 @@ Item {
     property string author
     property int colour: 0
     property string text
+    property string symbol      // see Ui.symbolIcon
     property string thumbnail
     signal closed()
 
@@ -32,7 +33,23 @@ Item {
                 strong: true
                 color: bar.editing ? Theme.link : Theme.person(bar.colour)
             }
-            Label { width: parent.width; text: bar.text.replace(/\s+/g, " "); size: 13.5; dim: true }
+            Row {
+                width: parent.width
+                spacing: 3
+                Icon {
+                    id: icon
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: iconName !== ""
+                    iconName: Ui.symbolIcon(bar.symbol)
+                    size: 17
+                }
+                Label {
+                    width: parent.width - (icon.visible ? icon.width + parent.spacing : 0)
+                    text: bar.text.replace(/\s+/g, " ")
+                    size: 13.5
+                    dim: true
+                }
+            }
         }
         Image {
             id: picture

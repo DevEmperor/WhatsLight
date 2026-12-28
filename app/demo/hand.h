@@ -18,6 +18,13 @@ public:
     void run(QQmlEngine *engine, const QString &file);
     bool failed() const { return m_failed > 0; }
 
+    // Goes on in the window with this in its title. Without one it is the window of a call or a chat, or else the main one.
+    Q_INVOKABLE void turnTo(const QString &title) { m_title = title; }
+    // The titles of all open windows, the active one first
+    Q_INVOKABLE QStringList windows() const;
+    Q_INVOKABLE void resize(int width, int height);
+    Q_INVOKABLE void closeWindow();
+
     Q_INVOKABLE void wait(int milliseconds);
     // Waits until the window was painted, which takes longer while the computer is busy
     Q_INVOKABLE void painted();
@@ -39,6 +46,12 @@ public:
     // Everything a screen reader finds in the window, as "Button: Attach". What can be used and has no name ends
     // with ": ?" and says where it is.
     Q_INVOKABLE QStringList spoken();
+    // What the menu of the tray shows, "Recent chats/Noah" for an entry inside of another. Entries without a drawing
+    // end with " ?"
+    Q_INVOKABLE QStringList trayMenu() const;
+    Q_INVOKABLE bool trayClick(const QString &entry);
+    // The menu, and beside it the one behind an entry
+    Q_INVOKABLE void trayPicture(const QString &file, const QString &entry = {});
     Q_INVOKABLE void picture(const QString &file);
     // What fails is saved as a picture beside the script
     Q_INVOKABLE void check(const QString &name, bool passed);
@@ -50,5 +63,6 @@ private:
 
     QQuickWindow *m_window;
     QString m_file;
+    QString m_title;
     int m_failed = 0;
 };

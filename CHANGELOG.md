@@ -2,6 +2,46 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.7.0 (28 December 2026)
+
+- Read chats without sending receipts, and still see who has read your messages
+- See messages as they were before somebody edited or deleted them
+- Reminders, tags of your own, and a filter for chats that wait for an answer
+- Chats open in windows of their own, and Ctrl+G goes to any day of a chat
+- Small pictures beside your message show who in the group has read it
+- Undo sending, links without tracking, and a click that keeps a sticker
+- Animations for chats, menus and dialogs, and a compact chat list
+- The start menu of KDE finds your chats, and status goes on from person to person
+
+Some of it waits to be switched on in Settings → Chats: **Undo sending**, **Remove tracking from links** and **Compact chat list**. Receipts
+are in Settings → Privacy → **Send read receipts**. The [wiki](https://github.com/DevEmperor/WhatsLight/wiki) explains all of it.
+
+Deleted messages have **Show** beside them if they had arrived on this computer before. That begins with this version.
+
+Smaller changes and repairs:
+
+- You choose what others notice from this computer: receipts, typing, and whether you are online
+- Links lose what only says who shared or clicked them, when you paste or open one
+- Who reacted, and the search for an emoji to react with, open at the message instead of in a dialog
+- Notifications have a button that reacts with 👍, or with another emoji of your choice
+- `:heart` suggests every emoji that fits, in a row that scrolls, with the ones you used last at the left
+- The menu of the tray icon opens recent chats, starts new ones and calls, and marks everything as read
+- What you see in the status counts as seen on your phone too
+- In a narrow window the chat list shrinks to pictures by itself, and the window can be made smaller than before
+- The search finds chats and contacts whose names are typed without capital letters or accents
+- A status waits until its picture or video is there, and one that cannot be opened is loaded once more
+- An answer to a voice message says how long it is, and how it begins if it was transcribed
+- The description of a group is written in a large field with several lines
+- The calendar puts every day below the right day of the week, and offers all months and years
+- More room between a name and the picture below it, and no bar across the chat above unread messages. The arrow for the menu of a message
+  with a single line stands beside it
+- Emoji are larger while you type, and Backspace right after `:-)` became one brings back what you typed
+- The icon no longer bounces when a key shows or hides the window, or when you press a button in a notification
+- A window behind others comes to the front again with the key, the tray and notifications. In the AppImage it stayed behind
+- Reactions work in calls with two people too
+- Contact info and settings open faster
+- An archived chat is no longer pinned, and what you read stays read after a long time without a connection
+
 ## 0.6.0 (27 December 2026)
 
 - WhatsLight is one file now, an AppImage that runs on nearly every Linux

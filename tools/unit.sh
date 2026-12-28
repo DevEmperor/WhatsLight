@@ -3,11 +3,13 @@
 # tools/isolated.sh. The engine has many that wait for something, so its parts run at the same time.
 # Usage: tools/unit.sh          core and engine
 #        tools/unit.sh core     only the core
+#        tools/unit.sh engine   only the engine
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} CARGO_TERM_COLOR=never
-packages=(-p whatslight-core)
+packages=()
+[[ ${1:-} == engine ]] || packages+=(-p whatslight-core)
 [[ ${1:-} == core ]] || packages+=(-p whatslight-engine)
 work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-unit.XXXXXX")
 trap 'rm -rf "$work"' EXIT

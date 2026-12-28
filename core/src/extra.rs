@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::panes::MAIN;
 use crate::settings::KeptGif;
 
 /// Time to change one's mind before a message is gone.
@@ -139,8 +140,9 @@ impl App {
             }
             Extra::HideLocked => self.hide_locked(),
             Extra::LockChat { chat, on } => {
-                if on && self.open_chat.as_deref() == Some(chat.as_str()) && !self.locks.chats_open {
-                    self.close_chat();
+                // A window of its own would stay when the locked chats are hidden again
+                if on && self.pane_of(&chat).is_some_and(|pane| pane != MAIN || !self.locks.chats_open) {
+                    self.in_pane_of(&chat, Self::close_chat);
                 }
                 self.expect(&chat, |chat| chat.locked = on);
                 self.send(Command::SetLocked(chat, on));

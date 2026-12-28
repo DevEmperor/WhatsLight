@@ -65,6 +65,19 @@ the same thread and passes only what the shown one says on to the window. The ot
 notifications and their calls. `accounts.json` lists them. The first account keeps the folder it had when there was only
 one, so nothing moves. Settings, tones and speech models belong to all accounts together.
 
+### Chats in windows of their own
+
+A chat window is a `QQmlApplicationEngine` of its own with its own `Core`, `Ui` and `Theme`, in the same process
+(`app/desktop/chatwindows.cpp`, `qml/ChatWindow.qml`). So the same parts draw a chat in both kinds of windows without knowing
+in which one they are. The core has a `View` for every window: the open chat and all around it, such as its search or info
+(`core/src/panes.rs`). It puts the one it works with into the fields of `App`, and changes go out as
+`{"pane":n,"changes":[…]}`. Pictures are shared.
+
+- A chat is open in one window only. Asking for it a second time brings that window to the front
+- What belongs to the desktop or needs the list of chats goes to the main window: notifications, calls, settings
+- Each window takes about 40 MB. Half a second after it closed, the memory goes back to the system
+- A locked chat gets no window, because the lock could not cover it
+
 ### Speech recognition in its own process
 
 Models take a lot of memory. A helper that quits gives all of it back, and a crash there cannot hurt the
@@ -183,6 +196,24 @@ There are no locks between interface and state, and a list is never rebuilt beca
 `core/src/demo.rs` answers the commands instead of the engine for `whatslight --demo`. It has made-up chats, never opens a
 connection and never reads the folders of the user. Development, click tests and pictures of the app use it.
 
+## What only we know
+
+Some things never leave this computer. They are in the encrypted archive (`engine/src/archive/marks.rs`), move along with a
+backup, and go with their message.
+
+| What | How |
+|---|---|
+| Reminders | `core/src/keep.rs` waits for the next one. It comes late if WhatsLight was not running, and waits for the end of "Do not disturb" |
+| Tags | Any number on a message. The page of the starred messages shows them too |
+| Earlier versions | Kept from every edit that arrives. WhatsApp only sends the new words, so nothing is known from before |
+| Deleted messages | `engine/src/archive/deleted.rs` copies a message before somebody else's deletion empties it, with what its file is downloaded with. The file stays in use as long as the copy. In the chat, the core puts the copy in the place of the message while it is shown (`Conversation::shown`), so everything that works on messages works on it, except for what needs the others |
+| Still to answer | A person who wrote last, or a group in which somebody named us, since our last message and for at most 14 days. A reaction is an answer. "No answer needed" remembers up to when |
+| Read without a receipt | The messages are noted. The receipts go out later, with an answer or from the menu of the chat |
+
+Two things happen before a message goes to the engine at all: `core/src/held.rs` keeps it for some seconds, so that it can be
+taken back, and `core/src/links.rs` takes the known marks for tracking out of links. The list of marks is short on purpose,
+because an address that loses something it needs is worse than one that keeps too much.
+
 ## Message list
 
 QML's `ListView` only guesses the height of rows it has not shown, which makes the scroll bar and jumps inexact.
@@ -194,6 +225,8 @@ WhatsLight therefore has its own list element in `app/timeline/`:
   the user reads stays in place when pictures arrive, older messages are loaded or the window gets narrower.
 - Items exist only for visible rows and a margin around them, and are reused for other rows of the same kind.
 - `MessageText` draws the text and leaves room for the time behind the last word.
+- At the end of a chat, new messages and a growing text field push the others up smoothly (`lively`). While the window
+  changes its size they follow at once.
 
 `whatslight-benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
 (25 December 2026), computing time per frame in milliseconds, median and worst:
@@ -230,6 +263,11 @@ tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight-benchmark
 | Keys for the whole desktop | `app/desktop/globalkeys.cpp` through KDE's service, none is set from the start. An installed WhatsLight leaves them to `packaging/net.devemperor.whatslight.window.desktop`, whose actions call `whatslight --toggle` and `--call`. So the settings of the desktop have one entry, and the keys work without a running WhatsLight |
 | Media keys | `app/desktop/mediakeys.cpp`, only while there is a voice message to hear |
 | Lock after a while and with the screen | `app/desktop/guard.cpp` |
+| Start menu | `app/desktop/chatsearch.cpp` answers the search of KDE (`org.kde.krunner1`), as long as WhatsLight runs and is not locked. `packaging/net.devemperor.whatslight.search.desktop` tells KDE about it |
+| Menu of the tray icon | `app/desktop/traymenu.cpp`. The desktop draws it, so the icons are pictures in the colour of its text |
+| No bouncing icon | A program that starts makes the icon of KDE bounce, and a key or a button of a notification starts one for a moment. `Installation::announceStart` writes into our desktop files whether to do so (`X-KDE-StartupNotify`), on while WhatsLight does not run and off while it does. `StartupNotify` itself stays on, or KDE gives no permission to come to the front |
+| To the front | On Wayland a window behind another one needs a token of the desktop for that. Keys and a second start hand it over in the environment, notifications and the tray through `Desktop::allow`, and `Desktop::bring` lets Qt use it |
+| Animations | `Theme.time(ms)` is the length of all of them, 0 if the settings say so. `Entrance.qml` lets something come in, `Curtain.qml` fades out what covered the window |
 | Suspicious links | `engine/src/odd_links.rs`: mixed alphabets, names made of letters that look Latin, copies of well-known names |
 
 **Screen readers.** Everything that can be pressed has a role and a name, and text that stands for itself is a `Paragraph`.
@@ -264,17 +302,18 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 | Test | What it checks |
 |---|---|
 | `tools/test.sh` | Builds and runs all of the following, before a release |
-| `tools/unit.sh` | Engine, core and the made-up chats, with `cargo test` in `tools/isolated.sh` |
-| `tools/click.sh [test …]` | The interface: 42 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=800x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
+| `tools/unit.sh [core\|engine]` | Engine, core and the made-up chats, with `cargo test` in `tools/isolated.sh` |
+| `tools/click.sh [test …]` | The interface: 57 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=840x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
 | `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |
-| `tests/notifications.sh` | One notification for every message, gone once the chat is read |
-| `tests/tray.sh` | The tray icon in green and in one colour, installed and not, when it has a dot, and its moon for do not disturb |
-| `tests/window.sh` | Size and position of the window over a restart, and the keys of the desktop |
+| `tests/notifications.sh` | One notification for every message, gone once the chat is read, and what its buttons do |
+| `tests/start-menu.sh` | What the search of KDE finds, and that it finds nothing locked |
+| `tests/tray.sh` | The tray icon in green and in one colour, installed and not, when it has a dot, its moon for do not disturb, and its menu |
+| `tests/window.sh` | Size and position of the window over a restart, the keys of the desktop, and coming to the front. `APP=…/AppRun` tests an AppImage |
 | `tests/updates.sh` | WhatsLight as one file: installing, a new version, a wrong one, a foreign signature, handing over, removing |
 | `tests/dialogs.sh` | WhatsLight as one file asks the desktop for its dialog and takes the files that were chosen there |
-| `tests/shortcut.sh` | The key for the window right after an update, while KDE goes on running. `tools/press-key.py` presses it |
+| `tests/shortcut.sh` | The key for the window right after an update, while KDE goes on running, and that no icon bounces. `tools/press-key.py` presses it |
 | `tests/transcribe.py` | The helper alone with a computer voice, on every graphics card and the processor, and how long it takes |
 | `tests/speech.sh` | From the click on Transcribe to the text, also when the helper crashes |
 | `tools/screen.sh` | A shared screen from PipeWire to the picture |
@@ -290,7 +329,8 @@ without a graphics card such as those of GitHub. The tests of the tray and of th
 [build.yml](../.github/workflows/build.yml) builds and tests every change on GitHub, on the newest Arch Linux.
 
 Builds and tests stay out of the way of whoever works on the computer: they call themselves through `tools/gently.sh`, which
-gives them only what nobody else needs, at most six cores. `CORES`, `JOBS` and `GENTLE=1` change that.
+gives them only what nobody else needs, at most six cores. `CORES`, `JOBS` and `GENTLE=1` change that, and `SHARE` says how much
+of a busy computer they still get, from 1 to 100.
 
 WhatsLight writes `~/.local/state/whatslight/whatslight.log`, a new one with every start and at most 2 MB. It contains no names,
 numbers or messages. `WHATSLIGHT_VERBOSE=1` adds more technical lines.

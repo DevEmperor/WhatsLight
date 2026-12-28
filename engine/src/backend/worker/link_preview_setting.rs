@@ -116,7 +116,7 @@ mod tests {
                     .previews_disabled(disabled)
                     .timestamp(whatsapp_rust::wacore::time::from_secs(at).unwrap())
                     .action(Box::new(action))
-                    .from_full_sync(true)
+                    .sync_origin(wa_events::AppStateSyncOrigin::FullSync)
                     .build(),
             )))
             .await;

@@ -25,11 +25,18 @@ pub(crate) enum StickerRequest {
         #[serde(default)]
         reply: Option<Reply>,
     },
+    /// Whether the sticker of a message is among the favorites and in which packs, comes back as "sticker"
+    AboutSticker { message: String },
     /// Loads the pack a message shares and shows it
     ViewPack { message: String },
     AddPack { dir: PathBuf, name: String },
     SendPack { chat: String, dir: PathBuf },
-    CreatePack { name: String },
+    /// Maybe with a first sticker
+    CreatePack {
+        name: String,
+        #[serde(default)]
+        with: Option<PathBuf>,
+    },
     DeletePack { dir: PathBuf },
     /// Puts a sticker into an own pack or takes it out
     FileSticker { pack: PathBuf, path: PathBuf, on: bool },
@@ -45,10 +52,14 @@ impl App {
             StickerRequest::MakeSticker { path, transparent, emojis, chat, reply } => {
                 let quoting = chat.as_deref().and_then(|chat| target(reply, chat));
                 if let Some(chat) = &chat {
-                    self.sent(chat);
+                    self.sent(chat, false);
                 }
                 let crop = StickerCrop { x: 0, y: 0, side: u32::MAX };
                 self.send(Command::MakeSticker { source: path, crop, transparent, emojis, chat, quoting });
+            }
+            StickerRequest::AboutSticker { message } => {
+                self.stickers.asked = Some(message);
+                self.send(Command::RecentStickers);
             }
             StickerRequest::ViewPack { message } => {
                 if let Some(chat) = self.open_chat.clone() {
@@ -58,10 +69,12 @@ impl App {
             }
             StickerRequest::AddPack { dir, name } => self.send(Command::AddStickerPack { dir, name }),
             StickerRequest::SendPack { chat, dir } => {
-                self.sent(&chat);
-                self.send(Command::SendStickerPack { chat, dir });
+                self.send_out(&chat.clone(), Command::SendStickerPack { chat, dir });
             }
-            StickerRequest::CreatePack { name } => self.send(Command::CreateStickerPack { name }),
+            StickerRequest::CreatePack { name, with } => {
+                self.stickers.filling = with.map(|sticker| (name.clone(), sticker));
+                self.send(Command::CreateStickerPack { name });
+            }
             StickerRequest::DeletePack { dir } => self.send(Command::DeleteStickerPack { dir }),
             StickerRequest::FileSticker { pack, path, on } => {
                 self.send(Command::SetStickerPack { pack, sticker: path, member: on });
@@ -72,6 +85,32 @@ impl App {
                 self.send(Command::ImportStickerUrl { url: link });
             }
         }
+    }
+
+    /// The pack somebody made for a sticker is there now.
+    pub(crate) fn fill_pack(&mut self) {
+        let Some((name, sticker)) = &self.stickers.filling else { return };
+        let Some(pack) = self.stickers.packs.iter().find(|pack| pack.local && pack.name == *name) else { return };
+        let command = Command::SetStickerPack { pack: pack.dir.clone(), sticker: sticker.clone(), member: true };
+        self.stickers.filling = None;
+        self.send(command);
+    }
+
+    pub(crate) fn tell_sticker(&mut self, message: &str) {
+        let Some((_, path)) = self.file_of(message) else { return };
+        // A kept one is a copy with a name of its own
+        let name = engine::more::sticker_name(&path);
+        let same = |known: &&PathBuf| **known == path || name.is_some() && known.file_name().and_then(|file| file.to_str()) == name.as_deref();
+        let packs: Vec<Value> = self
+            .stickers
+            .packs
+            .iter()
+            .filter(|pack| pack.local)
+            .map(|pack| json!({ "dir": pack.dir, "name": pack.name, "inside": pack.stickers.iter().find(same) }))
+            .collect();
+        let favorite = self.stickers.favorites.iter().find(same);
+        let view = json!({ "message": message, "path": path, "favorite": favorite, "packs": packs });
+        self.out.event("sticker", view);
     }
 
     pub(crate) fn stickers_view(&self) -> Value {

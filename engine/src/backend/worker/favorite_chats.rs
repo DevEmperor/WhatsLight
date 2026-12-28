@@ -279,7 +279,7 @@ mod tests {
                     .collect();
                 proto
             }))
-            .from_full_sync(false)
+            .sync_origin(wa_events::AppStateSyncOrigin::Incremental)
             .build();
         worker.favorite_chats_update(&update);
     }

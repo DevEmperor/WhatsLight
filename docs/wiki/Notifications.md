@@ -1,7 +1,7 @@
 # Notifications
 
-Every message has a notification of its own, with the picture of the chat. You can answer in it, mark the chat as read, or click it to go to the
-message. As soon as you have read the chat, also on the phone, its notifications go.
+Every message has a notification of its own, with the picture of the chat. You can answer in it, react with 👍, mark the chat as read, or click it
+to go to the message. As soon as you have read the chat, also on the phone, its notifications go.
 
 ![The settings for notifications](pictures/notifications.webp)
 
@@ -12,6 +12,7 @@ message. As soon as you have read the chat, also on the phone, its notifications
 - **Groups**, **Reactions** and **Incoming calls**, each with a switch
 - **Quieter groups**: after a notification, a group stays quiet for ten minutes unless somebody mentions you
 - **Show previews**: without it, notifications do not say who wrote or what
+- **Button to react**: any emoji instead of 👍, or no such button
 - **Tone for messages** and **Tone for groups**, from WhatsLight or a file of your own. A chat can have its own under **Notification tone** in its
   info
 

@@ -72,3 +72,46 @@ sees("the pack is shown", "Add to my stickers")
 picture("stickers-pack")
 click("Add to my stickers", 500)
 holds("the pack was added", () => (known().packs.some(pack => pack.name === "Bookworms")))
+until(() => Ui.covers === 0)
+
+// A click on a sticker keeps it
+const received = () => {
+    for (let at = 0; at < pane.view.source.count; ++at) {
+        const row = pane.view.itemAtRow(at)
+        if (row && row.message && row.message.media && row.message.extra && row.message.extra.animated !== undefined)
+            return row
+    }
+    return null
+}
+for (let i = 0; i < 20 && !(received() && received().y > 20); ++i) {
+    hand.wheel(window.width - 200, 300, 1)
+    hand.wait(150)
+}
+until(() => !pane.view.moving)
+const clicked = () => {
+    hand.wait(300)
+    const row = received()
+    const at = row.mapToItem(null, row.message.outgoing ? row.width - 120 : 120, 90)
+    hand.click(at.x, at.y)
+    opened()
+}
+const favorites = () => known().favorites.length
+const kept = favorites()
+clicked()
+sees("a click on a sticker offers to keep it", "Add to favorites")
+picture("stickers-keep")
+click("Add to favorites", 400)
+holds("it is among the favorites", () => favorites() === kept + 1)
+clicked()
+sees("then it can go again", "Remove from favorites")
+click("Remove from favorites", 400)
+holds("and it went", () => favorites() === kept)
+clicked()
+click("New pack with this sticker", 500)
+opened()
+hand.type("From the choir")
+click("Save", 500)
+holds("a new pack has it", () => known().packs.some(pack => pack.name === "From the choir" && pack.stickers.length === 1))
+clicked()
+click("Remove from “From the choir”", 400)
+holds("and does without it again", () => known().packs.some(pack => pack.name === "From the choir" && !pack.stickers.length))

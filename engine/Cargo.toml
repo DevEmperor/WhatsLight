@@ -15,7 +15,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # Protocol
-whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "236f76361c61185a3f56c01fb9468514f808c2e7", default-features = false, features = ["sqlite-storage", "tokio-transport", "tokio-runtime", "ureq-client", "tokio-native", "voip", "ring", "passkey"] }
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "5c6f40166eec139569708e9583bccb90d82011a4", default-features = false, features = ["sqlite-storage", "tokio-transport", "tokio-runtime", "ureq-client", "tokio-native", "voip", "ring", "passkey"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs", "net", "io-util"] }
 async-channel = "2.5"
 tokio-websockets = { version = "0.13.3", default-features = false, features = ["client"] }
@@ -90,8 +90,8 @@ egui = { path = "compat/egui" }
 fastframe-shell = { path = "compat/fastframe-shell" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-tokio-crypto-rust"] }
-zbus = { version = "5.19", default-features = false, features = ["blocking-api", "tokio"] }
+zbus-secret-service-keyring-store = { version = "2", features = ["crypto-rust"] }
+zbus = { version = "6.9", default-features = false, features = ["proxy", "tokio"] }
 libc = "0.2"
 linuxvideo = "0.3.5"
 pipewire = "0.10"

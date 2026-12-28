@@ -33,8 +33,36 @@ def colour(pictures):
     return "#" + pixels.most_common(1)[0][0].hex() if pixels else "nothing"
 
 
+def menu():
+    """How many entries the menu has on the bus, which is all a panel gets of it, and which of them lack a picture"""
+    names = ask("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames", None) or [[]]
+    for name in names[0]:
+        if name.startswith(":") and name != bus.get_unique_name():
+            found = ask(name, "/MenuBar", "com.canonical.dbusmenu", "GetLayout", GLib.Variant("(iias)", (0, -1, [])))
+            if found:
+                entries, bare = [], []
+
+                def walk(node):
+                    about = node[1]
+                    if about.get("visible", True) and about.get("type") != "separator":
+                        if about.get("label"):
+                            entries.append(about["label"].replace("_", ""))
+                            if not about.get("icon-data") and not about.get("toggle-type"):
+                                bare.append(entries[-1])
+                        for child in node[2]:
+                            walk(child)
+
+                walk(found[1])
+                return entries, bare
+    return None
+
+
 last = None
+told = False
 while True:
+    if not told and (known := menu()) and len(known[0]) > 12:
+        print("MENU", len(known[0]), "entries, without a picture:", ", ".join(known[1]) or "none", flush=True)
+        told = True
     item = tray()
     if item:
         now = item.get("IconName") or colour(item.get("IconPixmap"))

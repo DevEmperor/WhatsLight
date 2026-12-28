@@ -46,8 +46,11 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     Overlay.modal: Rectangle { color: Theme.shade }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 80 } }
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.time(110) }
+        NumberAnimation { property: "scale"; from: 0.97; to: 1; duration: Theme.time(110); easing.type: Easing.OutCubic }
+    }
+    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.time(80) } }
     background: Card { radius: 20 }
     onVisibleChanged: Ui.covers += visible ? 1 : -1
     onAboutToShow: { field.clear(); refresh(); field.forceActiveFocus() }

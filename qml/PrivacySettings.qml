@@ -69,8 +69,37 @@ Column {
         on: row.chosen === "Contacts"
         onClicked: Core.send({ do: "privacy", kind: row.kind, choice: on ? "Everyone" : "Contacts" })
     }
-    SettingRow { iconName: "keyboard"; title: qsTr("Show when I am typing"); toggles: true; on: page.settings.typing; onClicked: Ui.set("typing", !on) }
     SettingRow { iconName: "shield"; title: qsTr("Security notifications"); text: qsTr("Tells you in the chat when the security code of a contact changes"); toggles: true; on: page.settings.security_notices; onClicked: Ui.set("security_notices", !on) }
+
+    // Only counts here, the phone does what it always does
+    SettingTitle { text: qsTr("What others notice from this computer") }
+    SettingRow {
+        iconName: "mail-read"
+        title: qsTr("Send read receipts")
+        // With them off in the account, WhatsApp does not say either who has read our messages
+        readonly property bool blind: (page.privacy.rows || []).some(row => row.kind === "readreceipts" && row.chosen === "Nobody")
+        text: page.settings.receipts === "opened" ? qsTr("When you open the chat")
+              : page.settings.receipts === "answered" ? qsTr("With an answer, nobody sees that you have read their message until you write back")
+              : blind ? qsTr("Never. Turn on Read receipts further up, or WhatsApp doesn't tell you when others have read your messages.")
+              : qsTr("Never, but you still see when others have read your messages")
+        arrow: true
+        onClicked: Ui.dialog("choose", {
+            title: title, chosen: page.settings.receipts,
+            choices: [{ key: "opened", label: qsTr("When I open the chat") }, { key: "answered", label: qsTr("With an answer") }, { key: "never", label: qsTr("Never") }],
+            run: key => Ui.set("receipts", key)
+        })
+    }
+    SettingRow { iconName: "mic"; title: qsTr("Show that I listened to voice messages"); toggles: true; on: page.settings.played_receipts; onClicked: Ui.set("played_receipts", !on) }
+    SettingRow { iconName: "status"; title: qsTr("Show that I viewed a status"); toggles: true; on: page.settings.status_receipts; onClicked: Ui.set("status_receipts", !on) }
+    SettingRow { iconName: "keyboard"; title: qsTr("Show when I am typing"); toggles: true; on: page.settings.typing; onClicked: Ui.set("typing", !on) }
+    SettingRow {
+        iconName: "eye"
+        title: qsTr("Appear online")
+        text: qsTr("Without it you do not see who else is online or typing, and your phone keeps notifying you")
+        toggles: true
+        on: page.settings.appear_online
+        onClicked: Ui.set("appear_online", !on)
+    }
 
     SettingTitle { text: qsTr("On this computer") }
     SettingRow {

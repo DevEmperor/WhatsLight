@@ -15,6 +15,7 @@
 | Back to the chat list, close the chat | Esc |
 | Hide or show the chat list | Alt+H |
 | Archive / mute / mark as unread | Ctrl+Shift+A / Ctrl+Shift+M / Ctrl+Shift+U |
+| Open the chat in its own window | Ctrl+Shift+O |
 | Chat info | Alt+I |
 
 ## Messages
@@ -22,8 +23,11 @@
 | Action | Keys |
 |---|---|
 | Search in the chat | Ctrl+Shift+F |
+| Go to a date, see [Search](Search#go-to-a-date) | Ctrl+G |
 | Reply / forward / star | Alt+R / Ctrl+Alt+D / Alt+8 |
+| Remind me of a message | Alt+9 |
 | Edit the last message | Ctrl+Up |
+| Take back a message that waits | Ctrl+Z |
 | Attach / emoji / GIF / sticker | Alt+A / Ctrl+E / Ctrl+Shift+G / Ctrl+Shift+S |
 | Bold / italic / strikethrough | Ctrl+B / Ctrl+I / Ctrl+Shift+X |
 | Record / pause / send a voice message | Ctrl+Alt+Shift+R / Alt+P / Ctrl+Enter |

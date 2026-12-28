@@ -64,7 +64,8 @@ impl App {
         let of = self.chat_search.clone();
         self.out.list("found", &of, found);
         let starred = self.starred_rows();
-        self.out.list("starred", "", starred);
+        let of = self.keep.kind.clone();
+        self.out.list("starred", &of, starred);
         let of = self.starred_in.clone().unwrap_or_default();
         let starred = self.chat_starred_rows();
         self.out.list("chat_starred", &of, starred);
@@ -162,6 +163,8 @@ impl App {
         self.out.set("storage", &storage);
         let more = self.more_view();
         self.out.set("more", &more);
+        let keep = self.keep_view();
+        self.out.set("keep", &keep);
     }
 
     fn link_view(&self) -> Value {
@@ -319,6 +322,9 @@ impl App {
             "loading": conversation.is_some_and(|known| known.loading_older || known.fetching_phone),
             "loaded": conversation.is_some_and(|known| !known.messages.is_empty() || known.complete),
             "complete": conversation.is_some_and(|known| known.complete && known.phone_exhausted),
+            "peeking": self.keep.peeking,
+            "untold": chat.untold,
+            "waits": self.waits(chat),
         })
     }
 
@@ -622,6 +628,32 @@ impl App {
         self.out.event("receipts", view);
     }
 
+    /// The same in short, for the pictures beside a message under the pointer. Who listened to it has read it too.
+    pub(crate) fn tell_readers(&mut self, receipts: &engine::model::MessageReceipts) {
+        // Nobody reads more names than that
+        const MOST: usize = 40;
+        let mut read: Vec<_> = receipts.played().into_iter().chain(receipts.read()).collect();
+        read.sort_by_key(|person| std::cmp::Reverse(person.read_at.max(person.played_at)));
+        let delivered = receipts.delivered();
+        let rows = |people: &[&engine::model::Recipient]| {
+            people
+                .iter()
+                .take(MOST)
+                .map(|person| {
+                    let time = person.read_at.max(person.played_at).or(person.delivered_at);
+                    let time = time.map(|time| util::moment_stamp(LOCALE, time));
+                    json!({ "id": person.id, "name": self.person(&person.id, None), "time": time })
+                })
+                .collect::<Vec<_>>()
+        };
+        let view = json!({
+            "message": receipts.message, "remaining": receipts.remaining(),
+            "read": rows(&read), "readCount": read.len(),
+            "delivered": rows(&delivered), "deliveredCount": delivered.len(),
+        });
+        self.out.event("readers", view);
+    }
+
     pub(crate) fn unseen_statuses(&self) -> usize {
         let now = util::now();
         self.statuses
@@ -669,7 +701,7 @@ impl App {
 
     fn status_item(&self, status: &engine::model::StatusUpdate) -> Value {
         let (kind, text) = match &status.content {
-            Content::Text { text, .. } => ("text", text.as_str()),
+            Content::Text { text, .. } if !text.trim().is_empty() => ("text", text.as_str()),
             Content::Image { caption, .. } => ("image", caption.as_deref().unwrap_or_default()),
             Content::Video { caption, .. } => ("video", caption.as_deref().unwrap_or_default()),
             Content::Audio { .. } => ("audio", ""),
@@ -681,7 +713,8 @@ impl App {
         };
         json!({
             "id": status.id, "kind": kind, "text": styled(text, &[], true), "seconds": seconds,
-            "path": status.content.media().and_then(|media| media.path.as_ref()),
+            // A file can be gone, for example when somebody emptied the cache. Then it is downloaded again
+            "path": status.content.media().and_then(|media| media.path.as_ref()).filter(|path| path.exists()),
             "failed": status.download_failed, "viewed": status.viewed,
             "details": self.more.status_details.get(&status.id),
             "background": status.background.map(|colour| format!("#{:06x}", colour & 0xff_ffff)),

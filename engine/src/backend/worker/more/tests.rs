@@ -150,8 +150,9 @@ fn an_answer_to_an_event_is_read_and_shown() {
     answer.response = Some(EventResponseType::GOING);
     answer.timestamp_ms = Some(5);
     answer.extra_guest_count = Some(2);
+    let key = whatsapp_rust::MessageSecret::from_bytes(secret);
     let (payload, iv) =
-        whatsapp_rust::wacore::event::encrypt_event_response_with_secret(&answer, &secret, "event", PEER, PEER).unwrap();
+        whatsapp_rust::wacore::event::encrypt_event_response_with_secret(&answer, &key, "event", PEER, PEER).unwrap();
     let mut key = wa::MessageKey::default();
     key.id = Some("event".into());
     let mut sealed = wa::message::EncEventResponseMessage::default();
@@ -307,7 +308,7 @@ fn notices_come_with_the_chat() {
 
 #[test]
 fn a_list_from_the_phone_is_shown_here() {
-    use whatsapp_rust::types::events::{Event as Wa, LabelAssociationUpdate, LabelEditUpdate};
+    use whatsapp_rust::types::events::{AppStateSyncOrigin, Event as Wa, LabelAssociationUpdate, LabelEditUpdate};
     let (mut worker, _events, _inbox, _wa) = worker();
     worker.privacy_ready = true;
     worker.archive.ensure_chat(PEER, "Fixture").unwrap();
@@ -318,7 +319,7 @@ fn a_list_from_the_phone_is_shown_here() {
         action.r#type = Some(kind);
         action.deleted = Some(deleted);
         let update = LabelEditUpdate::builder().label_id(id.into()).timestamp(now).action(Box::new(action));
-        Wa::LabelEditUpdate(update.from_full_sync(false).build())
+        Wa::LabelEditUpdate(update.sync_origin(AppStateSyncOrigin::Incremental).build())
     };
     use wa::sync_action_value::label_edit_action::ListType;
     worker.more_event(&edit("21", "Family", ListType::CUSTOM, false));
@@ -326,7 +327,7 @@ fn a_list_from_the_phone_is_shown_here() {
     let mut action = wa::sync_action_value::LabelAssociationAction::default();
     action.labeled = Some(true);
     let member = LabelAssociationUpdate::builder().label_id("21".into()).chat_jid(PEER.parse().unwrap());
-    let member = member.timestamp(now).action(Box::new(action)).from_full_sync(false).build();
+    let member = member.timestamp(now).action(Box::new(action)).sync_origin(AppStateSyncOrigin::Incremental).build();
     worker.more_event(&Wa::LabelAssociationUpdate(member));
     let names: Vec<_> = worker.archive.labels().unwrap().into_iter().map(|label| label.name).collect();
     assert_eq!(names, ["Family"]);
@@ -348,6 +349,109 @@ fn a_list_keeps_its_members_when_it_is_renamed() {
     worker.handle_more(Ask::PutInList { id: id.clone(), chat: PEER.into(), on: false });
     assert_eq!(worker.archive.labels().unwrap()[0].name, "Singers");
     assert_eq!(worker.archive.list_members(&id).unwrap(), [GROUP]);
+}
+
+#[test]
+fn what_was_read_quietly_is_told_once_we_are_connected() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    for id in ["a", "b"] {
+        worker.archive.insert_message(&message(PEER, id, false, Delivery::None, Content::text(id)), None).unwrap();
+    }
+    worker.archive.set_unread(PEER, 2).unwrap();
+    // What nobody shall ever hear of is not noted
+    worker.handle_more(Ask::ReadQuietly { chat: PEER.into(), noted: false });
+    let known = worker.archive.chat(PEER).unwrap().unwrap();
+    assert_eq!((known.unread, worker.archive.has_untold(PEER).unwrap()), (0, false));
+    worker.archive.set_unread(PEER, 2).unwrap();
+    worker.handle_more(Ask::ReadQuietly { chat: PEER.into(), noted: true });
+    let known = worker.archive.chat(PEER).unwrap().unwrap();
+    assert_eq!((known.unread, worker.archive.has_untold(PEER).unwrap()), (0, true));
+    // Without a connection it stays noted, and nobody is told that it went out
+    worker.handle_more(Ask::TellRead { chat: PEER.into() });
+    assert!(worker.archive.has_untold(PEER).unwrap());
+    let shown = events.try_iter().filter_map(|event| if let Event::ChatUpdated(chat) = event { Some(chat.untold) } else { None });
+    assert_eq!(shown.last(), Some(true));
+}
+
+#[test]
+fn a_message_somebody_deletes_is_kept_with_its_file() {
+    use crate::model::MediaState;
+    use wa::message::protocol_message::Type;
+    // Not the number of the account in these tests
+    const PEER: &str = "15550002222@s.whatsapp.net";
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    std::fs::create_dir_all(worker.dirs.media_cache_dir()).unwrap();
+    let put = |worker: &Worker, id: &str, from_me: bool| {
+        let file = worker.dirs.media_cache_dir().join(format!("{id}.jpg"));
+        std::fs::write(&file, b"jpeg").unwrap();
+        let (path, state) = (Some(file.clone()), MediaState::Idle);
+        let media = crate::model::Media { mime: "image/jpeg".into(), size: 4, width: None, height: None, album: None, path, state };
+        let content = Content::Image { caption: Some(id.into()), media, motion: None };
+        worker.archive.insert_message(&message(PEER, id, from_me, Delivery::None, content), Some(b"keys")).unwrap();
+        file
+    };
+    let delete = |worker: &mut Worker, id: &str, by_me: bool| {
+        let mut key = wa::MessageKey::default();
+        key.id = Some(id.into());
+        let mut protocol = wa::message::ProtocolMessage::default();
+        protocol.key = MessageField::some(key);
+        protocol.r#type = Some(Type::REVOKE);
+        let mut gone = wa::Message::default();
+        gone.protocol_message = MessageField::some(protocol);
+        let mut info = MessageInfo { id: format!("no-{id}").into(), ..Default::default() };
+        info.timestamp = whatsapp_rust::wacore::time::from_secs(200).unwrap();
+        info.source.chat = PEER.parse().unwrap();
+        info.source.sender = PEER.parse().unwrap();
+        info.source.is_from_me = by_me;
+        worker.ingest(&Arc::new(gone), &info);
+        let row = worker.archive.message(PEER, id).unwrap().unwrap();
+        assert_eq!(row.content, Content::Revoked);
+    };
+
+    // Not unless somebody wants it
+    let file = put(&worker, "before", false);
+    delete(&mut worker, "before", false);
+    assert!(!file.exists());
+
+    worker.handle_more(Ask::KeepDeleted { on: true });
+    let theirs = put(&worker, "theirs", false);
+    delete(&mut worker, "theirs", false);
+    assert!(theirs.exists());
+    let list = told(&events).into_iter().filter_map(|tell| if let Tell::Deleted(list) = tell { Some(list) } else { None }).last();
+    assert_eq!(list.unwrap(), [(PEER.to_owned(), "theirs".to_owned(), 200)]);
+    worker.handle_more(Ask::ShowDeleted { chat: PEER.into(), id: "theirs".into() });
+    let shown = told(&events).into_iter().find_map(|tell| if let Tell::ShowDeleted(message) = tell { Some(message) } else { None });
+    assert_eq!(shown.unwrap().content.media().unwrap().path.as_ref(), Some(&theirs));
+
+    // What we take back ourselves is gone
+    let mine = put(&worker, "mine", true);
+    delete(&mut worker, "mine", true);
+    assert!(!mine.exists());
+    assert_eq!(worker.archive.deleted_messages().unwrap().len(), 1);
+}
+
+#[test]
+fn reminders_and_tags_come_back_as_they_are_kept() {
+    let (mut worker, events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(PEER, "Fixture").unwrap();
+    worker.archive.insert_message(&message(PEER, "a", false, Delivery::None, Content::text("The address?")), None).unwrap();
+    worker.handle_more(Ask::Remind { chat: PEER.into(), id: "a".into(), at: 500 });
+    worker.handle_more(Ask::Reminded { chat: PEER.into(), id: "a".into() });
+    let reminders = told(&events).into_iter().filter_map(|tell| if let Tell::Reminders(list) = tell { Some(list) } else { None });
+    let last = reminders.last().unwrap();
+    assert_eq!((last.len(), last[0].at, last[0].told), (1, 500, true));
+
+    let mark = crate::more::Mark { id: "1".into(), name: " Address ".into(), colour: "teal".into() };
+    worker.handle_more(Ask::SaveMark(mark));
+    worker.handle_more(Ask::MarkMessages { mark: "1".into(), messages: vec![(PEER.into(), "a".into())], on: true });
+    worker.handle_more(Ask::LoadMarkedWith { mark: "1".into() });
+    let tells = told(&events);
+    let tagged = tells.iter().rev().find_map(|tell| if let Tell::Marks { marks, marked } = tell { Some((marks, marked)) } else { None });
+    let (marks, marked) = tagged.unwrap();
+    assert_eq!((marks[0].name.as_str(), marked.len()), ("Address", 1));
+    assert!(tells.iter().any(|tell| matches!(tell, Tell::MarkedWith { list, .. } if list.len() == 1)));
 }
 
 #[test]
@@ -418,6 +522,43 @@ fn viewers_and_reactions_of_our_own_status_are_kept() {
     });
     let seen = seen.unwrap();
     assert_eq!((seen.len(), seen[0].person.as_str(), seen[0].reaction.as_str()), (1, PEER, "❤️"));
+}
+
+#[test]
+fn only_a_file_from_the_cache_makes_room_for_another_try() {
+    use crate::model::{Media, MediaState, StatusUpdate};
+    let (mut worker, _events, _inbox, _wa) = worker();
+    let cache = worker.dirs.media_cache_dir();
+    std::fs::create_dir_all(&cache).unwrap();
+    let mut put = |id: &str, from_me: bool, path: Option<std::path::PathBuf>| {
+        if let Some(path) = &path {
+            std::fs::write(path, b"no picture").unwrap();
+        }
+        let media = Media { mime: "image/jpeg".into(), size: 10, width: None, height: None, album: None, path, state: MediaState::Idle };
+        let status = StatusUpdate {
+            id: id.into(),
+            sender: PEER.into(),
+            sender_name: None,
+            timestamp: crate::util::now(),
+            from_me,
+            content: Content::Image { caption: None, media, motion: None },
+            background: None,
+            viewed: false,
+            download_failed: false,
+        };
+        worker.archive.put_status(&status).unwrap();
+        worker.handle_more(Ask::StatusAgain { id: id.into() });
+        worker.archive.status(id).unwrap().unwrap().download_failed
+    };
+    let theirs = cache.join("theirs.jpg");
+    put("theirs", false, Some(theirs.clone()));
+    assert!(!theirs.exists());
+
+    // Our own one may be the only copy there is
+    let ours = cache.join("ours.jpg");
+    assert!(put("ours", true, Some(ours.clone())));
+    assert!(ours.exists());
+    assert!(put("nowhere", false, None));
 }
 
 /// A worker in a call, with a group's call ringing beside it.

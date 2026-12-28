@@ -12,8 +12,24 @@ further back.
 
 ## In one chat
 
-Ctrl+Shift+F opens a column at the right with every hit. You can look for a kind of message or for what one person wrote, and the calendar jumps
-to a day.
+Ctrl+Shift+F opens a column at the right with every hit. You can look for a kind of message or for what one person wrote, and the calendar beside
+the field finds only what was written on one day.
+
+## Go to a date
+
+Ctrl+G opens a calendar, and the chat goes to the first message of the day you choose. The same calendar opens with a click on a day in the chat,
+or with **Go to a date** in its menu.
+
+![The calendar over a chat](pictures/date.webp)
+
+| Keys in the calendar | |
+|---|---|
+| Arrow keys | Another day, or another week |
+| Page up and down | Another month, with Shift another year |
+| Enter | Go there |
+
+A click on the month offers all months and years. If nobody wrote on that day, the chat shows the next message after it. It can go back as far as the
+messages on this computer do.
 
 ## The command palette
 

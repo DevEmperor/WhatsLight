@@ -38,7 +38,12 @@ Bubble {
         path: row.message.media
         // Without animations it only moves under the pointer
         playing: !Ui.settings || Ui.settings.animations || over.hovered
-        HoverHandler { id: over }
+        HoverHandler { id: over; cursorShape: row.message.media ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        // Keeps it among the favorites or in a pack
+        TapHandler {
+            enabled: row.message.media.length > 0 && !Ui.selecting
+            onTapped: point => Ui.aboutSticker(row.message.messageId, picture, point.position.x, point.position.y)
+        }
     }
     // Some stickers can be heard
     Lazy {

@@ -25,7 +25,8 @@ Dialog {
     })
 
     LineField { id: name; width: parent.width; maximumLength: 100; placeholderText: qsTr("Event name"); text: dialog.given.name || "" }
-    LineField { id: about; width: parent.width; maximumLength: 2048; placeholderText: qsTr("Description (optional)") }
+    Item { width: 1; height: 2 }
+    TextBox { id: about; width: parent.width; least: 2; most: 6; placeholderText: qsTr("Description (optional)") }
     Item { width: 1; height: 4 }
     MomentField { id: start; title: qsTr("Starts"); onSecondsChanged: if (end.seconds <= seconds && seconds) end.set(seconds + 3600) }
     MomentField { id: end; visible: ends.on; title: qsTr("Ends") }

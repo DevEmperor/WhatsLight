@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 
 toolchain, build, appdir = (os.path.realpath(path) for path in sys.argv[1:4])
 ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), "../.."))
@@ -142,26 +143,32 @@ def write_licences():
         with open(os.path.join(meta, name)) as file:
             package = json.load(file)
         if sources & {os.path.join(toolchain, path) for path in package["files"]}:
-            texts = os.path.join(package["extracted_package_dir"], "info/licenses")
-            packages.append((package["name"], package["version"], package["license"], [os.path.join(at, text) for at, _, names in os.walk(texts) for text in names]))
+            # build.sh has kept them there
+            kept = os.path.join(build, "licences", os.path.basename(package["extracted_package_dir"]))
+            texts = {}
+            for at, _, names in os.walk(kept):
+                for text in names:
+                    with open(os.path.join(at, text), "rb") as file:
+                        texts[text] = file.read()
+            packages.append((package["name"], package["version"], package["license"], texts))
     for name in sorted(os.listdir(os.path.join(build, "src"))):
-        path = os.path.join(build, "src", name)
-        if not os.path.isdir(path):
-            continue
-        title, _, version = name.rpartition("-")
-        if title == "ffmpeg":
-            packages.append((title, version, "GPL-3.0-or-later, with x264", [os.path.join(path, text) for text in ("COPYING.GPLv3", "LICENSE.md")]))
+        title, _, version = name.removesuffix(".tar.xz").rpartition("-")
         # The part with the files for CMake is not in the AppImage
-        elif title != "extra-cmake-modules":
-            texts = os.path.join(path, "LICENSES")
-            packages.append((title, version, "LGPL-2.1-or-later, a few files under one of the others", [os.path.join(texts, text) for text in sorted(os.listdir(texts))]))
+        if not name.endswith(".tar.xz") or title == "extra-cmake-modules":
+            continue
+        ffmpeg = title == "ffmpeg"
+        wanted = re.compile(r"[^/]+/(COPYING\.GPLv3|LICENSE\.md)" if ffmpeg else r"[^/]+/LICENSES/[^/]+")
+        with tarfile.open(os.path.join(build, "src", name)) as archive:
+            texts = {os.path.basename(entry.name): archive.extractfile(entry).read() for entry in archive if entry.isfile() and wanted.fullmatch(entry.name)}
+        packages.append((title, version, "GPL-3.0-or-later, with x264" if ffmpeg else "LGPL-2.1-or-later, a few files under one of the others", texts))
     for name, _, _, texts in packages:
         # The libraries of the compiler come without the text, which is the one of FFmpeg with an exception
         if not texts and name not in ("libgcc", "libstdcxx", "libgomp"):
             sys.exit(f"{name} has no licence")
-        for text in texts:
+        for title, text in texts.items():
             os.makedirs(os.path.join(folder, name), exist_ok=True)
-            shutil.copyfile(text, os.path.join(folder, name, os.path.basename(text)))
+            with open(os.path.join(folder, name, title), "wb") as file:
+                file.write(text)
     with open(os.path.join(folder, "COMPONENTS.txt"), "w") as file:
         file.write("What this AppImage contains besides WhatsLight. The folders next to this file have the licences, and\n"
                    "rust-libraries.txt those of the libraries in WhatsLight itself.\n\n")

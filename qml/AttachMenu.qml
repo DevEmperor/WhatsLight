@@ -33,7 +33,11 @@ Popup {
     PressOutside { id: outside; active: menu.visible; inside: menu.background; onPressed: menu.close() }
     // The button it belongs to
     function toggle() { if (!outside.closing) visible ? close() : open() }
-    enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 } }
+    transformOrigin: Popup.BottomLeft
+    enter: Transition {
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.time(90) }
+        NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: Theme.time(130); easing.type: Easing.OutCubic }
+    }
     background: Card {}
     onOpened: rows.itemAt(0).forceActiveFocus()
     contentItem: Column {

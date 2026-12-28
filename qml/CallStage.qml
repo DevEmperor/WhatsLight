@@ -60,8 +60,8 @@ Item {
             person: stage.people[index] || ({})
             pinned: stage.big !== "" && stage.big === person.id
             onChosen: stage.pinned = pinned ? "none" : person.id
-            Behavior on x { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            Behavior on x { NumberAnimation { duration: Theme.time(160); easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: Theme.time(160); easing.type: Easing.OutCubic } }
         }
     }
 }

@@ -25,8 +25,10 @@ fi
 # A short video and a picture for the tests that need one
 ffmpeg -v error -f lavfi -i testsrc=size=640x360:rate=25:duration=4 -f lavfi -i sine=duration=4 -pix_fmt yuv420p "$work/clip.mkv"
 ffmpeg -v error -f lavfi -i gradients=size=1600x1000:c0=0x3b6e8f:c1=0xe8c39e:x0=0:y0=0:x1=0:y1=1000 -frames:v 1 "$work/painting.png"
+# And files nobody can open
+for broken in broken.jpg broken.mkv hopeless.jpg; do head -c 5000 /dev/urandom >"$work/$broken"; done
 for name in "${tests[@]}"; do
-    { echo "const aloud = ${ALOUD:-0}, shots =\"${SHOTS:+$(realpath "$SHOTS")/}\", clip = \"$work/clip.mkv\", painting = \"$work/painting.png\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
+    { echo "const aloud = ${ALOUD:-0}, shots =\"${SHOTS:+$(realpath "$SHOTS")/}\", work = \"$work/\", clip = \"$work/clip.mkv\", painting = \"$work/painting.png\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
 done
 # Several windows at once can fill the memory of a dedicated NVIDIA card, the integrated one shares that of the system
 mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json

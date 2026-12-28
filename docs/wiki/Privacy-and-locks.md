@@ -19,7 +19,16 @@ Typing your secret code into the search opens it.
 **Who can see my personal info** has the same switches as WhatsApp: last seen, profile picture, about, status, groups, calls and read receipts.
 They count for your whole account, also on the phone.
 
-- **Show when I am typing** keeps that to yourself
+**What others notice from this computer** changes nothing on your phone:
+
+| Setting | What it does |
+|---|---|
+| Send read receipts | When you open a chat, only with an answer, or never, see [Read without a receipt](Chats-and-lists#read-without-a-receipt) |
+| Show that I listened to voice messages | Without it, the microphone does not turn blue for the others |
+| Show that I viewed a status | Without it, you are not in the list of those who saw it |
+| Show when I am typing | Without it, nobody sees "typing…" |
+| Appear online | Without it, nobody sees you online because of WhatsLight. You do not see then who else is online or typing |
+
 - **Link previews** can be switched off, because loading a preview shows your IP address to the page
 - **Blocked contacts** lists and changes them
 

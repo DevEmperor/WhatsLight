@@ -1,3 +1,4 @@
+#include "chatwindows.h"
 #include "core.h"
 #include "demo/demoimages.h"
 #include "desktop.h"
@@ -172,8 +173,10 @@ int main(int argc, char *argv[])
         desktop.setOutside(parser.isSet(outside));
         Updater::allowTests();
     }
-    if (service)
+    if (service) {
         Installation::outlast();
+        Installation::announceStart(false);
+    }
 
     QQmlApplicationEngine engine;
     lent.clear();
@@ -186,6 +189,7 @@ int main(int argc, char *argv[])
     if (!window)
         return 1;
     desktop.setWindow(window);
+    auto chatWindows = std::make_unique<ChatWindows>(&core, &desktop, service != nullptr, parser.value(theme));
     std::unique_ptr<WindowPlace> place;
     if (const QStringList parts = parser.value(size).split(u'x'); parts.size() == 2)
         window->resize(parts[0].toInt(), parts[1].toInt());
@@ -263,9 +267,12 @@ int main(int argc, char *argv[])
 #endif
     const int result = app.exec();
     // Before the window goes
+    chatWindows.reset();
     place.reset();
     window->hide();
     core.stop();
+    if (service)
+        Installation::announceStart(true);
     if (desktop.restarting()) {
         // Otherwise the new one would only wake this one, and keep its zoom
         if (service)

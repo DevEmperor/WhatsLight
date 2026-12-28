@@ -17,6 +17,7 @@ struct Emoji {
     QString text;
     QString words;
     QStringList tones;
+    QStringList names;
 };
 struct Group {
     QString name;
@@ -54,7 +55,10 @@ const QList<Group> &all()
                     continue;
                 for (const QJsonValue &tone : item[2].toArray())
                     tones.append(tone.toString());
-                next.emoji.append({item[0].toString(), u' ' + item[1].toString(), tones});
+                QStringList names;
+                for (const QJsonValue &name : item[3].toArray())
+                    names.append(name.toString());
+                next.emoji.append({item[0].toString(), u' ' + item[1].toString() + u' ', tones, names});
             }
             result.append(next);
         }
@@ -119,21 +123,57 @@ QString EmojiModel::toned(const QString &emoji) const
     return m_tone > 0 ? allTones().value(emoji).value(m_tone - 1, emoji) : emoji;
 }
 
-QStringList EmojiModel::matching(const QString &word, int most) const
+QStringList EmojiModel::matching(const QString &word) const
 {
-    // Words that start like this come before words that contain it
-    QStringList first;
-    QStringList then;
     const QString key = word.toLower();
+    if (key.isEmpty())
+        return {};
+    // Its name, a word of its name, one of its other words, the beginning of a word, somewhere in a word
+    enum Fit { Name, InName, Word, Beginning, Inside, None };
+    const auto fit = [&key, space = QChar(u' ')](const Emoji &emoji) {
+        if (emoji.names.contains(key))
+            return Name;
+        if (emoji.words.contains(space + key + space)) {
+            const auto named = [&](const QString &name) { return (space + name + space).contains(space + key + space); };
+            return std::ranges::any_of(emoji.names, named) ? InName : Word;
+        }
+        if (emoji.words.contains(space + key))
+            return Beginning;
+        return key.size() > 2 && emoji.words.contains(key) ? Inside : None;
+    };
+    // Some have a sign at the end that only says how to draw them
+    const auto bare = [](QString emoji) { return emoji.remove(QChar(0xfe0f)); };
+    QHash<QString, qsizetype> used;
+    for (qsizetype at = 0; at < m_recent.size(); ++at) {
+        const QStringList known = tones(m_recent[at]);
+        const QString plain = bare(known.isEmpty() ? m_recent[at] : known.first());
+        if (!used.contains(plain))
+            used.insert(plain, at);
+    }
+
+    struct Found {
+        int place;
+        QString text;
+    };
+    QList<Found> found;
     for (const Group &group : all()) {
         for (const Emoji &emoji : group.emoji) {
-            if (emoji.words.contains(u' ' + key))
-                first.append(toned(emoji.text));
-            else if (key.size() > 2 && emoji.words.contains(key))
-                then.append(toned(emoji.text));
+            const Fit how = fit(emoji);
+            if (how == None)
+                continue;
+            // Recent ones lead those that fit as well: all whole words, and then all beginnings of words
+            const qsizetype recent = how == Inside ? -1 : used.value(bare(emoji.text), -1);
+            const int step = 1000;
+            const int start = how <= Word ? 0 : (Beginning + 1) * step;
+            found.append(recent < 0 ? Found{start + (1 + how) * step, toned(emoji.text)} : Found{start + int(recent), m_recent[recent]});
         }
     }
-    return (first + then).mid(0, most);
+    std::ranges::stable_sort(found, {}, &Found::place);
+    QStringList result;
+    result.reserve(found.size());
+    for (const Found &one : std::as_const(found))
+        result.append(one.text);
+    return result;
 }
 
 void EmojiModel::rebuild()
@@ -161,7 +201,7 @@ void EmojiModel::rebuild()
             add(group.name, emoji);
         }
     } else {
-        add(u"Search results"_s, matching(words, 300));
+        add(u"Search results"_s, matching(words));
     }
     endResetModel();
     Q_EMIT rebuilt();

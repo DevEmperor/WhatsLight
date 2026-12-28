@@ -96,7 +96,7 @@ Bubble {
                         height: 7
                         radius: 3.5
                         color: option.wrong ? Theme.negative : Theme.accent
-                        Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        Behavior on width { NumberAnimation { duration: Theme.time(200); easing.type: Easing.OutCubic } }
                     }
                 }
                 HoverHandler { cursorShape: row.open ? Qt.PointingHandCursor : Qt.ArrowCursor }

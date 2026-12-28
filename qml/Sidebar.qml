@@ -16,6 +16,11 @@ Rectangle {
         Ui.go("chats")
         chats.focusSearch()
     }
+    // Somebody wants to see a chat, and there is no room for both
+    Connections {
+        target: Ui
+        function onUncovered() { if (chats.searching || chats.sought) chats.leaveSearch() }
+    }
     function step(by) { chats.step(by) }
     function openAt(number) { chats.openAt(number) }
 
@@ -32,6 +37,8 @@ Rectangle {
         anchors.fill: parent
         active: Ui.page !== "chats"
         visible: !over.active
+        onLoaded: coming.restart()
+        onActiveChanged: if (!active) back.restart()
         sourceComponent: {
             switch (Ui.page) {
             case "calls": return callsPage
@@ -68,9 +75,19 @@ Rectangle {
             }
             return null
         }
-        onLoaded: slide.restart()
-        NumberAnimation { id: slide; target: over; property: "x"; from: -60; to: 0; duration: 140; easing.type: Easing.OutCubic }
+        // Deeper from the side of the list, back from the other one
+        property int depth: 0
+        transform: slide.shift
+        onLoaded: {
+            slide.fromX = Ui.stack.length < depth ? 40 : -60
+            depth = Ui.stack.length
+            slide.restart()
+        }
+        onActiveChanged: if (!active) { depth = 0; (cover.active ? coming : back).restart() }
+        Entrance { id: slide; item: over; time: 140 }
     }
+    Entrance { id: coming; item: cover; time: 120 }
+    Entrance { id: back; item: chats; time: 120 }
 
     Divider { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } }
 

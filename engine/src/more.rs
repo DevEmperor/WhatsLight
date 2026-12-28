@@ -15,6 +15,12 @@ use whatsapp_rust::waproto::whatsapp as wa;
 use crate::backend::Command;
 use crate::model::{ChatId, Content, Message};
 
+/// What a sticker is called among the favorites and in packs, wherever its file lies.
+pub fn sticker_name(sticker: &std::path::Path) -> Option<String> {
+    let bytes = std::fs::read(sticker).ok()?;
+    Some(format!("{}.webp", crate::backend::sticker_store::content_hash(&bytes)))
+}
+
 /// A password on its way, which no log ever shows.
 pub struct Secret(zeroize::Zeroizing<String>);
 
@@ -278,6 +284,8 @@ pub enum Ask {
         #[serde(default)]
         font: i32,
     },
+    /// The picture or the video of a status update cannot be shown and is downloaded anew
+    StatusAgain { id: String },
     ReplyStatus { id: String, text: String },
     ReactStatus { id: String, emoji: String },
     DeleteStatus { id: String },
@@ -349,6 +357,37 @@ pub enum Ask {
     /// Ends the running call for the one that is ringing beside it, or turns that one away
     AnswerSecond { on: bool },
 
+    // What only this computer knows about messages
+    /// Reminds of a message at a moment, or at another one than before
+    Remind { chat: ChatId, id: String, at: i64 },
+    /// The reminder was shown and waits to be ticked off
+    Reminded { chat: ChatId, id: String },
+    ForgetReminder { chat: ChatId, id: String },
+    LoadReminders,
+    /// Adds a tag or changes it
+    SaveMark(Mark),
+    DeleteMark { mark: String },
+    MarkMessages { mark: String, messages: Vec<(ChatId, String)>, on: bool },
+    LoadMarks,
+    LoadMarkedWith { mark: String },
+    LoadVersions { chat: ChatId, id: String },
+    /// Whether messages that others delete for everyone are kept from now on
+    KeepDeleted { on: bool },
+    LoadDeleted,
+    /// Asks for a deleted message as it was before
+    ShowDeleted { chat: ChatId, id: String },
+    /// Nothing in a chat up to this moment needs an answer. 0 takes it back
+    NoAnswer { chat: ChatId, through: i64 },
+    /// Marks a chat as read on our own devices and says nothing to the others
+    /// and notes the messages for `TellRead`, if they may hear of it later
+    ReadQuietly { chat: ChatId, noted: bool },
+    /// Who got and read one of our messages, asked once
+    Readers { chat: ChatId, message: String },
+    /// The first message of a day in a chat, or the nearest one
+    FindDay { chat: ChatId, from: i64 },
+    /// Tells the others what was read quietly
+    TellRead { chat: ChatId },
+
     /// Files on this computer, by chat and kind
     LoadFiles,
     /// Deletes files of messages from this computer. They can be downloaded again
@@ -401,6 +440,12 @@ pub enum Ask {
     StatusSent { attempt: u64, id: String, content: Box<Content>, background: Option<u32>, raw: Vec<u8> },
     #[serde(skip)]
     StatusGone { id: String },
+    /// Tells WhatsApp which status updates were seen here
+    #[serde(skip)]
+    TellStatusReads,
+    /// Of those that were not sent it hears later
+    #[serde(skip)]
+    StatusReadsTold { ids: Vec<String>, sent: bool },
     #[serde(skip)]
     ChannelPosts { chat: ChatId, posts: Vec<Post>, older: bool },
     #[serde(skip)]
@@ -466,6 +511,31 @@ pub struct Scheduled {
     pub reveal: Option<String>,
 }
 
+/// A message somebody wants to come back to.
+#[derive(Clone, Debug)]
+pub struct Reminder {
+    pub message: Message,
+    pub at: i64,
+    /// It was shown already and waits to be ticked off
+    pub told: bool,
+}
+
+/// A tag for messages, which only this computer knows.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Mark {
+    pub id: String,
+    pub name: String,
+    pub colour: String,
+}
+
+/// What a message said since a moment, 0 if nobody knows since when.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Version {
+    pub at: i64,
+    pub text: String,
+    pub mentions: Vec<crate::model::MentionRef>,
+}
+
 /// Something that happened in a chat and is shown between its messages, such as "Anna added Ben".
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Notice {
@@ -494,9 +564,23 @@ pub enum Tell {
     Found { hunt: Hunt, messages: Vec<Message> },
     JoinRequests { chat: ChatId, people: Vec<(ChatId, i64)> },
     Scheduled(Vec<Scheduled>),
+    /// All reminders, the next one first
+    Reminders(Vec<Reminder>),
+    /// All tags, and which message has which: chat, message, tag
+    Marks { marks: Vec<Mark>, marked: Vec<(ChatId, String, String)> },
+    MarkedWith { mark: String, list: Vec<crate::archive::Starred> },
+    /// What a message said, from its first words to those it has now
+    Versions { chat: ChatId, id: String, list: Vec<Version> },
+    /// The deleted messages that can be shown: chat, message, and when it was deleted, 0 if nobody knows
+    Deleted(Vec<(ChatId, String, i64)>),
+    /// A deleted message as it was before
+    ShowDeleted(Box<Message>),
     /// People whose status updates stay out of sight
     MutedStatus(Vec<ChatId>),
     StatusViewers { id: String, people: Vec<StatusView> },
+    Readers(crate::model::MessageReceipts),
+    /// The message, its time, and whether it is the oldest one of the chat
+    FoundDay { chat: ChatId, from: i64, found: Option<(String, i64, bool)> },
     /// Every file in the cache with its real size
     Files(Vec<StoredFile>),
     /// These messages have no file any more

@@ -9,6 +9,7 @@ Bubble {
     readonly property var first: people[0] || ({ name: "", phone: "", id: "" })
 
     paddingTop: 6
+    headGap: 0
     paddingBottom: 0
     paddingLeft: 0
     paddingRight: 0

@@ -36,7 +36,7 @@ Popup {
     focus: true
     closePolicy: Popup.NoAutoClose
     background: Rectangle { color: Theme.surface }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 120 } }
+    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Theme.time(120) } }
     onVisibleChanged: Ui.covers += visible ? 1 : -1
     onAboutToShow: code.forceActiveFocus()
 

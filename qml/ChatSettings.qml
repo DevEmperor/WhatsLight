@@ -28,18 +28,32 @@ Column {
         arrow: true
         onClicked: Ui.dialog("accent")
     }
+    SettingRow { iconName: "list"; title: qsTr("Compact chat list"); text: qsTr("Lower rows, so you see more chats at once"); toggles: true; on: !!page.settings.compact_list; onClicked: Ui.set("compact_list", !on) }
     SettingRow { iconName: "wallpaper"; title: qsTr("Default chat theme"); text: qsTr("Color of your messages and what is behind them"); arrow: true; onClicked: Ui.dialog("chatTheme") }
 
     SettingTitle { text: qsTr("Writing") }
     SettingRow { iconName: "send"; title: qsTr("Enter is send"); text: qsTr("Shift and enter starts a new line"); toggles: true; on: page.settings.enter_sends; onClicked: Ui.set("enter_sends", !on) }
     SettingRow { iconName: "emoji"; title: qsTr("Replace text with emoji"); text: qsTr("For example :-) with 🙂"); toggles: true; on: page.settings.emoticons; onClicked: Ui.set("emoticons", !on) }
+    SettingRow {
+        readonly property int seconds: page.settings.undo_send || 0
+        readonly property var choices: [{ key: 0, label: qsTr("Off") }].concat([3, 5, 10, 20, 30].map(count => ({ key: count, label: qsTr("%1 seconds").arg(count) })))
+        iconName: "undo"
+        title: qsTr("Undo sending")
+        text: qsTr("Messages wait this long before they go out, so you can still take them back")
+        value: seconds ? qsTr("%1 seconds").arg(seconds) : qsTr("Off")
+        arrow: true
+        onClicked: Ui.dialog("choose", { title: title, chosen: seconds, choices: choices, run: key => Ui.set("undo_send", key) })
+    }
+    SettingRow { iconName: "link"; title: qsTr("Remove tracking from links"); text: qsTr("Takes out what only says who shared or clicked a link, when you paste or open one"); toggles: true; on: !!page.settings.clean_links; onClicked: Ui.set("clean_links", !on) }
     SettingRow { iconName: "hd"; title: qsTr("Send photos in HD"); text: qsTr("Sharper pictures that take longer to send"); toggles: true; on: page.settings.hd; onClicked: Ui.set("hd", !on) }
 
     SettingTitle { text: qsTr("Animations") }
+    SettingRow { iconName: "motion"; title: qsTr("Window"); text: qsTr("Chats, menus and dialogs slide and fade in"); toggles: true; on: page.settings.motion !== false; onClicked: Ui.set("motion", !on) }
     SettingRow { iconName: "sticker"; title: qsTr("Stickers"); text: qsTr("Otherwise they only move under the pointer"); toggles: true; on: page.settings.animations; onClicked: Ui.set("animations", !on) }
     SettingRow { iconName: "gif"; title: qsTr("GIFs"); text: qsTr("They play as soon as you see them"); toggles: true; on: page.settings.auto_gifs; onClicked: Ui.set("auto_gifs", !on) }
 
     SettingTitle { text: qsTr("Chat history") }
     SettingRow { iconName: "history"; title: qsTr("Load older messages"); text: qsTr("Asks your phone for a few of them every 5 minutes, so the search finds more"); toggles: true; on: page.settings.fill_archive; onClicked: Ui.set("fill_archive", !on) }
+    SettingRow { iconName: "deleted"; title: qsTr("Keep deleted messages"); text: qsTr("What others delete for everyone can still be shown here, if it had arrived before"); toggles: true; on: page.settings.keep_deleted !== false; onClicked: Ui.set("keep_deleted", !on) }
     SettingRow { iconName: "archive"; title: qsTr("Keep chats archived"); text: qsTr("Archived chats stay archived when a new message arrives"); toggles: true; on: page.settings.keep_archived; onClicked: Ui.set("keep_archived", !on) }
 }

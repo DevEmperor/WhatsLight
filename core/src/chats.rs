@@ -3,12 +3,14 @@
 use engine::archive::Starred;
 use engine::markup;
 use engine::model::{Chat, ChatActivity, ChatKind, Delivery, Message, phone_of};
+use engine::more::Mark;
 use engine::util;
 use serde::Serialize;
 
 use crate::app::App;
 use crate::names::LOCALE;
 use crate::output::Line;
+use crate::panes::MAIN;
 use crate::text::one_line;
 
 fn no(value: &bool) -> bool {
@@ -68,6 +70,26 @@ pub(crate) struct Row {
     pub me: bool,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lists: Vec<String>,
+    /// Somebody waits for an answer of ours
+    #[serde(skip_serializing_if = "no")]
+    pub waits: bool,
+    /// The others have not heard that we read it
+    #[serde(skip_serializing_if = "no")]
+    pub untold: bool,
+    /// Open in a window of its own
+    #[serde(skip_serializing_if = "no")]
+    pub apart: bool,
+    /// When the reminder comes: the next one in a chat, or that of a message
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub reminder: String,
+    /// Its time has come
+    #[serde(skip_serializing_if = "no")]
+    pub due: bool,
+    /// Colours of the tags of a message
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Mark>,
+    #[serde(skip_serializing_if = "no")]
+    pub starred: bool,
     /// The found message, to open the chat there
     #[serde(skip_serializing_if = "String::is_empty")]
     pub message: String,
@@ -184,8 +206,49 @@ fn occurrences(text: &str, query: &str) -> Vec<(usize, usize)> {
         .collect()
 }
 
+/// A chat that fits what somebody typed into the start menu.
+#[derive(Serialize)]
+pub(crate) struct Found {
+    account: String,
+    chat: String,
+    pub title: String,
+    text: String,
+    picture: Option<std::path::PathBuf>,
+    unread: bool,
+    /// 1 for the whole name
+    pub score: f64,
+    #[serde(skip)]
+    pub at: i64,
+}
+
+/// How well a name fits a query, both as search keys.
+fn fits(name: &str, needle: &str) -> Option<f64> {
+    if name.trim() == needle {
+        Some(1.0)
+    } else if name.starts_with(needle) {
+        Some(0.9)
+    } else if name.split(|c: char| !c.is_alphanumeric()).any(|word| word.starts_with(needle)) {
+        Some(0.8)
+    } else {
+        // Two letters are in almost every name
+        (needle.chars().count() > 2 && util::search_matches(name, needle)).then_some(0.5)
+    }
+}
+
 impl App {
+    /// All chats somebody may forward something to, for a window that has no list itself.
+    fn recent_rows(&self) -> Vec<Line> {
+        let now = util::now();
+        let hidden = |chat: &Chat| chat.locked || chat.archived || chat.is_parent_group || chat.id.ends_with("@broadcast");
+        let mut chats: Vec<&Chat> = self.chats.iter().filter(|chat| !hidden(chat) && !chat.never_messaged()).collect();
+        chats.sort_by(|a, b| b.last_activity.cmp(&a.last_activity).then_with(|| a.id.cmp(&b.id)));
+        chats.into_iter().map(|chat| self.chat_row(chat, now)).map(|row| Line::new(&row.key, &row)).collect()
+    }
+
     pub(crate) fn chat_rows(&mut self) -> (String, Vec<Line>) {
+        if self.pane != MAIN {
+            return ("recent".into(), self.recent_rows());
+        }
         let query = self.search.trim().to_owned();
         if !self.search_kind.is_empty() {
             let rows = self.search_hits.iter().filter(|hit| self.chat(&hit.chat).is_some_and(|chat| !chat.locked));
@@ -248,6 +311,7 @@ impl App {
         }
         match self.settings.filter.as_str() {
             "unread" => !chat.is_channel() && (chat.looks_unread() || self.kept_unread.contains(&chat.id)),
+            "unanswered" => self.waits(chat),
             "favorites" => chat.favorite && !chat.is_channel(),
             "groups" => chat.is_group(),
             filter => match filter.strip_prefix("list ") {
@@ -279,12 +343,18 @@ impl App {
             me: self.is_me(&chat.id),
             lists: chat.labels.clone(),
             activity: self.activity(chat, true),
+            waits: self.waits(chat),
+            untold: chat.untold,
+            apart: self.pane_of(&chat.id).is_some_and(|pane| pane != MAIN),
             ..Row::default()
         };
+        if let Some((words, due)) = self.reminder_in(&chat.id) {
+            (row.reminder, row.due) = (words, due);
+        }
         if chat.last_activity > 0 {
             row.time = util::chat_stamp(LOCALE, chat.last_activity);
         }
-        let open = self.open_chat.as_deref() == Some(chat.id.as_str());
+        let open = self.pane_of(&chat.id).is_some();
         if let Some(draft) = self.drafts.get(&chat.id).filter(|draft| !open && !draft.trim().is_empty()) {
             row.draft = true;
             row.sender = "Draft:".into();
@@ -329,10 +399,40 @@ impl App {
         }
     }
 
+    /// Chats for the start menu, by the beginnings of the words in their names. Locked ones are never among them.
+    pub(crate) fn lookup(&self, query: &str, several: bool) -> Vec<Found> {
+        let needle = util::search_key(query.trim());
+        if needle.chars().count() < 2 {
+            return Vec::new();
+        }
+        let chats = self.chats.iter().filter(|chat| !chat.locked && !chat.is_parent_group && !chat.never_messaged());
+        chats
+            .filter_map(|chat| {
+                let title = self.title(chat);
+                let score = fits(&util::search_key(title.trim_start_matches('~')), &needle)?;
+                let kind = if chat.is_channel() { "Channel" } else if chat.is_group() { "Group" } else { "Chat" };
+                let account = Some(self.out.label.as_str()).filter(|label| several && !label.is_empty());
+                let file = self.dirs.avatar_file(&chat.id, false);
+                Some(Found {
+                    account: self.out.account.clone(),
+                    chat: chat.id.clone(),
+                    title,
+                    text: account.map_or(kind.to_owned(), |account| format!("{kind} • {account}")),
+                    picture: file.metadata().is_ok_and(|metadata| metadata.len() > 0).then_some(file),
+                    unread: chat.looks_unread(),
+                    score,
+                    at: chat.last_activity,
+                })
+            })
+            .collect()
+    }
+
     fn search_rows(&mut self, query: &str) -> Vec<Line> {
         let needle = util::search_key(query);
         let digits: String = query.chars().filter(char::is_ascii_digit).collect();
         let by_number = |id: &str| digits.len() >= 3 && phone_of(id).is_some_and(|phone| phone.contains(&digits));
+        // Both sides without capitals and accents
+        let named = |name: &str| util::search_matches(&util::search_key(name.trim_start_matches('~')), &needle);
         let now = util::now();
         let heading = |title: &str| {
             let row = Row { key: format!("heading {title}"), kind: "heading", title: title.into(), ..Row::default() };
@@ -345,7 +445,7 @@ impl App {
             .iter()
             .filter(|chat| !chat.locked && !chat.is_parent_group && !chat.never_messaged())
             .map(|chat| (chat, self.title(chat)))
-            .filter(|(chat, title)| util::search_matches(title.trim_start_matches('~'), &needle) || by_number(&chat.id))
+            .filter(|(chat, title)| named(title) || by_number(&chat.id))
             .collect();
         chats.sort_by_key(|(chat, _)| std::cmp::Reverse(chat.last_activity));
         if !chats.is_empty() {
@@ -364,7 +464,7 @@ impl App {
             .filter(|contact| phone_of(&contact.id).is_some() && !self.is_me(&contact.id))
             .filter(|contact| self.chat(&contact.id).is_none_or(Chat::never_messaged))
             .filter_map(|contact| Some((contact.id.clone(), contact.label()?)))
-            .filter(|(id, name)| util::search_matches(name.trim_start_matches('~'), &needle) || by_number(id))
+            .filter(|(id, name)| named(name) || by_number(id))
             .collect();
         people.sort_by_key(|(_, name)| name.to_lowercase());
         if !people.is_empty() {
@@ -440,11 +540,25 @@ impl App {
             .collect()
     }
 
+    /// The starred messages, those with a reminder or those with a tag, whatever its page shows.
     pub(crate) fn starred_rows(&self) -> Vec<Line> {
-        self.starred
-            .iter()
-            .map(|Starred { message, .. }| {
+        let shown: Vec<&Message> = match self.keep.kind.as_str() {
+            "" => self.starred.iter().map(|star| &star.message).collect(),
+            "reminders" => self.keep.reminders.iter().map(|one| &one.message).collect(),
+            _ => self.keep.with_mark.iter().map(|one| &one.message).collect(),
+        };
+        shown
+            .into_iter()
+            .filter(|message| self.chat(&message.chat).is_none_or(|chat| self.may_show(chat.locked)))
+            .map(|message| {
                 let mut row = self.hit_row(message, "");
+                let (reminder, marks) = self.kept_view(message);
+                if let Some(reminder) = reminder {
+                    row.reminder = reminder["time"].as_str().unwrap_or_default().to_owned();
+                    row.due = reminder["due"] == true;
+                }
+                row.marks = marks.into_iter().cloned().collect();
+                row.starred = self.stars.get(&message.chat).is_some_and(|stars| stars.contains(&message.id));
                 let chat = self.title_of(&message.chat);
                 row.title = if message.from_me {
                     format!("You › {chat}")
@@ -548,8 +662,8 @@ impl App {
         } else if !self.unseen.is_empty() {
             let now = util::now();
             let mut unseen = std::mem::take(&mut self.unseen);
-            // Some were read on the phone
-            unseen.retain(|id, _| self.chat(id).is_some_and(|chat| is_told(chat, now)));
+            // Some were read on the phone, or in a window of their own
+            unseen.retain(|id, _| !self.sees(id) && self.chat(id).is_some_and(|chat| is_told(chat, now)));
             self.unseen = unseen;
         }
         let known = self.settings.unseen_since.get(&self.out.account).copied();
@@ -573,6 +687,15 @@ impl App {
         for chat in self.chats.iter().filter(|chat| chat.last_activity >= since && is_told(chat, now)) {
             self.unseen.entry(chat.id.clone()).or_insert(chat.last_activity);
         }
+    }
+
+    /// Where something happened last, for the menu of the tray.
+    pub(crate) fn recent_chats(&self) -> serde_json::Value {
+        let shown = |chat: &&Chat| !chat.locked && !chat.archived && !chat.is_channel() && !chat.is_parent_group && !chat.never_messaged();
+        let mut chats: Vec<&Chat> = self.chats.iter().filter(shown).collect();
+        chats.sort_unstable_by_key(|chat| std::cmp::Reverse(chat.last_activity));
+        let row = |chat: &Chat| serde_json::json!({ "id": chat.id, "title": self.title(chat), "group": chat.is_group(), "unread": chat.unread });
+        chats.into_iter().take(8).map(row).collect()
     }
 
     /// Numbers for the navigation bar and the tray.
@@ -602,6 +725,7 @@ impl App {
                 });
                 (list.id.clone(), unread.count())
             }).collect::<std::collections::HashMap<_, _>>(),
+            "unanswered": self.chats.iter().filter(|chat| self.waits(chat)).count(),
             "missedCalls": self.missed_calls(),
             "status": self.unseen_statuses(),
         })
@@ -647,5 +771,21 @@ mod tests {
         assert_eq!(cut("10:30 summit, 13:00 lunch at the Lake, 17:20 train", "lake"), "…lunch at the Lake, 17:20 train");
         assert_eq!(cut("Straßenbahnhaltestellenschild", "schild"), "…hnhaltestellenschild");
         assert_eq!(cut("A long text without the word", "boat"), "A long text without the word");
+    }
+
+    #[test]
+    fn the_start_menu_puts_the_whole_name_first() {
+        for (name, needle, score) in [
+            ("emma", "emma", Some(1.0)),
+            ("emma clarke", "emma", Some(0.9)),
+            ("aunt emma", "em", Some(0.8)),
+            ("weekend hike 🥾", "hike", Some(0.8)),
+            ("weekend hike 🥾", "we hi", Some(0.5)),
+            ("emma", "mm", None),
+            ("hammer", "amm", Some(0.5)),
+            ("noah", "emma", None),
+        ] {
+            assert_eq!(fits(name, needle), score, "{name}, {needle}");
+        }
     }
 }

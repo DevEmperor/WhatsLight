@@ -10,7 +10,7 @@ Item {
     // Without room for the search beside the groups it stands above them
     readonly property bool narrow: width < 560
     // What Enter takes while searching
-    readonly property string best: field.text.trim() ? emoji.matching(field.text.trim(), 1)[0] || "" : ""
+    readonly property string best: field.text.trim() ? emoji.matching(field.text.trim())[0] || "" : ""
 
     function focusSearch() { field.forceActiveFocus() }
     function choose(emoji) {

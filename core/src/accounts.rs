@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use crate::app::{App, Changes, MINUTE, PAUSE, Place};
 use crate::demo::{Demo, Kind};
 use crate::output::Left;
+use crate::panes::MAIN;
 use crate::settings::Settings;
 use crate::{Input, Options, Window};
 
@@ -21,6 +22,8 @@ const FIRST: &str = "1";
 /// The phone gets this long to hear that a removed account is gone.
 const FAREWELL: Duration = Duration::from_secs(20);
 
+/// So many chats fit into a start menu beside everything else.
+const MOST_FOUND: usize = 6;
 /// Requests that belong to the running call, whoever is shown.
 const FOR_THE_CALL: [&str; 17] = [
     "answer_call",
@@ -114,6 +117,15 @@ impl Roster {
 
 fn folders_of(dirs: &AppDirs, id: &str) -> AccountDirs {
     if id == FIRST { dirs.as_account() } else { dirs.account(&AccountId(id.to_owned())) }
+}
+
+/// The same request as if it came from the window with the list of chats.
+fn without_pane(json: &str) -> String {
+    let mut request: Value = serde_json::from_str(json).unwrap_or_default();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("pane");
+    }
+    request.to_string()
 }
 
 /// Deletes everything an account had on this computer, and its key.
@@ -219,6 +231,8 @@ pub(crate) fn run(options: Options, window: Window, wake: Sender<Input>, receive
                 app.timeline_changed = true;
             }
         }
+        // An answer of the engine can open a chat as well
+        accounts.raise();
         accounts.settle_unseen();
         accounts.share();
         accounts.let_go();
@@ -328,7 +342,15 @@ impl Accounts {
             return;
         }
         let named = named.flatten();
-        match request["do"].as_str().unwrap_or_default() {
+        let wanted = request["do"].as_str().unwrap_or_default();
+        if let Some(pane) = request["pane"].as_u64().filter(|pane| *pane != MAIN) {
+            self.request_in(pane, wanted, json);
+            return self.share();
+        }
+        if wanted == "focus" && request["on"].as_bool().unwrap_or_default() {
+            self.apps.iter_mut().for_each(|app| app.front = MAIN);
+        }
+        match wanted {
             "show_account" => self.show(named.unwrap_or(shown)),
             "add_account" => self.add(),
             "remove_account" => self.remove(named.unwrap_or(shown)),
@@ -349,9 +371,23 @@ impl Accounts {
                 self.apps[shown].request(json);
             }
             "resumed" | "lock" => self.apps.iter_mut().for_each(|app| app.request(json)),
-            "open_chat" => {
+            // Asked by the start menu, for all accounts. Behind the lock nothing has a name
+            "lookup" => {
+                let query = request["query"].as_str().unwrap_or_default();
+                let several = self.apps.len() > 1;
+                let open = self.apps.iter().filter(|app| !app.locks.app);
+                let mut found: Vec<_> = open.flat_map(|app| app.lookup(query, several)).collect();
+                found.sort_by(|a, b| b.score.total_cmp(&a.score).then(b.at.cmp(&a.at)));
+                found.truncate(MOST_FOUND);
+                self.apps[shown].out.event("looked_up", json!({ "ask": request["ask"], "chats": found }));
+            }
+            "open_chat" | "peek" => {
                 let at = named.unwrap_or(shown);
-                self.show(at);
+                // One with a window of its own only comes up there
+                let chat = request["chat"].as_str().unwrap_or_default();
+                if self.apps[at].pane_of(chat).is_none_or(|pane| pane == MAIN) {
+                    self.show(at);
+                }
                 self.apps[at].request(json);
             }
             "call" | "join_call" if self.apps[self.calling()].call.is_some() && self.calling() != shown => {
@@ -369,6 +405,59 @@ impl Accounts {
             }
         }
         self.share();
+    }
+
+    /// From the window of a single chat, whichever account it belongs to.
+    fn request_in(&mut self, pane: u64, wanted: &str, json: &str) {
+        // The last words of a window that is gone. Files take a while until they can be sent, and still are
+        let Some(own) = self.apps.iter().position(|app| app.has_pane(pane)) else {
+            if wanted == "send_files" {
+                self.request(&without_pane(json));
+            }
+            return;
+        };
+        let calling = self.calling();
+        match wanted {
+            // What was asked for in a window is answered there
+            "focus" if serde_json::from_str::<Value>(json).is_ok_and(|request| request["on"] == true) => {
+                self.apps.iter_mut().for_each(|app| app.front = MAIN);
+                self.apps[own].front = pane;
+            }
+            // The window with the list shows the accounts
+            "show_account" | "add_account" | "remove_account" | "mute_account" => {
+                let shown = self.shown();
+                self.apps[shown].out.event("pane_raise", json!({ "pane": MAIN }));
+                return self.request(&without_pane(json));
+            }
+            "lock" | "resumed" => return self.apps.iter_mut().for_each(|app| app.request(json)),
+            // Whoever has forgotten the code logs out of everything, whichever window asks for it
+            "unlink" => return self.request(&json!({ "do": "unlink" }).to_string()),
+            "call" | "join_call" if calling != own && self.apps[calling].call.is_some() => {
+                self.apps[own].in_pane(pane, |app| app.fail("End the call of your other account first"));
+                return;
+            }
+            _ => {}
+        }
+        let for_call = FOR_THE_CALL.contains(&wanted) && calling != own;
+        if for_call {
+            return self.apps[calling].request(json);
+        }
+        self.apps[own].in_pane(pane, |app| if wanted == "close_pane" { app.close_chat() } else { app.request(json) });
+        if wanted == "unlock" && !self.apps[own].locks.app {
+            for app in &mut self.apps {
+                app.locks.app = false;
+                app.changes.side = true;
+            }
+        }
+        self.raise();
+    }
+
+    /// Shows the list of chats if something was opened there from another window.
+    fn raise(&mut self) {
+        let Some(at) = self.apps.iter().position(|app| app.to_front) else { return };
+        self.apps[at].to_front = false;
+        self.show(at);
+        self.apps[at].out.event("pane_raise", json!({ "pane": MAIN }));
     }
 
     /// Whoever looks at the window knows that something came, whichever account it shows. The lock hides everything.
@@ -405,6 +494,9 @@ impl Accounts {
             app.out.muted = self.roster.muted.contains(&app.out.account);
             let name = app.me_name.clone().or_else(|| app.phone()).unwrap_or_else(|| "New account".into());
             app.out.label = if several { name } else { String::new() };
+            for view in &mut app.views {
+                (view.out.muted, view.out.label) = (app.out.muted, app.out.label.clone());
+            }
         }
     }
 
@@ -469,6 +561,7 @@ impl Accounts {
         if app.call.is_some() {
             app.request(&json!({ "do": "hang_up" }).to_string());
         }
+        app.close_panes();
         app.out.event("notify_close", json!({ "chat": "" }));
         app.out.set_calls(false);
         app.out.muted = true;
@@ -490,6 +583,7 @@ impl Accounts {
         for at in 0..self.apps.len() {
             let Some(text) = self.apps[at].anew.take() else { continue };
             let id = self.apps[at].out.account.clone();
+            self.apps[at].close_panes();
             self.apps[at].say_goodbye();
             // Two of them must never work on the same files
             if !self.apps[at].backend.wait_for_shutdown(Instant::now() + FAREWELL / 2) {
@@ -560,6 +654,7 @@ impl Accounts {
         }
         for (at, app) in self.apps.iter_mut().enumerate() {
             app.out.set_calls(at == next);
+            app.views.iter_mut().for_each(|view| view.out.set_calls(at == next));
         }
         self.apps[next].changes.side = true;
         self.caller = self.apps[next].out.account.clone();
@@ -600,8 +695,13 @@ impl Accounts {
         let shown = self.shown();
         self.apps[shown].out.set("accounts", &view);
         self.apps[shown].out.settle();
+        for pane in self.apps.iter_mut().flat_map(|app| &mut app.views) {
+            pane.out.set("accounts", &view);
+        }
         for app in self.apps.iter_mut().chain(self.leaving.iter_mut().map(|(app, _)| app)) {
+            // It says which windows there are before they hear anything
             app.out.flush();
+            app.views.iter_mut().for_each(|view| view.out.flush());
         }
     }
 

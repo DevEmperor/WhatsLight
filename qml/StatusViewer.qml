@@ -2,12 +2,17 @@ import QtQuick
 import QtQuick.Controls.Basic as Controls
 import WhatsLight
 
-// Status updates of one person, one after the other
+// Status updates, one after the other and one person after the other
 Rectangle {
     id: viewer
 
     property string person
     property int current: 0
+    // Everybody in the part of the list somebody chose from. Seeing them moves them there, so the order is kept here
+    property var queue: []
+    property bool moving: false
+    // Milliseconds for what does not take a time of its own
+    property int showsFor: 6000
     property bool held: false
     property bool paused: false
     property bool quiet: false
@@ -15,20 +20,51 @@ Rectangle {
     readonly property bool waiting: held || paused || answer.activeFocus || Ui.covers > 0
     property var reacted: ({}) // our emoji by status
     readonly property var look: Ui.statusFont(item && item.details ? item.details.font || 0 : 0)
-    readonly property var owner: (Core.state.statuses || []).find(entry => entry.id === person) || null
+    readonly property var owner: of(person)
     readonly property var items: owner ? owner.items : []
     readonly property var item: items[current] || null
     readonly property string words: item && item.text ? item.text.text || "" : ""
-    readonly property bool ready: !!item && (item.kind === "text" || item.kind === "other" || !!item.path)
-    readonly property int length: item && item.kind === "video" && item.seconds ? item.seconds * 1000 : 6000
+    readonly property bool plays: !!item && (item.kind === "video" || item.kind === "audio") && !!item.path
+    property var latest: null       // of a video or a voice message
+    // For a moment that is still the one of the status before
+    readonly property var player: latest && item && latest.path === item.path ? latest : null
+    // What cannot be shown is downloaded once more: 1 while that is tried, 2 when it did not help. By status
+    property var tries: ({})
+    readonly property bool broken: plays ? player !== null && player.broken : photo.status === Image.Error
+    readonly property bool lost: !!item && (!!item.failed || tries[item.id] === 2)
+    // The clock starts when there is something to see. What is lost says so for as long as a picture is shown
+    readonly property bool ready: !!item && (item.kind === "text" || item.kind === "other" || lost
+                                             || (plays ? player !== null && player.begun : photo.status === Image.Ready))
+    property string timed           // the status whose clock runs
+    readonly property int length: plays && !lost && player && player.duration > 0 ? player.duration : showsFor
 
+    function of(id) { return (Core.state.statuses || []).find(entry => entry.id === id) || null }
     function show(owner) {
-        person = owner.id
-        const first = owner.items.findIndex(item => !item.viewed)
-        current = owner.me || first < 0 ? 0 : first
+        const fresh = person => person.seen < person.items.length
+        const people = Core.state.statuses || []
+        queue = owner.me || owner.muted ? [owner.id]
+                : people.filter(person => !person.me && !person.muted && fresh(person) === fresh(owner)).map(person => person.id)
+        tries = {}
         visible = true
+        enter(owner.id, false)
         forceActiveFocus()
+    }
+    // Begins with the first one that is new, or with the last one on the way back
+    function enter(id, last) {
+        moving = true
+        person = id
+        const first = items.findIndex(item => !item.viewed)
+        current = last ? items.length - 1 : owner.me || first < 0 ? 0 : first
+        moving = false
+        answer.clear()
         start()
+    }
+    // Where the next or the previous person is in the queue, or -1
+    function beside(by) {
+        for (let at = queue.indexOf(person) + by; at >= 0 && at < queue.length; at += by)
+            if (of(queue[at]))
+                return at
+        return -1
     }
     function reply() {
         const words = answer.text.trim()
@@ -53,7 +89,16 @@ Rectangle {
         ], from, from.width, from.height + 4)
     }
     // The one on screen was deleted
-    onItemsChanged: if (visible && person) { if (!items.length) close(); else if (current >= items.length) { current = items.length - 1; start() } }
+    onItemsChanged: {
+        if (!visible || !person || moving)
+            return
+        if (!items.length)
+            leave(1)
+        else if (current >= items.length) {
+            current = items.length - 1
+            start()
+        }
+    }
     Connections {
         target: Core
         function onHappened(name, data) {
@@ -66,29 +111,71 @@ Rectangle {
     }
 
     function start() {
-        progress.stop()
-        bar.value = 0
+        reset()
         paused = false
         if (!item)
             return close()
-        if (!item.path && item.kind !== "text" && item.kind !== "other")
-            Core.send({ do: "fetch_status", id: item.id })
+        fetch(item)
         if (!owner.me && !item.viewed)
             Core.send({ do: "viewed_status", id: item.id })
-        if (ready)
-            progress.restart()
+        // The next one is there when its turn comes
+        const after = beside(1)
+        const next = items[current + 1] || (after < 0 ? null : of(queue[after]).items.find(item => !item.viewed))
+        if (next && !next.failed)
+            fetch(next)
+        begin()
+        mend()
+    }
+    function reset() {
+        progress.stop()
+        bar.value = 0
+        timed = ""
+    }
+    function begin() {
+        if (!ready || timed === item.id)
+            return
+        timed = item.id
+        progress.restart()
+    }
+    function mend() {
+        if (!broken || !item || lost)
+            return
+        const again = !tries[item.id]
+        tries = Object.assign({}, tries, { [item.id]: again ? 1 : 2 })
+        if (again)
+            Core.send({ do: "fetch_status", id: item.id, again: true })
+    }
+    function fetch(item) {
+        if (!item.path && item.kind !== "text" && item.kind !== "other")
+            Core.send({ do: "fetch_status", id: item.id })
     }
     function step(by) {
-        if (current + by < 0)
+        if (!visible)
             return
-        if (current + by >= items.length)
-            return close()
+        if (current + by < 0 || current + by >= items.length)
+            return leave(by)
         current += by
         start()
     }
-    function close() { visible = false; progress.stop(); person = "" }
+    // On to the next person, or back to the one before
+    function leave(by) {
+        const at = beside(by)
+        if (at >= 0)
+            enter(queue[at], by < 0)
+        else if (by > 0)
+            close()
+    }
+    function close() { visible = false; reset(); person = ""; queue = [] }
 
-    onReadyChanged: if (visible && ready && !progress.running) progress.restart()
+    onBrokenChanged: if (visible && !moving) mend()
+    onReadyChanged: {
+        if (!visible || moving)
+            return
+        if (ready)
+            begin()
+        else if (item && !item.path) // It is downloaded again
+            reset()
+    }
     visible: false
     color: item && (item.kind === "text" || item.kind === "audio") && item.background ? item.background : "#111b21"
     Keys.onEscapePressed: close()
@@ -102,27 +189,52 @@ Rectangle {
         onPressed: { writing = answer.activeFocus; viewer.held = true; viewer.forceActiveFocus() }
         // A click beside the answer only ends writing it
         onReleased: mouse => { viewer.held = false; if (!writing) viewer.step(mouse.x < width / 3 ? -1 : 1) }
+        onCanceled: viewer.held = false
     }
 
     QtObject { id: bar; property real value: 0 }
-    NumberAnimation { id: progress; target: bar; property: "value"; from: 0; to: 1; duration: viewer.length; paused: running && viewer.waiting; onFinished: viewer.step(1) }
+    NumberAnimation { id: progress; target: bar; property: "value"; from: 0; to: 1; duration: viewer.length; paused: running && viewer.waiting; onFinished: Qt.callLater(viewer.step, 1) }
 
     Image {
+        id: photo
         anchors { fill: parent; topMargin: 90; bottomMargin: viewer.words ? 170 : 100 }
-        visible: !!viewer.item && viewer.item.kind === "image"
-        source: visible && viewer.item.path ? Pictures.whole(viewer.item.path) : ""
+        source: viewer.item && viewer.item.kind === "image" && viewer.item.path ? Pictures.whole(viewer.item.path) : ""
         sourceSize: Qt.size(Math.max(1, width) * Screen.devicePixelRatio, Math.max(1, height) * Screen.devicePixelRatio)
         fillMode: Image.PreserveAspectFit
         asynchronous: true
+        // The same file can be there again and better
+        cache: false
     }
-    Loader {
-        anchors { fill: parent; topMargin: 90; bottomMargin: viewer.words ? 170 : 100 }
-        active: viewer.visible && !!viewer.item && (viewer.item.kind === "video" || viewer.item.kind === "audio") && !!viewer.item.path
-        sourceComponent: StatusPlayer { path: viewer.item ? viewer.item.path || "" : ""; paused: viewer.waiting; mute: viewer.quiet }
+    // A new player for every file, so that nothing of the one before is left
+    Repeater {
+        readonly property string path: viewer.visible && viewer.plays ? viewer.item.path : ""
+        model: path ? [path] : []
+        StatusPlayer {
+            id: playing
+            required property string modelData
+            anchors { fill: parent; topMargin: 90; bottomMargin: viewer.words ? 170 : 100 }
+            path: modelData
+            paused: viewer.waiting
+            mute: viewer.quiet
+            Component.onCompleted: viewer.latest = playing
+            Component.onDestruction: if (viewer.latest === playing) viewer.latest = null
+        }
+    }
+    Ring {
+        id: ring
+        property bool due: false
+        readonly property bool wanted: viewer.visible && !viewer.ready
+        anchors.centerIn: parent
+        visible: wanted && due
+        size: 48
+        color: "white"
+        // Most of the time it is there at once
+        Timer { interval: 300; running: ring.wanted; onTriggered: ring.due = true }
+        onWantedChanged: due = false
     }
     Column {
         anchors.centerIn: parent
-        visible: !!viewer.item && viewer.item.kind === "audio"
+        visible: !!viewer.item && viewer.item.kind === "audio" && viewer.ready && !viewer.lost
         spacing: 18
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -137,8 +249,8 @@ Rectangle {
     Label {
         anchors.centerIn: parent
         width: Math.min(parent.width - 80, 700)
-        visible: !!viewer.item && (viewer.item.kind === "text" || viewer.item.kind === "other" || viewer.item.failed)
-        text: viewer.item && viewer.item.failed ? qsTr("This status update couldn't be loaded") : viewer.words
+        visible: !!viewer.item && (viewer.item.kind === "text" || viewer.item.kind === "other" || viewer.lost)
+        text: viewer.lost ? qsTr("This status update couldn't be loaded") : viewer.words
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.Wrap
         size: text.length > 180 ? 24 : 36

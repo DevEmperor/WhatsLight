@@ -4,12 +4,14 @@
 #include "messagedata.h"
 #include "rowheights.h"
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
 #include <QQmlComponent>
 #include <QQmlListProperty>
 #include <QQuickItem>
 #include <map>
+#include <optional>
 
 // Assigns a QML component to one kind of row
 class TimelineDelegate : public QObject
@@ -41,6 +43,8 @@ class TimelineView : public QQuickItem
     Q_PROPERTY(qreal topMargin READ topMargin WRITE setTopMargin NOTIFY marginsChanged)
     Q_PROPERTY(qreal bottomMargin READ bottomMargin WRITE setBottomMargin NOTIFY marginsChanged)
     Q_PROPERTY(qreal cacheHeight MEMBER m_cacheHeight)
+    // At the end of a chat a new message pushes the others up instead of making them jump, and so does what opens below
+    Q_PROPERTY(bool lively MEMBER m_lively)
     Q_PROPERTY(bool atEnd READ atEnd NOTIFY atEndChanged)
     Q_PROPERTY(bool moving READ moving NOTIFY movingChanged)
     Q_PROPERTY(int firstVisibleRow READ firstVisibleRow NOTIFY scrolled)
@@ -127,6 +131,8 @@ private:
     float estimate(int row) const;
     void estimateAll();
     void animate();
+    void follow(double before);
+    double late() const;
     void setMoving(bool moving);
     void nextFrame();
     void onRowsInserted(int first, int count);
@@ -153,6 +159,13 @@ private:
     int m_firstVisible = -1;
     QString m_dayLabel;
     bool m_dayAtTop = false;
+
+    // So many pixels lay between where the rows are to be and where they were, when it began
+    bool m_lively = false;
+    double m_late = 0;
+    QElapsedTimer m_lateSince;
+    std::optional<double> m_before; // the top before the change that the next layout deals with
+    int m_windowHeight = 0;
 
     Glide m_glide;
     bool m_moving = false;

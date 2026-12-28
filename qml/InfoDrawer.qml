@@ -7,8 +7,14 @@ import WhatsLight
 Item {
     id: drawer
 
-    readonly property var info: Core.state.info || ({ id: "", title: "", members: [], common: [], media: [], docs: [], links: [] })
+    property var info: ({ id: "", title: "", members: [], common: [], media: [], docs: [], links: [] })
+    // When it closes the core forgets it at once, but it is still to be seen for a moment
+    readonly property var told: Core.state.info || null
+    onToldChanged: if (told) info = told
     property string page: "" // "", "media", "starred", "permissions", "members", "past" or "requests"
+    onPageChanged: turned.restart()
+    transform: turned.shift
+    Entrance { id: turned; item: drawer; fromX: drawer.page ? 30 : -30 }
     readonly property bool isPerson: !info.group && !info.channel
     readonly property bool known: Core.chats.find(info.id) >= 0 || (!!Ui.chat && Ui.chat.id === info.id)
     readonly property var channel: info.channel ? info.channelInfo || null : null
@@ -83,15 +89,16 @@ Item {
         onClosed: drawer.page ? drawer.page = "" : Ui.closeDrawer()
     }
 
-    SharedMedia {
+    // Only there while somebody looks at it, so the drawer opens without waiting for all of them
+    component Page: Loader {
+        property string name
         anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        visible: drawer.page === "media"
-        info: drawer.info
+        active: drawer.page === name
     }
 
-    Item {
-        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        visible: drawer.page === "starred"
+    Page { name: "media"; sourceComponent: SharedMedia { info: drawer.info } }
+
+    Page { name: "starred"; sourceComponent: Item {
         SmoothList {
             anchors.fill: parent
             visible: count > 0
@@ -105,11 +112,9 @@ Item {
             title: qsTr("No starred messages")
             text: qsTr("Star a message in its menu to find it again here")
         }
-    }
+    } }
 
-    Column {
-        anchors { top: header.bottom; left: parent.left; right: parent.right }
-        visible: drawer.page === "permissions"
+    Page { name: "permissions"; sourceComponent: Column {
         readonly property var rights: drawer.info.permissions || ({})
         function set(name, on) { Core.send({ do: "group_permission", chat: drawer.info.id, permission: name, members: on }) }
         SettingTitle { text: qsTr("Members can") }
@@ -120,15 +125,13 @@ Item {
         SettingRow { iconName: "history"; title: qsTr("Send message history to new members"); toggles: true; on: !!parent.rights.history; onClicked: Core.send({ do: "member_right", chat: drawer.info.id, right: "history", members: !on }) }
         SettingTitle { text: qsTr("Admins can") }
         SettingRow { iconName: "check-circle"; title: qsTr("Approve new members"); text: qsTr("Admins have to approve everyone who wants to join"); toggles: true; on: !!parent.rights.approve; onClicked: parent.set("approve", !on) }
-    }
+    } }
 
-    Item {
-        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        visible: drawer.page === "members"
+    Page { name: "members"; sourceComponent: Item {
         SearchField { id: memberSearch; anchors { left: parent.left; right: parent.right; leftMargin: 20; rightMargin: 20 } placeholderText: qsTr("Search members") }
         SmoothList {
             anchors { top: memberSearch.bottom; topMargin: 8; left: parent.left; right: parent.right; bottom: parent.bottom }
-            model: drawer.page === "members" ? drawer.info.members.filter(member => member.name.toLowerCase().includes(memberSearch.text.toLowerCase())) : []
+            model: drawer.info.members.filter(member => member.name.toLowerCase().includes(memberSearch.text.toLowerCase()))
             delegate: PersonRow {
                 required property var modelData
                 width: ListView.view.width
@@ -140,15 +143,13 @@ Item {
                 onMenuWanted: (x, y, from) => drawer.memberMenu(modelData, x, y, from)
             }
         }
-    }
+    } }
 
-    Item {
-        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        visible: drawer.page === "past"
+    Page { name: "past"; sourceComponent: Item {
         Label { id: pastNote; x: 26; width: parent.width - 52; topPadding: 12; bottomPadding: 10; text: qsTr("People who left or were removed in the last 60 days"); size: 14; dim: true; wrapMode: Text.Wrap }
         SmoothList {
             anchors { top: pastNote.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-            model: drawer.page === "past" ? drawer.info.past : []
+            model: drawer.info.past
             delegate: PersonRow {
                 required property var modelData
                 width: ListView.view.width
@@ -158,14 +159,12 @@ Item {
                 onClicked: Ui.showInfo(modelData.id)
             }
         }
-    }
+    } }
 
-    Item {
-        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
-        visible: drawer.page === "requests"
+    Page { name: "requests"; sourceComponent: Item {
         SmoothList {
             anchors { top: parent.top; left: parent.left; right: parent.right; bottom: allRow.top }
-            model: drawer.page === "requests" ? drawer.info.requests : []
+            model: drawer.info.requests
             delegate: PersonRow {
                 id: asking
                 required property var modelData
@@ -192,7 +191,7 @@ Item {
             PushButton { outlined: true; danger: true; text: qsTr("Reject all"); onClicked: drawer.answerRequest(allRow.everyone, false) }
             PushButton { text: qsTr("Accept all"); onClicked: drawer.answerRequest(allRow.everyone, true) }
         }
-    }
+    } }
 
     SmoothPage {
         id: scroller
@@ -314,6 +313,7 @@ Item {
                 title: qsTr("Description")
                 text: drawer.channel ? drawer.channel.text || "" : ""
                 most: 2048
+                long: true
                 editable: drawer.runs
                 onSaved: text => Core.send({ do: "edit_channel", chat: drawer.info.id, name: drawer.info.title, text: text })
             }
@@ -358,6 +358,7 @@ Item {
                 title: qsTr("Description")
                 text: drawer.info.descriptionText || ""
                 most: 2048
+                long: true
                 editable: !!drawer.info.canEdit
                 onSaved: text => Core.send({ do: "group_description", chat: drawer.info.id, text: text })
             }
@@ -371,14 +372,21 @@ Item {
                 arrow: true
                 onClicked: drawer.page = "media"
             }
+            // The newest ones, from one edge to the other
             Row {
+                id: newest
+                readonly property int fit: Math.max(1, Math.floor((width + spacing) / 98))
+                readonly property real tile: Math.floor((width - (fit - 1) * spacing) / fit)
                 x: 26
-                height: visible ? 100 : 0
+                width: parent.width - 52
+                height: tile + topPadding + bottomPadding
                 visible: drawer.info.media.length > 0
                 spacing: 8
+                topPadding: 8
+                bottomPadding: 14
                 Repeater {
-                    model: drawer.info.media.slice(0, Math.floor((drawer.width - 44) / 98))
-                    MediaTile { required property var modelData; item: modelData; width: 90; height: 90 }
+                    model: drawer.info.media.slice(0, newest.fit)
+                    MediaTile { required property var modelData; item: modelData; width: newest.tile; height: newest.tile }
                 }
             }
             SettingRow { iconName: "star"; title: qsTr("Starred messages"); value: drawer.info.starred || ""; arrow: true; onClicked: { Core.send({ do: "starred_in", chat: drawer.info.id }); drawer.page = "starred" } }
@@ -427,6 +435,20 @@ Item {
                 text: Ui.lookOf(drawer.info.id).own ? Looks.theme(Ui.lookOf(drawer.info.id).theme).name : qsTr("The same as for all chats")
                 arrow: true
                 onClicked: Ui.dialog("chatTheme", { chat: drawer.info.id, title: drawer.info.title })
+            }
+            SettingRow {
+                readonly property var names: ({ opened: qsTr("When I open the chat"), answered: qsTr("With an answer"), never: qsTr("Never") })
+                readonly property string own: Ui.settings.receipts_for[drawer.info.id] || ""
+                visible: !drawer.info.channel && !drawer.info.me
+                iconName: "mail-read"
+                title: qsTr("Send read receipts")
+                text: names[own] || qsTr("The same as for all chats")
+                arrow: true
+                onClicked: Ui.dialog("choose", {
+                    title: title, chosen: own,
+                    choices: [{ key: "", label: qsTr("The same as for all chats") }].concat(Object.keys(names).map(key => ({ key: key, label: names[key] }))),
+                    run: key => drawer.setFor("receipts_for", key || null)
+                })
             }
             SettingRow {
                 visible: !drawer.info.channel

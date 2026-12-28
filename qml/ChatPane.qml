@@ -8,6 +8,14 @@ Item {
     readonly property var chat: Ui.chat
     property alias composer: composer
     property alias view: conversation.view
+    property string entered
+    onChatChanged: if (!chat) entered = ""
+
+    Entrance { id: entrance; item: conversation; fromY: 14; time: 140 }
+    // Something else than the composer stands at the bottom now
+    readonly property string ending: Ui.selecting ? "selection" : closed.visible ? "closed" : looking.visible ? "looking" : ""
+    onEndingChanged: turned.restart()
+    Entrance { id: turned; item: foot; time: 110 }
 
     // Goes to a message once it is loaded
     function show(message) {
@@ -20,9 +28,38 @@ Item {
         Ui.highlight(message)
     }
 
+    // Asks for a day and goes there. Beside what was clicked, otherwise below the header
+    function pickDay(day, from) {
+        days.chosen = day ? new Date(day * 1000) : new Date()
+        const edge = from ? from.mapToItem(pane, 0, from.height).y + 6 : 0
+        days.y = Math.max(header.height + 10, Math.min(edge, pane.height - days.height - 10))
+        days.open()
+    }
+    DayPicker {
+        id: days
+        x: Math.round((pane.width - width) / 2)
+        latest: new Date()
+        // It may be open for longer than a day
+        onAboutToShow: latest = new Date()
+        onPicked: day => {
+            // Noon is on that day in every clock change
+            Core.send({ do: "go_to_day", at: Math.floor(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12).getTime() / 1000) })
+        }
+    }
+    Connections {
+        target: Ui
+        function onDayRequested(day, from) { pane.pickDay(day, from) }
+    }
+
     Connections {
         target: Core.timeline
         function onReset() {
+            // Another chat, not another place in this one
+            if (pane.chat && pane.entered !== pane.chat.id) {
+                pane.entered = pane.chat.id
+                entrance.restart()
+                header.enter()
+            }
             const row = Core.timeline.unreadRow()
             if (row >= 0)
                 conversation.view.showRow(row)
@@ -49,7 +86,9 @@ Item {
 
     ChatHeader { id: header; width: parent.width }
     PinBar { id: pins; anchors.top: header.bottom; width: parent.width }
+    Entrance { item: pins; on: pins.visible }
     StrangerCard { id: stranger; anchors.top: pins.bottom; width: parent.width }
+    Entrance { item: stranger; on: stranger.visible }
 
     Item {
         anchors { top: stranger.bottom; left: parent.left; right: parent.right; bottom: foot.top }
@@ -59,6 +98,7 @@ Item {
             anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
             width: Math.min(parent.width, 1600)
             source: Core.timeline
+            transform: entrance.shift
         }
         Rectangle {
             id: loading
@@ -94,14 +134,14 @@ Item {
     Item {
         id: foot
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Ui.selecting ? selection.height : closed.visible ? closed.height : composer.height
+        height: Ui.selecting ? selection.height : closed.visible || looking.visible ? 62 : composer.height
 
         SelectionBar { id: selection; width: parent.width; visible: Ui.selecting }
         Rectangle {
             id: closed
             width: parent.width
             height: 62
-            visible: !Ui.selecting && !!pane.chat && pane.chat.closed !== ""
+            visible: !Ui.selecting && !!pane.chat && pane.chat.closed !== "" && !Ui.peeking
             color: Theme.surface
             Label {
                 anchors.centerIn: parent
@@ -121,6 +161,28 @@ Item {
             }
             TapHandler { enabled: !!pane.chat && pane.chat.closed === "blocked"; onTapped: Core.send({ do: "block", chat: pane.chat.id, on: false }) }
         }
-        Composer { id: composer; width: parent.width; visible: !Ui.selecting && !closed.visible }
+        // Somebody only looks into the chat, and the others are not to hear of it
+        Rectangle {
+            id: looking
+            width: parent.width
+            height: 62
+            visible: !Ui.selecting && Ui.peeking
+            color: Theme.surface
+            Icon { id: hidden; x: 20; anchors.verticalCenter: parent.verticalCenter; iconName: "eye-off"; size: 22 }
+            Column {
+                anchors { left: hidden.right; leftMargin: 14; right: ends.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                spacing: 1
+                Label { width: parent.width; text: qsTr("You are only looking"); size: 14.5; strong: true }
+                Label { width: parent.width; text: qsTr("The chat stays unread and no read receipt is sent"); size: 13; dim: true }
+            }
+            Row {
+                id: ends
+                anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter }
+                spacing: 8
+                PushButton { outlined: true; implicitHeight: 36; text: qsTr("Mark as read"); onClicked: Core.send({ do: "stop_peeking" }) }
+                PushButton { visible: !!pane.chat && !pane.chat.closed; implicitHeight: 36; text: qsTr("Reply"); onClicked: { Ui.write(); Ui.composerFocusRequested() } }
+            }
+        }
+        Composer { id: composer; width: parent.width; visible: !Ui.selecting && !closed.visible && !looking.visible }
     }
 }

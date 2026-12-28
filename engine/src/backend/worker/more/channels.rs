@@ -146,7 +146,7 @@ fn post_of(message: &NewsletterMessage) -> Option<Post> {
         raw: message.message.as_ref().map(|message| message.encode_to_vec()).unwrap_or_default(),
         reactions: message.reactions.iter().map(|reaction| (reaction.code.clone(), reaction.count)).collect(),
         views: message.views_count,
-        votes: message.votes.iter().map(|vote| (hexed(&vote.option_hash), vote.count)).collect(),
+        votes: message.votes.iter().map(|vote| (hexed(vote.option_hash.as_slice()), vote.count)).collect(),
     })
 }
 
@@ -531,12 +531,12 @@ impl Worker {
         let Some(post) = self.archive.channel_post(chat, id).ok().flatten() else {
             return self.sorry("Could not vote", "This post is not known yet");
         };
-        let hashes: Vec<[u8; 32]> =
+        let hashes: Vec<whatsapp_rust::PollOptionHash> =
             options.iter().map(|option| whatsapp_rust::wacore::poll::compute_option_hash(option)).collect();
         // Counted at once, the channel's next numbers correct it
         let count = |votes: &mut Vec<(String, u64)>, options: &[String], up: bool| {
             for option in options {
-                let hash = hexed(&whatsapp_rust::wacore::poll::compute_option_hash(option));
+                let hash = hexed(whatsapp_rust::wacore::poll::compute_option_hash(option).as_slice());
                 match votes.iter_mut().find(|(known, _)| *known == hash) {
                     Some((_, count)) if up => *count += 1,
                     Some((_, count)) => *count = count.saturating_sub(1),

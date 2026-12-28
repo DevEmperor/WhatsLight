@@ -79,7 +79,7 @@ Rectangle {
             return
         keep()
         Desktop.sendFiles({
-            do: "send_files", chat: Ui.chat.id, documents: documents, view_once: once && media, hd: hd,
+            do: "send_files", pane: Core.pane, account: Ui.account, chat: Ui.chat.id, documents: documents, view_once: once && media, hd: hd,
             files: files.map(file => ({ path: file.path, caption: file.caption.trim(), from: file.from || 0, to: file.to || 0, mute: !!file.mute, gif: !!file.gif })),
             reply: Ui.reply ? { id: Ui.reply.id } : undefined
         })

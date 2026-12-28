@@ -47,7 +47,10 @@ Rectangle {
             height: 40
             radius: 20
             color: entry.active ? Theme.surfaceSelected : Theme.surfaceHighlight
-            visible: entry.active || hover.hovered || entry.activeFocus
+            visible: opacity > 0
+            opacity: entry.active || hover.hovered || entry.activeFocus ? 1 : 0
+            scale: 0.8 + 0.2 * opacity
+            Behavior on opacity { NumberAnimation { duration: Theme.time(110) } }
         }
         Icon {
             anchors.centerIn: parent

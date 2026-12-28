@@ -33,12 +33,15 @@ Popup {
     focus: true
     padding: 0
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    Overlay.modal: Rectangle { color: Theme.shade; Behavior on opacity { NumberAnimation { duration: 120 } } }
+    Overlay.modal: Rectangle { color: Theme.shade; Behavior on opacity { NumberAnimation { duration: Theme.time(120) } } }
     enter: Transition {
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 120 }
-        NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 120; easing.type: Easing.OutCubic }
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.time(120) }
+        NumberAnimation { property: "scale"; from: 0.94; to: 1; duration: Theme.time(140); easing.type: Easing.OutCubic }
     }
-    exit: Transition { NumberAnimation { property: "opacity"; to: 0; duration: 90 } }
+    exit: Transition {
+        NumberAnimation { property: "opacity"; to: 0; duration: Theme.time(90) }
+        NumberAnimation { property: "scale"; to: 0.97; duration: Theme.time(90) }
+    }
     background: Card { radius: 24 }
     onVisibleChanged: { Ui.covers += visible ? 1 : -1; level = Ui.covers }
     onClosed: destroy(200)

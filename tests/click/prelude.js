@@ -22,16 +22,29 @@ const named = where => {
 const opened = () => { until(() => Ui.covers > 0 && hand.still()); hand.wait(200); named("what opened") }
 const dialog = (name, data) => { until(() => Ui.covers === 0); Ui.dialog(name, data); opened() }
 const click = (text, wait) => { until(() => hand.still() && hand.sees(text)); const ok = hand.clickOn(text); if (!ok) hand.check("click on " + text, false); hand.wait(wait || 300) }
-// Opens the menu of a message, or of anything else with this text, and chooses an entry
-const choose = (text, entry, wait) => {
-    if (!hand.clickOn(text, true))
-        hand.check("menu of " + text, false)
+const inMenu = (entry, wait) => {
     hand.wait(250)
     // In a low window the menu scrolls
     if (entry && !hand.sees(entry))
         hand.press("End")
     if (entry)
         click(entry, wait || 400)
+}
+// Opens the menu of a message, or of anything else with this text, and chooses an entry
+const choose = (text, entry, wait) => {
+    if (!hand.clickOn(text, true))
+        hand.check("menu of " + text, false)
+    inMenu(entry, wait)
+}
+const row = id => { const at = Core.timeline.rowOf(id); return at < 0 ? null : pane.view.itemAtRow(at) }
+// The same for an own message whose words are somewhere else too, such as in an answer to it
+const chooseOwn = (id, entry, wait) => {
+    pane.view.showRow(Core.timeline.rowOf(id))
+    hand.wait(400)
+    until(() => !pane.view.moving && row(id))
+    const at = row(id).mapToItem(null, row(id).width - 100, 16)
+    hand.click(at.x, at.y, true)
+    inMenu(entry, wait)
 }
 // Presses the button in a line of the settings
 const act = (title, wait) => {
@@ -88,7 +101,6 @@ const seek = text => {
 const informed = () => { until(() => Core.state.info && Core.state.info.id); hand.painted(); hand.wait(300) }
 const drawer = (text, wait) => { informed(); reach(text, window.width - 200, 600); click(text, wait) }
 const info = title => { open(title); Ui.showInfo(Ui.chat.id); informed() }
-const row = id => { const at = Core.timeline.rowOf(id); return at < 0 ? null : pane.view.itemAtRow(at) }
 // The last own message. Made-up people answer after a moment, so it need not be the last one.
 const last = () => {
     for (let at = pane.view.source.count - 1; at >= 0; --at) {

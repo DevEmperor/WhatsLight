@@ -19,6 +19,7 @@ debug = "line-tables-only"
 [profile.dev.build-override]
 debug = "line-tables-only"
 
-# Decryption, pictures and calls are too slow without optimization
+# Decryption, pictures and calls are too slow without optimization. Notes for a debugger would double the size of the folder
 [profile.dev.package."*"]
 opt-level = 2
+debug = false

@@ -55,6 +55,22 @@ pub(super) struct Extra {
     pub(super) communities: Vec<CommunityInfo>,
     /// Files that were deleted and can be downloaded again
     pub(super) gone: HashMap<String, PathBuf>,
+    /// Status updates whose file is on its way, and when it will be there
+    loading: HashMap<String, Instant>,
+}
+
+impl Extra {
+    /// The status updates as they are now, without the files that are still on their way
+    pub(super) fn statuses_now(&mut self) -> Vec<StatusUpdate> {
+        self.loading.retain(|_, there| *there > Instant::now());
+        let mut statuses = self.statuses.clone();
+        for status in statuses.iter_mut().filter(|status| self.loading.contains_key(&status.id)) {
+            if let Content::Image { media, .. } | Content::Video { media, .. } = &mut status.content {
+                media.path = None;
+            }
+        }
+        statuses
+    }
 }
 
 pub(super) fn unsupported(what: &str) -> Content {
@@ -226,6 +242,34 @@ impl Demo {
             .chain([("s2".to_owned(), json!({ "font": 7 }))])
             .collect();
         self.tell(30, Tell::Event("status_details", Value::Object(mine)));
+    }
+
+    /// There is no made-up clip, so it is a video somebody sent or posted before, the largest one.
+    pub(super) fn any_clip(&self) -> Option<PathBuf> {
+        let sent = self.messages.values().flatten().map(|message| &message.content);
+        sent.chain(self.extra.statuses.iter().map(|status| &status.content))
+            .filter_map(|content| match content {
+                Content::Video { media, .. } => media.path.clone(),
+                _ => None,
+            })
+            .max_by_key(|path| path.metadata().map_or(0, |file| file.len()))
+    }
+
+    /// Downloads the file of a status update, which takes a moment. One with "hopeless" in its name stays as it is.
+    pub(super) fn load_status(&mut self, id: &str) {
+        let (cake, clip) = (self.folder.join("cake.jpg"), self.any_clip());
+        let Some(status) = self.extra.statuses.iter_mut().find(|status| status.id == id) else { return };
+        let (media, better) = match &mut status.content {
+            Content::Image { media, .. } => (media, Some(cake)),
+            Content::Video { media, .. } => (media, clip),
+            _ => return,
+        };
+        let hopeless = media.path.take_if(|path| path.to_string_lossy().contains("hopeless"));
+        media.path = hopeless.or(better);
+        self.extra.loading.insert(id.to_owned(), Instant::now() + Duration::from_millis(900));
+        // What they say is put in when their time comes
+        self.later(10, Event::Statuses(Vec::new()));
+        self.later(900, Event::Statuses(Vec::new()));
     }
 
     pub(super) fn post_status(&mut self, attempt: u64, content: Content, background: Option<u32>) {
@@ -749,6 +793,17 @@ impl Demo {
             }
             Ask::StatusText { attempt, text, background, .. } => {
                 self.post_status(attempt, Content::text(text), Some(background));
+            }
+            Ask::StatusAgain { id } => self.load_status(&id),
+            Ask::FindDay { chat, from } => {
+                let known = self.messages.get(&chat).map(Vec::as_slice).unwrap_or_default();
+                let place = known.iter().position(|message| message.timestamp >= from);
+                let found = place.or(known.len().checked_sub(1)).map(|at| (known[at].id.clone(), known[at].timestamp, at == 0));
+                self.tell(30, Tell::FoundDay { chat, from, found });
+            }
+            Ask::Readers { chat, message } => {
+                let receipts = self.receipts(chat, message);
+                self.tell(30, Tell::Readers(receipts));
             }
             Ask::ReplyStatus { id, text } => {
                 if let Some(sender) = self.extra.statuses.iter().find(|status| status.id == id).map(|status| status.sender.clone()) {

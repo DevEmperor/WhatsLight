@@ -44,7 +44,12 @@ for (const title of ["Noah Bennett", "City choir"])
 holds("there are favorites", () => favorites().length >= 2)
 hand.wheel(300, 127, 9)
 hand.wait(300)
-choose(("Favorites " + (Core.state.counts.favorites || "")).trim(), "Change the order")
+const chip = ("Favorites " + (Core.state.counts.favorites || "")).trim()
+for (let i = 0; i < 10 && !hand.sees(chip); ++i) {
+    hand.wheel(300, 127, -1)
+    hand.wait(300)
+}
+choose(chip, "Change the order")
 opened()
 picture("lists-favorites")
 const second = favorites()[1]

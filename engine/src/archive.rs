@@ -19,17 +19,19 @@ pub use broadcast_lists::Adopted;
 mod calls;
 pub mod chat_export;
 pub use calls::CALL_LOG_LIMIT;
+mod deleted;
 mod drafts;
 mod encryption;
 pub(crate) use encryption::key_literal;
 pub use encryption::{archive_key_identity, copy_archive_key, forget_archive_key, session_key};
 mod extras;
-pub use extras::{ChannelPost, EventAnswer};
+pub use extras::{ChannelPost, EventAnswer, StatusRead};
 mod favorites;
 pub use favorites::Favorite;
 mod index;
 mod labels;
 pub use labels::{DEFAULT_COLOR, LABEL_LIMIT, NAME_LIMIT};
+mod marks;
 mod outbox;
 pub use outbox::Waiting;
 mod pins;
@@ -475,6 +477,8 @@ fn chat_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<Chat> {
         labels: Vec::new(),
         ephemeral_expiration: row.get::<_, Option<u32>>(16)?,
         unread_mention: None,
+        unanswered: None,
+        untold: false,
         notification_sound: row
             .get::<_, Option<String>>(19)?
             .and_then(|sound| serde_json::from_str(&sound).ok()),
@@ -723,6 +727,8 @@ impl Archive {
         connection.execute_batch(transcripts::SCHEMA)?;
         connection.execute_batch(outbox::SCHEMA)?;
         connection.execute_batch(extras::SCHEMA)?;
+        connection.execute_batch(marks::SCHEMA)?;
+        connection.execute_batch(deleted::SCHEMA)?;
         for (table, column, definition) in MIGRATIONS {
             let exists = connection
                 .prepare(&format!("PRAGMA table_info({table})"))?
@@ -736,6 +742,7 @@ impl Archive {
         }
         connection.execute_batch(broadcast_lists::INDEX)?;
         connection.execute_batch(UNREAD_MENTION_INDEXES)?;
+        connection.execute_batch(marks::INDEX)?;
         index::prepare(&connection)?;
         favorites::adopt_local_marks(&connection)?;
         Self::prune_receipts(&connection)?;
@@ -1509,7 +1516,7 @@ impl Archive {
             return Ok(None);
         };
         let Some(media) = message.content.media_at_mut(card) else {
-            return Ok(None);
+            return self.put_deleted_path(chat, id, path);
         };
         media.path = path.map(Path::to_path_buf);
         if self.set_content(chat, id, &message.content, message.edited)? {
@@ -1592,7 +1599,10 @@ impl Archive {
         let mut statement = self.connection.prepare(
             "SELECT chat, id, coalesce(json_extract(content, '$.media.path'),
                  json_extract(content, '$.card.image.path')) AS path
-             FROM messages WHERE path IS NOT NULL",
+             FROM messages WHERE path IS NOT NULL
+             UNION ALL
+             SELECT chat, id, json_extract(content, '$.media.path') AS path
+             FROM deleted_messages WHERE path IS NOT NULL",
         )?;
         let rows = statement.query_map([], |row| {
             Ok((
@@ -2945,7 +2955,10 @@ impl Archive {
                             OR json_extract(content, '$.motion.path') = ?3
                             OR json_extract(content, '$.audio.path') = ?3
                             OR EXISTS (SELECT 1 FROM json_each(content, '$.card.carousel') c
-                                       WHERE json_extract(c.value, '$.image.path') = ?3)))",
+                                       WHERE json_extract(c.value, '$.image.path') = ?3)))
+                 OR EXISTS (SELECT 1 FROM deleted_messages
+                     WHERE NOT (id = ?2 AND chat IN (SELECT value FROM json_each(?1)))
+                       AND json_extract(content, '$.media.path') = ?3)",
             )?
             .query_row(params![chats, id, file.to_string_lossy()], |row| row.get(0))
     }
@@ -2956,6 +2969,8 @@ impl Archive {
         let mut statement = self.connection.prepare(&format!(
             "SELECT file FROM (
                  SELECT json_extract(m.content, '$.media.path') AS file FROM messages m WHERE {filter}
+                 UNION ALL
+                 SELECT json_extract(m.content, '$.media.path') FROM deleted_messages m WHERE {filter}
                  UNION ALL
                  SELECT json_extract(m.content, '$.card.image.path') FROM messages m WHERE {filter}
                  UNION ALL
@@ -3671,6 +3686,8 @@ impl Archive {
     /// Clears all archived data during unlinking.
     pub fn clear(&self) -> Result<()> {
         self.connection.execute_batch(extras::CLEAR)?;
+        self.connection.execute_batch(marks::CLEAR)?;
+        self.connection.execute_batch(deleted::CLEAR)?;
         self.connection.execute_batch(
             "DELETE FROM poll_history; DELETE FROM poll_votes; DELETE FROM polls; DELETE FROM group_receipts; DELETE FROM edit_ids; DELETE FROM messages; DELETE FROM stars; DELETE FROM motion_clips; DELETE FROM statuses; DELETE FROM community_subgroups; DELETE FROM communities; DELETE FROM chats; DELETE FROM chat_removals; DELETE FROM message_removals; DELETE FROM pending_message_removals; DELETE FROM contacts; DELETE FROM meta; DELETE FROM lids; DELETE FROM drafts; DELETE FROM local_chat_labels; DELETE FROM local_labels; DELETE FROM removed_recent_stickers; DELETE FROM favorite_stickers; DELETE FROM favorites; DELETE FROM favorite_changes;",
         )

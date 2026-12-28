@@ -12,8 +12,8 @@ use rusqlite::{Connection, params};
 use super::Archive;
 use super::{encryption, index};
 
-/// What only means something to the computer it comes from: messages that still have to go out, changes the phone has
-/// not heard of, marks of deleted messages, and status updates, which last a day.
+/// What only means something to the computer it comes from: messages that still have to go out, changes the phone or
+/// others have not heard of, marks of deleted messages, and status updates, which last a day.
 const LEFT_OUT: &[&str] = &[
     "chat_removals",
     "favorite_changes",
@@ -23,6 +23,7 @@ const LEFT_OUT: &[&str] = &[
     "scheduled",
     "status_views",
     "statuses",
+    "untold",
 ];
 /// Is not put back, but says whose backup it is.
 const META: &str = "meta";
@@ -136,6 +137,11 @@ fn add(archive: &Connection, there: &[String]) -> Result<Added> {
             "motion_clips" => "EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.parent)",
             "poll_votes" => "EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.poll)",
             "notices" => "TRUE",
+            // The others were ticked off long ago
+            "reminders" => {
+                "t.at > CAST(strftime('%s', 'now') AS INTEGER)
+                 AND EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.id)"
+            }
             // Stars, transcripts, receipts and the like of a message that is gone
             _ if has("chat") && has("id") => "EXISTS (SELECT 1 FROM main.messages m WHERE m.chat = t.chat AND m.id = t.id)",
             _ => "TRUE",
@@ -190,6 +196,16 @@ mod tests {
     use super::*;
 
     const EMMA: &str = "447700900101@s.whatsapp.net";
+
+    /// SQLCipher is not ready for a second thread while the first one still starts it, which then misses
+    /// `sqlcipher_export`. WhatsLight opens its archive before anything else, but tests all begin at once.
+    extern "C" fn start_sqlcipher() {
+        // SAFETY: Runs before `main`, with no other thread, and only prepares SQLite.
+        unsafe { rusqlite::ffi::sqlite3_initialize() };
+    }
+    #[used]
+    #[unsafe(link_section = ".init_array")]
+    static FIRST: extern "C" fn() = start_sqlcipher;
 
     /// An archive like the real one, encrypted, with a chat and two messages.
     fn archive(folder: &Path, name: &str, account: &str) -> Archive {

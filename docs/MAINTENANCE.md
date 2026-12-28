@@ -48,6 +48,12 @@ GitHub switches off the schedule of a public repository after 60 days without a 
 4. Look at the versions of ring, rustls and rusqlite in `Cargo.lock`. Two of the same kind at once usually mean that one of ours has to follow.
 5. Run `tools/test.sh`, then try sending, receiving and a call with a real account.
 
+## Known, and waiting for others
+
+zbus before 6.9 has a known hole (RUSTSEC-2026-0724). WhatsLight itself uses 6.9 or newer. Two libraries of ZapFast, `fastframe-audio` and
+`fastframe-desktop`, still bring 5.19 for a few short connections to the desktop. The monthly check reports it until they follow. Then
+`cargo update` removes the old one.
+
 ## A new version of ZapFast
 
 ```bash
@@ -79,7 +85,8 @@ These files belong to WhatsApp. They stay in `reference/`, which git ignores, an
 4. Bring the [wiki](https://github.com/DevEmperor/WhatsLight/wiki) up to date. Its pages are in `docs/wiki`, and every larger change that people
    notice belongs there. Take new pictures with `tools/pictures.sh` if one can see it. `tools/publish-wiki.sh --check` looks for broken
    links.
-5. Run `tools/test.sh`.
+5. Run `tools/test.sh`. Then try the AppImage, which has a Qt and parts of KDE of its own: `TEST=1 packaging/appimage/build.sh`, and with
+   `APP=~/.cache/whatslight-build/AppDir-test/AppRun` in front `tools/click.sh`, `tests/window.sh` and `tests/dialogs.sh`.
 6. Commit, tag and publish:
 
 ```bash
@@ -92,3 +99,6 @@ tools/publish-wiki.sh
 WhatsLight finds it within a day. Without `--publish` it only builds, for a look before. The key is the one of the Android apps of the
 developer, and only the setting `whatslight.keystore` of git says where it is. **If it is ever lost, no installed WhatsLight can update
 itself again**, so it needs a backup.
+
+At the end it calls `tools/tidy.sh all`, which removes what the builds left in `~/.cache/whatslight-dev` and `~/.cache/whatslight-build`.
+Between two versions, `tools/tidy.sh` alone makes both folders smaller and keeps what the next build uses.

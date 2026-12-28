@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Controls.Basic
 import WhatsLight
 
-// The one menu of the window. Entries: {icon, text, danger, separator, heading, run}
+// The one menu of the window. Entries: {icon, colour, text, note, on, danger, separator, heading, run}. The colour is one
+// of a tag, the note stands at the right, and what is "on" has a tick there.
 Popup {
     id: menu
 
@@ -28,8 +29,12 @@ Popup {
         const width = column.implicitWidth + 2 * padding
         const height = Math.min(column.implicitHeight + 2 * padding, most)
         page.contentY = 0
-        x = Math.max(8, at.x + width > parent.width - 8 ? at.x - width : at.x)
-        y = Math.max(8, at.y + height > parent.height - 8 ? Math.min(at.y - 4, parent.height - 8) - height : at.y)
+        const left = at.x + width > parent.width - 8
+        const up = at.y + height > parent.height - 8
+        x = Math.max(8, left ? at.x - width : at.x)
+        y = Math.max(8, up ? Math.min(at.y - 4, parent.height - 8) - height : at.y)
+        // It grows from where it was asked for
+        transformOrigin = up ? (left ? Popup.BottomRight : Popup.BottomLeft) : (left ? Popup.TopRight : Popup.TopLeft)
         open()
         // The keys belong to the menu, not to an entry of the time before that is gone
         page.forceActiveFocus()
@@ -64,8 +69,8 @@ Popup {
     // No fading out, so that the press that closes it reaches what lies beside it
     PressOutside { id: outside; active: menu.visible; inside: menu.background; onPressed: menu.close() }
     enter: Transition {
-        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 90 }
-        NumberAnimation { property: "scale"; from: 0.96; to: 1; duration: 90 }
+        NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.time(90) }
+        NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: Theme.time(120); easing.type: Easing.OutCubic }
     }
     background: Card { radius: menu.alone ? height / 2 : 16 }
 
@@ -113,11 +118,11 @@ Popup {
                     readonly property bool marked: menu.current === index && !!modelData.run
 
                     Accessible.role: modelData.separator ? Accessible.Separator : modelData.heading ? Accessible.Heading : Accessible.MenuItem
-                    Accessible.name: modelData.text || ""
+                    Accessible.name: [modelData.text, modelData.note, modelData.on ? qsTr("On") : ""].filter(part => part).join(", ")
                     Accessible.focusable: !!modelData.run
                     Accessible.onPressAction: if (modelData.run) menu.run(modelData)
 
-                    implicitWidth: modelData.separator ? 0 : Math.max(196, label.implicitWidth + 68)
+                    implicitWidth: modelData.separator ? 0 : Math.max(196, label.implicitWidth + 68 + (side.visible ? side.implicitWidth + 12 : 0) + (tick.visible ? 28 : 0))
                     width: Math.max(implicitWidth, menu.availableWidth)
                     implicitHeight: modelData.separator ? 13 : modelData.heading ? 32 : 40
 
@@ -138,7 +143,23 @@ Popup {
                         visible: !!entry.modelData.icon
                         iconName: entry.modelData.icon || ""
                         size: 20
-                        color: entry.modelData.danger && entry.marked ? Theme.negative : Theme.contentDim
+                        color: entry.modelData.colour ? Theme.tag(entry.modelData.colour) : entry.modelData.danger && entry.marked ? Theme.negative : Theme.contentDim
+                    }
+                    Label {
+                        id: side
+                        anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                        visible: text !== ""
+                        text: entry.modelData.note || ""
+                        size: 13
+                        dim: true
+                    }
+                    Icon {
+                        id: tick
+                        anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                        visible: !!entry.modelData.on
+                        iconName: "check"
+                        size: 20
+                        color: Theme.link
                     }
                     Label {
                         id: label

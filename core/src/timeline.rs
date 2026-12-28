@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use crate::app::App;
 use crate::chats::{status, symbol};
+use crate::keep::can_keep;
 use crate::names::{LOCALE, colour};
 use crate::output::Line;
 use crate::pictures;
@@ -37,16 +38,33 @@ pub(crate) struct Conversation {
     phone_delivered: bool,
     phone_misses: u32,
     phone_answered: Option<Instant>,
+    /// Deleted messages that are shown as they were before
+    pub shown: std::collections::HashSet<String>,
 }
 
 impl Conversation {
+    /// A deleted message that is shown stays as it is, although its deletion arrives once more.
+    pub fn keeps(&self, fresh: &Message) -> bool {
+        matches!(fresh.content, Content::Revoked) && self.shown.contains(&fresh.id)
+    }
+
+    /// Number of messages from `index` on that belong into one album. What was deleted stands alone.
+    fn album_from(&self, messages: &[Message], index: usize) -> usize {
+        let rest = &messages[index..];
+        let deleted = |message: &Message| self.shown.contains(&message.id);
+        let end = if self.shown.is_empty() { None } else { rest.iter().position(deleted) };
+        album_length(&rest[..end.unwrap_or(rest.len())]).max(1)
+    }
+
     /// Adds messages or replaces known ones. Downloads in progress and files we already have stay.
     pub fn merge(&mut self, incoming: Vec<Message>) {
         let mut positions: std::collections::HashMap<String, usize> =
             self.messages.iter().enumerate().map(|(index, message)| (message.id.clone(), index)).collect();
         for message in incoming {
             if let Some(&index) = positions.get(&message.id) {
-                replace(&mut self.messages[index], message);
+                if !self.keeps(&message) {
+                    replace(&mut self.messages[index], message);
+                }
             } else {
                 positions.insert(message.id.clone(), self.messages.len());
                 self.messages.push(message);
@@ -316,14 +334,16 @@ impl App {
         let chat_id = self.open_chat.clone()?;
         let chat = self.chat(&chat_id)?.clone();
         let conversation = self.conversations.get(&chat_id)?;
-        // Messages on their way out are gone from view already
+        // Messages on their way out are gone from view already, those that wait to be sent are there already
         let left: Vec<Message>;
-        let messages = match &self.deleting {
-            Some(deleting) if conversation.messages.iter().any(|message| deleting.ids.contains(&message.id)) => {
-                left = conversation.messages.iter().filter(|message| !deleting.ids.contains(&message.id)).cloned().collect();
-                &left
-            }
-            _ => &conversation.messages,
+        let leaving = |message: &Message| self.deleting.as_ref().is_some_and(|deleting| deleting.ids.contains(&message.id));
+        let waiting = self.held_in(&chat_id).next().is_some();
+        let messages = if waiting || conversation.messages.iter().any(leaving) {
+            let stays = conversation.messages.iter().filter(|message| !leaving(message));
+            left = stays.chain(self.held_in(&chat_id)).cloned().collect();
+            &left
+        } else {
+            &conversation.messages
         };
         let group = chat.is_group();
         let mut lines: Vec<Line> = Vec::with_capacity(messages.len() + 16);
@@ -357,6 +377,7 @@ impl App {
                 id: format!("day {day:?}"),
                 styled: Styled { text: label.clone(), ..Styled::default() },
                 day: label,
+                extra: json!({ "at": at }),
                 ..Row::default()
             };
             push(lines, &row);
@@ -396,7 +417,7 @@ impl App {
                 let row = Row { kind: "unread", id: "unread".into(), styled: Styled { text, ..Styled::default() }, ..Row::default() };
                 push(&mut lines, &row);
             }
-            let length = album_length(&messages[index..]).max(1);
+            let length = conversation.album_from(messages, index);
             let last = &messages[index + length - 1];
             let next = messages.get(index + length);
             let same = |a: &Message, b: &Message| {
@@ -479,6 +500,9 @@ impl App {
     fn quote(&self, quoted: &Quoted) -> Quote {
         let plain = engine::markup::plain(&quoted.summary, &self.mentions(&quoted.mentions));
         let (symbol, text) = if quoted.labelled == Some(false) { ("", plain) } else { symbol(&plain) };
+        // How a voice message begins says more than its length
+        let spoken = self.transcripts.get(&quoted.id).filter(|spoken| symbol == "mic" && !spoken.text.trim().is_empty());
+        let text = spoken.map_or(text.clone(), |spoken| format!("{text} · {}", beginning(&spoken.text)));
         let source = quoted.chat.as_deref().or(self.open_chat.as_deref());
         let original = source
             .and_then(|chat| self.conversations.get(chat))
@@ -495,6 +519,11 @@ impl App {
                 .and_then(|message| message.thumbnail.as_ref().map(|bytes| pictures::keep(&message.id, bytes)))
                 .unwrap_or_default(),
         }
+    }
+
+    /// The same for the bar above the field to write in.
+    pub(crate) fn quote_view(&self, quoted: &Quoted) -> Value {
+        json!(self.quote(quoted))
     }
 
     pub(crate) fn message_row(&self, chat: &engine::model::Chat, message: &Message, group: bool) -> Row {
@@ -696,7 +725,27 @@ impl App {
         {
             put(&mut row.extra, "tag", json!(tag));
         }
-        row.can = self.actions(chat, message);
+        let (reminder, marks) = self.kept_view(message);
+        if let Some(reminder) = reminder {
+            put(&mut row.extra, "reminder", reminder);
+        }
+        if !marks.is_empty() {
+            put(&mut row.extra, "marks", json!(marks));
+        }
+        let deleted = self.deleted_view(message);
+        if let Some(held) = self.held_view(&message.id) {
+            put(&mut row.extra, "held", held);
+        } else if deleted.as_ref().is_some_and(|deleted| deleted["shown"] == true) {
+            row.can = deleted_actions(message);
+            if matches!(message.content, Content::Poll { .. }) {
+                put(&mut row.extra, "open", json!(false));
+            }
+        } else {
+            row.can = self.actions(chat, message);
+        }
+        if let Some(deleted) = deleted {
+            put(&mut row.extra, "deleted", deleted);
+        }
         row
     }
 
@@ -926,6 +975,9 @@ impl App {
             }
             if message.from_me {
                 can.push("info");
+                if chat.is_group() && !matches!(status(message.status), "" | "pending" | "failed") {
+                    can.push("readers");
+                }
                 let words = matches!(message.content, Content::Text { .. }) || caption(&message.content).is_some();
                 if age < 15 * 60 && words && chat.can_send() {
                     can.push("edit");
@@ -944,6 +996,12 @@ impl App {
             can.push("save");
         }
         can.push("delete");
+        if can_keep(message) {
+            can.push("keep_in_mind");
+        }
+        if message.edited && real {
+            can.push("versions");
+        }
         self.more_actions(chat, message, &mut can);
         can
     }
@@ -1002,6 +1060,7 @@ impl App {
     pub(crate) fn messages_arrived(&mut self, chat: &str, messages: Vec<Message>, older: bool, complete: bool) {
         let conversation = self.conversations.entry(chat.to_owned()).or_default();
         let was_empty = conversation.messages.is_empty();
+        let ours = messages.iter().filter(|message| message.from_me && conversation.get(&message.id).is_none()).count();
         if older && !messages.is_empty() {
             conversation.phone_delivered = true;
         }
@@ -1017,12 +1076,15 @@ impl App {
         }
         // The first sync may leave a chat without any message
         let bare = !older && complete && conversation.messages.is_empty();
-        if self.open_chat.as_deref() == Some(chat) {
-            self.place_divider(chat);
+        self.in_pane_of(chat, |app| {
+            app.place_divider(chat);
             if bare {
-                self.ask_phone(chat, false);
+                app.ask_phone(chat, false);
             }
-            self.go_to_wanted();
+            app.go_to_wanted();
+        });
+        if !older {
+            self.arrived(chat, ours);
         }
         self.timeline_changed = true;
     }
@@ -1061,6 +1123,31 @@ impl App {
         self.go_to_wanted();
     }
 
+    /// Goes to the first message of the day this moment is in.
+    pub(crate) fn go_to_day(&mut self, moment: i64) {
+        let Some(chat) = self.open_chat.clone() else { return };
+        if let Some((from, _)) = util::day_key(moment).and_then(util::day_bounds) {
+            self.ask(Ask::FindDay { chat, from });
+        }
+    }
+
+    /// Without a message on that day it is the nearest one, and a word about it.
+    pub(crate) fn found_day(&mut self, chat: &str, from: i64, found: Option<(String, i64, bool)>) {
+        let date = |at: i64| util::day_key(at).map(|day| util::short_date(LOCALE, day)).unwrap_or_default();
+        let Some((message, at, begins)) = found else { return self.toast("There are no messages in this chat") };
+        let until = util::day_key(from).and_then(util::day_bounds).map_or(from, |(_, until)| until);
+        if at < from {
+            self.toast(format!("Nothing was written since {}", date(from)));
+        } else if at >= until {
+            self.toast(if begins {
+                format!("The messages on this computer start on {}", date(at))
+            } else {
+                format!("Nothing was written on {}, this is the next message", date(from))
+            });
+        }
+        self.in_pane_of(chat, |app| app.go_to(message));
+    }
+
     fn go_to_wanted(&mut self) {
         let Some((message, asked)) = self.wanted.clone() else { return };
         let Some(chat) = self.open_chat.clone() else { return };
@@ -1095,9 +1182,32 @@ pub(crate) fn caption(content: &Content) -> Option<&str> {
     }
 }
 
+/// The first words of a long text, as many as an answer has room for.
+fn beginning(text: &str) -> String {
+    const MOST: usize = 110;
+    let words = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let Some((end, _)) = words.char_indices().nth(MOST) else { return words };
+    let cut = &words[..end];
+    format!("{}…", cut.rfind(' ').map_or(cut, |space| &cut[..space]).trim_end_matches([',', '.', ';', ':']))
+}
+
 /// The clip of a photo or the sound of a sticker
 fn motion_view(motion: &engine::model::Motion) -> Value {
     json!({ "path": motion.path, "loading": motion.state == MediaState::Downloading })
+}
+
+/// What can be done with a deleted message while it is shown. Nobody else has it any more.
+fn deleted_actions(message: &Message) -> Vec<&'static str> {
+    let mut can = Vec::new();
+    let words = matches!(message.content, Content::Text { .. });
+    if words || !caption(&message.content).unwrap_or_default().is_empty() {
+        can.push("copy");
+    }
+    if message.content.media().is_some() {
+        can.push("save");
+    }
+    can.push("delete");
+    can
 }
 
 fn put(extra: &mut Value, name: &str, value: Value) {
@@ -1172,6 +1282,14 @@ mod tests {
         assert_eq!(album_length(&loose[1..]), 1);
         let slow: Vec<_> = (0..4).map(|n| picture(&n.to_string(), 1000 + n * 600, None)).collect();
         assert_eq!(album_length(&slow), 1);
+    }
+
+    #[test]
+    fn a_long_text_shows_its_beginning() {
+        assert_eq!(beginning(" Hi,\nit's  me "), "Hi, it's me");
+        let long = beginning(&"größer, ".repeat(30));
+        assert!(long.ends_with("größer…") && long.chars().count() <= 111, "{long}");
+        assert_eq!(beginning(&"x".repeat(200)).chars().count(), 111);
     }
 
     #[test]

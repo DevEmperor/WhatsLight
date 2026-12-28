@@ -93,6 +93,10 @@ impl Worker {
             });
             return;
         }
+        // Archiving a chat unpins it on every device
+        if archived && self.archive.set_pinned_at(&chat, false, at).is_err() {
+            log::warn!("could not store that an archived chat is no longer pinned");
+        }
         self.emit_chat(&chat);
     }
 }
@@ -210,6 +214,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// whatsapp-rust tells the other devices both at once, as WhatsApp Web does.
+    #[tokio::test]
+    async fn a_chat_is_never_archived_and_pinned_at_once() {
+        let (mut worker, _events, _, _) = worker();
+        worker.archive.ensure_chat(CHAT, "Fixture").unwrap();
+        let state = |worker: &Worker| {
+            let chat = worker.archive.chat(CHAT).unwrap().unwrap();
+            (chat.archived, chat.pinned)
+        };
+        worker.archive.set_pinned_at(CHAT, true, 100).unwrap();
+        worker.archive_requests.insert(CHAT.into(), 1);
+        let confirmed = |archived, at| Command::Archived {
+            chat: CHAT.into(),
+            archived,
+            at,
+            request: 1,
+            result: Ok(()),
+        };
+        worker.handle_command(confirmed(true, 200)).await;
+        assert_eq!(state(&worker), (true, false));
+
+        // Out of the archive it does not get its pin back
+        worker.archive_requests.insert(CHAT.into(), 1);
+        worker.handle_command(confirmed(false, 300)).await;
+        assert_eq!(state(&worker), (false, false));
+
+        worker.archive.set_archived_at(CHAT, true, 400).unwrap();
+        worker
+            .handle_command(Command::SetPinned(CHAT.into(), true))
+            .await;
+        assert_eq!(state(&worker), (false, true));
+        worker
+            .handle_command(Command::SetPinned(CHAT.into(), false))
+            .await;
+        assert_eq!(state(&worker), (false, false));
     }
 
     #[tokio::test]

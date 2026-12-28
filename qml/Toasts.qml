@@ -80,13 +80,16 @@ Column {
         }
     }
     Rectangle {
+        id: notice
         width: Math.min(420, words.implicitWidth + (toasts.error ? 66 : 40)) + (back.visible ? back.width : 0)
         height: words.height + 28
         radius: 12
         color: Theme.surfaceInverse
         visible: opacity > 0
         opacity: timer.running && toasts.text ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
+        Behavior on opacity { NumberAnimation { duration: Theme.time(140) } }
+        // Comes up from below the edge a little
+        transform: Translate { y: 16 * (1 - notice.opacity) }
         Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; visible: toasts.error; iconName: "error"; size: 20; color: Theme.negative }
         Paragraph {
             id: words

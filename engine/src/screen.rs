@@ -20,7 +20,7 @@ use pw::spa::param::{ParamType, format_utils};
 use pw::spa::pod::Pod;
 use pw::spa::utils::{Direction, Fraction, Rectangle, SpaTypes};
 use zbus::export::ordered_stream::OrderedStreamExt;
-use zbus::zvariant::{self, ObjectPath, OwnedObjectPath, OwnedValue, Value};
+use zbus::{ObjectPath, OwnedObjectPath, OwnedVariant, Variant};
 
 use crate::camera::I420;
 
@@ -50,7 +50,7 @@ pub struct Session {
 
 static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
 
-type Answer = HashMap<String, OwnedValue>;
+type Answer = HashMap<String, OwnedVariant>;
 
 /// Every question to the portal is answered by a signal on an object of its own.
 async fn request(
@@ -59,13 +59,13 @@ async fn request(
     method: &str,
     session: Option<&ObjectPath<'_>>,
     parent: Option<&str>,
-    mut options: HashMap<&str, Value<'_>>,
+    mut options: HashMap<&str, Variant<'_>>,
 ) -> Result<Answer, String> {
     let text = |error: zbus::Error| error.to_string();
     let token = format!("whatslight{:08x}", rand::random::<u32>());
     let name = connection.unique_name().map(|name| name.trim_start_matches(':').replace('.', "_")).unwrap_or_default();
     let path = format!("{PATH}/request/{name}/{token}");
-    options.insert("handle_token", Value::from(token));
+    options.insert("handle_token", Variant::from(token));
     let answer = zbus::Proxy::new(connection, PORTAL, path, "org.freedesktop.portal.Request").await.map_err(text)?;
     let mut answers = answer.receive_signal("Response").await.map_err(text)?;
     match (session, parent) {
@@ -85,7 +85,7 @@ pub async fn choose() -> Result<Session, String> {
     let connection = zbus::Connection::session().await.map_err(text)?;
     let portal = zbus::Proxy::new(&connection, PORTAL, PATH, CASTS).await.map_err(text)?;
     let token = format!("whatslight{:08x}", rand::random::<u32>());
-    let options = HashMap::from([("session_handle_token", Value::from(token))]);
+    let options = HashMap::from([("session_handle_token", Variant::from(token))]);
     let created = request(&connection, &portal, "CreateSession", None, None, options).await?;
     let path = created
         .get("session_handle")
@@ -95,17 +95,17 @@ pub async fn choose() -> Result<Session, String> {
 
     // A screen or a window, one of them, with the pointer painted into the picture
     let options =
-        HashMap::from([("types", Value::from(3_u32)), ("multiple", Value::from(false)), ("cursor_mode", Value::from(2_u32))]);
+        HashMap::from([("types", Variant::from(3_u32)), ("multiple", Variant::from(false)), ("cursor_mode", Variant::from(2_u32))]);
     request(&connection, &portal, "SelectSources", Some(&path), None, options).await?;
     let started = request(&connection, &portal, "Start", Some(&path), Some(""), HashMap::new()).await?;
     let node = started
         .get("streams")
         .and_then(|streams| streams.try_clone().ok())
-        .and_then(|streams| Vec::<(u32, HashMap<String, OwnedValue>)>::try_from(streams).ok())
+        .and_then(|streams| Vec::<(u32, HashMap<String, OwnedVariant>)>::try_from(streams).ok())
         .and_then(|streams| streams.first().map(|(node, _)| *node))
         .ok_or("the desktop shared nothing")?;
-    let options: HashMap<&str, Value<'_>> = HashMap::new();
-    let stream: zvariant::OwnedFd =
+    let options: HashMap<&str, Variant<'_>> = HashMap::new();
+    let stream: zbus::OwnedFd =
         portal.call("OpenPipeWireRemote", &(&path, options)).await.map_err(|error: zbus::Error| error.to_string())?;
     let session = Session { connection, path };
     *SHARED.lock().unwrap_or_else(PoisonError::into_inner) =

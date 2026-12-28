@@ -175,7 +175,8 @@ impl App {
     pub(crate) fn files_deleted(&mut self, gone: &[(String, String)]) {
         let gone: HashSet<_> = gone.iter().map(|(chat, id)| (chat.as_str(), id.as_str())).collect();
         let rows = self.conversations.values_mut().flat_map(|known| &mut known.messages);
-        let shared = self.info.iter_mut().filter_map(|info| info.shared.as_mut());
+        let others = self.views.iter_mut().filter_map(|view| view.info.as_mut());
+        let shared = self.info.iter_mut().chain(others).filter_map(|info| info.shared.as_mut());
         let shared = shared.flat_map(|shared| shared.media.iter_mut().chain(&mut shared.docs));
         for message in rows.chain(shared).chain(&mut self.media.library.messages) {
             if gone.contains(&(message.chat.as_str(), message.id.as_str()))

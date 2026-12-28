@@ -28,8 +28,8 @@ public:
     Q_INVOKABLE int rowOfGroup(int group) const { return m_starts.value(group, 0); }
     Q_INVOKABLE int groupOfRow(int row) const;
     Q_INVOKABLE QStringList tones(const QString &emoji) const;
-    // For ":smile" in the text field
-    Q_INVOKABLE QStringList matching(const QString &word, int most) const;
+    // What fits a word, for the search and for ":smile" in the text field. The recent ones come first, then the best.
+    Q_INVOKABLE QStringList matching(const QString &word) const;
 
 Q_SIGNALS:
     void changed();

@@ -23,8 +23,14 @@ About 110 MB with the window, 80 MB in the tray. The speech model takes more whi
 **Can I open messages that can be viewed once?**
 No, WhatsApp does not hand them to linked devices. Open them on the phone.
 
-**Does it show deleted messages, or read without the other side knowing?**
-No, on purpose. The same goes for sending the same message to many people.
+**Can I see what somebody has deleted?**
+Yes, if it had arrived on this computer before, see [Deleted messages](Messages#deleted-messages).
+
+**Can I read without the other side knowing?**
+Yes, and you still see when others read your messages. See [Read without a receipt](Chats-and-lists#read-without-a-receipt).
+
+**Can I send the same message to many people?**
+No, on purpose. WhatsApp bans accounts for that.
 
 **Is there a version for Windows, for ARM or as a Flatpak?**
 No.

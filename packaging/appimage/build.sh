@@ -6,9 +6,9 @@
 #                                           APP=~/.cache/whatslight-build/AppDir-test/AppRun tools/click.sh
 #
 # The system that builds it does not matter: compiler, Qt and an old C library (2.28) come from conda-forge into a folder
-# of their own, ~/.cache/whatslight-build (about 14 GB with everything that is built, WHATSLIGHT_BUILD names another one).
-# Only curl, git, python3 and libclang have to be there. Delete that folder to start from scratch, or its folder "own" to
-# build only FFmpeg and the parts of KDE again.
+# of their own, ~/.cache/whatslight-build (about 8 GB while it builds, 4 after tools/tidy.sh all, WHATSLIGHT_BUILD names
+# another one). Only curl, git, python3 and libclang have to be there. Delete that folder to start from scratch, or its
+# folder "own" to build only FFmpeg and the parts of KDE again.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
@@ -61,11 +61,20 @@ quietly() { # name, function
 # --- compiler and libraries -------------------------------------------------------------------------------------------
 export MAMBA_ROOT_PREFIX=$cache/mamba
 env=$cache/mamba/envs/build
-if [ ! -x "$env/bin/pdftoppm" ]; then
+if [ ! -x "$env/bin/pdftoppm" ] || [ ! -d licences ]; then
+    rm -rf "$env" licences
     fetch https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-linux-64 bin/micromamba ""
     chmod +x bin/micromamba
     # Exactly these, so that every build has the same libraries
     bin/micromamba create -y -q -n build --no-deps --file "$here/packages.txt"
+    # Of the packages themselves only the licences are needed again, collect.py puts them into the AppImage
+    find mamba/pkgs -type d -path "*/info/licenses" | while read -r texts; do
+        package=${texts%/info/licenses}
+        mkdir -p "licences/${package##*/}"
+        cp -r "$texts/." "licences/${package##*/}/"
+    done
+    [ -d licences ] || { echo "No licences in the packages" >&2; exit 1; }
+    rm -rf mamba/pkgs
 fi
 sysroot=$env/x86_64-conda-linux-gnu/sysroot
 clang=${LIBCLANG_PATH:-$(dirname "$(ls /usr/lib/libclang.so /usr/lib64/libclang.so /usr/lib/llvm*/lib/libclang.so 2>/dev/null | tail -1)")}

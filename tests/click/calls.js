@@ -57,6 +57,11 @@ sees("Noah Bennett")
 hand.check("accepts the second one", hand.clickOn("call-filled"))
 holds("talks to the other one", () => call() && call().active && call().title === "Noah Bennett")
 gone("Accept")
+stir()
+hand.check("opens the reactions with two people as well", hand.clickOn("emoji"))
+click("🎉")
+holds("one flies", () => call().reactions.length > 0)
+stir()
 
 // The screen
 hand.check("shares", hand.clickOn("screen"))

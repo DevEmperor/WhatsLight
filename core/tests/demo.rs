@@ -136,6 +136,11 @@ fn lists_search_and_settings_follow_the_requests() {
 
     window.ask(json!({ "do": "search", "text": "lake" }));
     window.wait("found messages", |window| window.rows("chats").iter().any(|row| row["kind"] == "message"));
+    // Names are found without their capital letters and accents
+    for (typed, title) in [("emma", "Emma Clarke"), ("cafe", "Harbour Café")] {
+        window.ask(json!({ "do": "search", "text": typed }));
+        window.wait(title, |window| window.rows("chats").iter().any(|row| row["kind"] == "chat" && row["title"] == title));
+    }
     window.ask(json!({ "do": "search", "text": "" }));
     window.wait("the list again", |window| window.rows("chats").iter().all(|row| row["kind"] == "chat"));
 
@@ -228,6 +233,75 @@ fn notifications_keep_to_the_tone_the_quiet_time_and_the_lock() {
     window.ask(json!({ "do": "unlock", "code": "wrong12" }));
     window.wait("the wrong code", |window| window.happened("code_wrong").is_some());
     assert_eq!(window.values["more"]["locked"], true);
+}
+
+fn now() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+}
+
+fn unread(window: &Window, chat: &str) -> u64 {
+    let row = window.rows("chats").iter().find(|row| row["id"] == chat);
+    row.and_then(|row| row["unread"].as_u64()).unwrap_or_default()
+}
+
+#[test]
+fn a_reminder_waits_for_its_time_and_for_the_end_of_the_quiet() {
+    let (mut window, _folder) = demo();
+    let of_it = |window: &Window| window.values["keep"].clone();
+    window.wait("the one that is there", |window| of_it(window)["reminders"] == 1);
+    let before = 1;
+    window.ask(json!({ "do": "set", "key": "quiet_until", "value": now() + 4 }));
+    window.wait("quiet", |window| window.values["more"]["quiet"] == true);
+    window.ask(json!({ "do": "remind", "chat": HIKE, "message": "120363000000000001-1", "at": now() + 1 }));
+    window.wait("one more", |window| of_it(window)["reminders"] == before + 1);
+    let reminded = |window: &Window| {
+        let told = |(name, with): &&(String, Value)| name == "notify" && with["about"].is_string();
+        window.events.iter().find(told).map(|(_, with)| with.clone())
+    };
+    window.wait("the end of the quiet", |window| {
+        assert!(window.values["more"]["quiet"] == false || reminded(window).is_none(), "nobody wanted to be disturbed");
+        window.values["more"]["quiet"] == false && reminded(window).is_some()
+    });
+    let told = reminded(&window).unwrap();
+    assert_eq!((&told["title"], &told["stays"]), (&json!("Reminder: Weekend hike 🥾"), &json!(true)));
+    assert_eq!(told["buttons"].as_array().unwrap().len(), 2);
+    window.ask(json!({ "do": "remind", "chat": HIKE, "message": "120363000000000001-1" }));
+    window.wait("it is done", |window| of_it(window)["reminders"] == before && of_it(window)["due"] == 0);
+}
+
+#[test]
+fn a_chat_that_is_only_looked_at_stays_unread() {
+    let (mut window, _folder) = demo();
+    let before = unread(&window, HIKE);
+    assert!(before > 0);
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.ask(json!({ "do": "peek", "chat": HIKE }));
+    window.wait("the messages", |window| window.rows("timeline").len() > 5 && window.values["chat"]["peeking"] == true);
+    std::thread::sleep(Duration::from_millis(500));
+    window.ask(json!({ "do": "set", "key": "theme", "value": "dark" }));
+    window.wait("everything before it", |window| window.values["settings"]["theme"] == "dark");
+    assert_eq!(unread(&window, HIKE), before);
+    window.ask(json!({ "do": "stop_peeking" }));
+    window.wait("read for real", |window| unread(window, HIKE) == 0 && window.values["chat"]["peeking"] == false);
+}
+
+#[test]
+fn nobody_gets_what_was_taken_back() {
+    let (mut window, _folder) = demo();
+    window.ask(json!({ "do": "set", "key": "undo_send", "value": 2 }));
+    window.ask(json!({ "do": "focus", "on": true }));
+    window.ask(json!({ "do": "open_chat", "chat": EMMA }));
+    window.wait("the messages", |window| window.rows("timeline").len() > 10);
+    let row = |window: &Window, text: &str| window.rows("timeline").iter().find(|row| row["text"] == text).cloned();
+    let waits = |window: &Window, text: &str| row(window, text).is_some_and(|row| row["id"].as_str().unwrap().starts_with("held"));
+    window.ask(json!({ "do": "send_text", "chat": EMMA, "text": "Oh no" }));
+    window.wait("the waiting message", |window| waits(window, "Oh no"));
+    window.ask(json!({ "do": "unsend" }));
+    window.wait("it is gone", |window| row(window, "Oh no").is_none());
+    window.ask(json!({ "do": "send_text", "chat": EMMA, "text": "Better so" }));
+    window.wait("the next one", |window| waits(window, "Better so"));
+    window.wait("it goes by itself", |window| row(window, "Better so").is_some_and(|row| row["status"] == "read"));
+    assert!(row(&window, "Oh no").is_none());
 }
 
 #[test]

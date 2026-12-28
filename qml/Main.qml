@@ -6,23 +6,17 @@ import WhatsLight
 Window {
     id: window
 
-    property string themeName
+    property alias themeName: look.themeName
     readonly property var settings: Core.state.settings || null
     readonly property var link: Core.state.link || null
     readonly property bool linked: link !== null && link.linked
     readonly property bool starting: link === null || link.state === "starting" && !link.linked
-    readonly property var chat: Core.state.chat || null
     // Of all accounts together
     readonly property var accounts: Core.state.accounts || null
 
-    function applyTheme() {
-        const name = themeName || (settings ? settings.theme : "system")
-        Theme.mode = name === "dark" ? Theme.Dark : name === "light" ? Theme.Light : Theme.System
-    }
-
     width: 1280
     height: 800
-    minimumWidth: 748
+    minimumWidth: 640
     minimumHeight: 512
     title: accounts && accounts.messages ? "(" + accounts.messages + ") WhatsLight" : "WhatsLight"
     color: Theme.surface
@@ -33,25 +27,25 @@ Window {
     TitleBar { id: titleBar; frame: window; width: parent.width; visible: window.ownFrame && window.visibility !== Window.FullScreen }
     ResizeEdges { anchors.fill: parent; z: 1; frame: window; visible: window.ownFrame && window.visibility === Window.Windowed }
 
-    onSettingsChanged: {
-        applyTheme()
-        if (settings)
-            Desktop.showTray(settings.tray)
-    }
-    readonly property var look: Ui.lookOf(chat ? chat.id : "")
-    Binding { target: Theme; property: "accentChoice"; value: window.settings && window.settings.accent || "" }
+    WindowLook { id: look }
+    onSettingsChanged: if (settings) Desktop.showTray(settings.tray)
     Binding { target: Desktop; property: "plainTray"; value: !!window.settings && window.settings.tray_plain }
     // Most people always have something unread. So the dot means that something came since they looked, unless they choose
     Binding { target: Desktop; property: "trayDot"; value: !!window.accounts && (window.settings && !window.settings.tray_new ? window.accounts.messages > 0 : window.accounts.unseen) }
-    Binding { target: Theme; property: "chatTheme"; value: window.look.theme }
-    Binding { target: Theme; property: "chatWallpaper"; value: window.look.wallpaper }
-    SmoothScroll { speed: window.settings && window.settings.scroll_speed || 1 }
     Binding { target: Desktop; property: "quiet"; value: !!Ui.more.quiet }
-    Binding { target: Desktop; property: "lockable"; value: !!window.settings && window.settings.app_lock }
-    Binding { target: Desktop; property: "accounts"; value: window.accounts ? window.accounts.list : [] }
+    Binding {
+        target: Desktop
+        property: "menu"
+        value: ({
+            accounts: window.accounts ? window.accounts.list : [], linked: window.linked, locked: window.locked,
+            recent: window.ready && Core.state.recent || [], unread: !!Core.state.counts && Core.state.counts.chats > 0,
+            lockable: !!window.settings && window.settings.app_lock,
+            call: !window.call || !window.call.live ? "" : window.call.incoming ? "incoming" : window.call.muted ? "muted" : "running"
+        })
+    }
     onAccountsChanged: if (accounts) Desktop.setUnread(accounts.chats, accounts.messages)
     onActiveChanged: Core.send({ do: "focus", on: active })
-    Component.onCompleted: { Ui.window = window; applyTheme() }
+    Component.onCompleted: Ui.window = window
     onClosing: close => {
         if (settings && settings.tray && Desktop.hasTray) {
             close.accepted = false
@@ -97,6 +91,9 @@ Window {
     Connections {
         target: Desktop
         function onOpenChat(account, chat, message) {
+            // One with a window of its own shows the message there
+            if (chat && Desktop.raiseChat(account, chat))
+                return message ? Ui.openChat(chat, message, account) : undefined
             window.show()
             window.raise()
             window.requestActivate()
@@ -107,19 +104,41 @@ Window {
             Core.send({ do: "mark_read", chat: chat, account: account })
         }
         function onMarkRead(account, chat) { Core.send({ do: "mark_read", chat: chat, account: account }) }
+        function onNotificationAction(account, chat, message, name) {
+            const about = { chat: chat, message: message, account: account }
+            switch (name) {
+            case "reminder_done": Core.send(Object.assign({ do: "remind", at: 0 }, about)); break
+            case "react": Core.send(Object.assign({ do: "quick_reaction" }, about)); break
+            case "reminder_later": Core.send(Object.assign({ do: "remind_later" }, about)); break
+            }
+        }
+        // From the window of a chat: something that needs the list, or an answer in a chat that is not open anywhere
+        function onHandedOver(account, chat, what, data) {
+            if (chat && Desktop.hasWindow(account, chat))
+                return
+            Desktop.raise()
+            const run = () => Ui.take(chat, what, data)
+            if (!window.accounts || window.accounts.shown === account)
+                return window.whenOpen(run)
+            // It waits until everything of the other account is there
+            window.pending = run
+            Ui.showAccount(account)
+        }
         function onAccountRequested(account) { Desktop.raise(); Ui.showAccount(account) }
         function onAnswerCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: true } : { do: "answer_call" }) }
         function onDeclineCall() { Core.send(window.call && window.call.second ? { do: "second_call", on: false } : { do: "decline_call" }) }
         function onQuitRequested() { Qt.quit() }
         function onToggleRequested() { window.visible && window.active ? window.hide() : Desktop.raise() }
         function onCallKeyPressed(what) { if (what !== "show") window.globalKey(what) }
-        function onQuietRequested(on) { Ui.set("quiet_until", on ? -1 : 0) }
+        function onQuietRequested(length) { Ui.quiet(length) }
         function onLockRequested() { if (window.settings && window.settings.app_lock) Core.send({ do: "lock" }) }
         function onSendRequested(files) {
             window.whenOpen(() => Ui.dialog("person", { title: qsTr("Send to"), chats: true, run: person => Ui.openWith(person.id, files) }))
         }
         function onPageRequested(page) {
             window.whenOpen(() => {
+                if (page === "mark-read")
+                    return Ui.dialog("markAllRead")
                 Ui.go(page === "new-chat" ? "chats" : page)
                 if (page === "new-chat")
                     Ui.push("newChat")
@@ -130,7 +149,7 @@ Window {
     // Newer versions. Nothing somebody does here is interrupted by the restart after an update
     Binding { target: Updater; property: "proxy"; value: window.settings && window.settings.proxy || "" }
     Binding { target: Updater; property: "daily"; value: !!window.settings && window.settings.updates }
-    Binding { target: Updater; property: "busy"; value: window.calling || Desktop.preparing > 0 || !!(inside.item && inside.item.busy) }
+    Binding { target: Updater; property: "busy"; value: window.calling || Desktop.preparing > 0 || Desktop.busy || !!(inside.item && inside.item.busy) }
     Connections { target: Updater; function onNewsWanted() { Desktop.raise(); window.whenOpen(() => Ui.dialog("news")) } }
 
     // Keys that work in every window
@@ -180,6 +199,20 @@ Window {
         seconds: window.settings ? window.settings.lock_after * 60 : 0
         onExpired: Core.send({ do: "lock" })
     }
+    ChatSearch {
+        id: chatSearch
+        on: Desktop.real && !!window.settings && !!window.settings.desktop_search
+        onAsked: (query, question) => Core.send({ do: "lookup", query: query, ask: question })
+        onOpened: (account, chat, peek) => {
+            if (Desktop.raiseChat(account, chat))
+                return
+            Desktop.raise()
+            if (peek)
+                Core.send({ do: "peek", account: account, chat: chat })
+            else
+                Ui.openChat(chat, undefined, account)
+        }
+    }
     MediaKeys {
         id: mediaKeys
         readonly property var playing: Core.state.voice ? Core.state.voice.playing || null : null
@@ -205,6 +238,7 @@ Window {
                 if (data.text)
                     window.whenOpen(() => Ui.toast(data.text))
                 break
+            case "looked_up": chatSearch.answer(data.ask, data.chats); break
             case "restart": Desktop.restart(); break
             case "call": Desktop.announceCall(data); break
             case "call_answered": Desktop.closeCall(); break

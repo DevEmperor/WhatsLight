@@ -42,5 +42,11 @@ AbstractButton {
 
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: button.menuRequested() }
-    Hint { text: button.hint; shown: button.hovered && !button.down }
+    // Made when the pointer comes for the first time. Most buttons never need it, and it takes longer than the rest of them.
+    onHoveredChanged: if (hovered) hinting.active = true
+    Loader {
+        id: hinting
+        active: false
+        sourceComponent: Hint { parent: button; text: button.hint; shown: button.hovered && !button.down }
+    }
 }

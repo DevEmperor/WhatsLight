@@ -258,14 +258,16 @@ impl App {
         if let Some((path, version)) = self.large_avatars.get(id)
             && (path.is_some() || *version > 0)
         {
-            self.out.event("picture_large", serde_json::json!({ "id": id, "path": path, "version": version }));
+            let view = serde_json::json!({ "id": id, "path": path, "version": version });
+            self.tell_every_pane("picture_large", &view);
         }
     }
 
     pub(crate) fn tell_picture(&mut self, id: &str) {
         if let Some(Some(path)) = self.avatars.get(id) {
             let version = self.avatar_versions.get(id).copied().unwrap_or_default();
-            self.out.event("picture", serde_json::json!({ "id": id, "path": path, "version": version }));
+            let view = serde_json::json!({ "id": id, "path": path, "version": version });
+            self.tell_every_pane("picture", &view);
         }
     }
 }

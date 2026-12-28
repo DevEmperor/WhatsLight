@@ -174,6 +174,7 @@ check "the new version is in its place" test "$("$place" --version)" = "whatslig
 check "the menu starts it there" grep -qxF "Exec=$place %u" "$work/home/.local/share/applications/net.devemperor.whatslight.desktop"
 check "so does the key" grep -qxF "Exec=$place --toggle" "$work/home/.local/share/kglobalaccel/net.devemperor.whatslight.window.desktop"
 check "its name is hidden from the menu" grep -qx "NoDisplay=true" "$work/home/.local/share/applications/net.devemperor.whatslight.window.desktop"
+check "after the end the desktop shows a start again" grep -qx "X-KDE-StartupNotify=true " "$work/home/.local/share/applications/net.devemperor.whatslight.desktop"
 check "so does the start with the desktop" grep -qxF "Exec=$place --hidden" "$work/home/.config/autostart/net.devemperor.whatslight.desktop"
 check "nothing is left of the download" test ! -e "$work/home/.local/bin/.whatslight-update"
 start second

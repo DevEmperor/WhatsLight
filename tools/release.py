@@ -113,6 +113,8 @@ def main():
         run("gh", "release", "create", f"v{version}", image, release, "--draft", "--verify-tag", "--title", f"WhatsLight {version}", "--notes-file", said)
         run("gh", "release", "edit", f"v{version}", "--draft=false", "--latest")
         said.unlink()
+        # The folders of the builds grow to 40 GB and more otherwise
+        run("tools/tidy.sh", "all")
 
 
 if __name__ == "__main__":

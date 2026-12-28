@@ -5,13 +5,25 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 use wa::sync_action_value::status_privacy_action::StatusDistributionMode as Mode;
-use whatsapp_rust::StatusSendOptions;
+use whatsapp_rust::{ReceiptVisibility, StatusSendOptions};
 
 use super::*;
+use crate::archive::StatusRead;
 use crate::model::StatusUpdate;
 
 /// WhatsApp cuts longer videos into pieces of this length.
 const VIDEO_SECONDS: u32 = 90;
+
+/// One receipt for all updates of a person: the address they came from, the person, and whether they are told.
+/// `allowed` is what the privacy of the account says, if that is known.
+fn status_receipts(reads: Vec<StatusRead>, allowed: Option<bool>) -> BTreeMap<(String, ChatId, bool), Vec<String>> {
+    let mut receipts: BTreeMap<_, Vec<String>> = BTreeMap::new();
+    for read in reads {
+        let visible = read.tell && allowed == Some(true);
+        receipts.entry((read.address, read.person, visible)).or_default().push(read.id);
+    }
+    receipts
+}
 
 impl Worker {
     /// Sends a status update and files it like one of the phone.
@@ -235,6 +247,26 @@ impl Worker {
         self.emit_statuses();
     }
 
+    /// Downloads what cannot be shown once more. Only a file of our own cache goes for that, never one somebody posted.
+    pub(super) fn status_again(&mut self, id: String) {
+        let Some(status) = self.archive.status(&id).ok().flatten() else { return };
+        let cache = self.dirs.media_cache_dir();
+        let media = status.content.media();
+        let file = media.and_then(|media| media.path.clone()).filter(|path| !status.from_me && path.starts_with(&cache));
+        let Some(file) = file else {
+            let _ = self.archive.set_status_download_failed(&id, true);
+            self.emit_statuses();
+            return;
+        };
+        let size = file.metadata().map_or(0, |metadata| metadata.len());
+        log::warn!(
+            "a status update of {} with {size} bytes cannot be shown, downloading it again",
+            media.map_or("", |media| media.mime.as_str())
+        );
+        let _ = std::fs::remove_file(file);
+        self.fetch_status_media(id);
+    }
+
     pub(super) fn mute_status(&mut self, person: &str, on: bool) {
         let _ = self.archive.mute_status(person, on);
         self.emit_muted_status();
@@ -275,9 +307,91 @@ impl Worker {
         self.tell(Tell::StatusViewers { id, people });
     }
 
-    /// Somebody saw one of our updates, or an audience or mute was changed on the phone.
+    /// Receipts have to go back to the address an update came from, and that is mostly the hidden one of a person and not
+    /// their number, under which everything is filed here.
+    pub(in crate::backend::worker) fn keep_status_address(&self, info: &MessageInfo) {
+        let address = info.source.sender.to_non_ad_string();
+        let _ = self.archive.put_status_address(&info.id, &address, info.timestamp.as_secs());
+    }
+
+    pub(in crate::backend::worker) fn status_seen_elsewhere(&self, id: &str) -> bool {
+        self.archive.was_status_read_elsewhere(id).unwrap_or_default()
+    }
+
+    /// WhatsApp is to hear that an update was seen here, now or with the next connection. Whether the person who posted
+    /// it hears of it as well is up to `tell` and the privacy of the account.
+    pub(in crate::backend::worker) fn queue_status_read(&mut self, id: &str, tell: bool) {
+        if let Err(error) = self.archive.queue_status_read(id, tell, crate::util::now()) {
+            log::warn!("could not note that a status update was seen: {error}");
+        }
+        self.tell_status_reads();
+    }
+
+    pub(super) fn tell_status_reads(&mut self) {
+        let _ = self.archive.prune_status_reads(crate::util::now() - crate::model::STATUS_LIFE_SECS);
+        let Some(client) = self.connected_client() else { return };
+        let mut waiting = self.archive.waiting_status_reads().unwrap_or_default();
+        waiting.retain(|read| self.more.status_reads.insert(read.id.clone()));
+        if waiting.is_empty() {
+            return;
+        }
+        let voice = self.voice();
+        tokio::spawn(async move {
+            // Without an answer nobody is told anything, or a person could hear what the account hides
+            let allowed = if waiting.iter().any(|read| read.tell) {
+                client.fetch_privacy_settings().await.ok().map(|settings| account_allows_receipts(&settings))
+            } else {
+                Some(false)
+            };
+            let status = Jid::status_broadcast();
+            for ((address, person, visible), ids) in status_receipts(waiting, allowed) {
+                let mut author = if address.is_empty() { &person } else { &address }.parse::<Jid>().ok();
+                // One that came before the address was kept. By now they come from the hidden one.
+                if address.is_empty()
+                    && let Some(number) = &author
+                    && let Ok(Some(entry)) = client.get_lid_pn_entry(number).await
+                {
+                    author = format!("{}@lid", entry.lid).parse().ok().or(author);
+                }
+                let who = if visible { ReceiptVisibility::Visible } else { ReceiptVisibility::SelfOnly };
+                let names: Vec<&str> = ids.iter().map(String::as_str).collect();
+                let sent = match (&author, allowed) {
+                    (Some(author), Some(_)) => {
+                        client.mark_as_read_with_visibility(&status, Some(author), &names, who).await
+                            .inspect_err(|error| log::debug!("status read receipt not sent: {error}")).is_ok()
+                    }
+                    _ => false,
+                };
+                voice.ask(Ask::StatusReadsTold { ids, sent });
+            }
+        });
+    }
+
+    pub(super) fn status_reads_told(&mut self, ids: &[String], sent: bool) {
+        for id in ids {
+            self.more.status_reads.remove(id);
+            if sent {
+                let _ = self.archive.status_read_sent(id);
+            }
+        }
+    }
+
+    /// Somebody saw one of our updates, we saw one on the phone, or an audience or mute was changed there.
     pub(super) fn status_event(&mut self, event: &wa_events::Event) {
         match event {
+            wa_events::Event::Receipt(receipt)
+                if receipt.source.chat.is_status_broadcast()
+                    && matches!(receipt.r#type, ReceiptType::ReadSelf | ReceiptType::PlayedSelf) =>
+            {
+                let at = receipt.timestamp.as_secs();
+                let mut changed = false;
+                for id in &receipt.message_ids {
+                    changed |= self.archive.status_read_elsewhere(id, at).unwrap_or_default();
+                }
+                if changed {
+                    self.emit_statuses();
+                }
+            }
             wa_events::Event::Receipt(receipt)
                 if receipt.source.chat.is_status_broadcast()
                     && matches!(receipt.r#type, ReceiptType::Read | ReceiptType::Played) =>
@@ -356,5 +470,85 @@ impl Worker {
             voice.ask(Ask::LoadStatusAudience);
             Ok::<_, whatsapp_rust::AppStateError>(())
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::receipt_tests::worker;
+    use super::*;
+
+    const NUMBER: &str = "15550002222@s.whatsapp.net";
+    const HIDDEN: &str = "100000000000001@lid";
+
+    fn posted(worker: &mut Worker, id: &str) {
+        let mut info = MessageInfo { id: id.into(), ..Default::default() };
+        info.timestamp = whatsapp_rust::wacore::time::now_utc();
+        info.source.chat = Jid::status_broadcast();
+        info.source.sender = "100000000000001:2@lid".parse().unwrap();
+        info.source.sender_alt = Some(NUMBER.parse().unwrap());
+        worker.learn_source(&info.source);
+        worker.ingest_status(&Arc::new(wa::Message::text("hello")), &info);
+    }
+
+    fn seen_on_the_phone(ids: &[&str]) -> wa_events::Event {
+        let source = MessageSource {
+            chat: Jid::status_broadcast(),
+            sender: HIDDEN.parse().unwrap(),
+            is_from_me: true,
+            ..Default::default()
+        };
+        let receipt = wa_events::Receipt::builder()
+            .message_ids(ids.iter().map(|id| (*id).into()).collect())
+            .source(source)
+            .timestamp(whatsapp_rust::wacore::time::now_utc())
+            .r#type(ReceiptType::ReadSelf)
+            .offline(false)
+            .build();
+        wa_events::Event::Receipt(receipt)
+    }
+
+    #[test]
+    fn an_update_seen_here_waits_until_whatsapp_has_heard_of_it() {
+        let (mut worker, _events, _inbox, _wa) = worker();
+        posted(&mut worker, "one");
+        worker.mark_status_viewed("one".into(), true);
+        assert!(worker.archive.status("one").unwrap().unwrap().viewed);
+
+        // Filed under the number, but the receipt goes to where the update came from
+        let waiting = worker.archive.waiting_status_reads().unwrap();
+        assert_eq!((waiting[0].person.as_str(), waiting[0].address.as_str(), waiting[0].tell), (NUMBER, HIDDEN, true));
+
+        // It stays until it was really sent
+        worker.status_reads_told(&["one".into()], false);
+        assert_eq!(worker.archive.waiting_status_reads().unwrap().len(), 1);
+        worker.status_reads_told(&["one".into()], true);
+        assert!(worker.archive.waiting_status_reads().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_update_seen_on_the_phone_is_seen_here() {
+        let (mut worker, _events, _inbox, _wa) = worker();
+        posted(&mut worker, "one");
+        worker.status_event(&seen_on_the_phone(&["one", "two"]));
+        assert!(worker.archive.status("one").unwrap().unwrap().viewed);
+        // Without a connection the receipts can come before the updates
+        posted(&mut worker, "two");
+        assert!(worker.archive.status("two").unwrap().unwrap().viewed);
+        posted(&mut worker, "three");
+        assert!(!worker.archive.status("three").unwrap().unwrap().viewed);
+        assert!(worker.archive.waiting_status_reads().unwrap().is_empty());
+    }
+
+    #[test]
+    fn only_who_may_hear_of_it_does() {
+        let read = |id: &str, tell| StatusRead { id: id.into(), person: NUMBER.into(), address: HIDDEN.into(), tell };
+        let visible = |allowed| {
+            let receipts = status_receipts(vec![read("a", true), read("b", true), read("c", false)], allowed);
+            receipts.into_iter().map(|((_, _, visible), ids)| (visible, ids.join(" "))).collect::<Vec<_>>()
+        };
+        assert_eq!(visible(Some(true)), [(false, "c".to_owned()), (true, "a b".to_owned())]);
+        assert_eq!(visible(Some(false)), [(false, "a b c".to_owned())]);
+        assert_eq!(visible(None), [(false, "a b c".to_owned())]);
     }
 }

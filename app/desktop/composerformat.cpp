@@ -1,6 +1,9 @@
 #include "composerformat.h"
 
+#include <QAbstractTextDocumentLayout>
+#include <QFontMetricsF>
 #include <QRegularExpression>
+#include <QTextBlock>
 #include <QTextBoundaryFinder>
 #include <Sonnet/Speller>
 
@@ -19,9 +22,28 @@ void ComposerFormat::setTextDocument(QQuickTextDocument *document)
 {
     if (m_document == document)
         return;
+    if (QTextDocument *before = this->document())
+        before->disconnect(this);
     m_document = document;
     setDocument(document ? document->textDocument() : nullptr);
+    if (QTextDocument *text = this->document())
+        connect(text, &QTextDocument::contentsChanged, this, &ComposerFormat::measure);
     Q_EMIT changed();
+}
+
+void ComposerFormat::measure()
+{
+    double drop = 0;
+    if (const QTextBlock first = document()->firstBlock(); m_emojiSize > 0 && first.isValid()) {
+        // Makes sure that its lines are there
+        document()->documentLayout()->blockBoundingRect(first);
+        if (const QTextLayout *layout = first.layout(); layout->lineCount() > 0)
+            drop = qMax(0.0, layout->lineAt(0).ascent() - QFontMetricsF(document()->defaultFont()).ascent());
+    }
+    if (qAbs(drop - m_drop) < 0.01)
+        return;
+    m_drop = drop;
+    Q_EMIT dropChanged();
 }
 
 void ComposerFormat::setMentions(const QStringList &mentions)
@@ -82,6 +104,15 @@ void ComposerFormat::highlightBlock(const QString &text)
                 formats[i].setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
                 formats[i].setUnderlineColor(QColor(0xea, 0x00, 0x38));
             }
+        }
+    }
+    // Whole ones only: a face with a skin tone, a flag or a family is made of several characters
+    static const QRegularExpression emoji(
+        uR"((?=\p{Emoji_Presentation}|\p{Extended_Pictographic}\x{FE0F}|\p{Regional_Indicator}|[0-9#*]\x{FE0F}\x{20E3})\X)"_s);
+    if (m_emojiSize > 0) {
+        for (const QRegularExpressionMatch &match : emoji.globalMatch(text)) {
+            for (qsizetype i = match.capturedStart(); i < match.capturedEnd(); ++i)
+                formats[i].setFontPointSize(m_emojiSize);
         }
     }
     for (qsizetype i = 0; i < text.size(); ++i) {

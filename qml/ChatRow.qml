@@ -11,15 +11,17 @@ Item {
     property bool choosing: false
     property bool chosen: false
     property bool narrow: false // only the picture and what is unread
+    readonly property bool compact: !!Ui.settings && !!Ui.settings.compact_list // more of them at once
     signal clicked()
 
     readonly property bool heading: row.kind === "heading"
 
-    height: heading ? 48 : 74
+    height: heading ? (compact ? 40 : 48) : compact ? 52 : 74
     Accessible.role: heading ? Accessible.Heading : choosing ? Accessible.CheckBox : Accessible.ListItem
     Accessible.name: row.title || ""
     Accessible.description: [row.unread === 1 ? qsTr("1 unread message") : row.unread ? qsTr("%1 unread messages").arg(row.unread) : "", row.time,
-                             row.activity || [row.sender, row.text].filter(part => part).join(" "), row.muted ? qsTr("Muted") : "", row.pinned ? qsTr("Pinned") : ""].filter(part => part).join(", ")
+                             row.activity || [row.sender, row.text].filter(part => part).join(" "), row.muted ? qsTr("Muted") : "", row.pinned ? qsTr("Pinned") : "",
+                             row.reminder ? qsTr("Reminder: %1").arg(row.reminder) : ""].filter(part => part).join(", ")
     Accessible.checkable: choosing
     Accessible.checked: chosen
     Accessible.selected: current
@@ -45,6 +47,7 @@ Item {
         CheckMark { x: 12; anchors.verticalCenter: parent.verticalCenter; visible: item.choosing; checked: item.chosen }
         Avatar {
             id: avatar
+            size: item.compact ? 38 : 49
             x: item.narrow ? (parent.width - width) / 2 : item.choosing ? 44 : 10
             anchors.verticalCenter: parent.verticalCenter
             person: item.heading ? "" : item.row.id || ""
@@ -69,10 +72,10 @@ Item {
 
             Label {
                 id: title
-                y: 13
+                y: item.compact ? 5 : 13
                 width: parent.width - time.width - 8
                 text: item.row.title || ""
-                size: 16
+                size: item.compact ? 15 : 16
                 strong: item.row.unread > 0
             }
             Label {
@@ -86,7 +89,7 @@ Item {
 
             Row {
                 id: line
-                y: 37
+                y: item.compact ? 26 : 37
                 width: parent.width - badges.width - (badges.width ? 8 : 0)
                 height: 20
                 spacing: 3
@@ -104,7 +107,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: text && !item.row.activity
                     text: item.row.sender || ""
-                    size: 14
+                    size: last.size
                     color: item.row.draft ? Theme.link : Theme.contentDimSolid
                 }
                 Icon {
@@ -121,7 +124,7 @@ Item {
                     text: item.row.activity ? item.row.activity
                           : item.row.found ? Ui.marked(item.row.text, item.row.found) : item.row.text || ""
                     textFormat: item.row.found && !item.row.activity ? Text.StyledText : Text.PlainText
-                    size: 14
+                    size: item.compact ? 13.5 : 14
                     color: item.row.activity ? Theme.link : Theme.contentDimSolid
                 }
             }
@@ -129,10 +132,27 @@ Item {
             Row {
                 id: badges
                 anchors.right: parent.right
-                y: 37
+                y: line.y
                 height: 20
                 spacing: 5
 
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!item.row.reminder
+                    iconName: "alarm"
+                    size: 17
+                    color: item.row.due ? Theme.link : Theme.contentDim
+                    Hint { shown: overAlarm.hovered; text: qsTr("Reminder: %1").arg(item.row.reminder || "") }
+                    HoverHandler { id: overAlarm; margin: 3 }
+                }
+                Icon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !!item.row.apart
+                    iconName: "open-in-new"
+                    size: 15
+                    Hint { shown: overWindow.hovered; text: qsTr("Open in its own window") }
+                    HoverHandler { id: overWindow; margin: 3 }
+                }
                 Icon {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!item.row.muted
@@ -195,6 +215,12 @@ Item {
             }
         }
         TapHandler { enabled: !item.heading; onTapped: item.clicked() }
+        // The middle button only looks into a chat
+        TapHandler {
+            enabled: !item.plain && !item.choosing && item.row.kind === "chat" && !item.row.channel
+            acceptedButtons: Qt.MiddleButton
+            onTapped: Core.send({ do: "peek", chat: item.row.id })
+        }
         TapHandler {
             enabled: !item.plain && !item.choosing && item.row.kind === "chat"
             acceptedButtons: Qt.RightButton

@@ -41,10 +41,11 @@ Row {
         iconName: "add"
         tint: Theme.contentDim
         hint: qsTr("More reactions")
+        // They unfold in the place of the bar
         onClicked: {
             const id = bar.message.id
+            Ui.pickEmoji(bar, emoji => Core.send({ do: "react", message: id, emoji: emoji }), true)
             bar.done()
-            Ui.dialog("reaction", { message: id })
         }
     }
 }

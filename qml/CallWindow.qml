@@ -70,8 +70,8 @@ Window {
             { icon: "group", text: qsTr("People"), run: () => window.peopleShown = true }
         ]
         if (group)
-            entries.push({ icon: call.hand ? "hand-filled" : "hand", text: call.hand ? qsTr("Lower hand") : qsTr("Raise hand"), run: () => Core.send({ do: "raise_hand", on: !call.hand }) },
-                         { icon: "emoji", text: qsTr("React"), run: () => tray.visible = true })
+            entries.push({ icon: call.hand ? "hand-filled" : "hand", text: call.hand ? qsTr("Lower hand") : qsTr("Raise hand"), run: () => Core.send({ do: "raise_hand", on: !call.hand }) })
+        entries.push({ icon: "emoji", text: qsTr("React"), run: () => tray.visible = true })
         openMenu(entries, item)
     }
     function share() { Core.send({ do: "share_screen", on: !call.screen }) }
@@ -123,7 +123,7 @@ Window {
     Key { sequence: "Ctrl+Alt+S"; onActivated: window.share() }
     Key { sequence: "Ctrl+Alt+H"; enabled: window.active_ && window.group; onActivated: Core.send({ do: "raise_hand", on: !window.call.hand }) }
     Key { sequence: "Ctrl+Alt+W"; onActivated: Core.send({ do: "hang_up" }) }
-    Shortcut { sequence: "Ctrl+Alt+R"; enabled: window.active_ && window.group; onActivated: tray.visible = !tray.visible }
+    Shortcut { sequence: "Ctrl+Alt+R"; enabled: window.active_; onActivated: tray.visible = !tray.visible }
 
     PopupMenu { id: menu; elsewhere: true }
     onActiveChanged: if (!active) menu.close()
@@ -184,7 +184,7 @@ Window {
             Accessible.name: qsTr("Swap pictures")
             Accessible.onPressAction: if (window.sees) remote.swapped = !remote.swapped
             visible: !!window.call && !window.group && window.call.camera && preview.active
-            Behavior on anchors.bottomMargin { NumberAnimation { duration: 160 } }
+            Behavior on anchors.bottomMargin { NumberAnimation { duration: Theme.time(160) } }
             RoundedCallVideo {
                 id: preview
                 anchors.fill: parent
@@ -204,7 +204,7 @@ Window {
             height: 72
             visible: window.sees && !window.tiny
             opacity: window.resting ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.time(160) } }
             gradient: Gradient {
                 GradientStop { position: 0; color: Qt.rgba(0, 0, 0, 0.55) }
                 GradientStop { position: 1; color: "transparent" }
@@ -223,7 +223,7 @@ Window {
             id: corner
             anchors { right: parent.right; top: parent.top; margins: window.tiny ? 4 : 10 }
             opacity: window.resting ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.time(160) } }
             IconButton {
                 iconName: "picture-in-picture"
                 iconSize: 21
@@ -325,7 +325,7 @@ Window {
                     Label { anchors.verticalCenter: parent.verticalCenter; text: flying.reaction.emoji || ""; size: 22 }
                     Label { anchors.verticalCenter: parent.verticalCenter; text: flying.reaction.name || ""; size: 13.5; color: "white" }
                 }
-                NumberAnimation on y { from: flying.place + 60; to: flying.place; duration: 350; easing.type: Easing.OutCubic }
+                NumberAnimation on y { from: flying.place + 60; to: flying.place; duration: Theme.time(350); easing.type: Easing.OutCubic }
             }
         }
 
@@ -365,7 +365,7 @@ Window {
             spacing: window.tiny ? 8 : window.narrow ? 10 : 14
             visible: !!window.call && window.call.live
             opacity: window.resting ? 0 : 1
-            Behavior on opacity { NumberAnimation { duration: 160 } }
+            Behavior on opacity { NumberAnimation { duration: Theme.time(160) } }
             HoverHandler { id: controlsHover }
 
             CallButton {
@@ -409,7 +409,7 @@ Window {
                 onClicked: Core.send({ do: "raise_hand", on: !strong })
             }
             CallButton {
-                visible: !window.narrow && window.active_ && window.group
+                visible: !window.narrow && window.active_
                 iconName: "emoji"
                 strong: tray.visible
                 hint: qsTr("React")

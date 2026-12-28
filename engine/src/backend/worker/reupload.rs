@@ -8,7 +8,7 @@ use tokio::sync::Semaphore;
 use whatsapp_rust::download::DownloadParams;
 use whatsapp_rust::prelude::{Client, Jid};
 use whatsapp_rust::wacore::download::Downloadable;
-use whatsapp_rust::{MediaReuploadError, MediaReuploadRequest, MediaRetryResult, MessageId, MessageRef};
+use whatsapp_rust::{MediaKey, MediaReuploadError, MediaReuploadRequest, MediaRetryResult, MessageId, MessageRef};
 
 pub(super) const GONE: &str = "No longer available on WhatsApp's servers or on your phone";
 pub(super) const SILENT: &str = "Your phone did not answer. Open WhatsApp there and try again";
@@ -70,7 +70,7 @@ impl Phone {
     /// Asks for the file. What comes back can be downloaded, one after the other until one opens.
     pub async fn ask(&self, client: &Client, lost: &Lost<'_>, clicked: bool) -> Result<Vec<DownloadParams>, String> {
         let gone = || GONE.to_owned();
-        let media_key: &[u8; 32] = lost.file.media_key().unwrap_or_default().try_into().map_err(|_| gone())?;
+        let media_key = &MediaKey::try_from(lost.file.media_key().unwrap_or_default()).map_err(|_| gone())?;
         let id = MessageId::new(lost.id).map_err(|_| gone())?;
         if self.is_silent() && !clicked {
             return Err(SILENT.to_owned());
@@ -88,9 +88,10 @@ impl Phone {
             match tokio::time::timeout(patience, client.media_reupload().request(&request)).await {
                 Ok(Ok(MediaRetryResult::Success { direct_path, message_secret })) => {
                     self.answered(true);
-                    let secret = message_secret.as_deref().filter(|secret| *secret != media_key.as_slice());
+                    let key = media_key.as_bytes().as_slice();
+                    let secret = message_secret.as_deref().filter(|secret| *secret != key);
                     let copies: Vec<_> =
-                        [Some(media_key.as_slice()), secret].into_iter().flatten().filter_map(|key| copy(lost.file, &direct_path, key)).collect();
+                        [Some(key), secret].into_iter().flatten().filter_map(|key| copy(lost.file, &direct_path, key)).collect();
                     return if copies.is_empty() { Err(gone()) } else { Ok(copies) };
                 }
                 // It may know the message by the other name of its author

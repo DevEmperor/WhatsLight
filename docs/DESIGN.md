@@ -108,6 +108,37 @@ Bars start and end on whole pixels, so all are equally wide.
 The arrow appears with the pointer and never covers anything: on a picture it is white on a dark disc, in a bubble of one line
 it stands above the time, and beside longer text the text fades out below it.
 
+## What opens at a message
+
+The search for a reaction and the list of who reacted stand at the message (`Flyout.qml`), not in the middle of the window. They
+open towards the side with more room. A deleted message that is shown again has a line above its text, as a forwarded one has,
+with the way to hide it.
+
+## Animations
+
+Between 90 and 200 ms, and mostly only opacity, size and position, which the graphics card does alone. `Theme.time()` gives every
+duration, and is 0 as soon as animations are switched off.
+
+| What | How |
+|---|---|
+| Another chat | The messages fade in and rise by 14 px in 140 ms (`Entrance.qml`) |
+| Pages at the left, the drawer | Fade and slide, the way back from the other side |
+| Dialogs | Grow from 94 %, and shrink a little when they close |
+| Menus | Grow out of the place that was clicked and close at once, so that the next click is never late |
+| Photos, files, status | Fade in over the chat, and their ground fades out (`Curtain.qml`) |
+| New messages | Rise from below, only at the end of the chat |
+
+What is not on the screen is not built. `Lazy.qml` makes a part when it is needed for the first time, which brought the contact
+info from 200 to 30 ms.
+
+## Compact chat list
+
+| | Usual | Compact |
+|---|---|---|
+| Row | 74 px | 52 px |
+| Avatar | 49 px | 38 px |
+| Title, text | 16 and 14 px | 15 and 13.5 px |
+
 ## Spacing, radius, type
 
 | Name | Value |
@@ -125,7 +156,7 @@ it stands above the time, and beside longer text the text fades out below it.
 
 | Part | Size |
 |---|---|
-| Window minimum | 748 × 512 px |
+| Window minimum | 640 × 512 px. Below 824 px the chat list shrinks to 90 px, below 724 px a page takes all the room beside the navigation bar |
 | Navigation bar | 64 px wide |
 | Chat list | 30 % wide, at most 566 px; Windows app 34.3 %, 265 to 380 px |
 | Right drawer (contact info, search) | `min(30 %, 566 px)`, slides in 200 ms |

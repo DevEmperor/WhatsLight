@@ -28,7 +28,7 @@ impl Worker {
             found.insert("mine".into(), json!(post.mine));
             if let Content::Poll { options, .. } = &message.content {
                 let count = |option: &String| {
-                    let hash = channels::hexed(&whatsapp_rust::wacore::poll::compute_option_hash(option));
+                    let hash = channels::hexed(whatsapp_rust::wacore::poll::compute_option_hash(option).as_slice());
                     post.votes.iter().find(|(known, _)| *known == hash).map_or(0, |(_, count)| *count)
                 };
                 found.insert("votes".into(), json!(options.iter().map(count).collect::<Vec<_>>()));
@@ -74,6 +74,7 @@ impl Worker {
         let Some(sealed) = base.enc_event_response_message.as_option() else { return false };
         let Some(id) = sealed.event_creation_message_key.as_option().and_then(|key| key.id.clone()) else { return true };
         let secret = self.archive.raw(chat, &id).ok().flatten().and_then(|raw| message_secret_from_raw(&raw));
+        let secret = secret.and_then(|secret| whatsapp_rust::MessageSecret::try_from(secret).ok());
         let event = self.archive.message(chat, &id).ok().flatten();
         let (Some(secret), Some(event), Some(payload), Some(iv)) =
             (secret, event, sealed.enc_payload.as_deref(), sealed.enc_iv.as_deref())

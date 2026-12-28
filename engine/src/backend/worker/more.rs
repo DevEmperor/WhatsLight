@@ -10,6 +10,7 @@ mod comments;
 mod details;
 mod groups;
 mod lists;
+mod marks;
 mod messages;
 mod notices;
 mod outbox;
@@ -43,6 +44,10 @@ pub(super) struct State {
     pub(super) full_history: bool,
     /// Rings when the next scheduled message is due
     alarm: Option<tokio::task::JoinHandle<()>>,
+    /// Status updates WhatsApp hears right now that they were seen
+    status_reads: std::collections::HashSet<String>,
+    /// Messages others delete for everyone can be shown again
+    keep_deleted: bool,
 }
 
 /// Lets a task of its own speak to the window and to the worker.
@@ -239,6 +244,7 @@ impl Worker {
             Ask::StatusVideo { attempt, path, caption } => self.status_video(attempt, path, &caption),
             Ask::StatusVoice { attempt, path, background } => self.status_voice(attempt, path, background),
             Ask::StatusText { attempt, text, background, font } => self.status_text(attempt, text, background, font),
+            Ask::StatusAgain { id } => self.status_again(id),
             Ask::StatusReady { attempt, message, content, background } => {
                 self.status_ready(attempt, *message, *content, background);
             }
@@ -249,6 +255,8 @@ impl Worker {
             Ask::ReactStatus { id, emoji } => self.react_status(id, emoji),
             Ask::DeleteStatus { id } => self.delete_status(id),
             Ask::StatusGone { id } => self.status_gone(&id),
+            Ask::TellStatusReads => self.tell_status_reads(),
+            Ask::StatusReadsTold { ids, sent } => self.status_reads_told(&ids, sent),
             Ask::MuteStatus { person, on } => self.mute_status(&person, on),
             Ask::LoadStatusViewers { id } => self.emit_status_viewers(id),
             Ask::StatusAudience { mode, people } => self.status_audience(&mode, &people),
@@ -297,6 +305,32 @@ impl Worker {
             // Answered in `handle_command`, they have to wait for something
             Ask::ScreenChosen { .. } | Ask::AnswerSecond { .. } | Ask::FullHistory { .. } => {}
 
+            Ask::Remind { chat, id, at } => self.remind(&chat, &id, at),
+            Ask::Reminded { chat, id } => self.reminded(&chat, &id),
+            Ask::ForgetReminder { chat, id } => self.forget_reminder(&chat, &id),
+            Ask::LoadReminders => self.emit_reminders(),
+            Ask::SaveMark(mark) => self.save_mark(mark),
+            Ask::DeleteMark { mark } => self.delete_mark(&mark),
+            Ask::MarkMessages { mark, messages, on } => self.mark_messages(&mark, &messages, on),
+            Ask::LoadMarks => self.emit_marks(),
+            Ask::LoadMarkedWith { mark } => self.load_marked_with(mark),
+            Ask::LoadVersions { chat, id } => self.load_versions(chat, id),
+            Ask::KeepDeleted { on } => self.more.keep_deleted = on,
+            Ask::LoadDeleted => self.emit_deleted(),
+            Ask::ShowDeleted { chat, id } => self.show_deleted(&chat, &id),
+            Ask::NoAnswer { chat, through } => self.no_answer(&chat, through),
+            Ask::Readers { chat, message } => {
+                if let Some(receipts) = self.receipts_of(chat, message) {
+                    self.tell(Tell::Readers(receipts));
+                }
+            }
+            Ask::FindDay { chat, from } => {
+                let found = self.archive.message_of_day(&chat, from).unwrap_or_default();
+                self.tell(Tell::FoundDay { chat, from, found });
+            }
+            Ask::ReadQuietly { chat, noted } => self.read_quietly(chat, noted),
+            Ask::TellRead { chat } => self.tell_read(chat),
+
             Ask::LoadFiles => self.load_files(),
             Ask::DeleteFiles { files } => self.delete_files(files),
             Ask::TrimFiles { limit } => self.trim_files(limit),
@@ -312,6 +346,8 @@ impl Worker {
         if let wa_events::Event::Connected(_) = event {
             self.more.outbox.connected();
             self.wait_for_scheduled();
+            // Once the worker itself knows that there is a connection
+            self.voice().ask(Ask::TellStatusReads);
         }
         self.notice_event(event);
         self.list_event(event);

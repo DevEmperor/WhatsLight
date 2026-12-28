@@ -8,6 +8,7 @@
 
 namespace {
 constexpr double cacheBudget = 2.5; // milliseconds per frame for rows that are not visible yet
+constexpr double followTime = 160; // milliseconds until the rows are where they belong
 constexpr int maximumPool = 40;     // unused items kept per kind, about one screen
 } // namespace
 
@@ -179,7 +180,26 @@ void TimelineView::componentComplete()
 void TimelineView::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
 {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
+    // Somebody who pulls at the window wants to see it follow at once
+    const int windowHeight = window() ? window()->height() : 0;
+    if (std::exchange(m_windowHeight, windowHeight) != windowHeight || newGeometry.width() != oldGeometry.width())
+        m_late = 0;
+    else if (newGeometry.height() != oldGeometry.height())
+        follow(maximumTop() + newGeometry.height() - oldGeometry.height());
     polish();
+}
+
+// Something at the end changes, and the rows are to go from here to their new places
+void TimelineView::follow(double before)
+{
+    if (m_lively && m_atEnd && !m_live.empty() && !m_before)
+        m_before = before;
+}
+
+double TimelineView::late() const
+{
+    const double rest = m_late == 0 ? 0 : 1 - m_lateSince.elapsed() / followTime;
+    return rest > 0 ? m_late * rest * rest * rest : 0;
 }
 
 void TimelineView::itemChange(ItemChange change, const ItemChangeData &data)
@@ -188,7 +208,7 @@ void TimelineView::itemChange(ItemChange change, const ItemChangeData &data)
     if (change == ItemSceneChange && data.window) {
         // Movement goes on with the next frame, not with a timer
         connect(data.window, &QQuickWindow::afterAnimating, this, [this] {
-            if (m_moving || m_unfinished)
+            if (m_moving || m_unfinished || m_late != 0)
                 polish();
         });
     }
@@ -290,9 +310,18 @@ void TimelineView::layout()
     }
 
     top = currentTop();
-    place(top);
+    if (m_before && m_atEnd) {
+        // Further out there are no rows to show
+        m_late = qBound(-m_cacheHeight, late() + top - *m_before, m_cacheHeight);
+        m_lateSince.start();
+    }
+    m_before.reset();
+    const double behind = late();
+    if (behind == 0)
+        m_late = 0;
+    place(top - behind);
     m_inLayout = false;
-    if (m_unfinished)
+    if (m_unfinished || m_late != 0)
         nextFrame();
 
     // From here on the position is tied to the first visible row
@@ -437,6 +466,10 @@ float TimelineView::estimate(int row) const
         height += 54;
     if (message.reactionCount)
         height += 22;
+    if (message.extra.contains(QStringLiteral("marks")))
+        height += 23;
+    if (message.extra.contains(QStringLiteral("held")))
+        height += 30;
     const auto textHeight = [&](double available) {
         const double lines = std::ceil(message.text.size() * 6.9 / available) + message.text.count(u'\n');
         return message.emojiOnly ? 42.0 : 20 * qMax(1.0, lines);
@@ -540,6 +573,9 @@ void TimelineView::wheelEvent(QWheelEvent *event)
 
 void TimelineView::onRowsInserted(int first, int count)
 {
+    if (first == m_heights.count())
+        follow(currentTop());
+
     // Older messages of the same day go in below its date. The messages on screen are to stay where they are, not
     // the date above them.
     if (m_anchorRow < first && first < m_heights.count()) {
@@ -575,6 +611,8 @@ void TimelineView::onRowsInserted(int first, int count)
 
 void TimelineView::onRowsRemoved(int first, int count)
 {
+    if (first + count == m_heights.count())
+        follow(currentTop());
     m_heights.remove(first, count);
     std::map<int, Entry> kept;
     for (const auto &[row, entry] : m_live) {
@@ -621,6 +659,8 @@ void TimelineView::onReset()
 {
     releaseAll();
     m_glide.stop();
+    m_late = 0;
+    m_before.reset();
     m_anchorRow = 0;
     m_anchorOffset = 0;
     m_centerRow = -1;

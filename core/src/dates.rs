@@ -23,6 +23,20 @@ const DAYS: [(&str, Weekday); 14] = [
     ("sunday", Weekday::Sunday), ("sonntag", Weekday::Sunday),
 ];
 
+/// A moment to come, or one that is just over: "Today at 18:00", "Tomorrow at 9:00", "Friday at 9:00".
+pub(crate) fn moment(at: i64) -> String {
+    let (Some(day), Some(today)) = (util::day_key(at), util::day_key(util::now())) else { return String::new() };
+    let time = util::clock(at);
+    match today.until(day).map_or(i32::MAX, |span| span.get_days()) {
+        -1 => format!("Yesterday at {time}"),
+        0 => format!("Today at {time}"),
+        1 => format!("Tomorrow at {time}"),
+        2..=6 => format!("{} at {time}", day.strftime("%A")),
+        _ if day.year() == today.year() => format!("{} at {time}", day.strftime("%-d %B")),
+        _ => format!("{} at {time}", day.strftime("%-d %B %Y")),
+    }
+}
+
 /// A word with its place in the text, without the punctuation around it.
 struct Word<'a> {
     from: usize,

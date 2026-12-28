@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QVariantMap>
 #include <QWindow>
 #include <memory>
@@ -12,12 +13,12 @@
 class CallSession;
 class KNotification;
 class KStatusNotifierItem;
-class QAction;
 class QMediaPlayer;
 class QMenu;
 class QQmlEngine;
 class QJSEngine;
 class QSoundEffect;
+class TrayMenu;
 
 // Everything outside the window: tray, notifications, tones, clipboard, files and the start with the desktop
 class Desktop : public QObject, private QAccessible::ActivationObserver
@@ -39,12 +40,14 @@ class Desktop : public QObject, private QAccessible::ActivationObserver
     Q_PROPERTY(bool real READ outside CONSTANT)
     // Files that are made ready for sending
     Q_PROPERTY(int preparing READ preparing NOTIFY preparingChanged)
+    // In a window with a single chat
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     // No notifications for now, which the tray shows in its icon and its menu
     Q_PROPERTY(bool quiet READ quiet WRITE setQuiet NOTIFY trayChanged)
-    // What the menu of the tray shows as well: whether there is a code to lock with
-    Q_PROPERTY(bool lockable MEMBER m_lockable NOTIFY menuChanged)
-    // The accounts as in the core's value "accounts", which the menu lists if there are several
-    Q_PROPERTY(QVariantList accounts MEMBER m_accounts NOTIFY menuChanged)
+    // What the menu of the tray knows: {accounts and recent: as the core's values with these names, linked, locked,
+    // lockable: there is a code to lock with, unread: there is something to read, call: "", "incoming", "running" or
+    // "muted"}
+    Q_PROPERTY(QVariantMap menu READ menu WRITE setMenu NOTIFY menuChanged)
     // A screen reader is there, only then the messages need a name
     Q_PROPERTY(bool readAloud READ readAloud NOTIFY readAloudChanged)
 
@@ -58,6 +61,22 @@ public:
     void setOutside(bool outside) { m_outside = outside; }
     static bool outside();
     void setWindow(QWindow *window);
+    QWindow *window() const { return m_window; }
+    // Shows a window in front of the others
+    static void bring(QWindow *window);
+    // What the desktop gave along with a click: with it a window may come to the front
+    static void allow(const QString &token);
+    void allowTray();
+    // The window a chat has for itself, or none any more
+    void setChatWindow(const QString &account, const QString &chat, QWindow *window);
+    Q_INVOKABLE bool hasWindow(const QString &account, const QString &chat) const;
+    // False if there is none. Without an account it may be any
+    Q_INVOKABLE bool raiseChat(const QString &account, const QString &chat);
+    // From one window to the one with this chat, or to the one with the list without a chat, see Ui.take()
+    Q_INVOKABLE void handOver(const QString &account, const QString &chat, const QString &what, const QVariantMap &data);
+    // Something is half done in the window of a chat and would be lost
+    Q_INVOKABLE void setBusy(int pane, bool busy);
+    bool busy() const { return !m_busy.isEmpty(); }
 
     QString version() const;
     bool autostart() const;
@@ -71,6 +90,9 @@ public:
     void setTrayDot(bool dot);
     bool quiet() const { return m_quiet; }
     void setQuiet(bool quiet);
+    QVariantMap menu() const { return m_menu; }
+    void setMenu(const QVariantMap &menu);
+    QMenu *trayMenu() const;
     static bool readAloud() { return QAccessible::isActive(); }
 
     Q_INVOKABLE void showTray(bool on);
@@ -106,7 +128,8 @@ public:
     // name, size, picture, video
     Q_INVOKABLE static QVariantMap describe(const QString &path);
     // Sends files: {files: [{path, caption, from, to, mute, gif}], hd, documents, …}. Pictures are made smaller and lose
-    // what the camera wrote into them, such as the place. Videos are cut and converted if necessary.
+    // what the camera wrote into them, such as the place. Videos are cut and converted if necessary. pane and account say
+    // which window asks, which may be gone by the time everything is ready.
     Q_INVOKABLE void sendFiles(const QVariantMap &request);
     // A name for a file that something for sending can be written to
     Q_INVOKABLE static QString newFile(const QString &kind, const QString &ending);
@@ -134,11 +157,16 @@ Q_SIGNALS:
     void autostartChanged();
     void trayChanged();
     void preparingChanged();
-    void notPrepared(const QString &error);
+    // The number of the window that wanted to send it, as in Core
+    void notPrepared(const QString &error, int pane);
+    void busyChanged();
+    void handedOver(const QString &account, const QString &chat, const QString &what, const QVariantMap &data);
     // From notifications. Without a chat it is about the account itself.
     void openChat(const QString &account, const QString &chat, const QString &message);
     void reply(const QString &account, const QString &chat, const QString &text);
     void markRead(const QString &account, const QString &chat);
+    // A button the core has put there, by its name
+    void notificationAction(const QString &account, const QString &chat, const QString &message, const QString &name);
     void accountRequested(const QString &account);
     void answerCall();
     void declineCall();
@@ -146,7 +174,8 @@ Q_SIGNALS:
     void toggleRequested();
     void menuChanged();
     void readAloudChanged();
-    void quietRequested(bool on);
+    // "hour", "tomorrow", "always", or "" for the end of it
+    void quietRequested(const QString &length);
     void lockRequested();
     // From the command line, the file manager or the entry in the application menu
     void sendRequested(const QStringList &files);
@@ -158,12 +187,10 @@ private:
     void refreshTray();
     void refreshToolTip();
     static void writeAutostart(bool hidden);
-    void refreshMenu();
     void playUnlessQuiet(const QString &sound);
 
     bool m_outside = true;
     bool m_quiet = false;
-    bool m_lockable = false;
     bool m_plainTray = false;
     bool m_trayDot = false;
     bool m_restarting = false;
@@ -172,12 +199,14 @@ private:
     int m_unreadChats = 0;
     int m_preparing = 0;
     QPointer<QWindow> m_window;
+    // By account and chat
+    QHash<QPair<QString, QString>, QPointer<QWindow>> m_chatWindows;
+    QSet<int> m_busy;
     KStatusNotifierItem *m_tray = nullptr;
-    // Both belong to the menu of the tray
-    QPointer<QAction> m_quietAction;
-    QPointer<QAction> m_lockAction;
-    QVariantList m_accounts;
-    QList<QPointer<QAction>> m_accountActions;
+    QString m_trayToken; // the last one that was used
+    // Belongs to the tray
+    QPointer<TrayMenu> m_trayMenu;
+    QVariantMap m_menu;
     QMediaPlayer *m_player = nullptr;
     // By account and chat
     QHash<QPair<QString, QString>, QList<QPointer<KNotification>>> m_notifications;

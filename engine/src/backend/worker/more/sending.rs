@@ -257,7 +257,7 @@ pub(in crate::backend::worker) async fn prepare_large(
     let seconds = poster.as_ref().map(|poster| poster.seconds);
     let (width, height) = poster.as_ref().map(|poster| (poster.width, poster.height)).unzip();
     let mut options = VideoOptions::default().with_mimetype(mime.clone()).with_gif_playback(false);
-    options.jpeg_thumbnail.clone_from(&thumbnail);
+    options.jpeg_thumbnail = thumbnail.clone().map(Into::into);
     options.duration_seconds = seconds;
     let mut message = video_message(upload, options);
     if let Some(video) = message.video_message.as_option_mut() {

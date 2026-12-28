@@ -35,6 +35,6 @@ Item {
         renderType: Text.NativeRendering
         layer { enabled: emoji.moving; smooth: true; mipmap: true }
         scale: emoji.grown ? 1 : 1 / emoji.largest
-        Behavior on scale { NumberAnimation { id: growth; duration: 160; easing { type: Easing.OutBack; overshoot: 1.2 } } }
+        Behavior on scale { NumberAnimation { id: growth; duration: Theme.time(160); easing { type: Easing.OutBack; overshoot: 1.2 } } }
     }
 }

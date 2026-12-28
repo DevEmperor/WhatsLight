@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Service
+Name=WhatsLight chats
+Name[de]=WhatsLight-Chats
+Comment=Finds your chats by their names and opens them
+Comment[de]=Findet deine Chats nach ihren Namen und öffnet sie
+Icon=net.devemperor.whatslight
+X-KDE-PluginInfo-Author=DevEmperor
+X-KDE-PluginInfo-Email=contact@devemperor.net
+X-KDE-PluginInfo-Name=net.devemperor.whatslight
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=MIT
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-DBusRunner-Service=net.devemperor.whatslight.search
+X-Plasma-DBusRunner-Path=/search
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=2
+X-Plasma-Runner-Syntaxes=:q:
+X-Plasma-Runner-Syntax-Descriptions=Finds chats with :q: in their name
+X-Plasma-Runner-Syntax-Descriptions[de]=Findet Chats mit :q: im Namen
