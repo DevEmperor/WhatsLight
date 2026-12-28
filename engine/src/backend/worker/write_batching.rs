@@ -8,8 +8,8 @@
 //! cargo test --lib history_write_bench -- --ignored --nocapture
 //! ```
 //!
-//! `WHATSLIGHT_BENCH_CHATS`, `WHATSLIGHT_BENCH_MESSAGES` and
-//! `WHATSLIGHT_BENCH_REMOVALS` change the size. All the data is synthetic:
+//! `ZAPFAST_BENCH_CHATS`, `ZAPFAST_BENCH_MESSAGES` and
+//! `ZAPFAST_BENCH_REMOVALS` change the size. All the data is synthetic:
 //! made-up ids, text and thumbnails.
 
 use super::*;
@@ -207,7 +207,7 @@ fn deletion(worker: &Worker, chat: &str, id: &str) -> RuntimeEvent {
                 .from_me(false)
                 .timestamp(whatsapp_rust::wacore::time::now_utc())
                 .action(Box::default())
-                .from_full_sync(true)
+                .sync_origin(whatsapp_rust::types::events::AppStateSyncOrigin::from_full_sync(true))
                 .build(),
         )),
     }
@@ -239,9 +239,9 @@ fn measure(work: impl FnOnce()) -> Measured {
 #[test]
 #[ignore = "a benchmark: run alone with --ignored --nocapture"]
 fn history_write_bench() {
-    let chats = setting("WHATSLIGHT_BENCH_CHATS", 2_000);
-    let messages = setting("WHATSLIGHT_BENCH_MESSAGES", 40_000);
-    let removals = setting("WHATSLIGHT_BENCH_REMOVALS", 5_000);
+    let chats = setting("ZAPFAST_BENCH_CHATS", 2_000);
+    let messages = setting("ZAPFAST_BENCH_MESSAGES", 40_000);
+    let removals = setting("ZAPFAST_BENCH_REMOVALS", 5_000);
     let chunks = synthetic_history(chats, messages, 40);
     let stored: usize = chunks
         .iter()

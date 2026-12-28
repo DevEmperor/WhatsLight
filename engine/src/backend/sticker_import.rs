@@ -50,14 +50,7 @@ pub fn parse_signal_url(url: &str) -> Result<(String, [u8; 32]), String> {
 }
 
 fn hex_bytes(hex: &str) -> Option<[u8; 32]> {
-    if hex.len() != 64 {
-        return None;
-    }
-    let mut bytes = [0u8; 32];
-    for (index, byte) in bytes.iter_mut().enumerate() {
-        *byte = u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).ok()?;
-    }
-    Some(bytes)
+    crate::settings::unhex(hex)?.try_into().ok()
 }
 
 /// Whether pasted text contains a complete signal.art pack link.
@@ -231,11 +224,9 @@ fn signal_agent() -> Result<ureq::Agent, String> {
     let tls = TlsConfig::builder()
         .root_certs(RootCerts::new_with_certs(&[ca]))
         .build();
-    Ok(ureq::Agent::config_builder()
-        .tls_config(tls)
-        .proxy(crate::proxy::ureq_proxy())
-        .build()
-        .into())
+    Ok(crate::proxy::agent_from(
+        ureq::Agent::config_builder().tls_config(tls),
+    ))
 }
 
 fn fetch(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, String> {
@@ -624,6 +615,22 @@ mod tests {
     }
 
     #[test]
+    fn a_pack_key_with_letters_outside_hex_is_refused() {
+        // Each key is 64 bytes, as a real one is.
+        for key in [
+            format!("a{}a", "é".repeat(31)),
+            "é".repeat(32),
+            "+f".repeat(32),
+        ] {
+            assert_eq!(key.len(), 64);
+            let url = format!(
+                "https://signal.art/addstickers/#pack_id=0123456789abcdef0123456789abcdef&pack_key={key}"
+            );
+            assert!(!looks_like_signal_url(&url), "{key}");
+        }
+    }
+
+    #[test]
     fn a_pack_blob_decrypts_back_to_its_content() {
         use aes::cipher::{BlockModeEncrypt, KeyInit, KeyIvInit, block_padding::Pkcs7};
         use hmac::{Hmac, Mac};
@@ -683,7 +690,7 @@ mod tests {
 
     #[test]
     fn a_wastickers_archive_becomes_a_named_pack() {
-        let root = std::env::temp_dir().join(format!("whatslight-packs-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("zapfast-packs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let archive_path = root.join("in").join("Frogs.wastickers");
         std::fs::create_dir_all(archive_path.parent().expect("dir")).expect("dirs");
@@ -865,14 +872,14 @@ mod tests {
         assert_eq!(files.len(), 1, "only the sticker that fits");
     }
 
-    /// Imports Signal's example pack from the live CDN. `WHATSLIGHT_TEST_PACK`
+    /// Imports Signal's example pack from the live CDN. `ZAPFAST_TEST_PACK`
     /// can provide another signal.art link.
     #[test]
     #[ignore = "network"]
     fn fetches_a_real_pack_from_signal_on_this_machine() {
-        let root = std::env::temp_dir().join(format!("whatslight-signal-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("zapfast-signal-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        let url = std::env::var("WHATSLIGHT_TEST_PACK").unwrap_or_else(|_| {
+        let url = std::env::var("ZAPFAST_TEST_PACK").unwrap_or_else(|_| {
             "https://signal.art/addstickers/#pack_id=9acc9e8aba563d26a4994e69263e3b25&pack_key=5a6dff3948c28efb9b7aaf93ecc375c69fc316e78077ed26867a14d10a0f6a12"
                 .to_owned()
         });
