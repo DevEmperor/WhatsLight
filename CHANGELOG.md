@@ -2,6 +2,31 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.8.0 (28 December 2026)
+
+- Takes about a quarter less memory, and gives back what it no longer needs
+- Earlier profile photos stay in the contact info when somebody changes theirs
+- Status videos that were a photo with music play, and links in a status open
+- The key brings a window that is behind others to the front, instead of hiding it
+- Undo sending is set with a slider, and the button to react opens all emoji
+- Many small repairs of the look, after a walk through every page with real chats
+
+Earlier photos begin with the first change that this version sees, because WhatsApp only has the current one. **Settings → Chats → Keep earlier
+profile photos** switches it off.
+
+Repaired as well:
+
+- A photo or voice message that answers a long text is no longer in a bubble wider than itself
+- Deleted messages lose what they quoted, their reactions and their ticks
+- The menu of a deleted message has no line at its top, and no entries that do nothing
+- The channels in **Find channels** have their pictures
+- The ring for older messages no longer covers the day
+- The icons in the menu of the tray icon all have the same color
+- Equal space above and below in quotes, more between a name and the line below it
+- Longer descriptions in the settings, and shared documents and links, are easier to read
+- Videos whose index is at the end of the file, as many recorders write it, are sent in a way every phone can open
+- Copies of files that were sent are removed after a restart in every case
+
 ## 0.7.0 (28 December 2026)
 
 - Read chats without sending receipts, and still see who has read your messages

@@ -51,6 +51,16 @@ windows remember their size, and each needs about 40 MB of memory. Locked chats 
 
 ![A chat in its own window](pictures/own-window.webp)
 
+## Earlier photos
+
+When somebody changes their profile photo, the one before stays in their contact info under **Earlier photos**, and the same goes for groups. Point
+at one to see until when it was theirs, click it to see it large, or delete it from its menu.
+
+![The contact info with earlier photos](pictures/portraits.webp)
+
+WhatsApp only has the current photo, so this begins with the first change that WhatsLight sees. Nobody hears of it, and the photos stay encrypted
+on this computer. **Settings → Chats → Keep earlier profile photos** switches it off.
+
 ## New chat
 
 **New chat** (Ctrl+N) lists your contacts and starts groups, communities and contacts. A phone number works without saving it: type it with its

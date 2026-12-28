@@ -1,6 +1,6 @@
 # Privacy Policy of WhatsLight
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 WhatsLight (application ID `net.devemperor.whatslight`) is a WhatsApp client for Linux. It is made by DevEmperor. Questions:
 contact@devemperor.net
@@ -21,9 +21,9 @@ the name "WhatsLight" and the name of your computer.
 
 | What | Where | Encrypted |
 |---|---|---|
-| Messages, contacts, transcripts, and the keys of the linked device | `~/.local/state/whatslight` | Yes |
+| Messages, contacts, transcripts, earlier profile photos, and the keys of the linked device | `~/.local/state/whatslight` | Yes |
 | The key for them | Password store of your desktop, for example KWallet or GNOME Keyring | By the password store |
-| Downloaded photos, videos and other files | `~/.cache/whatslight`, or the folder you chose | No |
+| Downloaded photos, videos and other files, and current profile photos | `~/.cache/whatslight`, or the folder you chose | No |
 | Settings | `~/.config/whatslight` and `~/.local/state/whatslight` | No |
 | The speech model, if you downloaded it | `~/.local/state/whatslight` | No |
 | A log for finding faults, at most 2 MB, a new one with every start | `~/.local/state/whatslight/whatslight.log` | No |

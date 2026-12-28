@@ -94,9 +94,7 @@ Window {
             // One with a window of its own shows the message there
             if (chat && Desktop.raiseChat(account, chat))
                 return message ? Ui.openChat(chat, message, account) : undefined
-            window.show()
-            window.raise()
-            window.requestActivate()
+            Desktop.raise()
             chat ? Ui.openChat(chat, message, account) : Ui.showAccount(account)
         }
         function onReply(account, chat, text) {

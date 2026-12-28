@@ -180,6 +180,8 @@ mod linux {
     /// Starts a launcher and waits up to [`LAUNCH_GRACE`] for its verdict.
     pub(super) fn launch(command: &mut Command) -> Result<(), String> {
         let program = command.get_program().to_string_lossy().into_owned();
+        #[cfg(target_os = "linux")]
+        crate::tools::with_large_pages(command);
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::null())

@@ -41,7 +41,22 @@ Item {
 
     // The page belongs to the person or group it was opened for
     readonly property string shownId: info.id || ""
-    onShownIdChanged: { page = ""; scroller.contentY = 0 }
+    onShownIdChanged: {
+        page = ""
+        scroller.contentY = 0
+        portraits = []
+        if (shownId && !info.channel)
+            Core.send({ do: "portraits", person: shownId })
+    }
+    // What was their picture before, the latest first
+    property var portraits: []
+    Connections {
+        target: Core
+        function onHappened(name, data) {
+            if (name === "portraits" && data.person === drawer.shownId)
+                drawer.portraits = data.list
+        }
+    }
 
     component Gap: Rectangle { width: parent ? parent.width : 0; height: 10; color: Theme.gap }
 
@@ -205,7 +220,7 @@ Item {
 
             Item {
                 width: parent.width
-                height: 262
+                height: moreNames.text ? 262 : 238
                 Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 18
@@ -252,6 +267,7 @@ Item {
                     dim: true
                 }
                 Label {
+                    id: moreNames
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 216
                     text: [drawer.info.username ? "@" + drawer.info.username : "",
@@ -363,6 +379,59 @@ Item {
                 onSaved: text => Core.send({ do: "group_description", chat: drawer.info.id, text: text })
             }
             Label { x: 26; bottomPadding: 14; visible: text; text: drawer.info.created || (drawer.channel && drawer.channel.created ? qsTr("Created on %1").arg(drawer.channel.created) : ""); size: 13; dim: true }
+
+            Gap { visible: drawer.portraits.length > 0 }
+            Item {
+                width: parent.width
+                height: 120
+                visible: drawer.portraits.length > 0
+                Label { x: 26; y: 12; text: qsTr("Earlier photos"); size: 13; dim: true }
+                ListView {
+                    id: before
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 14 }
+                    height: 68
+                    orientation: ListView.Horizontal
+                    spacing: 12
+                    leftMargin: 26
+                    rightMargin: 26
+                    boundsBehavior: Flickable.StopAtBounds
+                    SmoothScroll { target: before }
+                    model: drawer.portraits
+                    delegate: Item {
+                        id: earlier
+                        required property var modelData
+                        required property int index
+                        width: 68
+                        height: 68
+                        activeFocusOnTab: true
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Earlier photo, %1").arg(modelData.time)
+                        Accessible.onPressAction: open()
+                        Keys.onReturnPressed: open()
+                        Keys.onSpacePressed: open()
+                        // The hint does not stay on top of the viewer
+                        property bool hinted: true
+                        function open() { hinted = false; Ui.portraitsRequested(drawer.info.id, drawer.info.title, drawer.portraits, index) }
+                        Image {
+                            anchors.fill: parent
+                            source: Pictures.preview(earlier.modelData.thumbnail, -1)
+                            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+                            asynchronous: true
+                        }
+                        Rectangle { anchors { fill: parent; margins: -3 } radius: width / 2; color: "transparent"; border { width: earlier.activeFocus ? 2 : 0; color: Theme.accent } }
+                        Hint { text: earlier.modelData.time; shown: over.hovered && earlier.hinted; x: (parent.width - width) / 2; y: -height - 4 }
+                        HoverHandler { id: over; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (!hovered) earlier.hinted = true }
+                        TapHandler { onTapped: earlier.open() }
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: point => {
+                                const id = earlier.modelData.portrait
+                                Ui.menu([{ icon: "delete", text: qsTr("Delete"), danger: true, run: () => Core.send({ do: "delete_portrait", id: id }) }], earlier, point.position.x, point.position.y)
+                            }
+                        }
+                    }
+                }
+            }
 
             Gap {}
             SettingRow {

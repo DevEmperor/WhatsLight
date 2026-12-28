@@ -16,6 +16,7 @@ mod notices;
 mod outbox;
 mod passed;
 mod people;
+mod portraits;
 mod privacy;
 mod reports;
 mod sending;
@@ -26,6 +27,7 @@ mod tests;
 
 pub(super) use notices::stub as notice_from_history;
 pub(super) use people::{PASSKEY_WANTED, ban_text};
+pub(super) use portraits::set_aside;
 pub(super) use sending::{as_sent, join_album, large, make_note, prepare_large};
 
 /// What these commands remember between two events.
@@ -48,6 +50,8 @@ pub(super) struct State {
     status_reads: std::collections::HashSet<String>,
     /// Messages others delete for everyone can be shown again
     keep_deleted: bool,
+    /// And so can pictures that are not theirs any more
+    keep_portraits: bool,
 }
 
 /// Lets a task of its own speak to the window and to the worker.
@@ -317,6 +321,9 @@ impl Worker {
             Ask::LoadVersions { chat, id } => self.load_versions(chat, id),
             Ask::KeepDeleted { on } => self.more.keep_deleted = on,
             Ask::LoadDeleted => self.emit_deleted(),
+            Ask::KeepPortraits { on } => self.more.keep_portraits = on,
+            Ask::LoadPortraits { person } => self.emit_portraits(person),
+            Ask::DeletePortrait { portrait } => self.delete_portrait(portrait),
             Ask::ShowDeleted { chat, id } => self.show_deleted(&chat, &id),
             Ask::NoAnswer { chat, through } => self.no_answer(&chat, through),
             Ask::Readers { chat, message } => {

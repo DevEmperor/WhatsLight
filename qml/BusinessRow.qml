@@ -9,6 +9,7 @@ Bubble {
     readonly property var buttons: card ? card.buttons || [] : []
     readonly property var image: card && card.image ? card.image : null
 
+    grows: !buttons.length && !image
     pictureCorner: image !== null
     contentWidth: buttons.length || image ? Math.min(maximumContentWidth, 330) : body.implicitWidth
     contentHeight: (image ? 176 : 0) + body.implicitHeight + (buttons.length ? 6 + buttons.length * 40 : 0)

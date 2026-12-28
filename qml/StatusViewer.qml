@@ -246,25 +246,42 @@ Rectangle {
         }
         Label { anchors.horizontalCenter: parent.horizontalCenter; text: viewer.item && viewer.item.seconds ? Ui.clock(viewer.item.seconds) : ""; size: 20; color: "white" }
     }
-    Label {
+    component Words: Label {
+        id: said
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.Wrap
+        elide: Text.ElideNone
+        textFormat: Text.StyledText
+        color: "white"
+        linkColor: "white"
+        onLinkActivated: link => Ui.openLink(link, said, said.width / 2, said.height)
+        Accessible.role: Accessible.StaticText
+        HoverHandler { cursorShape: said.hoveredLink ? Qt.PointingHandCursor : Qt.ArrowCursor }
+    }
+    Words {
         anchors.centerIn: parent
         width: Math.min(parent.width - 80, 700)
         visible: !!viewer.item && (viewer.item.kind === "text" || viewer.item.kind === "other" || viewer.lost)
-        text: viewer.lost ? qsTr("This status update couldn't be loaded") : viewer.words
-        horizontalAlignment: Text.AlignHCenter
-        wrapMode: Text.Wrap
-        size: text.length > 180 ? 24 : 36
-        color: "white"
+        text: viewer.lost ? qsTr("This status update couldn't be loaded") : Ui.linked(viewer.words)
+        size: viewer.words.length > 180 ? 24 : 36
         font { family: viewer.look.family; bold: viewer.look.bold }
+        Accessible.name: viewer.words
     }
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: foot.top; bottomMargin: 6 }
-        height: captionText.implicitHeight + 40
+        height: caption.height + 40
         // Makes room for the reactions while an answer is written
         opacity: answer.activeFocus && !answer.text ? 0 : 1
         visible: !!viewer.item && viewer.item.kind !== "text" && viewer.item.kind !== "other" && viewer.words
         color: Qt.rgba(0, 0, 0, 0.5)
-        Label { id: captionText; anchors { left: parent.left; right: parent.right; margins: 60; verticalCenter: parent.verticalCenter } horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; maximumLineCount: 5; text: viewer.words; size: 16; color: "white" }
+        // Five lines of it, cut off as in LongText.qml
+        Item {
+            id: caption
+            anchors { left: parent.left; right: parent.right; margins: 60; verticalCenter: parent.verticalCenter }
+            height: captionText.implicitHeight / captionText.lineCount * Math.min(5, captionText.lineCount)
+            clip: captionText.lineCount > 5
+            Words { id: captionText; width: parent.width; text: Ui.linked(viewer.words); size: 16; Accessible.name: viewer.words }
+        }
     }
 
     Row {

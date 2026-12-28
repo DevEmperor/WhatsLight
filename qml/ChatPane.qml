@@ -103,7 +103,8 @@ Item {
         Rectangle {
             id: loading
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 12
+            // Below the day
+            y: 52
             visible: !!pane.chat && pane.chat.loading
             width: 36
             height: 36

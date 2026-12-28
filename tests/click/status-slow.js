@@ -1,0 +1,21 @@
+// A video with hardly any pictures in it, such as a photo with music: it is seen at once and not taken for a broken one
+const viewer = find(window.contentItem, "showsFor")
+const mine = () => { const me = (Core.state.statuses || []).find(person => person.me); return me ? me.items : [] }
+Ui.go("status")
+hand.wait(300)
+Core.send({ do: "status_files", caption: "With music", files: [{ path: work + "slow.mp4" }] })
+holds("it is posted", () => mine().length === 1)
+Ui.statusRequested((Core.state.statuses || []).find(person => person.me))
+holds("the player is there", () => viewer.player !== null)
+const begin = Date.now()
+holds("it can be seen", () => viewer.ready && viewer.player.begun)
+hand.check("within three seconds: " + (Date.now() - begin), Date.now() - begin < 3000)
+hand.wait(300)
+picture("status-slow")
+// Long enough for the moment at which a video without a picture counts as broken
+hand.wait(9000)
+hand.check("it goes on", viewer.visible && viewer.ready && !viewer.lost && !viewer.broken && !viewer.tries[viewer.item.id])
+hand.check("for as long as it is", viewer.length > 14000 && viewer.length < 16000)
+picture("status-slow-later")
+hand.press("Escape")
+holds("closed", () => !viewer.visible)

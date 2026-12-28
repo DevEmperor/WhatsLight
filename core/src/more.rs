@@ -132,7 +132,8 @@ impl App {
             | Tell::MarkedWith { .. }
             | Tell::Versions { .. }
             | Tell::Deleted(_)
-            | Tell::ShowDeleted(_) => self.kept(tell),
+            | Tell::ShowDeleted(_)
+            | Tell::Portraits { .. } => self.kept(tell),
             Tell::UploadFailed { files, chat, name, error } => {
                 let id = self.next_request();
                 self.more.failed.push(Failed { id, chat, name, error, files: *files });

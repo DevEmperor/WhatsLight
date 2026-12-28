@@ -15,6 +15,7 @@ impl Archive {
         target: &str,
     ) -> Result<()> {
         super::marks::follow(transaction, source, target)?;
+        super::portraits::follow(transaction, source, target)?;
         transaction.execute(
             "INSERT INTO stars (chat, id, starred, starred_at)
              SELECT ?2, s.id, s.starred, s.starred_at FROM stars s

@@ -13,6 +13,7 @@ mod demo;
 mod emoji;
 mod events;
 mod extra;
+mod guard;
 mod held;
 mod info;
 mod journal;

@@ -7,12 +7,14 @@
 #include "demo/hand.h"
 #endif
 #include "pictureprovider.h"
+#include "savings.h"
 #include "updater.h"
 #include "windowplace.h"
 
 #include <KDBusService>
 #include <QApplication>
 #include <QCommandLineParser>
+#include <QDBusConnection>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -81,6 +83,7 @@ private:
 
 int main(int argc, char *argv[])
 {
+    Savings::begin();
     // Before anything looks at the environment
     Installation::begin();
     // An older WhatsLight asks a new one this before it leaves its place to it. That needs no window
@@ -113,6 +116,7 @@ int main(int argc, char *argv[])
         for (const char *name : {"QT_PLUGIN_PATH", "QML_IMPORT_PATH", "QML2_IMPORT_PATH", "QT_STYLE_OVERRIDE"})
             lent.push_back(std::make_unique<Lent>(name, nullptr));
     }
+    Savings::oneDriver();
     QApplication app(argc, given.data());
     QApplication::setApplicationName(u"whatslight"_s);
     QApplication::setOrganizationDomain(u"devemperor.net"_s);
@@ -150,7 +154,12 @@ int main(int argc, char *argv[])
     const bool madeUp = parser.isSet(demo);
 
     std::unique_ptr<KDBusService> service;
-    if (!madeUp || parser.isSet(outside))
+    // For tools/real.sh: the real chats, but nothing leaves this window, see core/src/guard.rs
+    const bool onlyLooks = !madeUp && !qEnvironmentVariableIsEmpty("WHATSLIGHT_ONLY_LOOK");
+    if (onlyLooks)
+        // If it may have that name, the key for the window cannot start another one meanwhile
+        QDBusConnection::sessionBus().registerService(u"net.devemperor.whatslight"_s);
+    else if (!madeUp || parser.isSet(outside))
         // Does not return if there is a WhatsLight already
         service = std::make_unique<KDBusService>(KDBusService::Unique);
     if (parser.isSet(lock) || parser.isSet(call) || parser.isSet(quit))
@@ -172,6 +181,8 @@ int main(int argc, char *argv[])
         options = {{u"demo"_s, true}, {u"unlinked"_s, parser.isSet(unlinked)}, {u"folder"_s, folder->path()}};
         desktop.setOutside(parser.isSet(outside));
         Updater::allowTests();
+    } else if (onlyLooks) {
+        desktop.setOutside(false);
     }
     if (service) {
         Installation::outlast();
@@ -189,6 +200,7 @@ int main(int argc, char *argv[])
     if (!window)
         return 1;
     desktop.setWindow(window);
+    Savings::watch(window);
     auto chatWindows = std::make_unique<ChatWindows>(&core, &desktop, service != nullptr, parser.value(theme));
     std::unique_ptr<WindowPlace> place;
     if (const QStringList parts = parser.value(size).split(u'x'); parts.size() == 2)

@@ -35,14 +35,13 @@ Column {
     SettingRow { iconName: "send"; title: qsTr("Enter is send"); text: qsTr("Shift and enter starts a new line"); toggles: true; on: page.settings.enter_sends; onClicked: Ui.set("enter_sends", !on) }
     SettingRow { iconName: "emoji"; title: qsTr("Replace text with emoji"); text: qsTr("For example :-) with 🙂"); toggles: true; on: page.settings.emoticons; onClicked: Ui.set("emoticons", !on) }
     SettingRow {
-        readonly property int seconds: page.settings.undo_send || 0
-        readonly property var choices: [{ key: 0, label: qsTr("Off") }].concat([3, 5, 10, 20, 30].map(count => ({ key: count, label: qsTr("%1 seconds").arg(count) })))
         iconName: "undo"
         title: qsTr("Undo sending")
         text: qsTr("Messages wait this long before they go out, so you can still take them back")
-        value: seconds ? qsTr("%1 seconds").arg(seconds) : qsTr("Off")
-        arrow: true
-        onClicked: Ui.dialog("choose", { title: title, chosen: seconds, choices: choices, run: key => Ui.set("undo_send", key) })
+        value: amount === 0 ? qsTr("Off") : amount === 1 ? qsTr("1 second") : qsTr("%1 seconds").arg(amount)
+        most: 30
+        number: page.settings.undo_send || 0
+        onPicked: number => Ui.set("undo_send", number)
     }
     SettingRow { iconName: "link"; title: qsTr("Remove tracking from links"); text: qsTr("Takes out what only says who shared or clicked a link, when you paste or open one"); toggles: true; on: !!page.settings.clean_links; onClicked: Ui.set("clean_links", !on) }
     SettingRow { iconName: "hd"; title: qsTr("Send photos in HD"); text: qsTr("Sharper pictures that take longer to send"); toggles: true; on: page.settings.hd; onClicked: Ui.set("hd", !on) }
@@ -55,5 +54,6 @@ Column {
     SettingTitle { text: qsTr("Chat history") }
     SettingRow { iconName: "history"; title: qsTr("Load older messages"); text: qsTr("Asks your phone for a few of them every 5 minutes, so the search finds more"); toggles: true; on: page.settings.fill_archive; onClicked: Ui.set("fill_archive", !on) }
     SettingRow { iconName: "deleted"; title: qsTr("Keep deleted messages"); text: qsTr("What others delete for everyone can still be shown here, if it had arrived before"); toggles: true; on: page.settings.keep_deleted !== false; onClicked: Ui.set("keep_deleted", !on) }
+    SettingRow { iconName: "person"; title: qsTr("Keep earlier profile photos"); text: qsTr("When somebody changes their photo, the one before stays in their contact info"); toggles: true; on: page.settings.keep_portraits !== false; onClicked: Ui.set("keep_portraits", !on) }
     SettingRow { iconName: "archive"; title: qsTr("Keep chats archived"); text: qsTr("Archived chats stay archived when a new message arrives"); toggles: true; on: page.settings.keep_archived; onClicked: Ui.set("keep_archived", !on) }
 }

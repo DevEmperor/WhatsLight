@@ -374,6 +374,11 @@ pub enum Ask {
     /// Whether messages that others delete for everyone are kept from now on
     KeepDeleted { on: bool },
     LoadDeleted,
+    /// Whether the profile pictures people and groups had before are kept from now on
+    KeepPortraits { on: bool },
+    /// Asks for the earlier pictures of a person or group
+    LoadPortraits { person: ChatId },
+    DeletePortrait { portrait: i64 },
     /// Asks for a deleted message as it was before
     ShowDeleted { chat: ChatId, id: String },
     /// Nothing in a chat up to this moment needs an answer. 0 takes it back
@@ -536,6 +541,14 @@ pub struct Version {
     pub mentions: Vec<crate::model::MentionRef>,
 }
 
+/// A profile picture as it was until a moment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Portrait {
+    pub id: i64,
+    pub at: i64,
+    pub picture: Vec<u8>,
+}
+
 /// Something that happened in a chat and is shown between its messages, such as "Anna added Ben".
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Notice {
@@ -575,6 +588,8 @@ pub enum Tell {
     Deleted(Vec<(ChatId, String, i64)>),
     /// A deleted message as it was before
     ShowDeleted(Box<Message>),
+    /// The pictures somebody had before, the latest first
+    Portraits { person: ChatId, list: Vec<Portrait> },
     /// People whose status updates stay out of sight
     MutedStatus(Vec<ChatId>),
     StatusViewers { id: String, people: Vec<StatusView> },

@@ -180,6 +180,8 @@ pub(crate) struct Settings {
     pub keep_archived: bool,
     /// Messages others delete for everyone can be shown again
     pub keep_deleted: bool,
+    /// So can profile pictures from before
+    pub keep_portraits: bool,
     pub voice_speed: f32,
     pub voice_speeds: BTreeMap<String, f32>,
     /// The model that turns voice messages into text
@@ -279,6 +281,7 @@ impl Default for Settings {
             auto_gifs: false,
             keep_archived: true,
             keep_deleted: true,
+            keep_portraits: true,
             voice_speed: 1.0,
             voice_speeds: BTreeMap::new(),
             speech_model: String::new(),

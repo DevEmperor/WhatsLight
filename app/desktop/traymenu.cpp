@@ -96,11 +96,12 @@ void TrayMenu::draw(QAction *action) const
         return;
     const QByteArray colour = qGuiApp->styleHints()->colorScheme() == Qt::ColorScheme::Dark ? "#fcfcfc" : "#232629";
     QByteArray text = file.readAll();
-    // Our own drawings name the colour of the text, those of Google name none and leave more room around them
+    // The signs of the tray name the colour of the text. The others are black, those of Google without saying so, and they
+    // leave more room around them
     if (text.contains("currentColor"))
         text.replace("currentColor", colour);
     else
-        text.replace("viewBox=\"0 0 24 24\"", "viewBox=\"1 1 22 22\" fill=\"" + colour + '"');
+        text.replace("\"#000\"", '"' + colour + '"').replace("viewBox=\"0 0 24 24\"", "viewBox=\"1 1 22 22\" fill=\"" + colour + '"');
     QSvgRenderer renderer(text);
     QIcon icon;
     for (const int size : {16, 20, 22, 24, 32, 48}) {

@@ -44,19 +44,19 @@ Column {
     SettingRow {
         id: thumb
         readonly property string emoji: page.settings.quick_reaction || ""
-        readonly property var usual: ["👍", "❤️", "😂", "😮", "😢", "🙏"]
-        readonly property var all: !emoji || usual.includes(emoji) ? usual : usual.concat(emoji)
+        // Comes back when it is turned on again
+        property string before: "👍"
+        onEmojiChanged: if (emoji) before = emoji
         iconName: "thumb"
         title: qsTr("Button to react")
         text: qsTr("Answers a message with an emoji, right from its notification")
         available: page.wanted
-        value: emoji || qsTr("Off")
-        arrow: true
-        onClicked: Ui.dialog("choose", {
-            title: title, chosen: emoji,
-            choices: [{ key: "", label: qsTr("Off") }].concat(all.map(one => ({ key: one, label: one })), [{ key: "more", label: qsTr("Another emoji…") }]),
-            run: key => key === "more" ? Ui.pickEmoji(thumb, one => Ui.set("quick_reaction", one)) : Ui.set("quick_reaction", key)
-        })
+        value: emoji
+        toggles: true
+        parted: true
+        on: emoji !== ""
+        onSwitched: Ui.set("quick_reaction", emoji ? "" : before)
+        onClicked: Ui.pickEmoji(end, one => Ui.set("quick_reaction", one))
     }
 
     SettingTitle { text: qsTr("Sounds") }

@@ -12,7 +12,7 @@ to go to the message. As soon as you have read the chat, also on the phone, its 
 - **Groups**, **Reactions** and **Incoming calls**, each with a switch
 - **Quieter groups**: after a notification, a group stays quiet for ten minutes unless somebody mentions you
 - **Show previews**: without it, notifications do not say who wrote or what
-- **Button to react**: any emoji instead of 👍, or no such button
+- **Button to react**: a click opens all emoji, so you can choose another one than 👍. The switch beside it takes the button away
 - **Tone for messages** and **Tone for groups**, from WhatsLight or a file of your own. A chat can have its own under **Notification tone** in its
   info
 

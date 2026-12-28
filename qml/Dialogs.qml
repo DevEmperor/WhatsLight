@@ -556,9 +556,11 @@ Item {
             Image { anchors.horizontalCenter: parent.horizontalCenter; source: "../icons/app/whatslight.svg"; sourceSize: Qt.size(88, 88) }
             Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("WhatsLight %1").arg(Desktop.version); size: 20; topPadding: 8 }
             Paragraph { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 14; dim: true
-                    text: qsTr("A native client for WhatsApp on Linux. It is an independent project and not connected to WhatsApp or Meta. WhatsApp is a trademark of its owner.") }
+                    text: qsTr("A native client for WhatsApp on Linux") }
             Paragraph { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 13; dim: true
-                    text: qsTr("Built with Qt, whatsapp-rust and parts of ZapFast. Icons from Material Icons.") }
+                    text: qsTr("This is an independent project and not connected to WhatsApp or Meta. WhatsApp is a trademark of its owner.") }
+            Paragraph { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 13; dim: true
+                    text: qsTr("Built with Qt, whatsapp-rust, parts of ZapFast and Material Icons") }
         }
     }
     Component {

@@ -76,6 +76,21 @@ fn directory(answer: &Value, page: &str) -> (Vec<Value>, Option<String>) {
     (channels, next.map(str::to_owned))
 }
 
+/// Where the pictures of that page are, so that nobody has to ask for every channel on its own
+fn directory_pictures(answer: &Value, page: &str) -> Vec<(ChatId, crate::backend::ChannelPicture)> {
+    let place = |picture: &Value| picture["direct_path"].as_str().filter(|path| !path.is_empty()).map(str::to_owned);
+    let found = answer[page]["result"].as_array().map(Vec::as_slice).unwrap_or_default();
+    found
+        .iter()
+        .filter_map(|channel| {
+            let about = &channel["thread_metadata"];
+            let picture = crate::backend::ChannelPicture { full: place(&about["picture"]), preview: place(&about["preview"]) };
+            let known = picture.full.is_some() || picture.preview.is_some();
+            Some((channel["id"].as_str().filter(|id| known && id.ends_with("@newsletter"))?.into(), picture))
+        })
+        .collect()
+}
+
 /// What WhatsApp Web asks the directory for
 fn directory_question(look: &Value, region: Option<String>) -> Value {
     let categories: Vec<&str> = look["category"].as_str().filter(|category| !category.is_empty()).into_iter().collect();
@@ -200,6 +215,9 @@ impl Worker {
                 Ok(Some(data)) => {
                     let page = if searched { "xwa2_newsletters_directory_search" } else { "xwa2_newsletters_directory_list" };
                     let (channels, next) = directory(&data, page);
+                    let pictures = directory_pictures(&data, page);
+                    log::info!("channel directory: {} channels, {} with a picture", channels.len(), pictures.len());
+                    let _ = voice.commands.send(Command::ChannelPictures(Some(pictures)));
                     look["channels"] = json!(channels);
                     look["next"] = json!(next);
                 }
@@ -626,7 +644,7 @@ impl Worker {
 
 #[cfg(test)]
 mod tests {
-    use super::{directory, directory_question, insight_question, insights, invite_code};
+    use super::{directory, directory_pictures, directory_question, insight_question, insights, invite_code};
     use serde_json::json;
 
     #[test]
@@ -676,6 +694,13 @@ mod tests {
         assert_eq!(channels.iter().map(|channel| channel["followers"].as_u64()).collect::<Vec<_>>(), [Some(1200), Some(42)]);
         assert_eq!((channels[0]["verified"].clone(), next.as_deref()), (json!(true), Some("next")));
         assert_eq!(directory(&json!({}), "list"), (Vec::new(), None));
+        assert_eq!(directory_pictures(&answer, "list"), Vec::new());
+        let answer = json!({ "list": { "result": [
+            { "id": "1@newsletter", "thread_metadata": { "picture": { "direct_path": "/v/large.jpg" }, "preview": { "direct_path": "/v/small.jpg" } } },
+            { "id": "2@newsletter", "thread_metadata": { "picture": null, "preview": { "direct_path": "" } } },
+        ]}});
+        let small = crate::backend::ChannelPicture { full: Some("/v/large.jpg".into()), preview: Some("/v/small.jpg".into()) };
+        assert_eq!(directory_pictures(&answer, "list"), [("1@newsletter".into(), small)]);
     }
 
     #[test]

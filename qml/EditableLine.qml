@@ -43,7 +43,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         spacing: line.long && line.editing ? 8 : 2
         Label { text: line.title; size: 13; dim: true; visible: text }
-        Label { width: parent.width; visible: !line.editing; text: line.text; size: 15.5; wrapMode: Text.Wrap; elide: Text.ElideNone }
+        Label { width: parent.width; visible: !line.editing; text: line.text; size: 15.5; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: lineCount > 1 ? 1.12 : 1 }
         LineField {
             id: field
             width: parent.width

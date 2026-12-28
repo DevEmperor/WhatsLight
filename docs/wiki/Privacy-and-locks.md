@@ -39,7 +39,7 @@ They count for your whole account, also on the phone.
 ## What is stored, and what is sent
 
 The messages and keys on your disk are encrypted, and the key is in the password store of your desktop. Files that you downloaded are not
-encrypted, so that other programs can open them.
+encrypted, so that other programs can open them. [Who could read it](Storage-and-backup#who-could-read-it) says more.
 
 WhatsLight has no servers and collects nothing. It talks to WhatsApp, to GitHub once a day for [new versions](Updates), and to others only for what
 you use: OpenStreetMap for places, KLIPY for GIFs, and Hugging Face for the speech model. The

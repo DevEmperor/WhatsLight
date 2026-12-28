@@ -62,7 +62,7 @@ Item {
 
     PeopleList {
         id: people
-        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 84 }
+        anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: chosenIds.length ? 84 : 0 }
         visible: !page.naming
         choosing: true
         without: Core.state.me ? { [Core.state.me.id]: true } : ({})

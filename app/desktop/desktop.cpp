@@ -5,6 +5,7 @@
 #include "installation.h"
 #include "messagetext.h"
 #include "outbox.h"
+#include "savings.h"
 #include "traymenu.h"
 
 #include <KNotification>
@@ -645,6 +646,7 @@ QString Desktop::newFile(const QString &kind, const QString &ending)
 
 void Desktop::openUrl(const QString &url)
 {
+    const Savings::Usual usual;
     if (m_outside)
         QDesktopServices::openUrl(QUrl(url));
 }
@@ -659,6 +661,7 @@ void Desktop::showFile(const QString &path)
     auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(call), this);
     connect(watcher, &QDBusPendingCallWatcher::finished, this, [path, watcher] {
         // Not every file manager can point at a file
+        const Savings::Usual usual;
         if (watcher->isError())
             QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
         watcher->deleteLater();
@@ -674,6 +677,7 @@ void Desktop::bring(QWindow *window)
 {
     if (!window)
         return;
+    const bool covered = window->isVisible() && !window->isActive();
     if (window->visibility() == QWindow::Minimized)
         window->showNormal();
     else
@@ -682,10 +686,27 @@ void Desktop::bring(QWindow *window)
     if (KWindowSystem::isPlatformX11()) {
         KWindowSystem::updateStartupId(window);
         KWindowSystem::activateWindow(window);
-    } else {
-        // The AppImage has KWindowSystem only for X11, on Wayland it would do nothing there
-        window->requestActivate();
+        return;
     }
+    // The AppImage has KWindowSystem only for X11, on Wayland it would do nothing there
+    const bool allowed = !qEnvironmentVariableIsEmpty("XDG_ACTIVATION_TOKEN");
+    if (allowed || !covered)
+        window->requestActivate();
+    if (!covered)
+        return;
+    // On Wayland a window may only come to the front with a permission, and a key of KDE does not always bring one along.
+    // One that has just opened needs none, so it closes and opens again where it was.
+    const auto again = [window] {
+        if (!window->isVisible() || window->isActive())
+            return;
+        window->hide();
+        window->show();
+        window->requestActivate();
+    };
+    if (allowed)
+        QTimer::singleShot(250, window, again);
+    else
+        again();
 }
 
 void Desktop::allow(const QString &token)

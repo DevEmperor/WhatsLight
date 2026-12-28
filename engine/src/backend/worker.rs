@@ -9200,6 +9200,7 @@ impl Worker {
                 }
                 if picture {
                     let me = self.me();
+                    self.keep_portrait(&me);
                     let _ = std::fs::remove_file(self.avatar_file(&me, false));
                     let _ = std::fs::remove_file(self.avatar_file(&me, true));
                     self.fetch_avatar(me.clone(), false, false);
@@ -10494,12 +10495,17 @@ impl Worker {
                 full,
                 path,
                 changed,
-            } => self.emit(Event::Avatar {
-                id,
-                full,
-                path,
-                changed,
-            }),
+            } => {
+                if changed && let Some(path) = &path {
+                    self.keep_replaced(&id, path);
+                }
+                self.emit(Event::Avatar {
+                    id,
+                    full,
+                    path,
+                    changed,
+                });
+            }
             Command::AvatarFailed {
                 id,
                 full,
@@ -12374,6 +12380,7 @@ impl Worker {
     /// Drops the cached pictures of a chat whose picture changed, and fetches
     /// the new one unless it was removed.
     fn refresh_avatar(&mut self, id: String, removed: bool) {
+        self.keep_portrait(&id);
         let _ = std::fs::remove_file(self.avatar_file(&id, false));
         let _ = std::fs::remove_file(self.avatar_file(&id, true));
         if removed {
@@ -12400,6 +12407,7 @@ impl Worker {
     /// the change can still answer with the old one. The cached copies stay
     /// fresh for [`AVATAR_FRESH`] like any fetched picture.
     fn show_sent_picture(&mut self, id: String, jpeg: Vec<u8>) {
+        self.keep_portrait(&id);
         for full in [false, true] {
             let path = self.avatar_file(&id, full);
             let written = path
@@ -15497,8 +15505,12 @@ async fn download_avatar(url: String, path: PathBuf) -> Result<(PathBuf, bool), 
 /// bytes leave the file untouched and only refresh its timestamp, so a newer
 /// picture written meanwhile is not overwritten and stays marked as changed.
 async fn store_avatar(path: &std::path::Path, bytes: &[u8]) -> Result<bool, String> {
-    let changed = tokio::fs::read(path).await.ok().as_deref() != Some(bytes);
+    let known = tokio::fs::read(path).await.ok();
+    let changed = known.as_deref() != Some(bytes);
     if changed {
+        if let Some(known) = known {
+            more::set_aside(path, &known).await;
+        }
         if let Some(parent) = path.parent() {
             tokio::fs::create_dir_all(parent)
                 .await

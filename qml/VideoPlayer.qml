@@ -47,6 +47,7 @@ Item {
         anchors.fill: parent
         radius: root.radius
         VideoOutput { id: output; anchors.fill: parent }
+        VideoStart { path: root.path; output: output }
     }
     HoverHandler {
         id: hover

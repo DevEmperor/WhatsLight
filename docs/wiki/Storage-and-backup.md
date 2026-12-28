@@ -26,4 +26,16 @@ other files are not in it.
 |---|---|
 | `~/.local/state/whatslight` | Messages and keys, encrypted. Also the speech model, the log and the place of the window |
 | `~/.config/whatslight` | Settings |
-| `~/.cache/whatslight` | Downloaded photos, videos and other files, as long as you did not choose another folder |
+| `~/.cache/whatslight` | Downloaded photos, videos and other files, as long as you did not choose another folder, and profile photos |
+
+## Who could read it
+
+Messages, transcripts, earlier profile photos and the keys of the linked device are encrypted with a key that is in the password store of your
+desktop, for example KWallet or GNOME Keyring. Somebody who only copies the files can do nothing with them.
+
+Downloaded files are not encrypted, because other programs have to open them. Other users of the computer cannot read them, the folders are open
+for you alone. Somebody who takes out the disk could, unless the disk is encrypted as a whole. Most distributions offer that during the
+installation, and it protects everything else on the computer too.
+
+Programs that run under your name can read what you can read. No chat program can prevent that, so be careful what you install. **App lock** in
+**Settings → Privacy** helps against people who sit down at your unlocked computer.

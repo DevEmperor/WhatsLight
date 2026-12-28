@@ -49,9 +49,10 @@ and an own, versioned protocol for every command and event. The bridge is so nar
 
 Closing the window hides it, while connection and tray stay. After two minutes the whole interface is taken down
 (`qml/Main.qml` keeps only the frame and loads `qml/Interface.qml` into it) and is built again when the window comes back.
-With the made-up chats the process uses 109 MB of its own with an open window, 80 MB with the interface taken down and
-47 MB after a hidden start (26 December 2026, integrated graphics; the driver of an NVIDIA card takes about 20 MB more).
-Opening it again takes 55 ms.
+With the made-up chats the AppImage has 170 to 210 MB for itself with an open window, 150 MB with the interface taken down and
+125 MB after a hidden start. Of that it has written 80 to 110, 60 and 40 MB, the rest are its own files, which the system can drop and read
+again (28 December 2026, integrated graphics; the driver of an NVIDIA card takes about 25 MB more). A real account with many chats: 320 MB
+with everything, 154 MB written. Opening the window again takes 55 ms.
 
 On Wayland a program can neither read nor set the position of its window. WhatsLight therefore gives the window the name the
 compositor handed out for it last time (xdg-session-management, tried with KWin 6.8 and Qt 6.12), and KWin puts it back. This part uses
@@ -77,6 +78,19 @@ in which one they are. The core has a `View` for every window: the open chat and
 - What belongs to the desktop or needs the list of chats goes to the main window: notifications, calls, settings
 - Each window takes about 40 MB. Half a second after it closed, the memory goes back to the system
 - A locked chat gets no window, because the lock could not cover it
+
+### Little memory
+
+`tools/memory.sh` runs the same steps every time and says how much memory the program takes after each. What it showed:
+
+- Freed memory stayed with the threads that had used it. glibc makes up to eight areas for every core, `Savings::begin()` allows two and gives
+  larger pieces back at once
+- The system rounded that memory up to pages of two megabytes. They are off for WhatsLight, and on again for the programs it starts, because the
+  helper for speech is faster with them (`engine/src/tools.rs`)
+- On a laptop with two graphics cards the drivers of both were loaded. WhatsLight notes the one that drew the window in
+  `~/.cache/whatslight/graphics` and loads only that one from the second start on. After a change of cards it looks again
+- Of the chats that were open, the core keeps the last 12 with their messages (`READY` in `core/src/timeline.rs`). The archive has the others
+- The window gives back what it needs for drawing while it is hidden
 
 ### Speech recognition in its own process
 
@@ -117,6 +131,10 @@ ZapFast's own run had 2,968, the others belong to its interface. One of the skip
 
 `tools/sample.sh` runs the real app with a made-up linked account: encrypted archive, password store and home folder
 of its own, no network, invisible screen. It shows what the demo cannot, for example loading from the archive.
+
+`tools/real.sh` runs the development build with a copy of your own account, without a network, to see how everything looks with real chats. With
+`LIVE=1` it takes the account itself. `core/src/guard.rs` then lets nothing out that others could notice, and messages only into the chat with
+yourself. Pictures of that never belong into the project.
 
 Changed compared with ZapFast 0.22.2:
 

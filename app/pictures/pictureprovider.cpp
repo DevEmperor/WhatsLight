@@ -59,9 +59,11 @@ QImage read(const QString &path, QSize wanted, bool whole)
     return image.isNull() ? first(whatslight_animation_open(path.toUtf8().constData(), true)) : image;
 }
 
-// A picture out of a video. It takes a moment to find one, so the last ones stay, as small as files.
-QImage still(const QString &path)
+// A picture out of a video. It takes a moment to find one, so the last small ones stay, packed like files.
+QImage still(const QString &path, int side)
 {
+    if (side)
+        return first(whatslight_video_still(path.toUtf8().constData(), uint32_t(side)));
     static QMutex mutex;
     static QCache<QString, QByteArray> known(6 * 1024 * 1024);
     {
@@ -159,7 +161,7 @@ QImage picture(const QString &id, QSize size)
     if (kind == "tile"_L1)
         return pattern(QColor(name), size);
     const QImage image = kind == "preview"_L1 || kind == "page"_L1 ? preview(name)
-        : kind == "still"_L1                                       ? still(name)
+        : kind == "still"_L1                                       ? still(name, id.section(u'/', 2, 2).toInt())
                                                                    : read(name, size, kind == "whole"_L1);
     if (kind == "whole"_L1 || image.isNull() || size.isEmpty())
         return image;
@@ -248,9 +250,9 @@ QString Pictures::file(const QString &path, int radius, int version)
     return path.isEmpty() ? QString() : address("file", radius, version, path);
 }
 
-QString Pictures::still(const QString &path, int radius)
+QString Pictures::still(const QString &path, int radius, int side)
 {
-    return path.isEmpty() ? QString() : address("still", radius, 0, path);
+    return path.isEmpty() ? QString() : address("still", radius, side, path);
 }
 
 QString Pictures::whole(const QString &path)

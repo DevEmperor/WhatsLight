@@ -6,6 +6,7 @@ import WhatsLight
 Label {
     wrapMode: Text.Wrap
     elide: Text.ElideNone
+    lineHeight: lineCount > 1 ? 1.12 : 1
     Accessible.role: Accessible.StaticText
     Accessible.name: text
 }

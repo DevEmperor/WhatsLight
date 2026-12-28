@@ -37,6 +37,7 @@ pub use outbox::Waiting;
 mod pins;
 pub use pins::{Pinned, Pinner};
 mod polls;
+mod portraits;
 mod receipts;
 mod reconcile;
 #[cfg(test)]
@@ -729,6 +730,7 @@ impl Archive {
         connection.execute_batch(extras::SCHEMA)?;
         connection.execute_batch(marks::SCHEMA)?;
         connection.execute_batch(deleted::SCHEMA)?;
+        connection.execute_batch(portraits::SCHEMA)?;
         for (table, column, definition) in MIGRATIONS {
             let exists = connection
                 .prepare(&format!("PRAGMA table_info({table})"))?
@@ -3688,6 +3690,7 @@ impl Archive {
         self.connection.execute_batch(extras::CLEAR)?;
         self.connection.execute_batch(marks::CLEAR)?;
         self.connection.execute_batch(deleted::CLEAR)?;
+        self.connection.execute_batch(portraits::CLEAR)?;
         self.connection.execute_batch(
             "DELETE FROM poll_history; DELETE FROM poll_votes; DELETE FROM polls; DELETE FROM group_receipts; DELETE FROM edit_ids; DELETE FROM messages; DELETE FROM stars; DELETE FROM motion_clips; DELETE FROM statuses; DELETE FROM community_subgroups; DELETE FROM communities; DELETE FROM chats; DELETE FROM chat_removals; DELETE FROM message_removals; DELETE FROM pending_message_removals; DELETE FROM contacts; DELETE FROM meta; DELETE FROM lids; DELETE FROM drafts; DELETE FROM local_chat_labels; DELETE FROM local_labels; DELETE FROM removed_recent_stickers; DELETE FROM favorite_stickers; DELETE FROM favorites; DELETE FROM favorite_changes;",
         )

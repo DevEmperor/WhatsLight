@@ -98,6 +98,7 @@ qt_add_qml_module(whatslight_ui
         app/desktop/pictureeditor.cpp app/desktop/pictureeditor.h
         app/desktop/placesearch.cpp app/desktop/placesearch.h
         app/desktop/pressoutside.cpp app/desktop/pressoutside.h
+        app/desktop/savings.cpp app/desktop/savings.h
         app/desktop/traymenu.cpp app/desktop/traymenu.h
         app/desktop/updater.cpp app/desktop/updater.h
         app/desktop/windowplace.cpp app/desktop/windowplace.h
@@ -162,6 +163,7 @@ if(WHATSLIGHT_DEVELOPMENT)
         app/desktop/globalkeys.cpp app/desktop/globalkeys.h
         app/desktop/guard.cpp app/desktop/guard.h
         app/desktop/mediakeys.cpp app/desktop/mediakeys.h
+        app/desktop/savings.cpp app/desktop/savings.h
         app/timeline/glide.cpp app/timeline/glide.h
     )
     target_include_directories(whatslight-desktop-test PRIVATE app/desktop app/timeline)

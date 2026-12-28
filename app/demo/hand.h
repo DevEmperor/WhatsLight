@@ -47,7 +47,7 @@ public:
     // with ": ?" and says where it is.
     Q_INVOKABLE QStringList spoken();
     // What the menu of the tray shows, "Recent chats/Noah" for an entry inside of another. Entries without a drawing
-    // end with " ?"
+    // end with " ?", those with one in another colour than the first with " !"
     Q_INVOKABLE QStringList trayMenu() const;
     Q_INVOKABLE bool trayClick(const QString &entry);
     // The menu, and beside it the one behind an entry

@@ -41,7 +41,7 @@
 starred messages, voice and video calls, group calls and sharing the screen. The phone does not have to be online.
 
 **What Linux needs.** Notifications with a field to answer, a tray icon, one key that shows and hides the window, media keys, and *Send with
-WhatsLight* in the file manager. It takes about 110 MB of memory, 80 MB with the window closed, and no processor time while nothing happens.
+WhatsLight* in the file manager. It takes about 200 MB of memory, 150 MB with the window closed, and no processor time while nothing happens.
 
 **Voice messages as text.** On your computer, only when you click on it, in 25 European languages and on the graphics card if there is one.
 

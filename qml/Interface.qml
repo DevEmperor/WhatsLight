@@ -108,6 +108,7 @@ Item {
         function onOfferRequested(text, label, run) { toasts.show(text, false, run, label) }
         function onViewerRequested(message) { viewer.start = Ui.resumeAt; Ui.resumeAt = 0; viewer.openMessage(message) }
         function onStatusRequested(person) { statuses.show(person) }
+        function onPortraitsRequested(id, title, list, first) { viewer.showPortraits(id, title, list, first) }
         function onPersonRequested(id, title) {
             if (Ui.drawer === "info" && Core.state.info && Core.state.info.id === id) {
                 face.wantedPicture = id

@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
 #include <QImageWriter>
@@ -14,6 +15,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUuid>
+#include <QtEndian>
 
 using namespace Qt::StringLiterals;
 
@@ -41,6 +43,47 @@ QString mimeOf(const QString &path)
 {
     return QMimeDatabase().mimeTypeForFile(path).name();
 }
+
+// Many recorders write the index of an MP4 file last. Phones want to play while it still loads, some refuse such a file
+bool hasIndexLast(const QString &path)
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    // The parts of the file, each with its length and kind in front
+    for (qint64 at = 0; at >= 0 && file.seek(at);) {
+        const QByteArray head = file.read(16);
+        if (head.size() < 8 || head.sliced(4, 4) == "moov")
+            return false;
+        if (head.sliced(4, 4) == "mdat")
+            return true;
+        quint64 length = qFromBigEndian<quint32>(head.constData());
+        if (length == 1 && head.size() == 16)
+            length = qFromBigEndian<quint64>(head.constData() + 8);
+        if (length < 8 || length > quint64(file.size() - at))
+            return false;
+        at += qint64(length);
+    }
+    return false;
+}
+
+bool runFfmpeg(const QStringList &arguments, const QString &target, QString *error)
+{
+    QProcess ffmpeg;
+    ffmpeg.start(Installation::tool(u"ffmpeg"_s), arguments + QStringList{target});
+    if (!ffmpeg.waitForStarted()) {
+        *error = u"ffmpeg is not installed"_s;
+        return false;
+    }
+    ffmpeg.waitForFinished(-1);
+    if (ffmpeg.exitStatus() == QProcess::NormalExit && ffmpeg.exitCode() == 0)
+        return true;
+    const QByteArray said = ffmpeg.readAllStandardError().trimmed();
+    qCWarning(lcOutbox) << "ffmpeg:" << said.left(400);
+    *error = QString::fromUtf8(said.mid(said.lastIndexOf('\n') + 1));
+    QFile::remove(target);
+    return false;
+}
 }
 
 void Outbox::clear()
@@ -48,7 +91,9 @@ void Outbox::clear()
     const QFileInfoList left = QDir(allFolders()).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
     for (const QFileInfo &entry : left) {
         const qint64 owner = entry.fileName().toLongLong();
-        if (owner > 0 && owner != QCoreApplication::applicationPid() && QFileInfo::exists(u"/proc/%1"_s.arg(owner)))
+        // The number may belong to another program by now
+        QFile command(u"/proc/%1/cmdline"_s.arg(owner));
+        if (owner > 0 && owner != QCoreApplication::applicationPid() && command.open(QIODevice::ReadOnly) && command.readAll().contains("whatslight"))
             continue;
         if (entry.isDir())
             QDir(entry.filePath()).removeRecursively();
@@ -109,11 +154,18 @@ QString Outbox::video(const QString &path, const QVariantMap &edits, bool hd, QS
     const bool gif = edits.value(u"gif"_s).toBool() || mimeOf(path) == "image/gif"_L1;
     const bool mute = edits.value(u"mute"_s).toBool() || gif;
     const bool note = edits.value(u"note"_s).toBool();
-    if (from <= 0 && to <= 0 && !mute && !note && !needsVideo(path))
+    const bool asItIs = from <= 0 && to <= 0 && !mute && !note && !needsVideo(path);
+    if (asItIs && !hasIndexLast(path))
         return path;
 
     const QString target = newFile(u"Video"_s, u"mp4"_s);
     QStringList arguments{u"-nostdin"_s, u"-hide_banner"_s, u"-v"_s, u"error"_s, u"-y"_s};
+    if (asItIs) {
+        // Only the index moves, picture and sound stay the same
+        arguments << u"-i"_s << path << u"-map"_s << u"0:v:0"_s << u"-map"_s << u"0:a:0?"_s << u"-c"_s << u"copy"_s
+                  << u"-map_metadata"_s << u"-1"_s << u"-movflags"_s << u"+faststart"_s;
+        return runFfmpeg(arguments, target, error) ? target : path;
+    }
     if (from > 0)
         arguments << u"-ss"_s << QString::number(from, 'f', 3);
     if (to > from)
@@ -130,21 +182,6 @@ QString Outbox::video(const QString &path, const QVariantMap &edits, bool hd, QS
     if (note)
         arguments << u"-t"_s << u"60"_s;
     arguments << u"-map_metadata"_s << u"-1"_s << u"-c:v"_s << u"libx264"_s << u"-preset"_s << u"veryfast"_s << u"-crf"_s
-              << (hd ? u"20"_s : u"23"_s) << u"-pix_fmt"_s << u"yuv420p"_s << u"-vf"_s << shape << u"-movflags"_s << u"+faststart"_s << target;
-
-    QProcess ffmpeg;
-    ffmpeg.start(Installation::tool(u"ffmpeg"_s), arguments);
-    if (!ffmpeg.waitForStarted()) {
-        *error = u"ffmpeg is not installed"_s;
-        return {};
-    }
-    ffmpeg.waitForFinished(-1);
-    if (ffmpeg.exitStatus() != QProcess::NormalExit || ffmpeg.exitCode() != 0) {
-        const QByteArray said = ffmpeg.readAllStandardError().trimmed();
-        qCWarning(lcOutbox) << "ffmpeg:" << said.left(400);
-        *error = QString::fromUtf8(said.mid(said.lastIndexOf('\n') + 1));
-        QFile::remove(target);
-        return {};
-    }
-    return target;
+              << (hd ? u"20"_s : u"23"_s) << u"-pix_fmt"_s << u"yuv420p"_s << u"-vf"_s << shape << u"-movflags"_s << u"+faststart"_s;
+    return runFfmpeg(arguments, target, error) ? target : QString();
 }

@@ -323,13 +323,30 @@ QStringList Hand::spoken()
 QStringList Hand::trayMenu() const
 {
     QStringList found;
-    const auto walk = [&found](auto &&walk, const QMenu *menu, const QString &before) -> void {
+    // The colour of the first drawing. Where one is only half there says nothing
+    QRgb colour = 0;
+    const auto alike = [&colour](const QIcon &icon) {
+        const QImage drawing = icon.pixmap(48, 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+        for (int y = 0; y < drawing.height(); ++y) {
+            for (int x = 0; x < drawing.width(); ++x) {
+                const QRgb point = drawing.pixel(x, y);
+                if (qAlpha(point) < 255)
+                    continue;
+                if (!colour)
+                    colour = point;
+                if (point != colour)
+                    return false;
+            }
+        }
+        return true;
+    };
+    const auto walk = [&](auto &&walk, const QMenu *menu, const QString &before) -> void {
         const QList<QAction *> entries = menu ? menu->actions() : QList<QAction *>();
         for (const QAction *entry : entries) {
             if (!entry->isVisible() || entry->isSeparator())
                 continue;
             const bool drawn = !entry->icon().isNull() || entry->isCheckable();
-            found.append(before + entry->text() + (drawn ? QString() : u" ?"_s));
+            found.append(before + entry->text() + (!drawn ? u" ?"_s : alike(entry->icon()) ? QString() : u" !"_s));
             walk(walk, entry->menu(), before + entry->text() + u'/');
         }
     };

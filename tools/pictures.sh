@@ -184,6 +184,10 @@ seek("This message was deleted")
 click("Show", 500)
 quiet()
 picture("deleted")
+info("Emma Clarke")
+until(() => hand.sees("Earlier photos"))
+quiet()
+picture("portraits")
 END
 take windows light <<'END'
 const waiting = chats().find(row => row.unread > 0 && !row.channel && !row.muted)

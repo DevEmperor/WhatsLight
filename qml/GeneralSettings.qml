@@ -58,7 +58,7 @@ Column {
             run: key => Ui.set("scroll_speed", Number(key))
         })
     }
-    SettingRow { iconName: "window-maximize"; title: qsTr("Own title bar"); text: qsTr("In the colors of WhatsLight instead of the one of your desktop"); toggles: true; on: page.settings.own_frame; onClicked: Ui.set("own_frame", !on) }
+    SettingRow { iconName: "title-bar"; title: qsTr("Own title bar"); text: qsTr("In the colors of WhatsLight instead of the one of your desktop"); toggles: true; on: page.settings.own_frame; onClicked: Ui.set("own_frame", !on) }
 
     SettingTitle { text: qsTr("New versions") }
     SettingRow {

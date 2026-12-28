@@ -18,7 +18,7 @@ You and the people you write with. They are encrypted from end to end as on the 
 Yes, see [Other desktops](Other-desktops).
 
 **How much memory does it need?**
-About 110 MB with the window, 80 MB in the tray. The speech model takes more while it is loaded.
+About 200 MB with the window, 150 MB in the tray, and more with thousands of chats and messages. About half of it are the files of the program itself, which Linux can put aside when memory runs short. The speech model takes more while it is loaded.
 
 **Can I open messages that can be viewed once?**
 No, WhatsApp does not hand them to linked devices. Open them on the phone.
@@ -39,4 +39,5 @@ No.
 The program is in English. Transcribing understands 25 European languages.
 
 **Where are my chats?**
-On your computer, see [Storage and backup](Storage-and-backup#where-everything-is).
+On your computer, see [Storage and backup](Storage-and-backup#where-everything-is). They are encrypted there, see
+[Who could read it](Storage-and-backup#who-could-read-it).

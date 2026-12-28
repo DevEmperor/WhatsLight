@@ -11,7 +11,7 @@ Item {
     readonly property int symbolWidth: message.quoteSymbol ? 20 : 0
     readonly property real naturalWidth: Math.min(maximumWidth, Math.max(name.implicitWidth, body.implicitWidth + symbolWidth) + 24 + (pictured ? 58 : 0))
 
-    implicitHeight: Math.max(pictured ? 58 : 42, 4 + 22 + body.height + 8)
+    implicitHeight: Math.max(pictured ? 58 : 42, body.y + body.height + 4)
 
     Rectangle {
         anchors.fill: parent
@@ -49,7 +49,8 @@ Item {
     Text {
         id: body
         x: 12 + quote.symbolWidth
-        y: 26
+        // In the middle of its lines, which are higher than the letters
+        y: 28
         width: quote.maximumWidth - 24 - quote.symbolWidth - (quote.pictured ? 58 : 0)
         text: quote.message.quoteText
         textFormat: Text.PlainText

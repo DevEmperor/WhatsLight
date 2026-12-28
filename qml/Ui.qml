@@ -113,6 +113,8 @@ QtObject {
     signal filesRequested(var paths, bool documents)
     signal viewerRequested(string message)
     signal personRequested(string id, string title)
+    // The pictures somebody had before, one of them to begin with
+    signal portraitsRequested(string id, string title, var list, int first)
     // Asks for a day to go to in the open chat, beside an item. Begins with the day of that moment, 0 for today
     signal dayRequested(real day, var from)
     signal statusRequested(var person)

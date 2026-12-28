@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use engine::archive::Starred;
 use engine::backend::Command;
 use engine::model::{Chat, Content, Message};
-use engine::more::{Ask, Mark, Reminder, Tell, Version};
+use engine::more::{Ask, Mark, Portrait, Reminder, Tell, Version};
 use engine::util;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -39,6 +39,9 @@ pub(crate) enum KeepRequest {
     Versions { message: String },
     /// Shows a deleted message as it was before, or hides it again
     ShowDeleted { message: String, on: bool },
+    /// The profile pictures a person or group had before
+    Portraits { person: String },
+    DeletePortrait { id: i64 },
     /// A chat does not wait for an answer, or does again. All chats without one
     NoAnswer { #[serde(default)] chat: String, on: bool },
     /// Opens a chat without a word to the others, it stays unread
@@ -214,6 +217,8 @@ impl App {
                 let Some(chat) = self.chat_of(&message) else { return };
                 self.ask(Ask::LoadVersions { chat, id: message });
             }
+            KeepRequest::Portraits { person } => self.ask(Ask::LoadPortraits { person }),
+            KeepRequest::DeletePortrait { id } => self.ask(Ask::DeletePortrait { portrait: id }),
             KeepRequest::ShowDeleted { message, on } => {
                 let Some(chat) = self.chat_of(&message) else { return };
                 if on {
@@ -330,6 +335,7 @@ impl App {
                 }
                 self.timeline_changed = true;
             }
+            Tell::Portraits { person, list } => self.tell_portraits(&person, &list),
             Tell::ShowDeleted(message) => {
                 let Some(conversation) = self.conversations.get_mut(&message.chat) else { return };
                 if let Some(known) = conversation.get_mut(&message.id) {
@@ -358,6 +364,27 @@ impl App {
             })
             .collect();
         self.out.event("versions", json!({ "message": message, "versions": versions }));
+    }
+
+    fn tell_portraits(&mut self, person: &str, list: &[Portrait]) {
+        let today = util::today();
+        let list: Vec<Value> = list
+            .iter()
+            .map(|one| {
+                let until = match util::day_key(one.at) {
+                    Some(day) if day == today => "Until today".to_owned(),
+                    Some(day) if Some(day) == today.yesterday().ok() => "Until yesterday".to_owned(),
+                    Some(day) => format!("Until {}", util::short_date(LOCALE, day)),
+                    None => String::new(),
+                };
+                json!({
+                    "portrait": one.id,
+                    "thumbnail": crate::pictures::keep(&format!("portrait {}", one.id), &one.picture),
+                    "time": until,
+                })
+            })
+            .collect();
+        self.out.event("portraits", json!({ "person": person, "list": list }));
     }
 
     /// Something of a chat is gone, maybe with a reminder or a tag on it.

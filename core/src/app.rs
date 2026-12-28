@@ -20,6 +20,7 @@ use serde_json::json;
 
 use crate::demo::Demo;
 use crate::extra::{Deleting, Locks};
+use crate::guard;
 use crate::held::Held;
 use crate::keep::Keep;
 use crate::media::Media;
@@ -113,6 +114,8 @@ pub(crate) struct App {
     pub settings: Settings,
     /// The other accounts still have to hear of these
     pub changed_settings: Vec<(String, serde_json::Value)>,
+    /// Somebody looks at their own account with a development build, see `guard.rs`
+    pub only_looks: bool,
     /// There is no other account
     pub alone: bool,
     /// The account is unlinked and its files can go
@@ -271,6 +274,7 @@ impl App {
             settings_file,
             settings,
             changed_settings: Vec::new(),
+            only_looks: guard::wanted(),
             alone: true,
             removed: false,
             anew: None,
@@ -387,6 +391,7 @@ impl App {
         self.ask(Ask::LoadReminders);
         self.ask(Ask::LoadMarks);
         self.ask(Ask::KeepDeleted { on: self.settings.keep_deleted });
+        self.ask(Ask::KeepPortraits { on: self.settings.keep_portraits });
         self.ask(Ask::LoadDeleted);
         self.ask(Ask::LoadStatusAudience);
         self.tell_folders();
@@ -444,6 +449,9 @@ impl App {
     }
 
     pub(crate) fn send(&mut self, command: Command) {
+        if self.only_looks && !guard::passes(&command, |chat| self.is_me(chat)) {
+            return log::info!("held back: {}", guard::name(&command));
+        }
         match &mut self.demo {
             Some(demo) => demo.answer(command),
             None => self.backend.send(command),

@@ -60,9 +60,10 @@ Item {
                 TapHandler { onTapped: Core.send({ do: "profile_picture" }) }
             }
             EditableLine { iconName: "person"; title: qsTr("Name"); text: page.me.name || ""; most: 25; onSaved: text => Core.send({ do: "profile", name: text }) }
-            SettingRow { iconName: "info"; title: qsTr("About"); text: page.me.about || qsTr("Not set, click to write something"); onClicked: Ui.dialog("aboutMe", { text: page.me.about || "" }) }
+            SettingRow { iconName: "info"; entry: true; empty: !page.me.about; title: qsTr("About"); text: page.me.about || qsTr("Not set, click to write something"); onClicked: Ui.dialog("aboutMe", { text: page.me.about || "" }) }
             SettingRow {
                 iconName: "phone"
+                entry: true
                 title: qsTr("Phone")
                 text: page.me.phone || ""
                 onClicked: { Desktop.copy(page.me.phone); Ui.toast(qsTr("Phone number copied")) }
@@ -70,6 +71,7 @@ Item {
             SettingRow {
                 id: handle
                 iconName: "at"
+                entry: !!page.username.name
                 title: page.reserved ? qsTr("Reserved username") : page.username.name ? qsTr("Username") : qsTr("Create username")
                 text: page.username.key ? qsTr("%1, with the key %2").arg(page.username.name).arg(page.username.key)
                                         : page.username.name || qsTr("So people can write to you without your number")

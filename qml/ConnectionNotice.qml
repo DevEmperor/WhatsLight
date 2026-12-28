@@ -41,6 +41,7 @@ Rectangle {
         x: 54
         width: parent.width - x - (retry.visible ? retry.width + 12 : 16)
         anchors.verticalCenter: parent.verticalCenter
+        spacing: 2
         Label {
             width: parent.width
             text: notice.syncing ? qsTr("Loading your messages") : notice.restricted ? qsTr("Your account is restricted")

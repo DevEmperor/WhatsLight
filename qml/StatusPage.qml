@@ -125,7 +125,7 @@ Item {
                 visible: page.muted.length > 0
                 Accessible.role: Accessible.Button
                 Accessible.name: qsTr("Muted")
-                Label { x: 24; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Muted"); size: 14; strong: true; dim: true }
+                Label { x: 26; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Muted"); size: 14; strong: true; dim: true }
                 Icon { anchors { right: parent.right; rightMargin: 24; verticalCenter: parent.verticalCenter } iconName: "chevron-down"; size: 22; rotation: page.mutedOpen ? 180 : 0 }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: page.mutedOpen = !page.mutedOpen }

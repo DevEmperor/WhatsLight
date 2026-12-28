@@ -45,6 +45,7 @@ const has = entry => hand.trayMenu().includes(entry)
 const holds = (what, done) => { for (let i = 0; i < 60 && !done(); ++i) hand.wait(100); hand.check(what, done()) }
 holds("chats of the last days", () => has("Recent chats/Emma Clarke"))
 hand.check("all of them with a drawing: " + hand.trayMenu().filter(entry => entry.endsWith(" ?")).join(), !hand.trayMenu().some(entry => entry.endsWith(" ?")))
+hand.check("and all in one colour: " + hand.trayMenu().filter(entry => entry.endsWith(" !")).join(), !hand.trayMenu().some(entry => entry.endsWith(" !")))
 hand.check("nothing for a call and nothing to lock", !has("Lock") && !has("Hang up"))
 if (shots)
     hand.trayPicture(shots + "tray-menu.png", "Recent chats")
@@ -111,7 +112,7 @@ else
     grep FAILED "$work/installed.log" || true
     failed=1
 fi
-if [[ $(grep -c "^ok" "$work/menu.log") == 13 ]] && ! grep -q "FAILED\|script:" "$work/menu.log"; then
+if [[ $(grep -c "^ok" "$work/menu.log") == 14 ]] && ! grep -q "FAILED\|script:" "$work/menu.log"; then
     echo "✓ the entries of its menu"
 else
     echo "✗ the entries of its menu"

@@ -46,7 +46,8 @@ GitHub switches off the schedule of a public repository after 60 days without a 
 3. Read its changelog for new kinds of messages and events, and for functions that `engine/src/backend/worker/more/` has written by hand so
    far.
 4. Look at the versions of ring, rustls and rusqlite in `Cargo.lock`. Two of the same kind at once usually mean that one of ours has to follow.
-5. Run `tools/test.sh`, then try sending, receiving and a call with a real account.
+5. Run `tools/test.sh`, then try sending, receiving and a call with a real account. `LIVE=1 tools/real.sh` does that with a development build and
+   writes to nobody but you.
 
 ## Known, and waiting for others
 

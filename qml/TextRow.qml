@@ -11,6 +11,7 @@ Bubble {
     // Something else than text that waits to be sent
     readonly property string symbol: message.extra.held && message.extra.held.symbol || ""
 
+    grows: true
     pictureCorner: wide
     boxCorner: link !== null
     headGap: link !== null ? 7 : 0

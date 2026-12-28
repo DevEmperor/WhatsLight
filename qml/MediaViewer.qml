@@ -15,9 +15,10 @@ Rectangle {
     property real start: 0
     readonly property var item: items[current] || null
     readonly property string path: single || (item ? item.path || "" : "")
-    readonly property bool isVideo: !single && !!item && item.video
+    readonly property bool isVideo: !single && !!item && !!item.video
     // Nobody else has a deleted one any more
-    readonly property bool shared: !!item && !item.gone
+    readonly property bool portrait: !!item && !!item.portrait
+    readonly property bool shared: !!item && !item.gone && !portrait
     readonly property bool canAnswer: shared && !String(item.chat).endsWith("@newsletter") && !String(item.chat).endsWith("@broadcast")
 
     function openMessage(message) { Core.send({ do: "gallery", message: message }) }
@@ -40,8 +41,18 @@ Rectangle {
         visible = true
         forceActiveFocus()
     }
+    // Pictures somebody had before. They lie in the archive, so what stands for the message is all of it
+    function showPortraits(person, name, list, first) {
+        single = ""
+        title = name
+        items = list.map(one => Object.assign({ sender: person, name: name }, one))
+        current = first
+        reset()
+        visible = true
+        forceActiveFocus()
+    }
     function load() {
-        if (!item || item.path)
+        if (!item || item.path || item.portrait)
             return
         change(item.message, { error: "", asking: false })
         Core.send({ do: "download", message: item.message, quiet: true })
@@ -94,6 +105,15 @@ Rectangle {
         Core.send({ do: "react", message: item.message, emoji: emoji })
         change(item.message, { reaction: next })
         reactions.visible = false
+    }
+    function deletePortrait() {
+        const gone = item.portrait
+        Core.send({ do: "delete_portrait", id: gone })
+        const left = items.filter(one => one.portrait !== gone)
+        if (!left.length)
+            return close()
+        current = Math.min(current, left.length - 1)
+        items = left
     }
     function star() {
         Core.send({ do: "star", messages: [item.message], on: !item.starred })
@@ -195,7 +215,7 @@ Rectangle {
         Column {
             id: missing
             anchors.centerIn: parent
-            visible: !viewer.path
+            visible: !viewer.path && !viewer.portrait
             width: Math.min(460, parent.width)
             spacing: 14
             TransferButton {
@@ -244,7 +264,7 @@ Rectangle {
             spacing: 6
             IconButton { visible: !viewer.isVideo; iconName: frame.zoom > 1 ? "zoom-out" : "zoom-in"; hint: qsTr("Zoom"); onClicked: frame.zoom > 1 ? frame.zoomTo(1) : frame.zoomTo(2.5) }
             IconButton { visible: !viewer.isVideo; iconName: "rotate"; hint: qsTr("Rotate"); onClicked: frame.turn += 90 }
-            IconButton { visible: !!viewer.item; iconName: "chats"; hint: qsTr("Go to message"); onClicked: viewer.goTo() }
+            IconButton { visible: !!viewer.item && !viewer.portrait; iconName: "chats"; hint: qsTr("Go to message"); onClicked: viewer.goTo() }
             IconButton { visible: viewer.canAnswer; iconName: "undo"; hint: qsTr("Reply"); onClicked: viewer.reply() }
             IconButton {
                 visible: viewer.shared
@@ -256,7 +276,8 @@ Rectangle {
             IconButton { visible: viewer.shared; iconName: viewer.item && viewer.item.starred ? "star-filled" : "star"; hint: viewer.item && viewer.item.starred ? qsTr("Unstar") : qsTr("Star"); onClicked: viewer.star() }
             IconButton { visible: viewer.shared; iconName: "forwarded"; hint: qsTr("Forward"); onClicked: { const message = viewer.item.message; viewer.close(); Ui.dialog("forward", { messages: [message] }) } }
             IconButton { visible: !viewer.isVideo && viewer.path !== ""; iconName: "copy"; hint: qsTr("Copy"); onClicked: { Desktop.copyPicture(viewer.path); Ui.toast(qsTr("Image copied")) } }
-            IconButton { visible: !!viewer.item; iconName: "download"; hint: qsTr("Save as…"); onClicked: Core.send({ do: "save_as", message: viewer.item.message }) }
+            IconButton { visible: !!viewer.item && !viewer.portrait; iconName: "download"; hint: qsTr("Save as…"); onClicked: Core.send({ do: "save_as", message: viewer.item.message }) }
+            IconButton { visible: viewer.portrait; iconName: "delete"; hint: qsTr("Delete"); onClicked: viewer.deletePortrait() }
             IconButton { iconName: "close"; hint: qsTr("Close"); onClicked: viewer.close() }
         }
     }

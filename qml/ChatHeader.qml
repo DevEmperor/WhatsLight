@@ -28,6 +28,7 @@ Rectangle {
         }
         Column {
             anchors { left: avatar.right; leftMargin: 15; right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+            spacing: 2
             Row {
                 width: parent.width
                 spacing: 5

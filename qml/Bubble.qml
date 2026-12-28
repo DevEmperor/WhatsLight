@@ -24,6 +24,8 @@ Item {
     property bool pictureCorner: false
     property bool boxCorner: false
     property bool canTranscribe: false
+    // A text can be wider for the sake of the message it answers to, a picture cannot
+    property bool grows: false
     // Between the name, or another line above, and the content. A text has that room in its line
     property real headGap: 5
 
@@ -33,6 +35,7 @@ Item {
     // Smaller windows leave less room beside the bubbles, in the steps of WhatsApp Web
     readonly property int side: width < 460 ? 42 : 63
     readonly property real maximumBubbleWidth: Math.floor((width - 2 * side) * (Window.width > 1300 ? 0.65 : Window.width > 1024 ? 0.75 : 0.85))
+    readonly property real widest: grows ? maximumBubbleWidth : Math.min(maximumBubbleWidth, Math.max(200, contentWidth + paddingLeft + paddingRight))
     readonly property real maximumContentWidth: maximumBubbleWidth - paddingLeft - paddingRight
     readonly property bool hasQuote: message.quoteId.length > 0
     readonly property bool selected: Ui.selecting && !!Ui.selected[message.messageId]
@@ -154,7 +157,7 @@ Item {
                                         : { icon: "eye", text: qsTr("Show deleted message"), run: send({ do: "show_deleted", on: true }) })
         entries.push({ separator: true })
         entries.push({ icon: "select", text: qsTr("Select"), run: () => Ui.select(id) })
-        if (row.background)
+        if (row.background && message.kind !== MessageKind.Deleted)
             entries.push({ icon: "wallpaper", text: qsTr("Copy as image"), run: () => bubble.grabToImage(result => { Desktop.copyImage(result.image); Ui.toast(qsTr("Message copied as an image")) }) })
         if (can.includes("report"))
             entries.push({ icon: "report", text: qsTr("Report"), run: () => Ui.dialog("report", { chat: chat, messages: [id] }) })
@@ -211,7 +214,7 @@ Item {
         x: row.message.outgoing ? row.width - row.side - width : row.side + row.shift
         width: Math.min(row.maximumBubbleWidth,
                         Math.max(row.contentWidth + row.paddingLeft + row.paddingRight,
-                                 author.visible ? author.implicitWidth + 18 + (tag.visible ? tag.width + 8 : 0) : 0,
+                                 author.visible ? Math.min(row.widest, author.implicitWidth + 18 + (tag.visible ? tag.width + 8 : 0)) : 0,
                                  deleted.visible && deleted.item ? deleted.item.implicitWidth + 18 : 0,
                                  forwarded.visible ? (row.message.extra.often ? 190 : 118) : 0,
                                  oddLinks.visible && oddLinks.item ? oddLinks.item.implicitWidth + 18 : 0,
@@ -331,7 +334,7 @@ Item {
             y: bubble.quoteTop
             width: parent.width - 8
             wanted: row.hasQuote
-            sourceComponent: Quote { message: row.message; maximumWidth: row.maximumBubbleWidth - 8 }
+            sourceComponent: Quote { message: row.message; maximumWidth: row.widest - 8 }
         }
 
         // An address in the text that may only look like another one

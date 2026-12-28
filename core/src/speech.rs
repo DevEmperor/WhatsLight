@@ -269,7 +269,7 @@ impl Speech {
     fn start(&mut self, file: &Path, set_up: (&'static str, String)) -> std::io::Result<()> {
         let program = self.program.as_ref().ok_or(std::io::ErrorKind::NotFound)?;
         let cores = std::thread::available_parallelism().map_or(4, usize::from);
-        let mut child = std::process::Command::new("nice")
+        let mut child = engine::tools::with_large_pages(&mut std::process::Command::new("nice"))
             .arg("-n5")
             .arg(program)
             .arg(file)

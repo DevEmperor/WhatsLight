@@ -24,11 +24,32 @@ holds("hidden again", () => deleted() && !shows())
 gone("Did I leave my umbrella")
 sees("This message was deleted")
 
+// The menu has little to offer for it, and no line above or below that
+const menus = []
+Ui.menuRequested.connect(entries => menus.push(entries))
+hand.clickOn("This message was deleted", true)
+hand.wait(400)
+picture("deleted-menu")
+hand.press("Escape")
+hand.wait(200)
+hand.check("nothing to copy as an image", menus.length === 1 && !menus[0].some(entry => entry.text === "Copy as image"))
+
 // The menu does the same
 choose("This message was deleted", "Show deleted message", 300)
 holds("from the menu as well", shows)
 choose("Did I leave my umbrella", "Hide deleted message", 300)
 holds("and back", () => !shows())
+
+// Of an own answer nothing stays, neither what it quoted nor the reactions
+const messageWhere = test => { for (let at = 0; at < Core.timeline.count; ++at) { const one = pane.view.itemAtRow(at); if (one && one.message && test(one.message)) return one.message } return null }
+seek("Ha, I know exactly what you mean")
+const mine = messageWhere(one => one.text === "Ha, I know exactly what you mean").messageId
+const answer = () => messageWhere(one => one.messageId === mine)
+Core.send({ do: "react", message: mine, emoji: "👍" })
+holds("an answer with a reaction", () => answer().quoteId !== "" && answer().reactions !== "")
+Core.send({ do: "delete", messages: [mine], everyone: true })
+holds("deleted without its quote and reaction", () => answer().text === "You deleted this message" && answer().quoteId === "" && answer().reactions === "")
+picture("deleted-own")
 
 // A picture opens on its own, since the album of the chat does not have it any more
 open("City choir")

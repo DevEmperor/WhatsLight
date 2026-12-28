@@ -73,13 +73,16 @@ impl App {
         if let Some(name) = present(contact.and_then(|contact| contact.full_name.as_deref())) {
             return Some(name.to_owned());
         }
-        if let Some(name) = present(contact.and_then(|contact| contact.push_name.as_deref())).or(present(hint)) {
+        // A name that is only a number says less than the number itself
+        let says_more = |name: &&str| !engine::model::is_number_only(name);
+        let own = present(contact.and_then(|contact| contact.push_name.as_deref())).filter(says_more);
+        if let Some(name) = own.or(present(hint).filter(says_more)) {
             return Some(format!("~{}", name.trim_start_matches('~')));
         }
-        // A name that is only a number says less than the number itself
         self.chat(id)
             .map(|chat| chat.name.as_str())
-            .filter(|name| !name.is_empty() && !engine::model::is_number_only(name))
+            .filter(|name| !name.is_empty())
+            .filter(says_more)
             .map(str::to_owned)
     }
 
@@ -206,8 +209,6 @@ impl App {
         crate::text::one_line(&text)
     }
 
-    /// The window shows a person or chat for the first time and wants the picture. The file from last time is shown
-    /// at once, the engine meanwhile looks for a newer one.
     /// Our own number as people write it.
     pub(crate) fn phone(&self) -> Option<String> {
         self.me.as_deref().and_then(phone_of).map(engine::util::phone)
@@ -223,6 +224,8 @@ impl App {
         Some((path, self.avatar_versions.get(&me).copied().unwrap_or_default()))
     }
 
+    /// The window shows a person or chat for the first time and wants the picture. The file from last time is shown
+    /// at once, the engine meanwhile looks for a newer one.
     pub(crate) fn want_picture(&mut self, id: &str) {
         if !self.avatars.contains_key(id) {
             let file = self.dirs.avatar_file(id, false);

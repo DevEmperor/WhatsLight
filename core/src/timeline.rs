@@ -4,7 +4,7 @@
 use engine::app::PAGE;
 use engine::backend::{Command, LinkStatus};
 use engine::model::{
-    CallStatus, Content, InteractiveAction, InteractiveCard, Media, MediaState, Message, OnceMedia,
+    CallStatus, Content, Delivery, InteractiveAction, InteractiveCard, Media, MediaState, Message, OnceMedia,
     Quoted, phone_of,
 };
 use engine::more::{Ask, Notice};
@@ -25,6 +25,8 @@ use crate::text::{Styled, emoji_only, one_line, styled};
 /// Pictures in a row become one album from this number on, even if the sender's app did not say so.
 const LOOSE_ALBUM: usize = 4;
 const LOOSE_ALBUM_PAUSE: i64 = 120;
+/// So many closed chats can be opened again without a look into the archive, which takes a moment longer.
+const READY: usize = 12;
 
 #[derive(Default)]
 pub(crate) struct Conversation {
@@ -40,6 +42,8 @@ pub(crate) struct Conversation {
     phone_answered: Option<Instant>,
     /// Deleted messages that are shown as they were before
     pub shown: std::collections::HashSet<String>,
+    /// When somebody last looked at it
+    left: Option<Instant>,
 }
 
 impl Conversation {
@@ -77,8 +81,19 @@ impl Conversation {
         self.messages.sort_by_key(|message| (message.timestamp, message.history_order.unwrap_or(i64::MAX)));
     }
 
-    /// Forgets all but the newest pages. They come back from the archive when somebody scrolls there.
-    pub fn trim(&mut self) {
+    /// Whether everything in it comes back from the archive, just as it is.
+    fn can_go(&self) -> bool {
+        let busy = |message: &Message| {
+            message.status == Delivery::Pending
+                || message.content.media().is_some_and(|media| matches!(media.state, MediaState::Downloading | MediaState::Asking))
+        };
+        self.shown.is_empty() && !self.loading_older && !self.fetching_phone && !self.messages.iter().any(busy)
+    }
+
+    /// Nobody looks at it any more. Forgets all but the newest pages, they come back from the archive when somebody scrolls
+    /// there.
+    pub fn leave(&mut self) {
+        self.left = Some(Instant::now());
         let kept = 4 * PAGE;
         if self.messages.len() > kept {
             self.messages.drain(..self.messages.len() - kept);
@@ -673,6 +688,11 @@ impl App {
                 row.kind = "deleted";
                 row.styled.text =
                     if message.from_me { "You deleted this message" } else { "This message was deleted" }.into();
+                // What it answered, its reactions and its ticks went with it
+                row.quote = None;
+                row.status = "";
+                (row.edited, row.starred) = (false, false);
+                (row.reactions, row.my_reaction, row.reaction_count) = (String::new(), String::new(), 0);
             }
             Content::DisappearingTimer { seconds } => {
                 row.kind = "notice";
@@ -1006,6 +1026,17 @@ impl App {
         can
     }
 
+    /// Lets go of the messages of chats that nobody has looked at for the longest time, or never.
+    pub(crate) fn forget_conversations(&mut self) {
+        let known = self.conversations.iter().filter(|(chat, conversation)| self.pane_of(chat).is_none() && conversation.can_go());
+        let mut known: Vec<(Option<Instant>, String)> = known.map(|(chat, one)| (one.left, chat.clone())).collect();
+        known.sort_unstable();
+        known.truncate(known.len().saturating_sub(READY));
+        for (_, chat) in known {
+            self.conversations.remove(&chat);
+        }
+    }
+
     /// Asks for the newest messages of a chat, once.
     pub(crate) fn ensure_loaded(&mut self, chat: &str) {
         let conversation = self.conversations.entry(chat.to_owned()).or_default();
@@ -1282,6 +1313,29 @@ mod tests {
         assert_eq!(album_length(&loose[1..]), 1);
         let slow: Vec<_> = (0..4).map(|n| picture(&n.to_string(), 1000 + n * 600, None)).collect();
         assert_eq!(album_length(&slow), 1);
+    }
+
+    #[test]
+    fn chats_nobody_has_looked_at_for_long_are_forgotten() {
+        let mut app = crate::app::tests::app();
+        app.conversations.clear();
+        let name = |number: usize| format!("4477009100{number:02}@s.whatsapp.net");
+        for number in 0..READY + 6 {
+            let mut conversation = Conversation { requested: true, ..Conversation::default() };
+            conversation.messages.push(crate::demo::text("1", &name(number), &name(number), 1000, "Hello"));
+            conversation.leave();
+            app.conversations.insert(name(number), conversation);
+        }
+        // One that is open, and one whose message is still on its way
+        app.open_chat = Some(name(0));
+        app.conversations.get_mut(&name(1)).unwrap().messages[0].status = Delivery::Pending;
+        // Somebody wrote there, but it was never opened
+        app.conversations.insert("new".into(), Conversation::default());
+        app.forget_conversations();
+        let mut left: Vec<_> = app.conversations.keys().cloned().collect();
+        left.sort_unstable();
+        let expected: Vec<_> = [0, 1].into_iter().chain(6..READY + 6).map(name).collect();
+        assert_eq!(left, expected);
     }
 
     #[test]

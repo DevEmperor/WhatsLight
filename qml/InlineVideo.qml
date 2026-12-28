@@ -15,6 +15,7 @@ Rounded {
     onVisibleChanged: if (!visible) finished()
 
     VideoOutput { id: output; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectCrop }
+    VideoStart { path: root.path; output: output }
     MediaPlayer {
         source: root.path ? "file://" + encodeURI(root.path).replace(/#/g, "%23").replace(/\?/g, "%3F") : ""
         videoOutput: output

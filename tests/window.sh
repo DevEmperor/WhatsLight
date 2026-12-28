@@ -30,7 +30,7 @@ EOF
     [[ -e $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
     result=$(WHATSLIGHT_DEV=$built timeout 80 "$root/tools/headless.sh" 1600x1000 "$0" inside 2>"$work/err") || true
     echo "$result"
-    if grep -q FAILED <<<"$result" || [[ $(grep -c "^ok" <<<"$result") != 14 ]]; then
+    if grep -q FAILED <<<"$result" || [[ $(grep -c "^ok" <<<"$result") != 16 ]]; then
         echo "✗ window"
         grep -v "portal\|dbus-daemon\|^$\|statusnotifier" "$work/err" | tail -8
         exit 1
@@ -92,14 +92,21 @@ key
 expect "the key hides it" none
 key
 expect "and brings it back to its place" "210 130 940 640 0 true"
-# Only with a window of its own KWin gives the program the right to come to the front. A desktop has one, this has not
-call org.kde.KWin /KWin org.kde.KWin showDebugConsole
-sleep 1
+# KWin gives the program the right to come to the front only while it has a window of its own. Here it has none, and on a
+# desktop often neither, so both ways have to work
 echo 'import QtQuick; Window { visible: true; width: 1200; height: 900; title: "Something else" }' >"$work/other.qml"
-"$(command -v qml6 || echo /usr/lib/qt6/bin/qml)" "$work/other.qml" >/dev/null 2>&1 & other=$!
+cover() { "$(command -v qml6 || echo /usr/lib/qt6/bin/qml)" "$work/other.qml" >/dev/null 2>&1 & other=$!; }
+cover
 expect "another window is in front" "210 130 940 640 0 false"
 key
 expect "the key brings it to the front" "210 130 940 640 0 true"
+kill "$other"
+call org.kde.KWin /KWin org.kde.KWin showDebugConsole
+sleep 1
+cover
+expect "another one is in front" "210 130 940 640 0 false"
+key
+expect "the key brings it to the front with the right to do so" "210 130 940 640 0 true"
 kill "$other"
 quit
 start

@@ -9,6 +9,7 @@ Bubble {
     readonly property int showRoom: show.visible ? show.implicitWidth + 10 : 0
     readonly property bool below: show.visible && text.implicitWidth + 26 + showRoom + metaWidth > maximumContentWidth
 
+    grows: true
     headGap: 0
     contentWidth: Math.min(maximumContentWidth, text.implicitWidth + 26 + (below ? 0 : showRoom + metaWidth))
     contentHeight: text.implicitHeight + (below ? 20 : 0)

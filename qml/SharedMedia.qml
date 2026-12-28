@@ -115,7 +115,7 @@ Item {
             width: ListView.view.width
             sourceComponent: modelData.heading !== undefined ? heading : modelData.items ? tiles : modelData.item ? document : link
 
-            Component { id: heading; Label { x: 20; height: line.modelData.heading ? 38 : 4; leftPadding: 20; verticalAlignment: Text.AlignVCenter; text: line.modelData.heading; size: 13; strong: true; dim: true } }
+            Component { id: heading; Label { height: line.modelData.heading ? 38 : 4; leftPadding: shared.tab === "media" ? 12 : 26; verticalAlignment: Text.AlignVCenter; text: line.modelData.heading; size: 13; strong: true; dim: true } }
             Component {
                 id: tiles
                 Row {
@@ -142,6 +142,7 @@ Item {
                 SettingRow {
                     readonly property var file: line.modelData.item
                     iconName: shared.chosen[file.message] ? "check-circle" : "document"
+                    brief: true
                     title: file.name
                     text: [file.chatName, file.ending, file.size, file.time].filter(part => part).join(" • ")
                     onClicked: shared.choosing ? shared.toggle(file.message) : Core.send({ do: "open", message: file.message })
@@ -153,8 +154,10 @@ Item {
                 SettingRow {
                     readonly property var page: line.modelData.link
                     iconName: "link"
+                    brief: true
                     title: page.title || page.url
-                    text: [page.title ? page.url : "", page.chatName, page.chatName || !page.title ? page.time : ""].filter(part => part).join(" • ")
+                    // The menu copies all of it
+                    text: [page.title ? page.url.replace(/^https?:\/\/(www\.)?/, "").replace(/[/?#].*$/, "") : "", page.chatName, page.chatName || !page.title ? page.time : ""].filter(part => part).join(" • ")
                     onClicked: Core.send({ do: "open_link", link: page.url })
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: point => shared.showMenu(parent.page, point.position.x, point.position.y, parent) }
                 }

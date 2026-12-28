@@ -35,8 +35,8 @@ stay with the gray ones, because WhatsApp does not tell.
 
 ## Take it back before it is sent
 
-**Settings → Chats → Undo sending** lets a message wait for 3 to 30 seconds. Until then it has a bar with **Undo**, which puts the text back into
-the field, and **Send now**. Ctrl+Z takes back the last one. This is off at first.
+**Settings → Chats → Undo sending** lets a message wait for up to 30 seconds, as long as the slider says. Until then it has a bar with **Undo**,
+which puts the text back into the field, and **Send now**. Ctrl+Z takes back the last one. This is off at first.
 
 ![A message that can still be taken back](pictures/undo-send.webp)
 

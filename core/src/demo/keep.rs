@@ -1,7 +1,7 @@
 //! Reminders, tags, earlier versions and quiet reading in the demo.
 
 use engine::archive::Starred;
-use engine::more::{Ask, Mark, Reminder, Tell, Version};
+use engine::more::{Ask, Mark, Portrait, Reminder, Tell, Version};
 
 use super::*;
 
@@ -21,6 +21,8 @@ pub(super) struct Keep {
     untold: Vec<String>,
     /// Deleted messages as they were before, and when they were deleted
     deleted: Vec<(i64, Message)>,
+    /// Whose picture it was before
+    portraits: Vec<(String, Portrait)>,
 }
 
 impl Demo {
@@ -47,6 +49,12 @@ impl Demo {
         if let Some(message) = self.said(FAMILY, "Dear all") {
             self.keep.reminders.push((FAMILY.into(), message.id, now + 26 * 3600, false));
         }
+        let before = [(EMMA, "lake", 40), (EMMA, "cake", 170), (EMMA, "street", 420), (HIKE, "street", 95)];
+        for (id, (person, name, days)) in (1..).zip(before) {
+            if let Ok(picture) = std::fs::read(self.folder.join(format!("{name}.jpg"))) {
+                self.keep.portraits.push((person.into(), Portrait { id, at: now - days * 86_400, picture }));
+            }
+        }
         let picture = Content::Image {
             caption: Some("Is this the right hall?".into()),
             media: media(self.folder.join("street.jpg"), "image/jpeg", (1200, 900)),
@@ -70,6 +78,12 @@ impl Demo {
     fn tell_deleted(&mut self) {
         let list = self.keep.deleted.iter().map(|(at, message)| (message.chat.clone(), message.id.clone(), *at)).collect();
         self.later(20, Event::More(Tell::Deleted(list)));
+    }
+
+    fn tell_portraits(&mut self, person: String) {
+        let of = self.keep.portraits.iter().filter(|(whose, _)| *whose == person);
+        let list = of.map(|(_, portrait)| portrait.clone()).collect();
+        self.later(20, Event::More(Tell::Portraits { person, list }));
     }
 
     /// The message that begins like this.
@@ -189,6 +203,14 @@ impl Demo {
             }
             Ask::KeepDeleted { .. } => {}
             Ask::LoadDeleted => self.tell_deleted(),
+            Ask::KeepPortraits { .. } => {}
+            Ask::LoadPortraits { person } => self.tell_portraits(person),
+            Ask::DeletePortrait { portrait } => {
+                if let Some(at) = self.keep.portraits.iter().position(|(_, one)| one.id == portrait) {
+                    let (person, _) = self.keep.portraits.remove(at);
+                    self.tell_portraits(person);
+                }
+            }
             Ask::ShowDeleted { chat, id } => {
                 let kept = self.keep.deleted.iter().map(|(_, message)| message);
                 if let Some(message) = kept.filter(|message| message.chat == chat).find(|message| message.id == id).cloned() {

@@ -1,5 +1,7 @@
 #include "globalkeys.h"
 
+#include "savings.h"
+
 #include <KGlobalAccel>
 #include <QAction>
 #include <QDBusArgument>
@@ -124,6 +126,7 @@ void GlobalKeys::ask(const QString &method, const QVariantList &arguments, const
 
 void GlobalKeys::openSettings()
 {
+    const Savings::Usual usual;
     if (m_wanted)
         QProcess::startDetached(u"systemsettings"_s, {u"kcm_keys"_s, u"--args"_s, keysFile});
 }

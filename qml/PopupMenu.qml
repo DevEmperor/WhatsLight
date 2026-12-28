@@ -21,7 +21,8 @@ Popup {
         if (outside.closing && at.x === lastAt.x && at.y === lastAt.y)
             return
         lastAt = at
-        entries = list
+        // A line only stands between two entries, whatever is left out before or behind it
+        entries = list.filter((entry, index) => !entry.separator || index > 0 && !list[index - 1].separator && list.slice(index).some(other => !other.separator))
         header = top || null
         current = -1
         // Otherwise the size of the menu before counts

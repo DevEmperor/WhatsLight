@@ -1073,7 +1073,7 @@ impl App {
             return;
         }
         self.changed_settings.push((key.to_owned(), value));
-        if self.demo.is_none() {
+        if self.demo.is_none() && !self.only_looks {
             self.settings.save(&self.settings_file);
         }
     }
@@ -1095,6 +1095,7 @@ impl App {
             "proxy" => self.send(Command::SetProxy(self.settings.proxy.clone())),
             "full_history" => self.ask(Ask::FullHistory { on: self.settings.full_history }),
             "keep_deleted" => self.ask(Ask::KeepDeleted { on: self.settings.keep_deleted }),
+            "keep_portraits" => self.ask(Ask::KeepPortraits { on: self.settings.keep_portraits }),
             "fill_archive" => {
                 self.send(Command::SetHistoryPrefetch { on: self.settings.fill_archive, focused: self.open_chat.clone() });
             }
@@ -1173,6 +1174,7 @@ impl App {
             self.divider = (unread > 0).then_some(Divider { count: unread, at: None });
             self.open_chat = Some(chat.clone());
             self.ensure_loaded(&chat);
+            self.forget_conversations();
             self.place_divider(&chat);
             self.send(Command::SetHistoryPrefetch { on: self.settings.fill_archive, focused: Some(chat.clone()) });
             self.send(Command::LoadPins(chat.clone()));
@@ -1218,7 +1220,7 @@ impl App {
             self.save_draft(&chat);
             // Keep the newest pages only, a long read may have loaded thousands of messages
             if let Some(conversation) = self.conversations.get_mut(&chat) {
-                conversation.trim();
+                conversation.leave();
             }
         }
         self.divider = None;

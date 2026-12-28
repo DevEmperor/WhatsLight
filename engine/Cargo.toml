@@ -15,7 +15,7 @@ path = "src/lib.rs"
 
 [dependencies]
 # Protocol
-whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "5c6f40166eec139569708e9583bccb90d82011a4", default-features = false, features = ["sqlite-storage", "tokio-transport", "tokio-runtime", "ureq-client", "tokio-native", "voip", "ring", "passkey"] }
+whatsapp-rust = { git = "https://github.com/oxidezap/whatsapp-rust", rev = "bc72accdee2b240d4d60429bd242e08dcb6361af", default-features = false, features = ["sqlite-storage", "tokio-transport", "tokio-runtime", "ureq-client", "tokio-native", "voip", "ring", "passkey"] }
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "time", "macros", "fs", "net", "io-util"] }
 async-channel = "2.5"
 tokio-websockets = { version = "0.13.3", default-features = false, features = ["client"] }
