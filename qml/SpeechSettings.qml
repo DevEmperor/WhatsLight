@@ -93,7 +93,7 @@ Column {
         iconName: "delete"
         danger: true
         title: qsTr("Delete all transcripts")
-        text: page.speech.kept === 1 ? qsTr("1 on this computer, the voice message stays") : qsTr("%1 on this computer, the voice messages stay").arg(page.speech.kept)
+        text: qsTr("%n on this computer, the voice messages stay", "1 on this computer, the voice message stays", page.speech.kept || 0)
         onClicked: Core.send({ do: "forget_transcripts" })
     }
 }

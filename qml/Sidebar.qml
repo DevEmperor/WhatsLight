@@ -16,10 +16,17 @@ Rectangle {
         Ui.go("chats")
         chats.focusSearch()
     }
+    // Whether there was one
+    function endSearch() {
+        if (!chats.searching && !chats.sought)
+            return false
+        chats.leaveSearch()
+        return true
+    }
     // Somebody wants to see a chat, and there is no room for both
     Connections {
         target: Ui
-        function onUncovered() { if (chats.searching || chats.sought) chats.leaveSearch() }
+        function onUncovered() { sidebar.endSearch() }
     }
     function step(by) { chats.step(by) }
     function openAt(number) { chats.openAt(number) }

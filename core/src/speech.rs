@@ -18,6 +18,7 @@ use sha2::{Digest, Sha256};
 
 use crate::Input;
 use crate::app::App;
+use crate::language::{say, tr};
 
 /// How long a model takes for a second of sound, until it was measured here
 const PACE: f32 = 0.04;
@@ -30,7 +31,8 @@ const PROCESSOR: &str = "cpu";
 pub(crate) struct Model {
     pub id: &'static str,
     name: &'static str,
-    text: &'static str,
+    /// So many European languages it knows
+    languages: u32,
     /// Ends with a slash and names one state of the repository, so the file stays the one with this sum
     source: &'static str,
     file: &'static str,
@@ -44,7 +46,7 @@ pub(crate) struct Model {
 pub(crate) static MODELS: [Model; 1] = [Model {
     id: "parakeet-ultra",
     name: "Parakeet Ultra",
-    text: "Recognizes 25 European languages by itself",
+    languages: 25,
     source: "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/a1539be1b849ea7463b88343e5277b373d0c4ea9/",
     file: "parakeet-ultra-Q8_0.gguf",
     shared: "models--handy-computer--parakeet-ultra-gguf",
@@ -368,8 +370,9 @@ impl App {
             "models": MODELS.iter().map(|model| {
                 let loading = self.speech.download.as_ref().filter(|download| download.model.id == model.id);
                 json!({
-                    "id": model.id, "name": model.name, "text": model.text,
-                    "size": engine::util::bytes(model.size),
+                    "id": model.id, "name": model.name,
+                    "text": say!("Recognizes {number} European languages by itself", number = model.languages),
+                    "size": crate::numbers::size(model.size),
                     "own": self.speech.owns(model),
                     "handy": model.of_handy(&self.speech.stores).is_some(),
                     "percent": loading.map(|download| download.bytes * 100 / model.size.max(1)),
@@ -488,7 +491,7 @@ impl App {
         {
             log::warn!("the transcription helper did not start: {error}");
             self.forget_waiting();
-            return self.fail("Transcription could not be started");
+            return self.fail(tr("Transcription could not be started"));
         }
         // One at a time, the answer starts the next one
         if self.speech.idle.take().is_some()
@@ -521,7 +524,7 @@ impl App {
                     Err(error) => {
                         log::warn!("the speech model could not be downloaded: {error}");
                         self.forget_waiting();
-                        self.fail("The speech model could not be downloaded");
+                        self.fail(tr("The speech model could not be downloaded"));
                     }
                 }
             }
@@ -548,7 +551,7 @@ impl App {
                         self.continue_speech();
                     } else if !self.speech.waiting.is_empty() {
                         self.forget_waiting();
-                        self.fail("Transcription stopped unexpectedly");
+                        self.fail(tr("Transcription stopped unexpectedly"));
                     }
                 }
             }
@@ -601,7 +604,7 @@ impl App {
             }
             (None, Some(_)) => {
                 log::warn!("a message could not be transcribed");
-                self.fail("This message could not be transcribed");
+                self.fail(tr("This message could not be transcribed"));
             }
             _ => {}
         }
@@ -653,7 +656,7 @@ impl App {
         if folder.exists()
             && let Err(error) = std::fs::remove_dir_all(&folder)
         {
-            self.fail(format!("The model could not be deleted: {error}"));
+            self.fail(say!("The model could not be deleted: {error}", error));
         }
         self.changes.side = true;
     }
@@ -875,7 +878,7 @@ mod tests {
     }
 
     fn model(source: &'static str, sha256: &'static str) -> Model {
-        Model { id: "test", name: "", text: "", source, file: "words.gguf", shared: "models--test", size: 11, sha256 }
+        Model { id: "test", name: "", languages: 1, source, file: "words.gguf", shared: "models--test", size: 11, sha256 }
     }
 
     const HELLO: &str = "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9";

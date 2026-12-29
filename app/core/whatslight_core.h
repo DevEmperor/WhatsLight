@@ -24,6 +24,8 @@ WhatsLightCore *whatslight_start(const char *options, void *context, WhatsLightC
 void whatslight_send(WhatsLightCore *core, const char *json);
 void whatslight_stop(WhatsLightCore *core);
 
+uint8_t *whatslight_language(const char *wanted, const char *desktop, size_t *length);
+size_t whatslight_plural(const char *language, uint64_t number);
 uint8_t *whatslight_emoji(size_t *length);
 uint8_t *whatslight_thumbnail(const char *key, size_t *length);
 void whatslight_free(uint8_t *bytes, size_t length);

@@ -11,6 +11,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::language::{counted, locale, tr};
+use crate::numbers;
 
 /// Files from this size on are worth a look when space is short
 const LARGE: u64 = 5 * 1024 * 1024;
@@ -104,11 +106,8 @@ impl App {
         let files = files.into_iter().map(|file| (file.chat.clone(), file.id.clone())).collect();
         if count > 0 {
             self.ask(Ask::DeleteFiles { files });
-            self.toast(if count == 1 {
-                format!("1 file deleted, {} free again", util::bytes(size))
-            } else {
-                format!("{count} files deleted, {} free again", util::bytes(size))
-            });
+            let text = counted(count as u64, "1 file deleted, {size} free again", "{n} files deleted, {size} free again");
+            self.toast(text.replace("{size}", &numbers::size(size)));
         }
     }
 
@@ -145,7 +144,7 @@ impl App {
                 let mut view = self.tile(message);
                 view["chat"] = json!(message.chat);
                 view["chatName"] = json!(self.title_of(&message.chat));
-                view["from"] = json!(if message.from_me { "You".into() } else { self.person(&message.sender, message.sender_name.as_deref()) });
+                view["from"] = json!(if message.from_me { tr("You").into() } else { self.person(&message.sender, message.sender_name.as_deref()) });
                 if library.hunt.kind != "link" {
                     return vec![view];
                 }
@@ -209,7 +208,7 @@ impl App {
         let kinds = |sizes: &BTreeMap<&str, u64>| -> Vec<Value> {
             ["photos", "videos", "audio", "documents", "other"]
                 .iter()
-                .filter_map(|kind| Some(json!({ "kind": kind, "size": util::bytes(*sizes.get(kind)?), "bytes": sizes[kind] })))
+                .filter_map(|kind| Some(json!({ "kind": kind, "size": numbers::size(*sizes.get(kind)?), "bytes": sizes[kind] })))
                 .collect()
         };
         let rows: Vec<Value> = chats
@@ -218,7 +217,7 @@ impl App {
             .map(|(id, (size, count, sizes))| {
                 json!({
                     "id": id, "title": self.title_of(id), "group": self.chat(id).is_some_and(Chat::is_group),
-                    "size": util::bytes(*size), "bytes": size, "files": count, "kinds": kinds(sizes),
+                    "size": numbers::size(*size), "bytes": size, "files": count, "kinds": kinds(sizes),
                 })
             })
             .collect();
@@ -232,13 +231,13 @@ impl App {
                 json!({
                     "message": file.id, "chat": file.chat, "title": self.title_of(&file.chat), "kind": group(&file.kind),
                     "name": file.name, "path": file.path, "video": file.kind == "video",
-                    "size": util::bytes(file.size), "bytes": file.size,
-                    "time": util::chat_stamp(crate::names::LOCALE, file.at),
+                    "size": numbers::size(file.size), "bytes": file.size,
+                    "time": util::chat_stamp(locale(), file.at),
                 })
             })
             .collect();
         let total: u64 = files.iter().map(|file| file.size).sum();
-        self.out.set("files", &json!({ "total": util::bytes(total), "bytes": total, "chats": rows, "large": large }));
+        self.out.set("files", &json!({ "total": numbers::size(total), "bytes": total, "chats": rows, "large": large }));
     }
 
     /// Deletes the oldest files if there is a limit and it is reached, every now and then.

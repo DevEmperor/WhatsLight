@@ -1,6 +1,7 @@
 //! The chat list: order, filters, search and what each row shows.
 
 use engine::archive::Starred;
+use engine::i18n::Locale;
 use engine::markup;
 use engine::model::{Chat, ChatActivity, ChatKind, Delivery, Message, phone_of};
 use engine::more::Mark;
@@ -8,7 +9,7 @@ use engine::util;
 use serde::Serialize;
 
 use crate::app::App;
-use crate::names::LOCALE;
+use crate::language::{counted, locale, say, tr};
 use crate::output::Line;
 use crate::panes::MAIN;
 use crate::text::one_line;
@@ -119,7 +120,18 @@ fn unheard(symbol: &str, status: Delivery) -> bool {
     symbol == "mic" && status != Delivery::Played
 }
 
-/// Splits "Photo: at the lake" into the symbol of a photo and the words. Without own words the label stays.
+/// A line that begins with a label of the engine, such as "Disappearing messages: 7 days", in the language of the app.
+fn in_our_language(summary: &str) -> String {
+    let timer = |locale, seconds| util::disappearing_line(locale, Some(seconds)).unwrap_or_default();
+    match [0, 86_400, 604_800, 7_776_000].into_iter().find(|seconds| timer(Locale::English, *seconds) == summary) {
+        Some(seconds) => timer(locale(), seconds),
+        None if summary == "Group invite" => tr("Group invite").to_owned(),
+        None => engine::model::localized_summary(locale(), summary).into_owned(),
+    }
+}
+
+/// Splits "Photo: at the lake" into the symbol of a photo and the words. Without own words the label stays. The archive
+/// has the labels in English.
 pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
     const LABELS: [(&str, &str); 23] = [
         ("Group invite", "group"),
@@ -147,40 +159,35 @@ pub(crate) fn symbol(summary: &str) -> (&'static str, String) {
         ("Unsupported message", "deleted"),
     ];
     // What the engine cannot show by itself has cards of our own
-    const CARDS: [(&str, &str, &str); 8] = [
-        ("event", "calendar", "Event"),
-        ("group invite", "group", "Group invite"),
-        ("channel invite", "channels", "Channel admin invite"),
-        ("product", "storefront", "Product"),
-        ("payment", "deleted", "Payment"),
-        ("call", "call", "Scheduled call"),
-        ("message", "phone", "Open your phone to see this message"),
-        (engine::model::WAITING_FOR_MESSAGE, "timer", "Waiting for this message"),
-    ];
-    for (what, symbol, words) in CARDS {
-        if summary.strip_prefix("Unsupported message (").and_then(|rest| rest.strip_suffix(')')) == Some(what) {
+    if let Some(what) = summary.strip_prefix("Unsupported message (").and_then(|rest| rest.strip_suffix(')')) {
+        let (symbol, words) = match what {
+            "event" => ("calendar", tr("Event")),
+            "group invite" => ("group", tr("Group invite")),
+            "channel invite" => ("channels", tr("Channel admin invite")),
+            "product" => ("storefront", tr("Product")),
+            "payment" => ("deleted", tr("Payment")),
+            "call" => ("call", tr("Scheduled call")),
+            "message" => ("phone", tr("Open your phone to see this message")),
+            engine::model::WAITING_FOR_MESSAGE => ("timer", tr("Waiting for this message")),
+            _ => ("", ""),
+        };
+        if !words.is_empty() {
             return (symbol, words.to_owned());
         }
     }
     for (label, symbol) in LABELS {
         let Some(rest) = summary.strip_prefix(label) else { continue };
-        if rest.is_empty() || symbol == "view-once" {
-            return (symbol, summary.to_owned());
+        if rest.is_empty() || rest == " ended" || symbol == "view-once" {
+            return (symbol, in_our_language(summary));
         }
         if let Some(words) = rest.strip_prefix(": ") {
             // The question of a poll, a caption or a file name says it all
-            return match symbol {
-                "timer" => (symbol, summary.to_owned()),
-                _ => (symbol, words.to_owned()),
-            };
+            return (symbol, if symbol == "timer" { in_our_language(summary) } else { words.to_owned() });
         }
         if rest.starts_with(" (") {
             // A voice message shows its length
             let inner = rest.trim_start_matches(" (").trim_end_matches(')');
-            return (symbol, if symbol == "mic" { inner.to_owned() } else { summary.to_owned() });
-        }
-        if rest == " ended" {
-            return (symbol, summary.to_owned());
+            return (symbol, if symbol == "mic" { inner.to_owned() } else { in_our_language(summary) });
         }
     }
     ("", summary.to_owned())
@@ -365,12 +372,12 @@ impl App {
             (row.reminder, row.due) = (words, due);
         }
         if chat.last_activity > 0 {
-            row.time = util::chat_stamp(LOCALE, chat.last_activity);
+            row.time = util::chat_stamp(locale(), chat.last_activity);
         }
         let open = self.pane_of(&chat.id).is_some();
         if let Some(draft) = self.drafts.get(&chat.id).filter(|draft| !open && !draft.trim().is_empty()) {
             row.draft = true;
-            row.sender = "Draft:".into();
+            row.sender = tr("Draft:").into();
             row.text = one_line(&markup::plain(draft, &[]));
             return row;
         }
@@ -383,7 +390,7 @@ impl App {
             if last.from_me {
                 row.status = if symbol.contains("call") || symbol == "deleted" || symbol == "timer" { "" } else { status(last.status) };
                 if symbol == "deleted" {
-                    row.text = "You deleted this message".into();
+                    row.text = tr("You deleted this message").into();
                 }
             } else if chat.is_group() && symbol != "timer" {
                 row.sender = format!("{}:", self.short(&last.sender, last.sender_name.as_deref()));
@@ -397,19 +404,24 @@ impl App {
         let Some(typing) = self.typing.get(&chat.id).filter(|typing| !typing.is_empty()) else {
             return String::new();
         };
-        let does = |activity: ChatActivity| match activity {
-            ChatActivity::Typing => "typing…",
-            ChatActivity::RecordingAudio => "recording audio…",
-        };
         if !chat.is_group() {
-            return does(typing[0].activity).into();
+            return match typing[0].activity {
+                ChatActivity::Typing => tr("typing…").into(),
+                ChatActivity::RecordingAudio => tr("recording audio…").into(),
+            };
         }
         match typing.as_slice() {
-            [one] => format!("{} is {}", self.short(&one.sender, None), does(one.activity)),
-            [one, two] if !row => {
-                format!("{} and {} are typing…", self.short(&one.sender, None), self.short(&two.sender, None))
+            [one] => {
+                let who = self.short(&one.sender, None);
+                match one.activity {
+                    ChatActivity::Typing => say!("{who} is typing…", who),
+                    ChatActivity::RecordingAudio => say!("{who} is recording audio…", who),
+                }
             }
-            several => format!("{} people are typing…", several.len()),
+            [one, two] if !row => {
+                say!("{one} and {two} are typing…", one = self.short(&one.sender, None), two = self.short(&two.sender, None))
+            }
+            several => counted(several.len() as u64, "1 person is typing…", "{n} people are typing…"),
         }
     }
 
@@ -424,7 +436,7 @@ impl App {
             .filter_map(|chat| {
                 let title = self.title(chat);
                 let score = fits(&util::search_key(title.trim_start_matches('~')), &needle)?;
-                let kind = if chat.is_channel() { "Channel" } else if chat.is_group() { "Group" } else { "Chat" };
+                let kind = if chat.is_channel() { tr("Channel") } else if chat.is_group() { tr("Group") } else { tr("Chat") };
                 let account = Some(self.out.label.as_str()).filter(|label| several && !label.is_empty());
                 let file = self.dirs.avatar_file(&chat.id, false);
                 Some(Found {
@@ -463,7 +475,7 @@ impl App {
             .collect();
         chats.sort_by_key(|(chat, _)| std::cmp::Reverse(chat.last_activity));
         if !chats.is_empty() {
-            lines.push(heading("Chats"));
+            lines.push(heading(tr("Chats")));
             for (chat, title) in chats.into_iter().take(50) {
                 let mut row = self.chat_row(chat, now);
                 row.found = Vec::new();
@@ -482,7 +494,7 @@ impl App {
             .collect();
         people.sort_by_key(|(_, name)| name.to_lowercase());
         if !people.is_empty() {
-            lines.push(heading("Contacts"));
+            lines.push(heading(tr("Contacts")));
             for (id, title) in people.into_iter().take(30) {
                 let text = phone_of(&id).map(util::phone).unwrap_or_default();
                 let row = Row { key: format!("contact {id}"), kind: "contact", id, title, text, ..Row::default() };
@@ -497,7 +509,7 @@ impl App {
             .take(200)
             .collect();
         if self.search_hits_for == query && !hits.is_empty() {
-            lines.push(heading("Messages"));
+            lines.push(heading(tr("Messages")));
             for hit in hits {
                 let row = self.hit_row(hit, query);
                 lines.push(Line::new(row.key.clone(), &row));
@@ -517,7 +529,7 @@ impl App {
         let symbol = if spoken.is_some() { "mic" } else { "" };
         let text = excerpt(spoken.cloned().unwrap_or_else(|| self.plain(hit)), query);
         let sender = if hit.from_me {
-            "You:".into()
+            tr("You:").into()
         } else if chat.is_some_and(Chat::is_group) {
             format!("{}:", self.short(&hit.sender, hit.sender_name.as_deref()))
         } else {
@@ -530,7 +542,7 @@ impl App {
             message: hit.id.clone(),
             title: self.title_of(&hit.chat),
             group: chat.is_some_and(Chat::is_group),
-            time: util::chat_stamp(LOCALE, hit.timestamp),
+            time: util::chat_stamp(locale(), hit.timestamp),
             found: occurrences(&text, query),
             symbol,
             unheard: unheard(symbol, hit.status),
@@ -547,7 +559,7 @@ impl App {
             .iter()
             .map(|hit| {
                 let mut row = self.hit_row(hit, query);
-                row.title = if hit.from_me { "You".into() } else { self.person(&hit.sender, hit.sender_name.as_deref()) };
+                row.title = if hit.from_me { tr("You").into() } else { self.person(&hit.sender, hit.sender_name.as_deref()) };
                 row.sender = String::new();
                 row.status = if hit.from_me { status(hit.status) } else { "" };
                 Line::new(row.key.clone(), &row)
@@ -578,11 +590,11 @@ impl App {
                 row.starred = self.stars.get(&message.chat).is_some_and(|stars| stars.contains(&message.id));
                 let chat = self.title_of(&message.chat);
                 row.title = if message.from_me {
-                    format!("You › {chat}")
+                    format!("{} › {chat}", tr("You"))
                 } else if row.group {
                     format!("{} › {chat}", self.person(&message.sender, message.sender_name.as_deref()))
                 } else {
-                    format!("{chat} › You")
+                    format!("{chat} › {}", tr("You"))
                 };
                 let (symbol, text) = match &message.content {
                     engine::model::Content::Text { .. } => ("", row.text),
@@ -605,7 +617,7 @@ impl App {
             title: self.title_of(id),
             group: self.chat(id).is_some_and(Chat::is_group),
             channel: self.chat(id).is_some_and(Chat::is_channel),
-            text: "The whole chat".into(),
+            text: tr("The whole chat").into(),
             reminder: come_back["time"].as_str().unwrap_or_default().to_owned(),
             due: come_back["due"] == true,
             come_back: Some(come_back),
@@ -623,7 +635,7 @@ impl App {
                 // The picture of who wrote it
                 row.id = if message.from_me { self.me.clone().unwrap_or_default() } else { message.sender.clone() };
                 row.title = if message.from_me {
-                    "You".into()
+                    tr("You").into()
                 } else if std::mem::take(&mut row.group) {
                     self.person(&message.sender, message.sender_name.as_deref())
                 } else {
@@ -665,7 +677,7 @@ impl App {
             let person = Person {
                 id: me,
                 title: self.title_of(me),
-                text: "Message yourself".into(),
+                text: tr("Message yourself").into(),
                 letter: String::new(),
                 phone: phone_of(me).map(util::phone).unwrap_or_default(),
                 me: true,

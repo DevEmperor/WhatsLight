@@ -19,6 +19,6 @@ Dialog {
         Label { width: Math.min(implicitWidth, dialog.width - 90); text: dialog.given.name || ""; size: 20 }
         Icon { anchors.verticalCenter: parent.verticalCenter; visible: !!dialog.given.verified; iconName: "verified"; size: 18; color: Theme.accent }
     }
-    Label { anchors.horizontalCenter: parent.horizontalCenter; text: dialog.given.count === "1" ? qsTr("Channel · 1 follower") : qsTr("Channel · %1 followers").arg(dialog.given.count || 0); size: 14; dim: true }
+    Label { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Channel") + " · " + Ui.followers(dialog.given); size: 14; dim: true }
     Label { width: parent.width; topPadding: 8; visible: text !== ""; text: dialog.given.text || ""; size: 14.5; wrapMode: Text.Wrap; maximumLineCount: 8 }
 }

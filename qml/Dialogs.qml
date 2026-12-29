@@ -179,12 +179,12 @@ Item {
         id: deleteChats
         Dialog {
             property var given: ({})
-            title: given.chats.length === 1 ? qsTr("Delete this chat?") : qsTr("Delete %1 chats?").arg(given.chats.length)
+            title: qsTr("Delete %n chats?", "Delete this chat?", given.chats.length)
             text: qsTr("Messages will be removed from all devices. You stay in the groups among them.")
             confirm: qsTr("Delete")
             danger: true
             onConfirmed: {
-                Core.send({ do: "several", chats: given.chats, request: { do: "delete_chat" }, text: given.chats.length === 1 ? qsTr("Chat deleted") : qsTr("%1 chats deleted").arg(given.chats.length) })
+                Core.send({ do: "several", chats: given.chats, request: { do: "delete_chat" }, text: qsTr("%n chats deleted", "Chat deleted", given.chats.length) })
                 Ui.stopPicking()
             }
         }
@@ -338,7 +338,7 @@ Item {
         Dialog {
             id: dialog
             property var given: ({})
-            title: given.messages.length > 1 ? qsTr("Delete %1 messages?").arg(given.messages.length) : qsTr("Delete message?")
+            title: qsTr("Delete %n messages?", "Delete message?", given.messages.length)
             cancel: ""
             Column {
                 anchors.right: parent.right
@@ -451,7 +451,7 @@ Item {
             onConfirmed: {
                 for (const chat of receivers.chosenIds)
                     Core.send({ do: "send_text", chat: chat, text: given.text })
-                Ui.toast(receivers.chosenIds.length === 1 ? qsTr("Sent to 1 chat") : qsTr("Sent to %1 chats").arg(receivers.chosenIds.length))
+                Ui.toast(qsTr("Sent to %n chats", "Sent to 1 chat", receivers.chosenIds.length))
             }
             PeopleList { id: receivers; x: -20; width: parent.width + 40; height: fitting(380); choosing: true; chats: true; most: 5 }
         }
@@ -661,7 +661,7 @@ Item {
             property var given: ({})
             readonly property var found: Core.state.invite || ({})
             title: found.error ? qsTr("Couldn't open the invite") : found.title || qsTr("Loading")
-            text: found.error || (found.members ? qsTr("Group · %1 members").arg(found.members) : "")
+            text: found.error || (found.members ? qsTr("Group · %n members", "Group · 1 member", found.members) : "")
             confirm: found.error || !found.title ? "" : found.member ? qsTr("Open chat") : found.approval ? qsTr("Request to join") : qsTr("Join group")
             ready: !found.joining
             onConfirmed: found.member ? Ui.openChat(found.id) : Core.send({ do: "join_invite", code: found.code })

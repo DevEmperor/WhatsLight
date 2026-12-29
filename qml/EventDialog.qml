@@ -59,7 +59,7 @@ Dialog {
                             margin: 0
                             person: modelData.id
                             title: modelData.name
-                            text: modelData.guests ? qsTr("and %1 guest").arg(modelData.guests) : ""
+                            text: modelData.guests ? qsTr("and %n guests", "and 1 guest", modelData.guests) : ""
                         }
                     }
                 }

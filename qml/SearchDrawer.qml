@@ -65,7 +65,7 @@ Item {
             spacing: 8
             FilterChip {
                 visible: drawer.day !== null
-                text: drawer.day ? drawer.day.toLocaleDateString(Ui.locale, "d MMM yyyy") + "  ×" : ""
+                text: drawer.day ? drawer.day.toLocaleDateString(Ui.locale, qsTr("d MMM yyyy", "date format")) + "  ×" : ""
                 chosen: true
                 onClicked: { drawer.day = null; drawer.search() }
             }

@@ -7,11 +7,15 @@ use engine::backend::LinkStatus;
 use engine::model::{Chat, Content, Message, phone_of};
 use engine::privacy::PrivacyKind;
 use engine::util;
+use jiff::civil::Weekday;
 use serde_json::{Value, json};
 
 use crate::app::App;
 use crate::chats::status;
-use crate::names::{LOCALE, colour};
+use crate::dates::past_in_sentence;
+use crate::language::{counted, locale, say, tr};
+use crate::names::colour;
+use crate::numbers::size;
 use crate::output::Line;
 use crate::pictures;
 use crate::text::{one_line, seen, styled};
@@ -132,12 +136,12 @@ impl App {
                 json!({
                     "exceptions": kind.has_exceptions(),
                     "kind": kind.wire_name(),
-                    "label": kind.label(LOCALE),
-                    "value": self.privacy.get(kind).map(|choice| choice.label(LOCALE)),
+                    "label": kind.label(locale()),
+                    "value": self.privacy.get(kind).map(|choice| choice.label(locale())),
                     "chosen": self.privacy.get(kind).map(|choice| format!("{choice:?}")),
                     "saving": self.privacy.pending(kind),
                     "choices": kind.choices().iter().map(|choice| {
-                        json!({ "key": format!("{choice:?}"), "label": choice.label(LOCALE) })
+                        json!({ "key": format!("{choice:?}"), "label": choice.label(locale()) })
                     }).collect::<Vec<_>>(),
                 })
             })
@@ -155,11 +159,11 @@ impl App {
         );
         let storage = self.storage.map(|storage| {
             json!([
-                { "label": "Photos", "files": storage.images, "size": util::bytes(storage.image_bytes) },
-                { "label": "Videos", "files": storage.videos, "size": util::bytes(storage.video_bytes) },
-                { "label": "Stickers", "files": storage.stickers, "size": util::bytes(storage.sticker_bytes) },
-                { "label": "Other files", "files": storage.other, "size": util::bytes(storage.other_bytes) },
-                { "label": "Total", "files": storage.files_total(), "size": util::bytes(storage.bytes_total()) },
+                { "label": tr("Photos"), "files": storage.images, "size": size(storage.image_bytes) },
+                { "label": tr("Videos"), "files": storage.videos, "size": size(storage.video_bytes) },
+                { "label": tr("Stickers"), "files": storage.stickers, "size": size(storage.sticker_bytes) },
+                { "label": tr("Other files"), "files": storage.other, "size": size(storage.other_bytes) },
+                { "label": tr("Total"), "files": storage.files_total(), "size": size(storage.bytes_total()) },
             ])
         });
         self.out.set("storage", &storage);
@@ -217,20 +221,20 @@ impl App {
         }
         if chat.is_channel() {
             return match self.more.channels.get(&chat.id).and_then(|channel| channel["followers"].as_u64()) {
-                Some(1) => "1 follower".into(),
-                Some(count) => format!("{} followers", short_number(count)),
-                None => "Channel".into(),
+                Some(count) if count < 1000 => counted(count, "1 follower", "{n} followers"),
+                Some(count) => say!("{number} followers", number = short_number(count)),
+                None => tr("Channel").into(),
             };
         }
         if chat.is_group() {
             return self.members_line(chat);
         }
         if self.is_me(&chat.id) {
-            return "Message yourself".into();
+            return tr("Message yourself").into();
         }
         match self.presence.get(&chat.id) {
-            Some(presence) if presence.online => "online".into(),
-            Some(presence) => presence.last_seen.map(|time| util::last_seen(LOCALE, time)).unwrap_or_default(),
+            Some(presence) if presence.online => tr("online").into(),
+            Some(presence) => presence.last_seen.map(|time| util::last_seen(locale(), time)).unwrap_or_default(),
             None => String::new(),
         }
     }
@@ -388,7 +392,7 @@ impl App {
                     .map(|link| {
                         json!({
                             "message": link.message, "url": link.url, "title": link.title,
-                            "time": util::chat_stamp(LOCALE, link.timestamp),
+                            "time": util::chat_stamp(locale(), link.timestamp),
                         })
                     })
                     .collect()
@@ -400,26 +404,24 @@ impl App {
         let notices = self.more.notices.get(&info.chat);
         let mut past: Vec<Value> = Vec::new();
         for notice in notices.into_iter().flatten().rev().filter(|notice| now - notice.at < 60 * 86_400) {
-            let word = match notice.kind.as_str() {
-                "leave" => "Left",
-                "remove" => "Removed",
+            let when = util::moment_stamp(locale(), notice.at);
+            let text = match notice.kind.as_str() {
+                "leave" => say!("Left {when}", when),
+                "remove" => say!("Removed {when}", when),
                 _ => continue,
             };
             for id in &notice.whom {
                 if !chat.participants.contains(id) && !past.iter().any(|known| known["id"] == json!(id)) {
-                    past.push(json!({
-                        "id": id, "name": self.person(id, None),
-                        "text": format!("{word} {}", util::moment_stamp(LOCALE, notice.at)),
-                    }));
+                    past.push(json!({ "id": id, "name": self.person(id, None), "text": text }));
                 }
             }
         }
         let created = notices.into_iter().flatten().find(|notice| notice.kind == "create").map(|notice| {
-            let day = util::day_key(notice.at).map(|day| util::short_date(LOCALE, day)).unwrap_or_default();
+            let day = util::day_key(notice.at).map(|day| util::short_date(locale(), day)).unwrap_or_default();
             match notice.who.as_str() {
-                "" => format!("Created on {day}"),
-                who if self.is_me(who) => format!("Created by you on {day}"),
-                who => format!("Created by {} on {day}", self.person(who, None).trim_start_matches('~')),
+                "" => say!("Created on {day}", day),
+                who if self.is_me(who) => say!("Created by you on {day}", day),
+                who => say!("Created by {who} on {day}", who = self.person(who, None).trim_start_matches('~'), day),
             }
         });
         let requests: Vec<Value> = self
@@ -431,7 +433,7 @@ impl App {
             .map(|(id, at)| {
                 json!({
                     "id": id, "name": self.person(id, None),
-                    "text": format!("Asked {}", util::moment_stamp(LOCALE, *at)),
+                    "text": say!("Asked {when}", when = util::moment_stamp(locale(), *at)),
                 })
             })
             .collect();
@@ -439,22 +441,23 @@ impl App {
             let mut channel = channel.clone();
             channel["count"] = json!(short_number(channel["followers"].as_u64().unwrap_or_default()));
             let role = |role: Option<&str>| match role {
-                Some("owner") => "Owner",
-                Some("admin") => "Admin",
+                Some("owner") => tr("Owner"),
+                Some("admin") => tr("Admin"),
                 _ => "",
             };
             channel["people"] = json!(self.more.followers.get(&info.chat).and_then(Value::as_array).map(|people| {
                 let mut people: Vec<Value> = people.iter().map(|person| {
                     let id = person["id"].as_str().unwrap_or_default();
                     json!({
-                        "id": id, "name": self.person(id, person["name"].as_str()), "role": role(person["role"].as_str()),
+                        "id": id, "name": self.person(id, person["name"].as_str()),
+                        "role": person["role"], "badge": role(person["role"].as_str()),
                         "text": person["since"].as_i64().and_then(util::day_key)
-                            .map(|day| format!("Follows since {}", util::short_date(LOCALE, day))),
+                            .map(|day| say!("Follows since {day}", day = util::short_date(locale(), day))),
                     })
                 }).collect();
                 people.sort_by_key(|person| match person["role"].as_str() {
-                    Some("Owner") => 0,
-                    Some("Admin") => 1,
+                    Some("owner") => 0,
+                    Some("admin") => 1,
                     _ => 2,
                 });
                 people
@@ -468,7 +471,7 @@ impl App {
                 json!({
                     "reached": short_number(reached), "net": format!("{sign}{}", short_number(net.unsigned_abs())),
                     "days": days.iter().map(|day| json!({
-                        "day": day[0].as_i64().and_then(util::day_key).map(|day| util::short_date(LOCALE, day)),
+                        "day": day[0].as_i64().and_then(util::day_key).map(|day| util::short_date(locale(), day)),
                         "follows": day[1], "unfollows": day[2],
                     })).collect::<Vec<_>>(),
                     "countries": countries.iter().map(|country| json!({
@@ -476,7 +479,7 @@ impl App {
                     })).collect::<Vec<_>>(),
                 })
             });
-            channel["created"] = json!(channel["created"].as_i64().and_then(util::day_key).map(|day| util::short_date(LOCALE, day)));
+            channel["created"] = json!(channel["created"].as_i64().and_then(util::day_key).map(|day| util::short_date(locale(), day)));
             channel
         });
         let more = json!({
@@ -517,7 +520,7 @@ impl App {
             "muted": chat.muted(util::now()),
             "blocked": self.blocklist.contains(&chat.id),
             "favorite": chat.favorite,
-            "disappearing": util::disappearing_value(LOCALE, chat.disappearing_timer().unwrap_or(0)),
+            "disappearing": util::disappearing_value(locale(), chat.disappearing_timer().unwrap_or(0)),
             "disappearingSeconds": chat.disappearing_timer().unwrap_or(0),
             "starred": self.stars.get(&chat.id).map_or(0, |stars| stars.len()),
             "canEdit": chat.can_edit_info(),
@@ -553,14 +556,14 @@ impl App {
             let minutes = minutes.as_i64().unwrap_or_default();
             format!("{:02}:{:02}", minutes / 60 % 24, minutes % 60)
         };
-        const DAYS: [(&str, &str); 7] = [
-            ("mon", "Monday"),
-            ("tue", "Tuesday"),
-            ("wed", "Wednesday"),
-            ("thu", "Thursday"),
-            ("fri", "Friday"),
-            ("sat", "Saturday"),
-            ("sun", "Sunday"),
+        const DAYS: [(&str, Weekday); 7] = [
+            ("mon", Weekday::Monday),
+            ("tue", Weekday::Tuesday),
+            ("wed", Weekday::Wednesday),
+            ("thu", Weekday::Thursday),
+            ("fri", Weekday::Friday),
+            ("sat", Weekday::Saturday),
+            ("sun", Weekday::Sunday),
         ];
         let given = business["hours"].as_array().cloned().unwrap_or_default();
         let hours: Vec<Value> = DAYS
@@ -571,12 +574,13 @@ impl App {
                     .iter()
                     .filter(|one| one["day"] == *short)
                     .map(|one| match one["mode"].as_str() {
-                        Some("open_24h") => "Open 24 hours".into(),
-                        Some("appointment_only") => "By appointment".into(),
+                        Some("open_24h") => tr("Open 24 hours").into(),
+                        Some("appointment_only") => tr("By appointment").into(),
                         _ => format!("{} – {}", clock(&one["open"]), clock(&one["close"])),
                     })
                     .collect();
-                json!({ "day": day, "text": if times.is_empty() { "Closed".into() } else { times.join(", ") } })
+                let day = util::weekday_name(locale(), *day);
+                json!({ "day": day, "text": if times.is_empty() { tr("Closed").into() } else { times.join(", ") } })
             })
             .collect();
         let mut view = business.clone();
@@ -605,15 +609,15 @@ impl App {
             "seconds": match message.content { Content::Video { seconds, .. } => seconds, _ => None },
             "name": name,
             "ending": ending,
-            "size": media.map(|media| util::bytes(media.size)),
-            "time": util::chat_stamp(LOCALE, message.timestamp),
-            "month": util::day_key(message.timestamp).map(|day| util::month_heading(LOCALE, day)),
+            "size": media.map(|media| size(media.size)),
+            "time": util::chat_stamp(locale(), message.timestamp),
+            "month": util::day_key(message.timestamp).map(|day| util::month_heading(locale(), day)),
         })
     }
 
     pub(crate) fn tell_receipts(&mut self, message: &Message) {
         let group = self.chat(&message.chat).is_some_and(Chat::is_group);
-        let stamp = |time: i64| util::moment_stamp(LOCALE, time);
+        let stamp = |time: i64| util::moment_stamp(locale(), time);
         let mut view = json!({
             "message": message.id, "group": group, "status": status(message.status),
             "read": message.read_at.map(stamp), "delivered": message.delivered_at.map(stamp),
@@ -651,8 +655,8 @@ impl App {
                 .filter(|_| !hidden)
                 .map(|vote| {
                     json!({
-                        "id": vote.id, "time": util::moment_stamp(LOCALE, vote.timestamp),
-                        "name": if vote.from_me { "You".into() } else { self.person(&vote.id, Some(&vote.name)) },
+                        "id": vote.id, "time": util::moment_stamp(locale(), vote.timestamp),
+                        "name": if vote.from_me { tr("You").into() } else { self.person(&vote.id, Some(&vote.name)) },
                     })
                 })
                 .collect();
@@ -686,7 +690,7 @@ impl App {
                 .take(MOST)
                 .map(|person| {
                     let time = person.read_at.max(person.played_at).or(person.delivered_at);
-                    let time = time.map(|time| util::moment_stamp(LOCALE, time));
+                    let time = time.map(|time| util::moment_stamp(locale(), time));
                     json!({ "id": person.id, "name": self.person(&person.id, None), "time": time })
                 })
                 .collect::<Vec<_>>()
@@ -731,10 +735,10 @@ impl App {
                 json!({
                     "id": if mine { self.me.clone().unwrap_or_default() } else { id.to_owned() },
                     "me": mine,
-                    "name": if mine { "My status".into() } else {
+                    "name": if mine { tr("My status").into() } else {
                         self.person(id, updates.last().and_then(|status| status.sender_name.as_deref()))
                     },
-                    "time": updates.last().map(|status| util::moment_stamp(LOCALE, status.timestamp)),
+                    "time": updates.last().map(|status| util::moment_stamp(locale(), status.timestamp)),
                     "muted": self.more.muted_status.contains(id),
                     "seen": updates.iter().filter(|status| status.viewed || mine).count(),
                     "items": items,
@@ -750,7 +754,7 @@ impl App {
             Content::Image { caption, .. } => ("image", caption.as_deref().unwrap_or_default()),
             Content::Video { caption, .. } => ("video", caption.as_deref().unwrap_or_default()),
             Content::Audio { .. } => ("audio", ""),
-            _ => ("other", "This status update can only be opened on your phone"),
+            _ => ("other", tr("This status update can only be opened on your phone")),
         };
         let seconds = match status.content {
             Content::Video { seconds, .. } | Content::Audio { seconds, .. } => seconds,
@@ -763,7 +767,7 @@ impl App {
             "failed": status.download_failed, "viewed": status.viewed,
             "details": self.more.status_details.get(&status.id),
             "background": status.background.map(|colour| format!("#{:06x}", colour & 0xff_ffff)),
-            "time": util::moment_stamp(LOCALE, status.timestamp),
+            "time": util::moment_stamp(locale(), status.timestamp),
         })
     }
 
@@ -795,7 +799,7 @@ impl App {
             let groups: Vec<Value> = groups
                 .into_iter()
                 .map(|(group, chat)| {
-                    let name = if group.is_default_sub_group { "Announcements" } else { group.name.as_str() };
+                    let name = if group.is_default_sub_group { tr("Announcements") } else { group.name.as_str() };
                     json!({
                         "id": group.id, "name": name, "announcements": group.is_default_sub_group,
                         "member": chat.is_some(), "members": group.participant_count,
@@ -878,7 +882,7 @@ impl App {
                 self.chats.iter().filter(|chat| chat.favorite && !chat.is_channel() && !chat.locked && !chat.left).collect();
             favorites.sort_by_key(|chat| chat.favorite_position);
             if !favorites.is_empty() {
-                rows.push(Line::new("favorites", &json!({ "kind": "heading", "title": "Favorites" })));
+                rows.push(Line::new("favorites", &json!({ "kind": "heading", "title": tr("Favorites") })));
                 rows.extend(favorites.iter().map(|chat| {
                     let row = json!({
                         "kind": "favorite", "id": chat.id, "title": self.title(chat), "group": chat.is_group(),
@@ -887,7 +891,7 @@ impl App {
                     Line::new(format!("favorite {}", chat.id), &row)
                 }));
                 if !entries.is_empty() {
-                    rows.push(Line::new("recent", &json!({ "kind": "heading", "title": "Recent" })));
+                    rows.push(Line::new("recent", &json!({ "kind": "heading", "title": tr("Recent") })));
                 }
             }
         }
@@ -896,14 +900,14 @@ impl App {
             .map(|entry| {
                 let missed = entry.view["missed"].as_bool().unwrap_or_default();
                 let direction = match (entry.incoming, missed) {
-                    (_, true) => "Missed",
-                    (true, _) => "Incoming",
-                    (false, _) => "Outgoing",
+                    (_, true) => tr("Missed"),
+                    (true, _) => tr("Incoming"),
+                    (false, _) => tr("Outgoing"),
                 };
                 let row = json!({
                     "kind": "call", "id": entry.chat, "title": self.title_of(&entry.chat), "group": entry.view["group"],
                     "count": entry.count, "text": direction, "detail": entry.view["text"],
-                    "time": util::moment_stamp(LOCALE, entry.time), "video": entry.view["video"],
+                    "time": past_in_sentence(entry.time), "video": entry.view["video"],
                     "missed": missed, "incoming": entry.incoming, "colour": colour(&entry.chat),
                     "messages": entry.messages,
                 });

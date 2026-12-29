@@ -10,7 +10,10 @@ licenses of the Rust libraries are collected by `tools/licenses.py` and installe
 | [fastframe](https://github.com/crmne/fastframe) | Small helpers of the engine | MIT |
 | [Material Icons](https://github.com/google/material-design-icons) by Google | Most icons in `icons/`, some of them changed | Apache-2.0, [text](icons/LICENSE-MATERIAL-ICONS) |
 | [Qt 6](https://www.qt.io) | Interface, linked dynamically | LGPL-3.0 |
-| [KDE Frameworks](https://develop.kde.org/products/frameworks/) | Notifications, tray, spelling, windows, linked dynamically | LGPL-2.1 or later |
+| [KDE Frameworks](https://develop.kde.org/products/frameworks/) | Notifications, tray, keys, windows, linked dynamically | LGPL-2.1 or later |
+| [Hunspell](https://hunspell.github.io) | Spelling, linked dynamically | MPL-1.1, GPL-2.0 or LGPL-2.1 |
+| [Dictionaries of LibreOffice](https://github.com/LibreOffice/dictionaries) | Not part of WhatsLight. The settings download one when somebody clicks on it | Each its own, most of them GPL, LGPL or MPL |
+| [ICU](https://icu.unicode.org) | Names of languages and countries | Unicode-3.0 |
 | [SQLCipher](https://www.zetetic.net/sqlcipher/) | The encrypted archive | BSD-3-Clause |
 | [Opus](https://opus-codec.org) and [OpenH264](https://github.com/cisco/openh264) | Voice messages, calls | BSD-3-Clause, BSD-2-Clause |
 | [Symphonia](https://github.com/pdeljanov/Symphonia) | Reading audio files | MPL-2.0 |

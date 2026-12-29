@@ -7,6 +7,8 @@ use jiff::civil::{Date, Time, Weekday};
 use jiff::tz::TimeZone;
 use jiff::ToSpan;
 
+use crate::language::{locale, say, tr};
+
 const MONTHS: [(&str, i8); 36] = [
     ("january", 1), ("jan", 1), ("januar", 1), ("jänner", 1), ("february", 2), ("feb", 2), ("februar", 2), ("march", 3),
     ("mar", 3), ("märz", 3), ("april", 4), ("apr", 4), ("may", 5), ("mai", 5), ("june", 6), ("jun", 6), ("juni", 6),
@@ -25,15 +27,35 @@ const DAYS: [(&str, Weekday); 14] = [
 
 /// A moment to come, or one that is just over: "Today at 18:00", "Tomorrow at 9:00", "Friday at 9:00".
 pub(crate) fn moment(at: i64) -> String {
+    moment_with(at, tr("Yesterday at {time}"), tr("Today at {time}"), tr("Tomorrow at {time}"))
+}
+
+/// The same in the middle of a sentence: "today at 18:00".
+pub(crate) fn moment_in_sentence(at: i64) -> String {
+    moment_with(at, tr("yesterday at {time}"), tr("today at {time}"), tr("tomorrow at {time}"))
+}
+
+/// Something that has been, behind other words: "18:00", "yesterday at 18:00", "Friday at 9:00".
+pub(crate) fn past_in_sentence(at: i64) -> String {
+    let (day, today) = (util::day_key(at), util::day_key(util::now()));
+    if day == today {
+        util::clock(at)
+    } else if day.is_some() && day == today.and_then(|today| today.yesterday().ok()) {
+        say!("yesterday at {time}", time = util::clock(at))
+    } else {
+        util::moment_stamp(locale(), at)
+    }
+}
+
+fn moment_with(at: i64, yesterday_at: &str, today_at: &str, tomorrow_at: &str) -> String {
     let (Some(day), Some(today)) = (util::day_key(at), util::day_key(util::now())) else { return String::new() };
     let time = util::clock(at);
     match today.until(day).map_or(i32::MAX, |span| span.get_days()) {
-        -1 => format!("Yesterday at {time}"),
-        0 => format!("Today at {time}"),
-        1 => format!("Tomorrow at {time}"),
-        2..=6 => format!("{} at {time}", day.strftime("%A")),
-        _ if day.year() == today.year() => format!("{} at {time}", day.strftime("%-d %B")),
-        _ => format!("{} at {time}", day.strftime("%-d %B %Y")),
+        -1 => engine::i18n::fill(yesterday_at, &[("time", &time)]),
+        0 => engine::i18n::fill(today_at, &[("time", &time)]),
+        1 => engine::i18n::fill(tomorrow_at, &[("time", &time)]),
+        2..=6 => say!("{weekday} at {time}", weekday = util::weekday_in_phrase(locale(), day.weekday()), time),
+        _ => say!("{date} at {time}", date = util::day_and_month(locale(), day, day.year() != today.year()), time),
     }
 }
 

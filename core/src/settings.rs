@@ -60,6 +60,11 @@ impl KeptGif {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Settings {
+    /// Code of the language of the app, or "system". The window reads it when it starts
+    pub language: String,
+    pub spelling: bool,
+    /// Codes such as "de_DE". Without any it is those of the desktop and of the app, see app/desktop/spelling.h
+    pub spelling_languages: Vec<String>,
     /// "system", "light" or "dark"
     pub theme: String,
     /// #rrggbb for everything that is green otherwise, empty for the green of WhatsApp
@@ -214,6 +219,9 @@ pub(crate) struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            language: "system".into(),
+            spelling: true,
+            spelling_languages: Vec::new(),
             theme: "system".into(),
             accent: String::new(),
             zoom: 1.0,

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Takes the pictures of the README and the wiki anew, with made-up chats and on an invisible screen, in twice the size.
 # Usage: tools/pictures.sh [folder [part …]]      without a folder into docs/pictures
-# Parts: light, dark, chats, messages, windows, pages, settings, link, tray, updates
+# Parts: light, dark, chats, messages, windows, pages, settings, languages, german, link, tray, updates
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 [[ -n ${GENTLE:-} ]] || exec "$root/tools/gently.sh" "$0" "$@"
@@ -11,9 +11,9 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/whatslight-pictures.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 shift || true
-parts=" ${*:-light dark chats messages windows pages settings link tray updates} "
+parts=" ${*:-light dark chats messages windows pages settings languages german link tray updates} "
 
-take() { # <part> <theme>, the steps come from standard input
+take() { # <part> <theme> [option …], the steps come from standard input
     [[ $parts == *" $1 "* ]] || { cat >/dev/null; return 0; }
     mkdir "$work/$1"
     {
@@ -22,7 +22,7 @@ take() { # <part> <theme>, the steps come from standard input
         echo "const quiet = () => { hand.move(window.width - 3, 3); hand.wait(500) }"
         cat
     } >"$work/$1.js"
-    SCALE=2 SOUND=1 timeout 90 "$root/tools/headless.sh" 2800x1800 "$app" --demo --size 1280x800 --theme "$2" \
+    SCALE=2 SOUND=1 timeout 90 "$root/tools/headless.sh" 2800x1800 "$app" --demo --size 1280x800 --theme "$2" "${@:3}" \
         --script "$work/$1.js" >"$work/$1.log" 2>&1 || { grep -v "^ok" "$work/$1.log"; exit 1; }
     ! grep "^FAILED" "$work/$1.log"
 }
@@ -273,6 +273,24 @@ for (const [name, file] of [["general", "settings"], ["notifications", "notifica
     quiet()
     picture(file)
 }
+END
+# The dictionaries in it are those of this computer
+take languages light <<'END'
+open("Emma Clarke")
+hand.type("Bis glaich, see you at the statoin")
+Ui.set("spelling_languages", ["de_DE", "en_US"])
+hand.wait(900)
+dialog("spelling")
+quiet()
+picture("spelling")
+END
+take german light --language de <<'END'
+open("Emma Clarke")
+Ui.go("settings")
+Ui.push("settings", { name: "general" })
+hand.wait(900)
+quiet()
+picture("german")
 END
 take link light <<'END'
 Ui.go("profile")

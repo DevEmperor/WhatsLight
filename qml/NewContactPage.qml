@@ -95,16 +95,18 @@ Item {
         Label { width: parent.width; visible: page.error; text: page.error; wrapMode: Text.Wrap; size: 13; color: Theme.negative }
         Item {
             width: parent.width
-            height: 40
+            height: Math.max(40, syncing.height)
             Column {
+                id: syncing
                 width: parent.width - 60
                 anchors.verticalCenter: parent.verticalCenter
-                Label { text: qsTr("Sync contact to phone"); size: 15 }
+                Label { width: parent.width; text: qsTr("Sync contact to phone"); size: 15; wrapMode: Text.Wrap }
                 Label { width: parent.width; wrapMode: Text.Wrap; text: qsTr("This contact is added to the address book of your phone"); size: 13; dim: true }
             }
             Toggle { id: sync; Accessible.name: qsTr("Sync contact to phone"); anchors { right: parent.right; verticalCenter: parent.verticalCenter } }
         }
-        Row {
+        Flow {
+            width: parent.width
             spacing: 10
             PushButton { text: qsTr("Save"); enabled: name.text.trim() && page.typed && !page.waiting; onClicked: page.start(true) }
             PushButton { outlined: true; text: qsTr("Chat without saving"); enabled: page.typed && !page.waiting; onClicked: page.start(false) }

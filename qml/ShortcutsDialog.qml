@@ -9,7 +9,7 @@ Dialog {
 
     title: qsTr("Keyboard shortcuts")
     cancel: qsTr("Close")
-    wide: 740
+    wide: 820
 
     Repeater {
         model: [

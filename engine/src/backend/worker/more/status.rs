@@ -95,7 +95,8 @@ impl Worker {
                 let mut video = prepare_media(&client, bytes, "video/mp4", None, false, None).await?;
                 if let Content::Video { caption: slot, media, seconds, .. } = &mut video.content {
                     if seconds.is_some_and(|seconds| seconds > VIDEO_SECONDS) {
-                        return Err(format!("A status video can last {VIDEO_SECONDS} seconds"));
+                        return Err(crate::i18n::gettext(voice.locale, "A status video can last {n} seconds")
+                            .replace("{n}", &VIDEO_SECONDS.to_string()));
                     }
                     slot.clone_from(&caption);
                     media.path = Some(path);

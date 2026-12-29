@@ -5,9 +5,9 @@
 //! English is both the source language and the fallback for any untranslated
 //! message. Only languages with a catalog are offered.
 
-pub use fastframe_i18n::{gettext, ngettext, pgettext};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
+use std::sync::OnceLock;
 
 include!(concat!(env!("OUT_DIR"), "/catalogs.rs"));
 
@@ -55,6 +55,9 @@ pub enum Locale {
     Arabic,
     #[serde(rename = "he")]
     Hebrew,
+    /// One that has no catalog here, only in [`MORE`].
+    #[serde(skip)]
+    Other,
 }
 
 impl Locale {
@@ -111,6 +114,7 @@ impl Locale {
             Self::Czech => "Čeština",
             Self::Arabic => "العربية",
             Self::Hebrew => "עברית",
+            Self::Other => "",
         }
     }
 
@@ -191,8 +195,57 @@ impl fastframe_i18n::Locale for Locale {
             Self::Czech => Some(&cs::Translator),
             Self::Arabic => Some(&ar::Translator),
             Self::Hebrew => Some(&he::Translator),
-            Self::English => None,
+            Self::English | Self::Other => None,
         }
+    }
+}
+
+/// The texts of the app around the engine. They come first, and they also have languages without a catalog here.
+pub struct More {
+    pub text: fn(text: &str, context: &str) -> Option<&'static str>,
+    pub count: fn(one: &'static str, many: &'static str, count: u32) -> Option<&'static str>,
+}
+
+/// Set once, before the engine starts.
+pub static MORE: OnceLock<More> = OnceLock::new();
+
+/// Nothing for English, which is also what the archive has its summaries in.
+fn more(locale: Locale) -> Option<&'static More> {
+    MORE.get().filter(|_| locale != Locale::English)
+}
+
+/// Translates `source`, or returns it unchanged when nothing translates it.
+pub fn gettext(locale: Locale, source: &'static str) -> Cow<'static, str> {
+    match more(locale).and_then(|more| (more.text)(source, "")) {
+        Some(known) => Cow::Borrowed(known),
+        None => fastframe_i18n::gettext(locale, source),
+    }
+}
+
+/// The same for a text that was written somewhere without a language, such as the reason of an error. One nobody knows,
+/// from a library or the system, stays as it is.
+pub fn told(locale: Locale, text: &str) -> String {
+    more(locale).and_then(|more| (more.text)(text, "")).unwrap_or(text).to_owned()
+}
+
+/// Translates a phrase whose meaning depends on where it appears.
+pub fn pgettext(locale: Locale, context: &'static str, source: &'static str) -> Cow<'static, str> {
+    match more(locale).and_then(|more| (more.text)(source, context)) {
+        Some(known) => Cow::Borrowed(known),
+        None => fastframe_i18n::pgettext(locale, context, source),
+    }
+}
+
+/// Chooses the phrase for `count`.
+pub fn ngettext(
+    locale: Locale,
+    singular: &'static str,
+    plural: &'static str,
+    count: u32,
+) -> Cow<'static, str> {
+    match more(locale).and_then(|more| (more.count)(singular, plural, count)) {
+        Some(known) => Cow::Borrowed(known),
+        None => fastframe_i18n::ngettext(locale, singular, plural, count),
     }
 }
 
@@ -215,7 +268,7 @@ pub(crate) fn pgettext_with_fallback(
 
 /// Puts the values in place of the `{key}`s of a translated text, all at
 /// once: a name that itself holds `{group}` is not filled in again.
-pub(crate) fn fill(text: &str, values: &[(&str, &str)]) -> String {
+pub fn fill(text: &str, values: &[(&str, &str)]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('{') {

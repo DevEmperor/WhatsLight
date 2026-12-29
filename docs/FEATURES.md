@@ -40,7 +40,7 @@ What does not work, or only in part:
 | Strict account settings, two-step verification, list of linked devices | Explained | WhatsApp offers them on the phone only |
 | Encrypted media | The archive and the keys are encrypted, downloaded files are not | Other programs could not open them |
 
-Later or only on request: own colour themes from files, other languages.
+Later or only on request: own colour themes from files, more languages.
 
 ## Version 0.7
 
@@ -257,7 +257,7 @@ New since the tables below were written, and not in WhatsApp Web:
 |---|---|---|---|
 | Input field | Grows with the text, Enter sends, Shift+Enter new line, adjustable | Z | 1 |
 | Formatting | Shortcuts and a bar above the selection, formatted while typing | Z+ | 2 |
-| Spell check | Several languages at once, suggestions in the context menu. Missing in ZapFast and often asked for | N | 2 |
+| Spell check | Several languages at once, apart from the language of the app, suggestions and own words in the context menu, dictionaries to download. Missing in ZapFast and often asked for | N | 2 |
 | Emoji picker | Categories, recent, search, skin tones, `:name` suggestions. ZapFast has no skin tones | Z+ | 1 |
 | Text to emoji | `:-)` becomes an emoji, can be switched off | N | 2 |
 | GIF picker | Trends, search, favorites from KLIPY. Needs a free access key | Z+ | 2 |
@@ -458,7 +458,7 @@ WhatsApp enables calls per account. This has to be checked with our account befo
 | Voice and video | Devices, levels, test, noise suppression | Z+ | 3 |
 | Transcription | Download or delete the model, what it runs on, how long it stays in memory, delete results | N | 2 |
 | Keyboard shortcuts | Those of the WhatsApp desktop app, overview in the app | Z+ | 1 onwards |
-| Languages | English first, every text goes through the translation layer | Q | 1, others – |
+| Languages | English and German, every text goes through the translation layer | Q | 1, others – |
 | Reports from WhatsApp | Request, cancel, download and delete the report on the account or on channels | N | 4 |
 | Two-step code, linked devices | Only on the phone, the settings say so | – | 2 |
 

@@ -87,7 +87,7 @@ impl Worker {
             Err(error) => return self.emit(Event::PollCreated { chat: chat.to_owned(), error: Some(error.to_string()) }),
         };
         let Some(creator) = self.client.as_ref().and_then(|client| client.pn()).map(|jid| jid.to_non_ad_string()) else {
-            let error = Some("Not connected to WhatsApp".to_owned());
+            let error = Some(crate::i18n::gettext(self.locale, "Not connected to WhatsApp").into_owned());
             return self.emit(Event::PollCreated { chat: chat.to_owned(), error });
         };
         let option = |name: &String| {
@@ -222,7 +222,7 @@ impl Worker {
         }
         let generation = self.begin_edit(&chat, &id);
         let session = self.account_session;
-        let commands = self.commands.clone();
+        let (commands, locale) = (self.commands.clone(), self.locale);
         tokio::spawn(async move {
             let sent = client.edit_message_raw(jid, id.clone(), message, whatsapp_rust::EditOptions::default()).await;
             let accepted = sent
@@ -231,7 +231,10 @@ impl Worker {
                     let _ = commands.send(Command::EditSent { chat: chat.clone(), id: id.clone(), edit, session });
                     (content, Vec::new())
                 })
-                .map_err(|error| format!("Could not change the caption: {error}"));
+                .map_err(|error| {
+                    let what = crate::i18n::told(locale, "Could not change the caption");
+                    format!("{what}: {}", failure_text(locale, &error.to_string()))
+                });
             let _ = commands.send(Command::EditSettled { chat, id, generation, text, accepted });
         });
     }

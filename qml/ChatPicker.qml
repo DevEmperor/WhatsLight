@@ -14,7 +14,6 @@ Item {
         Core.send({ do: "several", chats: ids, request: request, text: text, back: back || null })
         Ui.stopPicking()
     }
-    function counted(one, many) { return ids.length === 1 ? one : many.arg(ids.length) }
 
     IconButton { id: cross; x: 14; anchors.verticalCenter: parent.verticalCenter; iconName: "close"; hint: qsTr("Cancel"); onClicked: Ui.stopPicking() }
     Label { anchors { left: cross.right; leftMargin: 10; right: tools.left; verticalCenter: parent.verticalCenter } text: qsTr("%1 selected").arg(bar.ids.length); size: 16 }
@@ -26,7 +25,7 @@ Item {
             enabled: bar.some
             iconName: on || !bar.some ? "archive" : "unarchive"
             hint: on || !bar.some ? qsTr("Archive") : qsTr("Unarchive")
-            onClicked: bar.run({ do: "archive", on: on }, on ? bar.counted(qsTr("Chat archived"), qsTr("%1 chats archived")) : bar.counted(qsTr("Chat unarchived"), qsTr("%1 chats unarchived")), { do: "archive", on: !on })
+            onClicked: bar.run({ do: "archive", on: on }, on ? qsTr("%n chats archived", "Chat archived", bar.ids.length) : qsTr("%n chats unarchived", "Chat unarchived", bar.ids.length), { do: "archive", on: !on })
         }
         IconButton {
             readonly property bool on: bar.rows.some(row => row.unread > 0 || row.marked)
@@ -47,7 +46,7 @@ Item {
                 const favorite = bar.rows.every(row => row.favorite)
                 Ui.menu([
                     { icon: "pin", text: pinned ? qsTr("Unpin") : qsTr("Pin"), run: () => bar.run({ do: "pin", on: !pinned }, "") },
-                    { icon: muted ? "notifications" : "mute", text: muted ? qsTr("Unmute") : qsTr("Mute always"), run: () => bar.run(muted ? { do: "mute" } : { do: "mute", seconds: 0 }, muted ? "" : bar.counted(qsTr("Chat muted"), qsTr("%1 chats muted")), { do: "mute" }) },
+                    { icon: muted ? "notifications" : "mute", text: muted ? qsTr("Unmute") : qsTr("Mute always"), run: () => bar.run(muted ? { do: "mute" } : { do: "mute", seconds: 0 }, muted ? "" : qsTr("%n chats muted", "Chat muted", bar.ids.length), { do: "mute" }) },
                     { icon: favorite ? "heart-filled" : "heart", text: favorite ? qsTr("Remove from favorites") : qsTr("Add to favorites"), run: () => bar.run({ do: "favorite", on: !favorite }, "") },
                     { separator: true },
                     { icon: "delete", text: qsTr("Delete"), danger: true, run: () => Ui.dialog("deleteChats", { chats: ids }) }

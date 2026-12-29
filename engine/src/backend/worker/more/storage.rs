@@ -91,7 +91,8 @@ impl Worker {
         let (archive, voice) = (self.dirs.archive_db(), self.voice());
         tokio::task::spawn_blocking(move || {
             let result = crate::archive::backup::write(&archive, &path, password.text());
-            voice.tell(Tell::BackedUp(result.map(|()| path).map_err(|error| error.to_string())));
+            let result = result.map(|()| path).map_err(|error| crate::i18n::told(voice.locale, &error.to_string()));
+            voice.tell(Tell::BackedUp(result));
         });
     }
 
@@ -101,7 +102,7 @@ impl Worker {
         if let Ok(added) = &result {
             log::info!("a backup added {} chats and {} messages", added.chats, added.messages);
         }
-        self.tell(Tell::Restored(result.map_err(|error| error.to_string())));
+        self.tell(Tell::Restored(result.map_err(|error| crate::i18n::told(self.locale, &error.to_string()))));
     }
 
     /// The folder somebody chose for the files of this chat, if it can be used right now.

@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use emojis::{Group, SkinTone};
 use serde_json::{Value, json};
 
+use crate::language::tr;
+
 /// Keywords in English from Unicode CLDR, one emoji per line, see THIRD-PARTY.md.
 const KEYWORDS: &str = include_str!("../assets/emoji-keywords-en.tsv");
 
@@ -15,14 +17,14 @@ pub(crate) fn list() -> Value {
     let keywords: HashMap<String, &str> =
         KEYWORDS.lines().filter_map(|line| line.split_once('\t')).map(|(emoji, words)| (bare(emoji), words)).collect();
     let groups: [(&str, &[Group]); 8] = [
-        ("Smileys & People", &[Group::SmileysAndEmotion, Group::PeopleAndBody]),
-        ("Animals & Nature", &[Group::AnimalsAndNature]),
-        ("Food & Drink", &[Group::FoodAndDrink]),
-        ("Activity", &[Group::Activities]),
-        ("Travel & Places", &[Group::TravelAndPlaces]),
-        ("Objects", &[Group::Objects]),
-        ("Symbols", &[Group::Symbols]),
-        ("Flags", &[Group::Flags]),
+        (tr("Smileys & People"), &[Group::SmileysAndEmotion, Group::PeopleAndBody]),
+        (tr("Animals & Nature"), &[Group::AnimalsAndNature]),
+        (tr("Food & Drink"), &[Group::FoodAndDrink]),
+        (tr("Activity"), &[Group::Activities]),
+        (tr("Travel & Places"), &[Group::TravelAndPlaces]),
+        (tr("Objects"), &[Group::Objects]),
+        (tr("Symbols"), &[Group::Symbols]),
+        (tr("Flags"), &[Group::Flags]),
     ];
     groups
         .into_iter()

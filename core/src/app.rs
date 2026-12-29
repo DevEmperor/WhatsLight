@@ -26,7 +26,7 @@ use crate::held::Held;
 use crate::keep::Keep;
 use crate::media::Media;
 use crate::more::More;
-use crate::names::LOCALE;
+use crate::language::locale;
 use crate::output::Output;
 use crate::panes::{MAIN, View};
 use crate::settings::Settings;
@@ -268,7 +268,7 @@ impl App {
         let backend = if demo.is_some() {
             Backend::detached().0
         } else {
-            Backend::spawn(dirs.clone(), LOCALE, waker.clone())
+            Backend::spawn(dirs.clone(), locale(), waker.clone())
         };
         let mut locks = Locks::default();
         locks.app = !settings.app_lock.is_empty();
@@ -567,7 +567,7 @@ impl App {
     }
 
     pub(crate) fn fail(&mut self, text: impl Into<String>) {
-        self.out.event("toast", json!({ "text": text.into(), "error": true }));
+        self.out.event("toast", json!({ "text": engine::i18n::told(locale(), &text.into()), "error": true }));
     }
 
     pub(crate) fn next_request(&mut self) -> u64 {

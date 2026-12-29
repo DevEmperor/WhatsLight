@@ -12,7 +12,7 @@ use engine::util;
 use serde_json::{Value, json};
 
 use crate::app::App;
-use crate::names::LOCALE;
+use crate::language::{locale, say, tr, tr_in};
 
 /// A reaction in a call flies up and is gone.
 const REACTION: Duration = Duration::from_secs(4);
@@ -198,7 +198,7 @@ impl App {
                     .map(|view| {
                         json!({
                             "id": view.person, "name": self.person(&view.person, None), "reaction": view.reaction,
-                            "time": util::moment_stamp(LOCALE, view.at),
+                            "time": util::moment_stamp(locale(), view.at),
                         })
                     })
                     .collect();
@@ -256,10 +256,10 @@ impl App {
             "own_username" => self.more.username = value,
             "report" => {
                 if let Some(at) = value["at"].as_i64().filter(|at| *at > 0) {
-                    value["time"] = json!(util::moment_stamp(LOCALE, at));
+                    value["time"] = json!(util::moment_stamp(locale(), at));
                 }
                 if let Some(size) = value["size"].as_u64() {
-                    value["size"] = json!(util::bytes(size));
+                    value["size"] = json!(crate::numbers::size(size));
                 }
                 if let Some(kind) = value["kind"].as_str().map(str::to_owned) {
                     self.more.reports.insert(kind, value);
@@ -352,7 +352,7 @@ impl App {
             .map(|one| {
                 json!({
                     "chat": one.chat, "id": one.id, "text": one.text, "at": one.at,
-                    "title": self.title_of(&one.chat), "time": util::moment_stamp(LOCALE, one.at),
+                    "title": self.title_of(&one.chat), "time": util::moment_stamp(locale(), one.at),
                 })
             })
             .collect();
@@ -365,13 +365,13 @@ impl App {
         let mut limits = self.more.limits.clone();
         for key in ["locked_until", "again", "expires"] {
             if let Some(at) = limits[key].as_i64().filter(|at| *at > util::now()) {
-                limits[format!("{key}_time")] = json!(util::moment_stamp(LOCALE, at));
+                limits[format!("{key}_time")] = json!(util::moment_stamp(locale(), at));
             }
         }
         let quiet = match self.settings.quiet_until {
             _ if !self.quiet_now() => String::new(),
-            until if until < 0 => "Until you turn it off".into(),
-            until => format!("Until {}", util::moment_stamp(LOCALE, until)),
+            until if until < 0 => tr("Until you turn it off").into(),
+            until => say!("Until {when}", when = util::moment_stamp(locale(), until)),
         };
         let audience = strings(&self.more.audience["people"]);
         let muted: Vec<Value> =
@@ -380,13 +380,13 @@ impl App {
             "lists": lists, "scheduled": scheduled, "failed": failed, "limits": limits, "mutedStatus": muted,
             "audience": { "mode": self.more.audience["mode"], "people": audience },
             "timer": self.more.account["timer"], "timerText":
-                util::disappearing_value(LOCALE, self.more.account["timer"].as_u64().unwrap_or(0) as u32),
+                util::disappearing_value(locale(), self.more.account["timer"].as_u64().unwrap_or(0) as u32),
             "noPreviews": self.more.account["no_previews"], "username": self.more.username, "reports": self.more.reports,
             "pinLimit": self.more.pin_limit.max(3),
             "locked": self.locks.app, "lockedOpen": self.locks.chats_open, "quiet": self.quiet_now(), "quietText": quiet,
             "exporting": self.exporting.as_ref().map(|(_, view)| view),
             "ownGroups": self.own_groups(), "favorites": self.favorites(), "backup": self.more.backup,
-            "backedUp": self.settings.backed_up.get(&self.out.account).map(|at| util::moment_stamp(LOCALE, *at)),
+            "backedUp": self.settings.backed_up.get(&self.out.account).map(|at| util::moment_stamp(locale(), *at)),
         })
     }
 
@@ -403,16 +403,18 @@ impl App {
         groups
     }
 
-    /// Names in the middle of a sentence: "Anna, Ben and you".
-    fn names(&self, ids: &[String]) -> String {
+    /// Names in the middle of a sentence: "Anna, Ben and you". Something is done to an object, which many languages say
+    /// with another "you".
+    fn names(&self, ids: &[String], object: bool) -> String {
+        let you = if object { tr_in("object", "you") } else { tr_in("subject", "you") };
         let names: Vec<String> = ids
             .iter()
-            .map(|id| if self.is_me(id) { "you".into() } else { self.person(id, None).trim_start_matches('~').to_owned() })
+            .map(|id| if self.is_me(id) { you.into() } else { self.person(id, None).trim_start_matches('~').to_owned() })
             .collect();
         match names.as_slice() {
-            [] => "somebody".into(),
+            [] => tr("somebody").into(),
             [one] => one.clone(),
-            [first @ .., last] => format!("{} and {last}", first.join(", ")),
+            [first @ .., last] => say!("{names} and {last}", names = first.join(", "), last),
         }
     }
 
@@ -430,41 +432,81 @@ impl App {
             letters.next().map(|letter| letter.to_uppercase().chain(letters).collect::<String>()).unwrap_or_default()
         };
         let known = !notice.who.is_empty();
-        let who = first(self.names(std::slice::from_ref(&notice.who)));
-        let whom = self.names(&notice.whom);
+        let ours = self.is_me(&notice.who);
         let one = notice.whom.len() == 1;
         let us = one && self.is_me(&notice.whom[0]);
-        let (was, is, they) = if us || !one { ("were", "are", "their") } else { ("was", "is", "their") };
-        let settings = |text: &str| format!("{who} changed this group's settings to allow {text}");
+        let who = first(self.names(std::slice::from_ref(&notice.who), false));
+        let done_to = self.names(&notice.whom, true);
+        let whom = first(self.names(&notice.whom, false));
+        // In most languages the verb goes with who does it, so you, one person and several have texts of their own
+        let does = |you: &str, other: &str| {
+            engine::i18n::fill(if ours { you } else { other }, &[("who", &who), ("whom", &done_to), ("name", &notice.text)])
+        };
+        let done = |you: &str, other: &str, several: &str| {
+            engine::i18n::fill(if us { you } else if one { other } else { several }, &[("whom", &whom)])
+        };
         Some(match notice.kind.as_str() {
-            "create" if known && notice.text.is_empty() => format!("{who} created this group"),
-            "create" if known => format!("{who} created group “{}”", notice.text),
-            "create" => "This group was created".into(),
-            "add" if known => format!("{who} added {whom}"),
-            "add" => format!("{} {was} added", first(whom)),
-            "join" => format!("{} joined using this group's invite link", first(whom)),
-            "leave" => format!("{} left", first(whom)),
-            "remove" if known => format!("{who} removed {whom}"),
-            "remove" => format!("{} {was} removed", first(whom)),
-            "promote" => format!("{} {is} now {}", first(whom), if one { "an admin" } else { "admins" }),
-            "demote" => format!("{} {is} no longer {}", first(whom), if one { "an admin" } else { "admins" }),
-            "subject" => format!("{who} changed the group name to “{}”", notice.text),
-            "icon" => format!("{who} changed this group's icon"),
-            "description" => format!("{who} changed the group description"),
-            "link" => format!("{who} reset this group's invite link"),
-            "locked" => settings("only admins to edit this group's settings"),
-            "unlocked" => settings("all members to edit this group's settings"),
-            "announce" => settings("only admins to send messages to this group"),
-            "everyone" => settings("all members to send messages to this group"),
-            "approval" => format!("{who} turned on admin approval to join this group"),
-            "no_approval" => format!("{who} turned off admin approval to join this group"),
-            "request" => format!("{} asked to join", first(whom)),
+            "create" if known && notice.text.is_empty() => does(tr("You created this group"), tr("{who} created this group")),
+            "create" if known => does(tr("You created group “{name}”"), tr("{who} created group “{name}”")),
+            "create" => tr("This group was created").into(),
+            "add" if known => does(tr("You added {whom}"), tr("{who} added {whom}")),
+            "add" => done(tr("You were added"), tr("{whom} was added"), tr("{whom} were added")),
+            "join" => done(
+                tr("You joined using this group's invite link"),
+                tr("{whom} joined using this group's invite link"),
+                tr_in("several people", "{whom} joined using this group's invite link"),
+            ),
+            "leave" => done(tr("You left"), tr("{whom} left"), tr_in("several people", "{whom} left")),
+            "remove" if known => does(tr("You removed {whom}"), tr("{who} removed {whom}")),
+            "remove" => done(tr("You were removed"), tr("{whom} was removed"), tr("{whom} were removed")),
+            "promote" => done(tr("You are now an admin"), tr("{whom} is now an admin"), tr("{whom} are now admins")),
+            "demote" => done(
+                tr("You are no longer an admin"),
+                tr("{whom} is no longer an admin"),
+                tr("{whom} are no longer admins"),
+            ),
+            "subject" => does(tr("You changed the group name to “{name}”"), tr("{who} changed the group name to “{name}”")),
+            "icon" => does(tr("You changed this group's icon"), tr("{who} changed this group's icon")),
+            "description" => does(tr("You changed the group description"), tr("{who} changed the group description")),
+            "link" => does(tr("You reset this group's invite link"), tr("{who} reset this group's invite link")),
+            "locked" => does(
+                tr("You changed this group's settings to allow only admins to edit this group's settings"),
+                tr("{who} changed this group's settings to allow only admins to edit this group's settings"),
+            ),
+            "unlocked" => does(
+                tr("You changed this group's settings to allow all members to edit this group's settings"),
+                tr("{who} changed this group's settings to allow all members to edit this group's settings"),
+            ),
+            "announce" => does(
+                tr("You changed this group's settings to allow only admins to send messages to this group"),
+                tr("{who} changed this group's settings to allow only admins to send messages to this group"),
+            ),
+            "everyone" => does(
+                tr("You changed this group's settings to allow all members to send messages to this group"),
+                tr("{who} changed this group's settings to allow all members to send messages to this group"),
+            ),
+            "approval" => does(
+                tr("You turned on admin approval to join this group"),
+                tr("{who} turned on admin approval to join this group"),
+            ),
+            "no_approval" => does(
+                tr("You turned off admin approval to join this group"),
+                tr("{who} turned off admin approval to join this group"),
+            ),
+            "request" => {
+                done(tr("You asked to join"), tr("{whom} asked to join"), tr_in("several people", "{whom} asked to join"))
+            }
             "security" if !self.settings.security_notices => return None,
-            "security" => format!("Your security code with {} changed. Click to learn more", self.names(&[notice.who.clone()])),
-            "number" => format!("{who} changed {they} phone number"),
-            "delete" => format!("{who} deleted this group"),
-            "history" if notice.whom.is_empty() => format!("{who} sent message history to new members"),
-            "history" => format!("{who} sent {} message history", self.names(&notice.whom)),
+            "security" => {
+                let name = self.names(std::slice::from_ref(&notice.who), true);
+                say!("Your security code with {name} changed. Click to learn more", name)
+            }
+            "number" => does(tr("You changed your phone number"), tr("{who} changed their phone number")),
+            "delete" => does(tr("You deleted this group"), tr("{who} deleted this group")),
+            "history" if notice.whom.is_empty() => {
+                does(tr("You sent message history to new members"), tr("{who} sent message history to new members"))
+            }
+            "history" => does(tr("You sent {whom} message history"), tr("{who} sent {whom} message history")),
             _ => return None,
         })
     }

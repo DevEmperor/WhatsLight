@@ -291,7 +291,7 @@ Rectangle {
             fill: Theme.accent
             tint: Theme.contentOnAccent
             iconName: "send"
-            hint: panel.files.length > 1 ? qsTr("Send %1 files").arg(panel.files.length) : qsTr("Send")
+            hint: qsTr("Send %n files", "Send", panel.files.length)
             onClicked: panel.send()
         }
     }

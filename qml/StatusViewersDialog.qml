@@ -8,7 +8,7 @@ Dialog {
     property var given: ({}) // {id}
     property var people: null
 
-    title: !people ? qsTr("Loading") : people.length === 1 ? qsTr("Viewed by 1 person") : qsTr("Viewed by %1 people").arg(people.length)
+    title: !people ? qsTr("Loading") : qsTr("Viewed by %n people", "Viewed by 1 person", people.length)
     text: people && !people.length ? qsTr("Nobody has seen this status yet") : ""
     wide: 420
     cancel: qsTr("Close")

@@ -10,6 +10,7 @@ use engine::model::{Content, Delivery, Message, ReplyTarget};
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::language::tr;
 use crate::requests::Reply;
 
 /// While something plays or records, the window hears about it this often.
@@ -277,10 +278,10 @@ impl App {
     /// Listens for a moment and plays back what it heard, or only plays some notes.
     pub(crate) fn test_sound(&mut self, microphone: bool) {
         if self.voice.take.is_some() {
-            return self.toast("Finish your recording first");
+            return self.toast(tr("Finish your recording first"));
         }
         if self.call.is_some() {
-            return self.toast("Not possible during a call");
+            return self.toast(tr("Not possible during a call"));
         }
         self.voice.stop();
         self.changes.side = true;
@@ -435,7 +436,7 @@ impl App {
             (None, None) => return,
         };
         if samples.len() < SHORTEST {
-            return self.toast("The recording is too short");
+            return self.toast(tr("The recording is too short"));
         }
         if chat == "status" {
             return self.send_spoken_status(&samples, background);
@@ -473,7 +474,7 @@ impl App {
                 "message": message, "state": state,
                 "position": status.position.as_millis() as u64, "total": status.total.as_millis() as u64,
                 "chat": found.map(|found| &found.chat),
-                "title": found.map(|found| if found.from_me { "You".into() } else {
+                "title": found.map(|found| if found.from_me { tr("You").into() } else {
                     self.person(&found.sender, found.sender_name.as_deref())
                 }),
             })

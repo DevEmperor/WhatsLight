@@ -23,9 +23,8 @@ find_package(KF6StatusNotifierItem REQUIRED)
 find_package(KF6WindowSystem REQUIRED)
 find_package(KF6DBusAddons REQUIRED)
 find_package(KF6GlobalAccel REQUIRED)
-find_package(KF6Sonnet REQUIRED)
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(NATIVE REQUIRED IMPORTED_TARGET wayland-client libwebp libwebpdemux libwebpmux libpipewire-0.3 alsa)
+pkg_check_modules(NATIVE REQUIRED IMPORTED_TARGET wayland-client libwebp libwebpdemux libwebpmux libpipewire-0.3 alsa icu-uc hunspell)
 qt_standard_project_setup(REQUIRES 6.8)
 qt_policy(SET QTP0004 NEW)
 
@@ -99,9 +98,11 @@ qt_add_qml_module(whatslight_ui
         app/desktop/placesearch.cpp app/desktop/placesearch.h
         app/desktop/pressoutside.cpp app/desktop/pressoutside.h
         app/desktop/savings.cpp app/desktop/savings.h
+        app/desktop/spelling.cpp app/desktop/spelling.h
         app/desktop/traymenu.cpp app/desktop/traymenu.h
         app/desktop/updater.cpp app/desktop/updater.h
         app/desktop/windowplace.cpp app/desktop/windowplace.h
+        app/desktop/words.cpp app/desktop/words.h
         app/pictures/animatedpicture.cpp app/pictures/animatedpicture.h
         app/pictures/callvideo.cpp app/pictures/callvideo.h
         app/pictures/paper.cpp app/pictures/paper.h
@@ -129,10 +130,12 @@ qt_add_resources(whatslight_ui desktop PREFIX /desktop BASE packaging FILES
     packaging/release-key.der
 )
 qt_add_resources(whatslight_ui news PREFIX /desktop FILES CHANGELOG.md)
+# Written by tools/dictionaries.py, read by app/desktop/spelling.cpp
+qt_add_resources(whatslight_ui dictionaries PREFIX /desktop BASE app/desktop FILES app/desktop/dictionaries.tsv)
 target_include_directories(whatslight_ui PUBLIC app app/core app/desktop app/pictures app/timeline)
 target_link_libraries(whatslight_ui PUBLIC
     Qt6::Core Qt6::DBus Qt6::Gui Qt6::Network Qt6::Widgets Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Multimedia
-    KF6::GlobalAccel KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem KF6::SonnetCore
+    KF6::GlobalAccel KF6::Notifications KF6::StatusNotifierItem KF6::WindowSystem
     whatslight_core
 )
 target_link_libraries(whatslight_ui PRIVATE Qt6::GuiPrivate)

@@ -12,7 +12,6 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QNetworkProxy>
 #include <QNetworkReply>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -136,17 +135,22 @@ void Updater::setDaily(bool daily)
     Q_EMIT dailyChanged();
 }
 
+QNetworkProxy Updater::way(const QString &proxy)
+{
+    const QUrl url(proxy);
+    const auto kind = proxy.isEmpty() ? QNetworkProxy::DefaultProxy
+        : url.scheme().startsWith("socks"_L1) ? QNetworkProxy::Socks5Proxy
+                                              : QNetworkProxy::HttpProxy;
+    return {kind, url.host(), quint16(url.port(kind == QNetworkProxy::Socks5Proxy ? 1080 : 8080)),
+            url.userName(QUrl::FullyDecoded), url.password(QUrl::FullyDecoded)};
+}
+
 void Updater::setProxy(const QString &proxy)
 {
     if (proxy == m_proxy)
         return;
     m_proxy = proxy;
-    const QUrl url(proxy);
-    const auto kind = proxy.isEmpty() ? QNetworkProxy::DefaultProxy
-        : url.scheme().startsWith("socks"_L1) ? QNetworkProxy::Socks5Proxy
-                                              : QNetworkProxy::HttpProxy;
-    m_network.setProxy(QNetworkProxy(kind, url.host(), quint16(url.port(kind == QNetworkProxy::Socks5Proxy ? 1080 : 8080)),
-                                     url.userName(QUrl::FullyDecoded), url.password(QUrl::FullyDecoded)));
+    m_network.setProxy(way(proxy));
     Q_EMIT proxyChanged();
 }
 

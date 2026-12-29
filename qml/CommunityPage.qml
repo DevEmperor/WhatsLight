@@ -20,7 +20,7 @@ Item {
         tinted: modelData.announcements
         symbol: tinted ? "announcement" : "group-filled"
         title: modelData.name
-        text: modelData.members ? modelData.members === 1 ? qsTr("1 member") : qsTr("%1 members").arg(modelData.members) : ""
+        text: modelData.members ? qsTr("%n members", "1 member", modelData.members) : ""
         note: modelData.row ? "" : qsTr("Join")
         onClicked: modelData.row ? Ui.openChat(modelData.id) : Ui.dialog("joinSubgroup", { community: page.community, group: modelData.id, title: modelData.name })
         onMenuWanted: (x, y, from) => page.groupMenu(modelData, x, y, from)
@@ -74,7 +74,7 @@ Item {
             Label {
                 anchors.horizontalCenter: parent.horizontalCenter
                 topPadding: 2
-                text: !page.data_ ? "" : page.data_.members ? qsTr("Community · %1 groups · %2 members").arg(page.groups.length).arg(page.data_.members) : qsTr("Community · %1 groups").arg(page.groups.length)
+                text: page.data_ ? qsTr("Community") + " · " + qsTr("%n groups", "1 group", page.groups.length) + (page.data_.members ? " · " + qsTr("%n members", "1 member", page.data_.members) : "") : ""
                 size: 14
                 dim: true
             }

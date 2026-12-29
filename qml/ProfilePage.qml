@@ -93,7 +93,7 @@ Item {
                 PersonRow {
                     id: account
                     required property var modelData
-                    readonly property string unread: modelData.messages === 1 ? qsTr("1 unread message") : modelData.messages ? qsTr("%1 unread messages").arg(modelData.messages) : ""
+                    readonly property string unread: modelData.messages ? qsTr("%n unread messages", "1 unread message", modelData.messages) : ""
                     width: column.width
                     title: Ui.accountName(modelData)
                     text: !modelData.linked ? qsTr("Not linked") : [modelData.muted ? qsTr("Muted") : "", unread || modelData.phone || ""].filter(part => part).join(" · ")

@@ -80,7 +80,7 @@ Item {
                 color: hover.hovered ? Theme.surfaceHighlight : "transparent"
                 Avatar { id: avatar; x: 10; anchors.verticalCenter: parent.verticalCenter; person: item.row.id || ""; group: !!item.row.group }
                 Column {
-                    anchors { left: avatar.right; leftMargin: 14; right: buttons.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    anchors { left: avatar.right; leftMargin: 14; right: buttons.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
                     spacing: 2
                     Label {
                         width: parent.width
@@ -89,6 +89,7 @@ Item {
                         color: item.row.missed ? Theme.negative : Theme.content
                     }
                     Row {
+                        width: parent.width
                         visible: !item.favorite
                         spacing: 4
                         Icon {
@@ -97,7 +98,7 @@ Item {
                             size: 16
                             color: item.row.missed ? Theme.negative : Theme.accent
                         }
-                        Label { text: item.row.text + ", " + item.row.time; size: 13.5; dim: true }
+                        Label { width: parent.width - 20; text: item.row.text + ", " + item.row.time; size: 13.5; dim: true }
                     }
                 }
                 Row {

@@ -19,7 +19,7 @@ Item {
     height: heading ? (compact ? 40 : 48) : compact ? 52 : 74
     Accessible.role: heading ? Accessible.Heading : choosing ? Accessible.CheckBox : Accessible.ListItem
     Accessible.name: row.title || ""
-    Accessible.description: [row.unread === 1 ? qsTr("1 unread message") : row.unread ? qsTr("%1 unread messages").arg(row.unread) : "", row.time,
+    Accessible.description: [row.unread ? qsTr("%n unread messages", "1 unread message", row.unread) : "", row.time,
                              row.activity || [row.sender, row.text].filter(part => part).join(" "), row.muted ? qsTr("Muted") : "", row.pinned ? qsTr("Pinned") : "",
                              row.reminder ? qsTr("Reminder: %1").arg(row.reminder) : ""].filter(part => part).join(", ")
     Accessible.checkable: choosing

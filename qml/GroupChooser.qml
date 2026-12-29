@@ -26,7 +26,7 @@ Item {
             person: modelData.id
             group: true
             title: modelData.name
-            text: qsTr("%1 members").arg(modelData.count)
+            text: qsTr("%n members", "1 member", modelData.count || 0)
             choosing: true
             checked: !!chooser.chosen[modelData.id]
             onClicked: chooser.toggle(modelData.id)

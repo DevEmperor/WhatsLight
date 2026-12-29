@@ -261,8 +261,9 @@ Item {
                 Label {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 192
-                    text: drawer.info.group ? (drawer.info.community ? qsTr("Group in %1 · %2 members").arg(drawer.info.community) : qsTr("Group · %1 members")).arg(drawer.info.count || 0)
-                          : drawer.info.channel ? (!drawer.channel ? qsTr("Channel") : drawer.channel.count === "1" ? qsTr("Channel · 1 follower") : qsTr("Channel · %1 followers").arg(drawer.channel.count)) : drawer.info.phone || ""
+                    text: drawer.info.group ? (drawer.info.community ? qsTr("Group in %1 · %n members", "Group in %1 · 1 member", drawer.info.count || 0).arg(drawer.info.community)
+                                                                             : qsTr("Group · %n members", "Group · 1 member", drawer.info.count || 0))
+                          : drawer.info.channel ? qsTr("Channel") + (drawer.channel ? " · " + Ui.followers(drawer.channel) : "") : drawer.info.phone || ""
                     size: 15
                     dim: true
                 }
@@ -353,12 +354,12 @@ Item {
                 model: drawer.followers
                 PersonRow {
                     required property var modelData
-                    readonly property bool dismissable: modelData.role === "Admin" && drawer.channel.role === "owner"
+                    readonly property bool dismissable: modelData.role === "admin" && drawer.channel.role === "owner"
                     width: parent.width
                     person: modelData.id
                     title: modelData.name
                     text: modelData.text || ""
-                    note: modelData.role
+                    note: modelData.badge
                     onClicked: if (modelData.name !== qsTr("You")) Ui.openChat(modelData.id)
                     onMenuWanted: (x, y, from) => {
                         const id = drawer.info.id
@@ -548,7 +549,7 @@ Item {
             }
 
             Gap { visible: drawer.info.common.length > 0 }
-            Label { x: 26; topPadding: 14; bottomPadding: 4; visible: drawer.info.common.length > 0; text: drawer.info.common.length === 1 ? qsTr("1 group in common") : qsTr("%1 groups in common").arg(drawer.info.common.length); size: 14; dim: true }
+            Label { x: 26; topPadding: 14; bottomPadding: 4; visible: drawer.info.common.length > 0; text: qsTr("%n groups in common", "1 group in common", drawer.info.common.length); size: 14; dim: true }
             Repeater {
                 model: drawer.info.common
                 PersonRow { required property var modelData; width: column.width; person: modelData.id; group: true; title: modelData.name; text: modelData.text; onClicked: Ui.openChat(modelData.id) }
@@ -559,7 +560,7 @@ Item {
                 width: parent.width
                 height: 48
                 visible: !!drawer.info.group
-                Label { x: 26; anchors.verticalCenter: parent.verticalCenter; text: qsTr("%1 members").arg(drawer.info.count || 0); size: 14; dim: true }
+                Label { x: 26; anchors.verticalCenter: parent.verticalCenter; text: qsTr("%n members", "1 member", drawer.info.count || 0); size: 14; dim: true }
                 IconButton { anchors { right: parent.right; rightMargin: 16; verticalCenter: parent.verticalCenter } iconName: "search"; iconSize: 20; tint: Theme.contentDim; hint: qsTr("Search members"); onClicked: drawer.page = "members" }
             }
             PersonRow {
@@ -620,7 +621,7 @@ Item {
                 visible: !drawer.info.channel
                 iconName: "save"
                 title: drawer.exporting ? qsTr("Stop the export") : qsTr("Export chat")
-                text: !drawer.exporting ? "" : drawer.exporting.files ? qsTr("%1 messages, %2 files so far").arg(drawer.exporting.messages).arg(drawer.exporting.files) : qsTr("%1 messages so far").arg(drawer.exporting.messages)
+                text: !drawer.exporting ? "" : [qsTr("%n messages", "1 message", drawer.exporting.messages), drawer.exporting.files ? qsTr("%n files", "1 file", drawer.exporting.files) : ""].filter(part => part).join(" · ")
                 onClicked: drawer.exporting ? Core.send({ do: "cancel_export" }) : Ui.dialog("exportChat", { chat: drawer.info.id, title: drawer.info.title })
             }
             SettingRow { iconName: "clear-chat"; title: qsTr("Clear chat"); danger: true; onClicked: Ui.dialog("clear", { chat: drawer.info.id, title: drawer.info.title, group: drawer.info.group }) }

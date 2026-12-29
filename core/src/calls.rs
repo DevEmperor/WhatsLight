@@ -11,7 +11,7 @@ use engine::util;
 use serde_json::{Value, json};
 
 use crate::app::App;
-use crate::names::LOCALE;
+use crate::language::{locale, say, tr};
 
 /// How a call ended stays readable for this long.
 const FAREWELL: Duration = Duration::from_millis(2500);
@@ -157,13 +157,16 @@ impl App {
     }
 
     fn incoming_text(&self, call: &CallUpdate) -> String {
-        let what = if call.video { "video" } else { "voice" };
         match &call.group {
             Some(GroupCall { caller: Some(caller), .. }) => {
-                format!("Group {what} call from {}", self.person(caller, None).trim_start_matches('~'))
+                let name = self.person(caller, None);
+                let name = name.trim_start_matches('~');
+                if call.video { say!("Group video call from {name}", name) } else { say!("Group voice call from {name}", name) }
             }
-            Some(_) => format!("Incoming group {what} call"),
-            None => format!("Incoming {what} call"),
+            Some(_) if call.video => tr("Incoming group video call").into(),
+            Some(_) => tr("Incoming group voice call").into(),
+            None if call.video => tr("Incoming video call").into(),
+            None => tr("Incoming voice call").into(),
         }
     }
 
@@ -171,19 +174,19 @@ impl App {
         if call.phase == CallPhase::Incoming {
             let title = self.title_of(&call.chat);
             let text = self.incoming_text(call);
-            self.toast(format!("{title}: {text}. Answer it on your phone"));
+            self.toast(say!("{title}: {text}. Answer it on your phone", title, text));
         }
     }
 
     pub(crate) fn place_call(&mut self, chat: String, video: bool) {
         if self.call.as_ref().is_some_and(|call| call.phase.is_live()) {
-            return self.fail("You are already in a call");
+            return self.fail(tr("You are already in a call"));
         }
         if self.blocklist.contains(&chat) {
-            return self.fail("Unblock this contact to call them");
+            return self.fail(tr("Unblock this contact to call them"));
         }
         if self.chat(&chat).is_some_and(|chat| chat.is_group() && chat.participants.len() > MOST_IN_A_CALL) {
-            return self.fail(format!("Group calls work with up to {MOST_IN_A_CALL} people"));
+            return self.fail(say!("Group calls work with up to {most} people", most = MOST_IN_A_CALL));
         }
         let generation = next_generation();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -199,7 +202,7 @@ impl App {
 
     pub(crate) fn join_call(&mut self, token: String, video: bool) {
         if self.call.as_ref().is_some_and(|call| call.phase.is_live()) {
-            return self.fail("You are already in a call");
+            return self.fail(tr("You are already in a call"));
         }
         let generation = next_generation();
         let cancel = Arc::new(AtomicBool::new(false));
@@ -263,24 +266,25 @@ impl App {
         let outgoing = call.direction == CallDirection::Outgoing;
         let seconds = call.started.map(|started| started.elapsed().as_secs());
         let text = match call.phase {
-            CallPhase::Placing | CallPhase::Dialing => "Calling…".into(),
-            CallPhase::Ringing => "Ringing…".into(),
+            CallPhase::Placing | CallPhase::Dialing => tr("Calling…").into(),
+            CallPhase::Ringing => tr("Ringing…").into(),
             CallPhase::Incoming => self.incoming_text(call),
-            CallPhase::Connecting | CallPhase::Accepted => "Connecting…".into(),
+            CallPhase::Connecting | CallPhase::Accepted => tr("Connecting…").into(),
             CallPhase::Active => match call.peer_audio {
-                Some(PeerAudio::Stalled) => "Reconnecting…".into(),
+                Some(PeerAudio::Stalled) => tr("Reconnecting…").into(),
                 _ => seconds.map(util::call_duration).unwrap_or_default(),
             },
             CallPhase::Ended | CallPhase::Failed => match call.outcome {
-                Some(CallStatus::Busy) => "Line busy".into(),
-                Some(CallStatus::Declined) if outgoing => "Call declined".into(),
-                Some(CallStatus::NoAnswer | CallStatus::Missed) if outgoing => "No answer".into(),
-                Some(CallStatus::AnsweredElsewhere) => "Answered on another device".into(),
-                Some(CallStatus::DeclinedElsewhere) => "Declined on another device".into(),
-                Some(CallStatus::ConnectionLost) => "Connection lost".into(),
-                Some(CallStatus::Failed) => "Could not connect".into(),
-                _ => "Call ended".into(),
-            },
+                Some(CallStatus::Busy) => tr("Line busy"),
+                Some(CallStatus::Declined) if outgoing => tr("Call declined"),
+                Some(CallStatus::NoAnswer | CallStatus::Missed) if outgoing => tr("No answer"),
+                Some(CallStatus::AnsweredElsewhere) => tr("Answered on another device"),
+                Some(CallStatus::DeclinedElsewhere) => tr("Declined on another device"),
+                Some(CallStatus::ConnectionLost) => tr("Connection lost"),
+                Some(CallStatus::Failed) => tr("Could not connect"),
+                _ => tr("Call ended"),
+            }
+            .into(),
         };
         let quiet = self.call_is_quiet(&call.chat);
         let tone = match call.phase {
@@ -307,7 +311,7 @@ impl App {
             .reactions
             .iter()
             .map(|(id, emoji, _)| {
-                let name = if id == "me" { "You".into() } else { self.person(id, None) };
+                let name = if id == "me" { tr("You").into() } else { self.person(id, None) };
                 json!({ "id": id, "emoji": emoji, "name": name.trim_start_matches('~') })
             })
             .collect();
@@ -319,7 +323,7 @@ impl App {
             }
         }
         let title = if call.group.as_ref().is_some_and(|group| group.link) {
-            "Call link".into()
+            tr("Call link").into()
         } else {
             self.title_of(&call.chat)
         };
@@ -343,7 +347,7 @@ impl App {
             "peerMuted": self.more.call.muted.contains(&call.chat), "peerScreen": self.more.call.screens.contains(&call.chat),
             "lost": call.lost_devices.iter().map(|device| device.name.as_str()).collect::<Vec<_>>(),
             "microphone": call.microphone, "speaker": call.speaker, "cameraDevice": call.camera,
-            "disappearing": util::disappearing_value(LOCALE, 0),
+            "disappearing": util::disappearing_value(locale(), 0),
         })
     }
 }

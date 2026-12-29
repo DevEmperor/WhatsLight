@@ -3,13 +3,11 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use engine::i18n::Locale;
 use engine::markup::{self, Mention};
 use engine::model::{Chat, Contact, Content, Message, phone_of};
 
 use crate::app::App;
-
-pub(crate) const LOCALE: Locale = Locale::English;
+use crate::language::{say, tr};
 
 /// Number of colours the names in groups have, see Theme.qml.
 const COLOURS: u32 = 12;
@@ -59,12 +57,12 @@ impl App {
     /// Name of a person. Somebody who is not in the address book has the name they gave themselves, with a tilde.
     pub(crate) fn person(&self, id: &str, hint: Option<&str>) -> String {
         if self.is_me(id) {
-            return "You".into();
+            return tr("You").into();
         }
         self.known_person(id, hint).unwrap_or_else(|| match phone_of(id) {
             Some(digits) => engine::util::phone(digits),
-            None if engine::model::is_bot(id) => "AI assistant".into(),
-            None => "Unknown".into(),
+            None if engine::model::is_bot(id) => tr("AI assistant").into(),
+            None => tr("Unknown").into(),
         })
     }
 
@@ -102,21 +100,21 @@ impl App {
         if chat.is_group() {
             if chat.name.trim().is_empty() || (chat.name == "Group" && !chat.group_subject_known) {
                 let members = self.members_line(chat);
-                return if members.is_empty() { "Group".into() } else { members };
+                return if members.is_empty() { tr("Group").into() } else { members };
             }
             if chat.is_default_sub_group && chat.name.trim().eq_ignore_ascii_case("announcements") {
                 let community =
                     chat.parent_group_jid.as_ref().and_then(|id| self.communities.iter().find(|one| one.id == *id));
                 if let Some(community) = community.filter(|community| !community.name.trim().is_empty()) {
-                    return format!("{} · Announcements", community.name);
+                    return format!("{} · {}", community.name, tr("Announcements"));
                 }
             }
             return chat.name.clone();
         }
         if self.is_me(&chat.id) {
             return match present(self.me_name.as_deref()) {
-                Some(name) => format!("{name} (You)"),
-                None => "You".into(),
+                Some(name) => say!("{name} (You)", name),
+                None => tr("You").into(),
             };
         }
         if chat.is_channel() && !chat.name.is_empty() {
@@ -144,7 +142,7 @@ impl App {
                 continue;
             }
             let name = self.short(id, None);
-            if name.starts_with('+') || name == "Unknown" {
+            if name.starts_with('+') || name == tr("Unknown") {
                 numbers.push(name);
             } else {
                 names.push(name.trim_start_matches('~').to_owned());
@@ -154,7 +152,7 @@ impl App {
         numbers.sort();
         names.extend(numbers);
         if us {
-            names.push("You".into());
+            names.push(tr("You").into());
         }
         names.join(", ")
     }
@@ -164,7 +162,7 @@ impl App {
             return engine::mentions::ALL_USER.to_owned();
         }
         if self.is_me(id) {
-            return present(self.me_name.as_deref()).unwrap_or("You").to_owned();
+            return present(self.me_name.as_deref()).unwrap_or(tr("You")).to_owned();
         }
         self.person(id, None).trim_start_matches('~').to_owned()
     }

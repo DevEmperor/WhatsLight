@@ -99,7 +99,7 @@ Item {
             person: modelData.id
             symbol: "channels"
             title: modelData.name
-            text: modelData.count === "1" ? qsTr("1 follower") : qsTr("%1 followers").arg(modelData.count)
+            text: Ui.followers(modelData)
             note: followed ? qsTr("Following") : ""
             verified: !!modelData.verified
             onClicked: Ui.dialog("channel", modelData)

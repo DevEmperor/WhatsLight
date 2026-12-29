@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::app::{App, Changes, MINUTE, PAUSE, Place};
 use crate::demo::{Demo, Kind};
+use crate::language::tr;
 use crate::output::Left;
 use crate::panes::MAIN;
 use crate::settings::Settings;
@@ -391,7 +392,7 @@ impl Accounts {
                 self.apps[at].request(json);
             }
             "call" | "join_call" if self.apps[self.calling()].call.is_some() && self.calling() != shown => {
-                self.apps[shown].fail("End the call of your other account first");
+                self.apps[shown].fail(tr("End the call of your other account first"));
             }
             "avatar" => {
                 let id = request["id"].as_str().unwrap_or_default();
@@ -433,7 +434,7 @@ impl Accounts {
             // Whoever has forgotten the code logs out of everything, whichever window asks for it
             "unlink" => return self.request(&json!({ "do": "unlink" }).to_string()),
             "call" | "join_call" if calling != own && self.apps[calling].call.is_some() => {
-                self.apps[own].in_pane(pane, |app| app.fail("End the call of your other account first"));
+                self.apps[own].in_pane(pane, |app| app.fail(tr("End the call of your other account first")));
                 return;
             }
             _ => {}
@@ -492,7 +493,7 @@ impl Accounts {
         for app in &mut self.apps {
             app.alone = !several;
             app.out.muted = self.roster.muted.contains(&app.out.account);
-            let name = app.me_name.clone().or_else(|| app.phone()).unwrap_or_else(|| "New account".into());
+            let name = app.me_name.clone().or_else(|| app.phone()).unwrap_or_else(|| tr("New account").into());
             app.out.label = if several { name } else { String::new() };
             for view in &mut app.views {
                 (view.out.muted, view.out.label) = (app.out.muted, app.out.label.clone());

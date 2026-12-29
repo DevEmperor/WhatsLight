@@ -355,7 +355,7 @@ Item {
                     id: oddText
                     x: 23
                     anchors.verticalCenter: parent.verticalCenter
-                    text: odd.only ? qsTr("Suspicious link") : odd.count === 1 ? qsTr("1 suspicious link") : qsTr("%1 suspicious links").arg(odd.count)
+                    text: odd.only ? qsTr("Suspicious link") : qsTr("%n suspicious links", "1 suspicious link", odd.count || 0)
                     size: 11
                     color: "white"
                 }

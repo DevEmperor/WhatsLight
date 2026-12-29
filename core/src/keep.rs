@@ -14,8 +14,8 @@ use serde_json::{Value, json};
 use unicode_segmentation::UnicodeSegmentation;
 
 use crate::app::App;
-use crate::dates::moment;
-use crate::names::LOCALE;
+use crate::dates::{moment, moment_in_sentence};
+use crate::language::{locale, say, tr};
 
 /// The next of the usual moments in a notification.
 const LATER: i64 = 3600;
@@ -182,8 +182,7 @@ impl App {
                 let Some(chat) = chat.or_else(|| self.chat_of(&message)) else { return };
                 self.close_reminder(&chat, &message);
                 if at > 0 {
-                    let words = moment(at);
-                    self.toast(format!("Reminder set for {}", words.replace("Today", "today").replace("Tomorrow", "tomorrow")));
+                    self.toast(say!("Reminder set for {when}", when = moment_in_sentence(at)));
                     self.ask(Ask::Remind { chat, id: message, at });
                 } else {
                     self.ask(Ask::ForgetReminder { chat, id: message });
@@ -201,7 +200,7 @@ impl App {
                 // The same name again means the tag that is there already
                 let id = match self.keep.marks.iter().find(twin) {
                     Some(twin) if id.is_empty() => twin.id.clone(),
-                    Some(_) => return self.fail("There is already a tag with this name"),
+                    Some(_) => return self.fail(tr("There is already a tag with this name")),
                     None => {
                         let id = if id.is_empty() { new_id() } else { id };
                         self.ask(Ask::SaveMark(Mark { id: id.clone(), name, colour }));
@@ -258,7 +257,7 @@ impl App {
                     self.ask(Ask::NoAnswer { chat: id.clone(), through: if on { *through } else { 0 } });
                 }
                 if on && !chat.is_empty() {
-                    self.toast_back("No answer needed", json!({ "do": "no_answer", "chat": chat, "on": false }));
+                    self.toast_back(tr("No answer needed"), json!({ "do": "no_answer", "chat": chat, "on": false }));
                 }
             }
             KeepRequest::Peek { chat, message } => {
@@ -273,7 +272,7 @@ impl App {
             }
             KeepRequest::TellRead { chat } => {
                 self.tell_read(&chat);
-                self.toast("Read receipt sent");
+                self.toast(tr("Read receipt sent"));
             }
             KeepRequest::QuickReaction { chat, message } => {
                 let emoji = self.settings.quick_reaction.clone();
@@ -365,7 +364,7 @@ impl App {
                     Some(before) => difference(&texts[before], &texts[index]),
                     None => vec![("", texts[index].clone())],
                 };
-                json!({ "time": if one.at > 0 { util::moment_stamp(LOCALE, one.at) } else { String::new() }, "words": words })
+                json!({ "time": if one.at > 0 { util::moment_stamp(locale(), one.at) } else { String::new() }, "words": words })
             })
             .collect();
         self.out.event("versions", json!({ "message": message, "versions": versions }));
@@ -377,9 +376,9 @@ impl App {
             .iter()
             .map(|one| {
                 let until = match util::day_key(one.at) {
-                    Some(day) if day == today => "Until today".to_owned(),
-                    Some(day) if Some(day) == today.yesterday().ok() => "Until yesterday".to_owned(),
-                    Some(day) => format!("Until {}", util::short_date(LOCALE, day)),
+                    Some(day) if day == today => tr("Until today").to_owned(),
+                    Some(day) if Some(day) == today.yesterday().ok() => tr("Until yesterday").to_owned(),
+                    Some(day) => say!("Until {when}", when = util::short_date(locale(), day)),
                     None => String::new(),
                 };
                 json!({
@@ -430,8 +429,8 @@ impl App {
         let Some(chat) = self.chat(chat) else { return };
         let hidden = !self.settings.previews || self.locks.app || chat.locked;
         let body = match message {
-            None => "You wanted to come back to this chat".to_owned(),
-            Some(message) if message.from_me => format!("You: {}", self.plain(message)),
+            None => tr("You wanted to come back to this chat").to_owned(),
+            Some(message) if message.from_me => format!("{} {}", tr("You:"), self.plain(message)),
             Some(message) if chat.is_group() => {
                 format!("{}: {}", self.short(&message.sender, message.sender_name.as_deref()), self.plain(message))
             }
@@ -444,11 +443,11 @@ impl App {
         let tone = self.settings.tones.get(&chat.id).unwrap_or(&self.settings.message_tone);
         let data = json!({
             "chat": chat.id, "message": id, "about": about(&chat.id, id), "stays": true,
-            "title": if hidden { "Reminder".to_owned() } else { format!("Reminder: {title}") },
-            "body": if !hidden { body } else if id.is_empty() { "A chat waits for you".into() } else { "A message waits for you".into() },
+            "title": if hidden { tr("Reminder").to_owned() } else { say!("Reminder: {title}", title) },
+            "body": if !hidden { body.as_str() } else if id.is_empty() { tr("A chat waits for you") } else { tr("A message waits for you") },
             "picture": picture.filter(|_| !hidden),
             "tone": tone,
-            "buttons": [{ "name": "reminder_done", "text": "Done" }, { "name": "reminder_later", "text": "In an hour" }],
+            "buttons": [{ "name": "reminder_done", "text": tr("Done") }, { "name": "reminder_later", "text": tr("In an hour") }],
         });
         self.out.event("notify", data);
     }
@@ -484,7 +483,7 @@ impl App {
         if !shown && !matches!(message.content, Content::Revoked) {
             return None;
         }
-        let time = if at > 0 { util::moment_stamp(LOCALE, at) } else { String::new() };
+        let time = if at > 0 { util::moment_stamp(locale(), at) } else { String::new() };
         Some(json!({ "shown": shown, "time": time }))
     }
 

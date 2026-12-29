@@ -7,6 +7,7 @@
 #include "outbox.h"
 #include "savings.h"
 #include "traymenu.h"
+#include "words.h"
 
 #include <KNotification>
 #include <KNotificationReplyAction>
@@ -44,6 +45,7 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QWindow>
+#include <unicode/uloc.h>
 #ifdef __GLIBC__
 #include <malloc.h>
 #endif
@@ -138,6 +140,16 @@ void Desktop::setBusy(int pane, bool busy)
 QString Desktop::version() const
 {
     return QCoreApplication::applicationVersion();
+}
+
+QString Desktop::language()
+{
+    return Words::language();
+}
+
+QVariantList Desktop::languages()
+{
+    return Words::languages();
 }
 
 bool Desktop::autostart() const
@@ -237,10 +249,9 @@ void Desktop::refreshToolTip()
 {
     if (!m_tray)
         return;
-    const QString unread = m_unread == 0  ? tr("No unread messages")
-        : m_unread == 1                   ? tr("1 unread message")
-        : m_unreadChats == 1              ? tr("%1 unread messages in 1 chat").arg(m_unread)
-                                          : tr("%1 unread messages in %2 chats").arg(m_unread).arg(m_unreadChats);
+    QString unread = m_unread == 0 ? tr("No unread messages") : tr("%n unread messages", "1 unread message", m_unread);
+    if (m_unread > 1)
+        unread += u" · "_s + tr("%n chats", "1 chat", m_unreadChats);
     m_tray->setToolTip(u"net.devemperor.whatslight"_s, u"WhatsLight"_s, m_quiet ? tr("Do not disturb. %1").arg(unread) : unread);
 }
 
@@ -764,11 +775,15 @@ void Desktop::restart()
 
 QString Desktop::formatSize(qint64 bytes)
 {
-    return QLocale(QLocale::English).formattedDataSize(bytes, bytes < 1'000'000 ? 0 : 1, QLocale::DataSizeSIFormat);
+    return QLocale().formattedDataSize(bytes, bytes < 1'000'000 ? 0 : 1, QLocale::DataSizeSIFormat);
 }
 
 QString Desktop::country(const QString &code)
 {
-    const auto territory = QLocale::codeToTerritory(code);
-    return territory == QLocale::AnyTerritory ? code : QLocale::territoryToString(territory);
+    // Qt knows the names only in English. ICU, which Qt works with, has them in every language
+    QVarLengthArray<char16_t, 80> name(80);
+    UErrorCode error = U_ZERO_ERROR;
+    const QByteArray place = "und_" + code.toLatin1(), language = QLocale().name().toLatin1();
+    const int length = uloc_getDisplayCountry(place.constData(), language.constData(), name.data(), int(name.size()), &error);
+    return U_FAILURE(error) || length <= 0 || length > name.size() ? code : QString::fromUtf16(name.constData(), length);
 }

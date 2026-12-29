@@ -144,6 +144,21 @@ Window {
         }
     }
 
+    // Dictionaries for the text field, also of the chats in windows of their own
+    Binding { target: Spelling; property: "proxy"; value: window.settings && window.settings.proxy || "" }
+    Binding { target: Spelling; property: "on"; value: !!window.settings && window.settings.spelling }
+    Binding { target: Spelling; property: "wanted"; value: window.settings && window.settings.spelling_languages || [] }
+    Connections {
+        target: Spelling
+        // Somebody who loads one wants to write in it
+        function onDownloaded(code) {
+            Ui.set("spelling_languages", (window.settings.spelling ? Spelling.used : []).filter(one => one !== code).concat(code))
+            Ui.set("spelling", true)
+        }
+        // The dialog says it itself
+        function onFailed(code, why) { if (!Ui.covers) Ui.toast(why, true) }
+    }
+
     // Newer versions. Nothing somebody does here is interrupted by the restart after an update
     Binding { target: Updater; property: "proxy"; value: window.settings && window.settings.proxy || "" }
     Binding { target: Updater; property: "daily"; value: !!window.settings && window.settings.updates }

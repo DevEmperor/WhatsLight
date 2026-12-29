@@ -30,7 +30,7 @@ Dialog {
     }
     Row {
         spacing: 12
-        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("%1 seconds").arg(Math.round(dialog.seconds)); size: 14; color: dialog.ready ? Theme.contentDim : Theme.negative }
+        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("%n seconds", "1 second", Math.max(0, Math.round(dialog.seconds))); size: 14; color: dialog.ready ? Theme.contentDim : Theme.negative }
         Choice { width: 180; box: true; text: qsTr("Without sound"); checked: dialog.mute; onClicked: dialog.mute = !dialog.mute }
     }
     LineField { id: words; width: parent.width; maximumLength: 1024; placeholderText: qsTr("Add a caption") }

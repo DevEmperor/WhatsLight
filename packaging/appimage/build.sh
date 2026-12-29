@@ -33,7 +33,6 @@ KDE_PARTS=(
     kglobalaccel:e532ebd4cbfc8d6d79c6c38c556f1871315fedae8db2b69b574b9c496f171473
     knotifications:09ad50570b26aada0408bb9ccfaabf629c56ec89a9972c8b0e155ab780f577cf
     kstatusnotifieritem:373fb23fe6a5c0c5c755c473e7cf272796ea59891c05157c3a7e9607a4c4af4f
-    sonnet:1574ef5c17f38e315de104b94580ccc1b7ec1db2650cb4bace2e14159bf61e10
 )
 RUST=1.100.1
 RUSTUP=1.29.4
@@ -104,7 +103,7 @@ if [ ! -x own/bin/ffprobe ]; then
     quietly ffmpeg ffmpeg_parts
 fi
 
-# --- the parts of KDE that talk to the desktop: tray, notifications, keys, windows, spelling ------------------------------
+# --- the parts of KDE that talk to the desktop: tray, notifications, keys, windows ----------------------------------------
 kde_part() {
     rm -rf "src/$part-$KDE" "kde/$part"
     tar xf "src/$part-$KDE.tar.xz" -C src
@@ -116,7 +115,7 @@ kde_part() {
         -DCMAKE_EXE_LINKER_FLAGS="$link" -DCMAKE_SHARED_LINKER_FLAGS="$link" -DCMAKE_MODULE_LINKER_FLAGS="$link" \
         -DBUILD_PYTHON_BINDINGS=OFF -DBUILD_HTML_DOCS=OFF -DBUILD_MAN_DOCS=OFF -DBUILD_QCH=OFF -DKF_SKIP_PO_PROCESSING=ON -DQT_NO_PRIVATE_MODULE_WARNING=ON \
         -DUSE_DBUS=ON -DKCONFIG_USE_QML=OFF -DKCOREADDONS_USE_QML=OFF -DKWINDOWSYSTEM_QML=OFF -DKWINDOWSYSTEM_WAYLAND=OFF \
-        -DSONNET_USE_QML=OFF -DSONNET_USE_WIDGETS=OFF -DBUILD_DESIGNERPLUGIN=OFF -DCMAKE_DISABLE_FIND_PACKAGE_ASPELL=ON
+        -DBUILD_DESIGNERPLUGIN=OFF
     cmake --build "kde/$part" -j "$jobs"
     cmake --install "kde/$part"
 }

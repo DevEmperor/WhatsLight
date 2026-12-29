@@ -49,6 +49,8 @@ jobs:
             /whatslight-dev/target
           key: rust-${{ hashFiles('Cargo.lock') }}
           restore-keys: rust-
+      - name: Look for texts without a translation
+        run: python3 -I tools/translations.py --check
       - name: Build
         run: mkdir -p "$WHATSLIGHT_DEV" && tools/build.sh
       - name: Test the Rust parts

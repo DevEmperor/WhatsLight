@@ -3,6 +3,7 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QNetworkAccessManager>
+#include <QNetworkProxy>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -83,6 +84,8 @@ public:
     // there is nothing for this system in it.
     static std::optional<Release> read(const QByteArray &file, const QByteArray &key);
     static bool newer(const QString &version, const QString &than);
+    // Into the internet, for the address of a proxy from the settings
+    static QNetworkProxy way(const QString &proxy);
     // Made-up chats can get their releases from WHATSLIGHT_TEST_RELEASES, signed with WHATSLIGHT_TEST_RELEASE_KEY
     static void allowTests();
 

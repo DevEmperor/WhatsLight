@@ -51,7 +51,7 @@ Dialog {
                 width: parent.width - x - 130
                 anchors.verticalCenter: parent.verticalCenter
                 Label { width: parent.width; text: entry.modelData.name; size: 15.5 }
-                Label { text: entry.modelData.chats.length === 1 ? qsTr("1 chat") : qsTr("%1 chats").arg(entry.modelData.chats.length); size: 13; dim: true }
+                Label { text: qsTr("%n chats", "1 chat", entry.modelData.chats.length); size: 13; dim: true }
             }
             HoverHandler { id: hover }
             TapHandler { onTapped: entry.choose() }

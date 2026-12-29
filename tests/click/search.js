@@ -18,6 +18,21 @@ holds("and without its accent", () => chats().some(row => row.kind === "chat" &&
 hand.press("Escape")
 hand.wait(300)
 
+// Escape closes what was found, and then the search it was found with
+hand.clickOn("Search or start a new chat")
+hand.type("emma")
+holds("found", () => chats().some(row => row.kind === "chat" && row.title === "Emma Clarke"))
+click("Emma Clarke", 500)
+holds("its chat is open", () => Ui.chat && Ui.chat.title === "Emma Clarke")
+hand.press("Escape")
+holds("Escape closes the chat", () => !Ui.chat)
+holds("the search is still there", () => chats().every(row => row.kind === "heading" || row.title === "Emma Clarke" || row.message))
+picture("search-chat-closed")
+hand.press("Escape")
+holds("and the next one the search", () => chats().length > 5 && chats().every(row => row.kind !== "heading"))
+gone("its field is empty", "emma")
+gone("and so are the kinds", "Voice messages")
+
 open("Weekend hike 🥾")
 hand.press("Ctrl+Shift+F")
 hand.wait(500)

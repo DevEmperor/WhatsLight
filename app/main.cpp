@@ -8,8 +8,10 @@
 #endif
 #include "pictureprovider.h"
 #include "savings.h"
+#include "spelling.h"
 #include "updater.h"
 #include "windowplace.h"
+#include "words.h"
 
 #include <KDBusService>
 #include <QApplication>
@@ -34,12 +36,17 @@
 using namespace Qt::StringLiterals;
 
 namespace {
+QString settingsFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/whatslight/settings.json"_s;
+}
+
 // Qt reads the zoom before the application object exists. True if there is one.
 bool applyZoom()
 {
     if (qEnvironmentVariableIsSet("QT_SCALE_FACTOR"))
         return false;
-    QFile file(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + u"/whatslight/settings.json"_s);
+    QFile file(settingsFile());
     if (!file.open(QIODevice::ReadOnly))
         return false;
     const double zoom = QJsonDocument::fromJson(file.readAll())[u"zoom"].toDouble(1);
@@ -142,14 +149,15 @@ int main(int argc, char *argv[])
     // For development and pictures of the app
     QCommandLineOption unlinked(u"unlinked"_s, u"Demo: before an account is linked"_s);
     QCommandLineOption theme(u"theme"_s, u"Demo: light or dark"_s, u"name"_s);
+    QCommandLineOption language(u"language"_s, u"Demo: language of the window"_s, u"code"_s, u"en"_s);
     QCommandLineOption size(u"size"_s, u"Demo: size of the window"_s, u"width x height"_s);
     QCommandLineOption script(u"script"_s, u"Demo: file with JavaScript that runs inside the window"_s, u"file"_s);
     QCommandLineOption grab(u"grab"_s, u"Demo: save a picture of the window and quit"_s, u"file"_s);
     QCommandLineOption wait(u"wait"_s, u"Demo: milliseconds before the picture"_s, u"time"_s, u"1500"_s);
     QCommandLineOption outside(u"outside"_s, u"Demo: with tray, notifications and sounds"_s);
-    for (QCommandLineOption *option : {&unlinked, &theme, &size, &script, &grab, &wait, &outside})
+    for (QCommandLineOption *option : {&unlinked, &theme, &language, &size, &script, &grab, &wait, &outside})
         option->setFlags(QCommandLineOption::HiddenFromHelp);
-    parser.addOptions({hidden, page, send, lock, toggle, call, quit, demo, unlinked, theme, size, script, grab, wait, outside});
+    parser.addOptions({hidden, page, send, lock, toggle, call, quit, demo, unlinked, theme, language, size, script, grab, wait, outside});
     parser.process(app);
     const bool madeUp = parser.isSet(demo);
 
@@ -171,6 +179,7 @@ int main(int argc, char *argv[])
     font.setFamilies({u"Segoe UI"_s, u"Helvetica"_s, u"Arial"_s, u"sans-serif"_s, u"Noto Color Emoji"_s});
     QApplication::setFont(font);
 
+    Words::choose(madeUp ? parser.value(language) : Words::chosen(settingsFile()));
     Core core(nullptr);
     Desktop desktop(nullptr);
     QVariantMap options;
@@ -184,6 +193,8 @@ int main(int argc, char *argv[])
     } else if (onlyLooks) {
         desktop.setOutside(false);
     }
+    // Before the window, which shows what it finds
+    Spelling spelling((madeUp ? folder->path() : QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/whatslight"_s) + u"/hunspell"_s, madeUp);
     if (service) {
         Installation::outlast();
         Installation::announceStart(false);

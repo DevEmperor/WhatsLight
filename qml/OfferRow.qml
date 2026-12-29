@@ -45,7 +45,7 @@ Bubble {
                     maximumLineCount: 3
                 }
                 Label { width: parent.width; visible: text; text: row.call ? row.offer.when || "" : row.offer.price || ""; size: 13.5; dim: true; wrapMode: Text.Wrap }
-                Label { width: parent.width; visible: !!row.offer.items; text: row.offer.items === 1 ? qsTr("1 item") : qsTr("%1 items").arg(row.offer.items || 0); size: 13.5; dim: true }
+                Label { width: parent.width; visible: !!row.offer.items; text: qsTr("%n items", "1 item", row.offer.items || 0); size: 13.5; dim: true }
             }
         }
         Label { width: parent.width; visible: text; text: row.offer.text || ""; size: 14; wrapMode: Text.Wrap; maximumLineCount: 5 }

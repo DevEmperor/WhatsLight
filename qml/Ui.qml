@@ -27,7 +27,7 @@ QtObject {
     // Lists, scheduled messages, limits and other things that belong to the account
     readonly property var more: Core.state.more || ({ lists: [], scheduled: [], failed: [], mutedStatus: [], limits: {}, audience: {} })
     // Names of days and months in the language of the app, clock with 24 hours
-    readonly property var locale: Qt.locale("en_GB")
+    readonly property var locale: Qt.locale(Desktop.language === "en" ? "en_GB" : Desktop.language.replace("-", "_"))
     // Contact info, search, message info or the votes of a poll on the right: "", "info", "search", "receipts", "votes"
     property string drawer: ""
     // In a narrow window the chat list hides by itself. Somebody can bring it back, until the window is wide again
@@ -393,7 +393,7 @@ QtObject {
             entries.push({ icon: "check", text: reminder.due ? qsTr("Done") : qsTr("Remove reminder"), run: () => remind(id, chat, 0) })
         for (const moment of moments()) {
             const day = new Date(moment.at * 1000)
-            entries.push({ icon: "alarm", text: moment.text, note: day.toLocaleString(locale, day.toDateString() === today ? "HH:mm" : "ddd HH:mm"), run: () => remind(id, chat, moment.at) })
+            entries.push({ icon: "alarm", text: moment.text, note: day.toLocaleString(locale, day.toDateString() === today ? "HH:mm" : qsTr("ddd HH:mm", "date format")), run: () => remind(id, chat, moment.at) })
         }
         entries.push({ icon: "calendar", text: qsTr("Pick a time"), run: () => dialog("reminder", { id: id, chat: chat, at: reminder ? reminder.at : 0 }) })
         menuRequested(entries, point, null)
@@ -430,6 +430,12 @@ QtObject {
     function dialog(name, data) { dialogRequested(name, data || {}) }
     function toast(text, error) { toastRequested(text, error || false) }
     function offer(text, label, run) { offerRequested(text, label, run) }
+
+    // Of a channel. `count` is the short number, such as "1.2K"
+    function followers(channel) {
+        const number = channel.followers || 0
+        return qsTr("%n followers", "1 follower", number).replace(number, channel.count || number)
+    }
 
     function highlight(message) {
         highlighted = message
@@ -535,7 +541,7 @@ QtObject {
         if (message.quoteId)
             parts.push(qsTr("in reply to %1").arg(message.quoteAuthor))
         if (message.extra.odd)
-            parts.push(message.extra.odd.count === 1 ? qsTr("Suspicious link") : qsTr("%1 suspicious links").arg(message.extra.odd.count))
+            parts.push(message.extra.odd.only ? qsTr("Suspicious link") : qsTr("%n suspicious links", "1 suspicious link", message.extra.odd.count))
         parts.push(describe(message))
         if (message.duration)
             parts.push(clock(message.duration))
@@ -567,7 +573,7 @@ QtObject {
             ], item, x, y)
         if (link.startsWith("date:")) {
             const moment = Number(link.slice(5))
-            const words = new Date(moment * 1000).toLocaleString(locale, "ddd, d MMMM yyyy, HH:mm")
+            const words = new Date(moment * 1000).toLocaleString(locale, qsTr("ddd, d MMMM yyyy, HH:mm", "date format"))
             return menu([
                 { icon: "calendar", text: qsTr("Create event"), run: () => dialog("newEvent", { start: moment }) },
                 { icon: "copy", text: qsTr("Copy date"), run: () => { Desktop.copy(words); toast(qsTr("Date copied")) } }

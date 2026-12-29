@@ -19,10 +19,12 @@ mod held;
 mod info;
 mod journal;
 mod keep;
+mod language;
 mod links;
 mod media;
 mod more;
 mod names;
+mod numbers;
 mod output;
 mod panes;
 mod pictures;
@@ -166,6 +168,28 @@ pub unsafe extern "C" fn whatslight_thumbnail(key: *const c_char, length: *mut u
     };
     unsafe { *length = bytes.len() };
     Box::into_raw(bytes.to_vec().into_boxed_slice()).cast()
+}
+
+/// Chooses the language of everything, by its code or from those of the desktop, which are separated by commas. Before
+/// [`whatslight_start`], and only once. Returns [`language::everything`] as JSON, to be freed with [`whatslight_free`].
+///
+/// # Safety
+/// Both texts end with a zero byte, `length` points to writable memory.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn whatslight_language(wanted: *const c_char, desktop: *const c_char, length: *mut usize) -> *mut u8 {
+    language::choose(text(wanted).unwrap_or_default(), text(desktop).unwrap_or_default());
+    let json = language::everything().to_string().into_bytes().into_boxed_slice();
+    unsafe { *length = json.len() };
+    Box::into_raw(json).cast()
+}
+
+/// Which form of a text a number takes in a language.
+///
+/// # Safety
+/// `language` ends with a zero byte.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn whatslight_plural(language: *const c_char, number: u64) -> usize {
+    language::plural(text(language).unwrap_or_default(), number)
 }
 
 /// All emoji for the picker as JSON, to be freed with [`whatslight_free`].

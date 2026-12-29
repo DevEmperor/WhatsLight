@@ -38,11 +38,11 @@ Column {
 
     SettingTitle { text: qsTr("Space on this computer") }
     SettingRow { iconName: "storage"; title: qsTr("Downloaded files"); value: page.files.total; onClicked: Core.send({ do: "load_storage" }) }
-    SettingRow { iconName: "document"; title: qsTr("Large files"); text: qsTr("Over 5 MB"); value: page.files.large.length || qsTr("None"); arrow: true; onClicked: Ui.push("settings", { name: "large" }) }
+    SettingRow { iconName: "document"; title: qsTr("Large files"); text: qsTr("Over 5 MB"); value: page.files.large.length || qsTr("None", "files"); arrow: true; onClicked: Ui.push("settings", { name: "large" }) }
     SettingRow {
         iconName: "tune"
         arrow: true
-        readonly property var names: [0, 1, 2, 5, 10, 20, 50].reduce((all, size) => { all[size * page.gigabyte] = size ? qsTr("%1 GB").arg(size) : qsTr("None"); return all }, {})
+        readonly property var names: [0, 1, 2, 5, 10, 20, 50].reduce((all, size) => { all[size * page.gigabyte] = size ? qsTr("%1 GB").arg(size) : qsTr("None", "limit"); return all }, {})
         title: qsTr("Upper limit")
         text: qsTr("The oldest files are deleted when it is reached")
         value: names[page.settings.storage_limit || 0] || Desktop.formatSize(page.settings.storage_limit)
@@ -63,7 +63,7 @@ Column {
             person: modelData.id
             group: modelData.group
             title: modelData.title
-            text: modelData.size + " • " + (modelData.files === 1 ? qsTr("1 file") : qsTr("%1 files").arg(modelData.files))
+            text: modelData.size + " • " + qsTr("%n files", "1 file", modelData.files)
             onClicked: Ui.dialog("chatFiles", { chat: modelData.id, title: modelData.title })
         }
     }

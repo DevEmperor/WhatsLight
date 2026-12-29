@@ -27,6 +27,9 @@ class Desktop : public QObject, private QAccessible::ActivationObserver
     QML_ELEMENT
     QML_SINGLETON
     Q_PROPERTY(QString version READ version CONSTANT)
+    // Of the window, such as "pt-BR", and those there are: [{code, name}]
+    Q_PROPERTY(QString language READ language CONSTANT)
+    Q_PROPERTY(QVariantList languages READ languages CONSTANT)
     Q_PROPERTY(bool autostart READ autostart WRITE setAutostart NOTIFY autostartChanged)
     // It then has only the icon in the tray
     Q_PROPERTY(bool startsHidden READ startsHidden WRITE setStartsHidden NOTIFY autostartChanged)
@@ -79,6 +82,8 @@ public:
     bool busy() const { return !m_busy.isEmpty(); }
 
     QString version() const;
+    static QString language();
+    static QVariantList languages();
     bool autostart() const;
     void setAutostart(bool on);
     bool startsHidden() const;

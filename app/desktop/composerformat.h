@@ -3,15 +3,10 @@
 #include <QColor>
 #include <QQuickTextDocument>
 #include <QSyntaxHighlighter>
-#include <memory>
 #include <qqmlregistration.h>
 
-namespace Sonnet {
-class Speller;
-}
-
 // Shows formatting while it is typed: *bold*, _italic_, ~strikethrough~, `code` and mentions. Emoji are larger than the
-// words, and unknown words get a wavy line if there is a dictionary.
+// words, and unknown words get a wavy line, see spelling.h.
 class ComposerFormat : public QSyntaxHighlighter
 {
     Q_OBJECT
@@ -28,16 +23,16 @@ class ComposerFormat : public QSyntaxHighlighter
 
 public:
     explicit ComposerFormat(QObject *parent = nullptr);
-    ~ComposerFormat() override;
 
     QQuickTextDocument *textDocument() const { return m_document; }
     void setTextDocument(QQuickTextDocument *document);
     void setMentions(const QStringList &mentions);
     double drop() const { return m_drop; }
 
-    // Corrections for the word at this position, with "from" and "to"
+    // The word at this position if it is wrong, with "from", "to" and "suggestions". One the user taught has "learned"
     Q_INVOKABLE QVariantMap correctionsAt(int position) const;
     Q_INVOKABLE void addWord(const QString &word);
+    Q_INVOKABLE void removeWord(const QString &word);
 
 Q_SIGNALS:
     void changed();
@@ -47,7 +42,13 @@ protected:
     void highlightBlock(const QString &text) override;
 
 private:
-    bool misspelled(const QString &word) const;
+    struct Word {
+        qsizetype from;
+        qsizetype to;
+        QString text;
+    };
+    // Without those of addresses and names
+    QList<Word> words(const QString &text) const;
     void measure();
 
     QQuickTextDocument *m_document = nullptr;
@@ -56,5 +57,4 @@ private:
     QStringList m_mentions;
     QColor m_linkColor = Qt::darkGreen;
     QColor m_markColor = Qt::gray;
-    std::unique_ptr<Sonnet::Speller> m_speller;
 };

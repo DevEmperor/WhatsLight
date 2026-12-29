@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use engine::model::{Content, Message, WAITING_FOR_MESSAGE};
 
 use crate::app::App;
+use crate::language::tr;
 
 /// After this time a notification says that there is a message, even without its words.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -51,7 +52,7 @@ impl App {
             late.push((closed.chat.clone(), closed.message.clone()));
         }
         for (chat, message) in late {
-            self.notify_with(&chat, &message, "New message".into());
+            self.notify_with(&chat, &message, tr("New message").into());
         }
     }
 

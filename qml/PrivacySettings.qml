@@ -136,7 +136,7 @@ Column {
     }
 
     SettingTitle { text: qsTr("People") }
-    SettingRow { iconName: "block"; title: qsTr("Blocked contacts"); value: (page.privacy.blocked || []).length || qsTr("None"); arrow: true; onClicked: Ui.push("settings", { name: "blocked" }) }
+    SettingRow { iconName: "block"; title: qsTr("Blocked contacts"); value: (page.privacy.blocked || []).length || qsTr("None", "contacts"); arrow: true; onClicked: Ui.push("settings", { name: "blocked" }) }
 
     SettingTitle { text: qsTr("Reports from WhatsApp") }
     Repeater {

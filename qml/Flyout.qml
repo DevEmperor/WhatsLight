@@ -76,7 +76,7 @@ Popup {
             }
             property string only: ""
             readonly property var shown: only ? all.filter(one => one.emoji === only) : all
-            readonly property string heading: all.length === 1 ? qsTr("1 reaction") : qsTr("%1 reactions").arg(all.length)
+            readonly property string heading: qsTr("%n reactions", "1 reaction", all.length)
 
             function begin() { list.forceActiveFocus() }
 

@@ -1,22 +1,22 @@
 #include "composerformat.h"
 
+#include "spelling.h"
+
 #include <QAbstractTextDocumentLayout>
 #include <QFontMetricsF>
 #include <QRegularExpression>
 #include <QTextBlock>
 #include <QTextBoundaryFinder>
-#include <Sonnet/Speller>
 
 using namespace Qt::StringLiterals;
 
 ComposerFormat::ComposerFormat(QObject *parent)
     : QSyntaxHighlighter(parent)
-    , m_speller(std::make_unique<Sonnet::Speller>())
 {
     connect(this, &ComposerFormat::changed, this, &QSyntaxHighlighter::rehighlight);
+    if (Spelling *spelling = Spelling::instance())
+        connect(spelling, &Spelling::changed, this, &QSyntaxHighlighter::rehighlight);
 }
-
-ComposerFormat::~ComposerFormat() = default;
 
 void ComposerFormat::setTextDocument(QQuickTextDocument *document)
 {
@@ -54,12 +54,24 @@ void ComposerFormat::setMentions(const QStringList &mentions)
     Q_EMIT changed();
 }
 
-bool ComposerFormat::misspelled(const QString &word) const
+QList<ComposerFormat::Word> ComposerFormat::words(const QString &text) const
 {
-    if (word.size() < 2 || !m_speller->isValid())
-        return false;
-    const auto digit = [](QChar c) { return c.isDigit(); };
-    return std::ranges::none_of(word, digit) && m_speller->isMisspelled(word);
+    static const QRegularExpression address(uR"(\S*(?:://|www\.|@)\S*|\S+\.[a-z]{2,}/\S*)"_s);
+    QList<bool> skipped(text.size(), false);
+    for (const QRegularExpressionMatch &match : address.globalMatch(text))
+        std::fill(skipped.begin() + match.capturedStart(), skipped.begin() + match.capturedEnd(), true);
+    for (const QString &name : m_mentions) {
+        const QString token = u'@' + name;
+        for (qsizetype at = text.indexOf(token); at >= 0; at = text.indexOf(token, at + token.size()))
+            std::fill_n(skipped.begin() + at, token.size(), true);
+    }
+    QList<Word> all;
+    QTextBoundaryFinder finder(QTextBoundaryFinder::Word, text);
+    for (qsizetype from = 0, to = finder.toNextBoundary(); to >= 0; from = to, to = finder.toNextBoundary()) {
+        if (to > from && text[from].isLetter() && !skipped[from])
+            all.append({from, to, text.mid(from, to - from)});
+    }
+    return all;
 }
 
 void ComposerFormat::highlightBlock(const QString &text)
@@ -96,11 +108,11 @@ void ComposerFormat::highlightBlock(const QString &text)
                 formats[i].setForeground(m_linkColor);
         }
     }
-    QTextBoundaryFinder finder(QTextBoundaryFinder::Word, text);
-    for (qsizetype from = 0, to = finder.toNextBoundary(); to >= 0; from = to, to = finder.toNextBoundary()) {
-        const QString word = text.mid(from, to - from);
-        if (!word.isEmpty() && word[0].isLetter() && misspelled(word)) {
-            for (qsizetype i = from; i < to; ++i) {
+    if (Spelling *spelling = Spelling::instance()) {
+        for (const Word &word : words(text)) {
+            if (!spelling->isWrong(word.text))
+                continue;
+            for (qsizetype i = word.from; i < word.to; ++i) {
                 formats[i].setUnderlineStyle(QTextCharFormat::SpellCheckUnderline);
                 formats[i].setUnderlineColor(QColor(0xea, 0x00, 0x38));
             }
@@ -123,24 +135,32 @@ void ComposerFormat::highlightBlock(const QString &text)
 
 QVariantMap ComposerFormat::correctionsAt(int position) const
 {
-    if (!document())
+    Spelling *spelling = Spelling::instance();
+    const QTextBlock block = document() ? document()->findBlock(position) : QTextBlock();
+    if (!spelling || !block.isValid())
         return {};
-    const QString text = document()->toPlainText();
-    QTextBoundaryFinder finder(QTextBoundaryFinder::Word, text);
-    finder.setPosition(position);
-    const qsizetype from = finder.isAtBoundary() && position < text.size() ? position : finder.toPreviousBoundary();
-    finder.setPosition(qMax<qsizetype>(from, 0));
-    const qsizetype to = finder.toNextBoundary();
-    if (from < 0 || to < 0)
+    const QList<Word> all = words(block.text());
+    const qsizetype at = position - block.position();
+    const auto word = std::ranges::find_if(all, [&](const Word &word) { return word.from <= at && at <= word.to; });
+    if (word == all.end())
         return {};
-    const QString word = text.mid(from, to - from);
-    if (word.isEmpty() || !word[0].isLetter() || !misspelled(word))
+    if (spelling->learned(word->text))
+        return {{u"learned"_s, word->text}};
+    if (!spelling->isWrong(word->text))
         return {};
-    return {{u"word"_s, word}, {u"from"_s, from}, {u"to"_s, to}, {u"suggestions"_s, m_speller->suggest(word).mid(0, 5)}};
+    QStringList around;
+    for (const Word &one : all)
+        around.append(one.text);
+    return {{u"word"_s, word->text}, {u"from"_s, word->from + block.position()}, {u"to"_s, word->to + block.position()},
+            {u"suggestions"_s, spelling->suggestions(word->text, around, 5)}};
 }
 
 void ComposerFormat::addWord(const QString &word)
 {
-    m_speller->addToPersonal(word);
-    rehighlight();
+    Spelling::instance()->learn(word);
+}
+
+void ComposerFormat::removeWord(const QString &word)
+{
+    Spelling::instance()->forget(word);
 }

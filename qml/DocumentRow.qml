@@ -10,7 +10,7 @@ Bubble {
     readonly property string details: {
         const parts = []
         if (file.pages)
-            parts.push(file.pages === 1 ? qsTr("1 page") : qsTr("%1 pages").arg(file.pages))
+            parts.push(qsTr("%n pages", "1 page", file.pages))
         if (file.ending)
             parts.push(file.ending)
         if (file.size)

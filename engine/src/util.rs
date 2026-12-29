@@ -535,7 +535,7 @@ fn day_bounds_in(date: Date, zone: &jiff::tz::TimeZone) -> Option<(i64, i64)> {
     Some((start.timestamp().as_second(), end.timestamp().as_second()))
 }
 
-fn weekday_name(locale: Locale, weekday: jiff::civil::Weekday) -> String {
+pub fn weekday_name(locale: Locale, weekday: jiff::civil::Weekday) -> String {
     use crate::i18n::gettext;
     // Each literal sits in its own call so xgettext can extract it.
     match weekday {
@@ -553,7 +553,7 @@ fn weekday_name(locale: Locale, weekday: jiff::civil::Weekday) -> String {
 /// A weekday inside a time phrase, "last seen Wednesday at 14:00". A language
 /// that declines its names (Czech "ve středu") keeps the form in a message of
 /// its own, preposition included; a catalog without it keeps [`weekday_name`].
-fn weekday_in_phrase(locale: Locale, weekday: jiff::civil::Weekday) -> String {
+pub fn weekday_in_phrase(locale: Locale, weekday: jiff::civil::Weekday) -> String {
     use crate::i18n::pgettext;
     let phrased = match weekday {
         jiff::civil::Weekday::Monday => pgettext(locale, "weekday in a phrase", "Monday"),
@@ -677,22 +677,59 @@ pub fn short_date(locale: Locale, date: Date) -> String {
         // Arabic does not shorten month names: the first three letters of one
         // are not an abbreviation a reader knows.
         (Locale::Arabic, month) => month_in_date(locale, month),
+        // German has a period there, and "März", "Mai", "Juni" and "Juli" stay whole.
+        (Locale::German, month) => {
+            let name = month_in_date(locale, month);
+            if name.chars().count() > 4 {
+                name.chars().take(3).chain(['.']).collect()
+            } else {
+                name
+            }
+        }
         _ => month_in_date(locale, date.month())
             .chars()
             .take(3)
             .collect(),
     };
-    format!("{} {month} {}", day_in_date(locale, date), date.year())
+    date_with(locale, date, &month)
+}
+
+/// The parts of a date in the order of the language, German "23. September
+/// 2026" and Japanese "2026年9月23日".
+fn date_with(locale: Locale, date: Date, month: &str) -> String {
+    crate::i18n::fill(
+        &crate::i18n::pgettext(locale, "date", "{day} {month} {year}"),
+        &[
+            ("day", &day_in_date(locale, date)),
+            ("month", month),
+            ("year", &date.year().to_string()),
+        ],
+    )
 }
 
 /// A date with its weekday, as "Wednesday, 23 September 2026".
 pub fn long_date(locale: Locale, date: Date) -> String {
-    format!(
-        "{}, {} {} {}",
-        weekday_name(locale, date.weekday()),
-        day_in_date(locale, date),
-        month_in_date(locale, date.month()),
-        date.year()
+    crate::i18n::fill(
+        &crate::i18n::pgettext(locale, "date", "{weekday}, {date}"),
+        &[
+            ("weekday", &weekday_name(locale, date.weekday())),
+            (
+                "date",
+                &date_with(locale, date, &month_in_date(locale, date.month())),
+            ),
+        ],
+    )
+}
+
+/// A date of this year, as "23 September", or with its year.
+pub fn day_and_month(locale: Locale, date: Date, year: bool) -> String {
+    let month = month_in_date(locale, date.month());
+    if year {
+        return date_with(locale, date, &month);
+    }
+    crate::i18n::fill(
+        &crate::i18n::pgettext(locale, "date", "{day} {month}"),
+        &[("day", &day_in_date(locale, date)), ("month", &month)],
     )
 }
 
@@ -1478,7 +1515,11 @@ mod tests {
         }
         assert_eq!(
             short_date(Locale::German, jiff::civil::date(2024, 3, 5)),
-            "5 Mär 2024"
+            "5 März 2024"
+        );
+        assert_eq!(
+            short_date(Locale::German, jiff::civil::date(2024, 12, 5)),
+            "5 Dez. 2024"
         );
         assert_eq!(
             short_date(Locale::Arabic, jiff::civil::date(2024, 9, 5)),

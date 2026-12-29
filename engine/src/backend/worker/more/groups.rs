@@ -200,7 +200,9 @@ impl Worker {
                 let linked = client.community().link_subgroups(community, &groups).await;
                 let missing = linked.map_or(groups.len(), |answer| answer.failed_groups.len());
                 if missing > 0 {
-                    voice.sorry("Could not add every group", format!("{missing} groups are missing"));
+                    let count = missing as u32;
+                    let text = crate::i18n::ngettext(voice.locale, "{n} group is missing", "{n} groups are missing", count);
+                    voice.sorry("Could not add every group", text.replace("{n}", &count.to_string()));
                 }
             }
             let _ = voice.commands.send(Command::RefreshCommunities);
@@ -212,7 +214,7 @@ impl Worker {
     pub(super) fn link_groups(&mut self, community: &str, groups: &[ChatId], on: bool) {
         let Some((client, jid)) = self.line_to(community) else { return };
         let groups = Self::jids(groups);
-        let commands = self.commands.clone();
+        let (commands, locale) = (self.commands.clone(), self.locale);
         self.in_background("Could not change the community", async move {
             let communities = client.community();
             let failed = if on {
@@ -223,7 +225,8 @@ impl Worker {
             };
             let _ = commands.send(Command::RefreshCommunities);
             match failed.first() {
-                Some(refused) => Err(format!("WhatsApp refused it ({})", refused.code)),
+                Some(refused) => Err(crate::i18n::gettext(locale, "WhatsApp refused it (code {code})")
+                    .replace("{code}", &refused.code.to_string())),
                 None => Ok(()),
             }
         });
@@ -258,7 +261,10 @@ impl From<&whatsapp_rust::GroupHistoryShareOutcome> for HistoryAnswer {
         use whatsapp_rust::GroupHistoryShareOutcome as Outcome;
         match outcome {
             Outcome::NotRequested => Self::Failed("Nobody was chosen".into()),
-            Outcome::Skipped(reason) => Self::Failed(format!("WhatsApp does not allow it here ({reason:?})")),
+            Outcome::Skipped(reason) => {
+                log::warn!("no messages were shared: {reason:?}");
+                Self::Failed("WhatsApp does not allow it here".into())
+            }
             Outcome::PreparationFailed { error }
             | Outcome::UploadFailed { error, .. }
             | Outcome::BundleNotSent { error, .. } => Self::Failed(error.clone()),

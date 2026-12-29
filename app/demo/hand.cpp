@@ -67,7 +67,7 @@ void Hand::run(QQmlEngine *engine, const QString &name)
     if (!file.open(QIODevice::ReadOnly))
         return;
     m_file = name;
-    const QString code = u"(function(window, Core, Ui, Desktop, hand, Theme, Looks, Installation, Updater) {%1\n})"_s.arg(QString::fromUtf8(file.readAll()));
+    const QString code = u"(function(window, Core, Ui, Desktop, hand, Theme, Looks, Installation, Updater, Spelling) {%1\n})"_s.arg(QString::fromUtf8(file.readAll()));
     QJSValue function = engine->evaluate(code, name);
     QJSEngine::setObjectOwnership(this, QJSEngine::CppOwnership);
     QJSEngine::setObjectOwnership(m_window, QJSEngine::CppOwnership);
@@ -77,7 +77,8 @@ void Hand::run(QQmlEngine *engine, const QString &name)
                          engine->singletonInstance<QJSValue>("WhatsLight", "Ui"),
                          engine->singletonInstance<QJSValue>("WhatsLight", "Desktop"), engine->newQObject(this),
                          engine->singletonInstance<QJSValue>("WhatsLight", "Theme"), engine->singletonInstance<QJSValue>("WhatsLight", "Looks"),
-                         engine->singletonInstance<QJSValue>("WhatsLight", "Installation"), engine->singletonInstance<QJSValue>("WhatsLight", "Updater")});
+                         engine->singletonInstance<QJSValue>("WhatsLight", "Installation"), engine->singletonInstance<QJSValue>("WhatsLight", "Updater"),
+                         engine->singletonInstance<QJSValue>("WhatsLight", "Spelling")});
     if (result.isError())
         qWarning().noquote() << "script:" << result.property(u"lineNumber"_s).toInt() << result.toString();
 }

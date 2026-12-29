@@ -106,7 +106,7 @@ hand.wait(500)
 reach("Followers", window.width - 200, 600)
 reach("Grandma", window.width - 200, 600)
 picture("channel-followers")
-const admins = () => (Core.state.info.channelInfo.people || []).filter(person => person.role === "Admin").length
+const admins = () => (Core.state.info.channelInfo.people || []).filter(person => person.role === "admin").length
 holds("one more admin", () => admins() === 1)
 hand.clickOn("Olivia Rossi", true)
 click("Dismiss as admin", 500)

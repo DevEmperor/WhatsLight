@@ -347,7 +347,7 @@ Rectangle {
                     id: views
                     readonly property int count: viewer.item && viewer.item.details ? viewer.item.details.views || 0 : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    text: count === 1 ? qsTr("1 view") : qsTr("%1 views").arg(count)
+                    text: qsTr("%n views", "1 view", count)
                     size: 14.5
                     color: "white"
                 }

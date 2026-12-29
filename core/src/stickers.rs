@@ -9,6 +9,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::language::tr;
 use crate::requests::{Reply, target};
 
 #[derive(Debug, Deserialize)]
@@ -63,7 +64,7 @@ impl App {
             }
             StickerRequest::ViewPack { message } => {
                 if let Some(chat) = self.open_chat.clone() {
-                    self.toast("Opening sticker pack");
+                    self.toast(tr("Opening sticker pack"));
                     self.send(Command::ViewStickerPack { chat, message });
                 }
             }
@@ -81,7 +82,7 @@ impl App {
             }
             StickerRequest::ImportPack { path } => self.send(Command::More(Ask::ImportStickers { path })),
             StickerRequest::ImportPackLink { link } => {
-                self.toast("Loading sticker pack");
+                self.toast(tr("Loading sticker pack"));
                 self.send(Command::ImportStickerUrl { url: link });
             }
         }

@@ -7,6 +7,33 @@ Column {
 
     readonly property var settings: Ui.settings || ({})
 
+    SettingTitle { text: qsTr("Language") }
+    SettingRow {
+        readonly property string wanted: page.settings.language || "system"
+        // Everybody has to find the way back, so each one is named in itself
+        readonly property var names: Object.assign({ system: qsTr("System default") }, ...Desktop.languages.map(one => ({ [one.code]: one.name })))
+        iconName: "translate"
+        title: qsTr("Language of the app")
+        text: qsTr("Used from the next start")
+        value: names[wanted] || wanted
+        arrow: true
+        onClicked: Ui.dialog("choose", {
+            title: qsTr("Language of the app"), chosen: wanted,
+            choices: Object.keys(names).map(key => ({ key: key, label: names[key] })),
+            run: key => {
+                Ui.set("language", key)
+                Ui.offer(qsTr("The language changes with the next start"), qsTr("Restart"), () => Desktop.restart())
+            }
+        })
+    }
+    SettingRow {
+        iconName: "spellcheck"
+        title: qsTr("Spelling")
+        text: !page.settings.spelling ? qsTr("Off") : Spelling.used.length ? Spelling.used.map(code => Spelling.nameOf(code)).join(", ") : qsTr("There is no dictionary for your language yet")
+        arrow: true
+        onClicked: Ui.dialog("spelling")
+    }
+
     SettingTitle { text: qsTr("Start") }
     SettingRow { iconName: "laptop"; title: qsTr("Start with the desktop"); toggles: true; on: Desktop.autostart; onClicked: { Desktop.autostart = !Desktop.autostart; Ui.set("autostart", Desktop.autostart) } }
     SettingRow { iconName: "eye-off"; title: qsTr("Start without a window"); text: qsTr("Only the tray icon appears when the desktop starts"); toggles: true; available: page.settings.tray && Desktop.autostart; on: Desktop.startsHidden; onClicked: Desktop.startsHidden = !on }
@@ -73,7 +100,7 @@ Column {
         readonly property bool found: Updater.version !== ""
         function moment(time) {
             const then = new Date(time), today = new Date()
-            return then.toDateString() === today.toDateString() ? qsTr("today at %1").arg(Qt.formatTime(then, "hh:mm")) : Qt.formatDate(then, "d MMMM")
+            return then.toDateString() === today.toDateString() ? qsTr("today at %1").arg(Qt.formatTime(then, "hh:mm")) : then.toLocaleDateString(Ui.locale, qsTr("d MMMM", "date format"))
         }
         iconName: "refresh"
         title: found ? qsTr("New version %1").arg(Updater.version) : qsTr("Version %1").arg(Desktop.version)
@@ -110,7 +137,7 @@ Column {
     SettingRow {
         iconName: "globe"
         title: qsTr("Proxy")
-        text: page.settings.proxy ? page.settings.proxy.replace(/:[^:@/]*@/, ":•••@") : qsTr("None")
+        text: page.settings.proxy ? page.settings.proxy.replace(/:[^:@/]*@/, ":•••@") : qsTr("None", "proxy")
         arrow: true
         onClicked: Ui.dialog("proxy")
     }

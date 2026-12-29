@@ -36,6 +36,7 @@ All people and chats in the pictures are made up.
 | [Window and tray](Window-and-tray) | One key for the window, the tray icon, the start with the desktop |
 | [Notifications](Notifications) | Answer in them, quieter groups, tones |
 | [Looks](Looks) | Accent color, chat themes, zoom |
+| [Languages](Languages) | The language of the app, and the ones whose spelling is checked |
 | [Privacy and locks](Privacy-and-locks) | App lock, blurred chats, what others see |
 | [Storage and backup](Storage-and-backup) | Downloads, space on the disk, copies |
 | [Several accounts](Several-accounts) | All connected at once |

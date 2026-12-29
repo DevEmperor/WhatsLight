@@ -38,7 +38,7 @@ Column {
         iconName: "undo"
         title: qsTr("Undo sending")
         text: qsTr("Messages wait this long before they go out, so you can still take them back")
-        value: amount === 0 ? qsTr("Off") : amount === 1 ? qsTr("1 second") : qsTr("%1 seconds").arg(amount)
+        value: amount === 0 ? qsTr("Off") : qsTr("%n seconds", "1 second", amount)
         most: 30
         number: page.settings.undo_send || 0
         onPicked: number => Ui.set("undo_send", number)

@@ -49,7 +49,7 @@ PLUGINS = [
     "wayland-graphics-integration-client/libqt-plugin-wayland-egl.so",
     "xcbglintegrations/libqxcb-egl-integration.so", "xcbglintegrations/libqxcb-glx-integration.so",
 ]
-KDE_PLUGINS = ["kf6/sonnet/sonnet_hunspell.so", "kf6/kwindowsystem/KF6WindowSystemX11Plugin.so"]
+KDE_PLUGINS = ["kf6/kwindowsystem/KF6WindowSystemX11Plugin.so"]
 
 # Paths of the toolchain that are built into its libraries, and where the same thing lies on a real system
 PLACES = {

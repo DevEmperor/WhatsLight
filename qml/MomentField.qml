@@ -30,13 +30,13 @@ Item {
         height: 40
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
-        Accessible.name: [field.title, field.day.toLocaleDateString(Ui.locale, "dddd, d MMMM yyyy")].filter(part => part).join(", ")
+        Accessible.name: [field.title, field.day.toLocaleDateString(Ui.locale, qsTr("dddd, d MMMM yyyy", "date format"))].filter(part => part).join(", ")
         Accessible.onPressAction: choose()
         Keys.onReturnPressed: choose()
         Keys.onSpacePressed: choose()
         function choose() { days.chosen = field.day; days.open() }
         Icon { anchors.verticalCenter: parent.verticalCenter; iconName: "calendar"; size: 20; color: parent.activeFocus ? Theme.accent : Theme.contentDim }
-        Label { x: 32; anchors.verticalCenter: parent.verticalCenter; text: field.day.toLocaleDateString(Ui.locale, "ddd, d MMMM yyyy"); size: 15.5 }
+        Label { x: 32; anchors.verticalCenter: parent.verticalCenter; text: field.day.toLocaleDateString(Ui.locale, qsTr("ddd, d MMMM yyyy", "date format")); size: 15.5 }
         Divider { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } color: Theme.outline }
         HoverHandler { cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: parent.choose() }

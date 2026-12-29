@@ -193,7 +193,7 @@ void EmojiModel::rebuild()
     };
     const QString words = m_search.trimmed();
     if (words.isEmpty()) {
-        add(u"Recent"_s, m_recent);
+        add(tr("Recent"), m_recent);
         for (const Group &group : all()) {
             QStringList emoji;
             for (const Emoji &next : group.emoji)
@@ -201,7 +201,7 @@ void EmojiModel::rebuild()
             add(group.name, emoji);
         }
     } else {
-        add(u"Search results"_s, matching(words));
+        add(tr("Search results"), matching(words));
     }
     endResetModel();
     Q_EMIT rebuilt();

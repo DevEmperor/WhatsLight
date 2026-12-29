@@ -17,7 +17,9 @@ use std::time::{Duration, Instant};
 use crate::app::App;
 use crate::chats::{status, symbol};
 use crate::keep::can_keep;
-use crate::names::{LOCALE, colour};
+use crate::language::{counted, locale, say, tr, tr_in};
+use crate::names::colour;
+use crate::numbers::{self, decimal};
 use crate::output::Line;
 use crate::pictures;
 use crate::text::{Styled, emoji_only, one_line, styled};
@@ -386,7 +388,7 @@ impl App {
                 return false;
             }
             *shown = Some(day);
-            let label = util::day_label(LOCALE, at);
+            let label = util::day_label(locale(), at);
             let row = Row {
                 kind: "day",
                 id: format!("day {day:?}"),
@@ -403,7 +405,7 @@ impl App {
                 kind: "notice",
                 id: format!("notice {}", notice.id),
                 styled: Styled { text, ..Styled::default() },
-                day: util::day_label(LOCALE, notice.at),
+                day: util::day_label(locale(), notice.at),
                 extra: json!({ "what": notice.kind, "who": notice.who }),
                 ..Row::default()
             };
@@ -425,10 +427,7 @@ impl App {
             let new_day = day_chip(&mut lines, &mut shown_day, message.timestamp);
             let unread = self.divider.as_ref().filter(|divider| divider.at.as_deref() == Some(&message.id));
             if let Some(divider) = unread {
-                let text = match divider.count {
-                    1 => "1 unread message".into(),
-                    count => format!("{count} unread messages"),
-                };
+                let text = counted(divider.count as u64, "1 unread message", "{n} unread messages");
                 let row = Row { kind: "unread", id: "unread".into(), styled: Styled { text, ..Styled::default() }, ..Row::default() };
                 push(&mut lines, &row);
             }
@@ -451,7 +450,7 @@ impl App {
             if length > 1 {
                 self.make_album(&mut row, &messages[index..index + length]);
             }
-            row.day = util::day_label(LOCALE, message.timestamp);
+            row.day = util::day_label(locale(), message.timestamp);
             push(&mut lines, &row);
             previous = Some(last);
             index += length;
@@ -621,7 +620,7 @@ impl App {
                     "name": engine::safety::plain_file_name(file_name),
                     "ending": ending.filter(|ending| ending.len() <= 5).unwrap_or_default().to_uppercase(),
                     "pages": pages,
-                    "size": util::bytes(media.size),
+                    "size": numbers::size(media.size),
                 });
             }
             Content::Sticker { media, animated, audio } => {
@@ -644,8 +643,8 @@ impl App {
                 let seen = if *updated > 0 { *updated } else { message.timestamp };
                 row.extra = json!({
                     "latitude": latitude, "longitude": longitude, "live": !over,
-                    "name": if over { "Live location ended" } else { "Live location" },
-                    "address": format!("Updated {}", util::moment_stamp(LOCALE, seen)),
+                    "name": if over { tr("Live location ended") } else { tr("Live location") },
+                    "address": say!("Updated {when}", when = util::moment_stamp(locale(), seen)),
                 });
             }
             Content::Contact { display_name, vcard } => {
@@ -681,7 +680,7 @@ impl App {
             Content::Revoked => {
                 row.kind = "deleted";
                 row.styled.text =
-                    if message.from_me { "You deleted this message" } else { "This message was deleted" }.into();
+                    if message.from_me { tr("You deleted this message") } else { tr("This message was deleted") }.into();
                 // What it answered, its reactions and its ticks went with it
                 row.quote = None;
                 row.status = "";
@@ -690,34 +689,52 @@ impl App {
             }
             Content::DisappearingTimer { seconds } => {
                 row.kind = "notice";
-                let who = self.person(&message.sender, message.sender_name.as_deref());
-                row.styled.text = util::disappearing_change(LOCALE, &who, *seconds);
+                let name = self.person(&message.sender, message.sender_name.as_deref());
+                row.styled.text = if !message.from_me && !self.is_me(&message.sender) {
+                    util::disappearing_change(locale(), &name, *seconds)
+                } else if *seconds == 0 {
+                    tr("You turned off disappearing messages").into()
+                } else {
+                    let duration = util::disappearing_value(locale(), *seconds);
+                    say!("You changed the disappearing messages setting to {duration}", duration)
+                };
             }
             Content::Unsupported { what } => {
                 row.kind = "unknown";
-                row.styled.text = engine::model::unsupported_kind(LOCALE, what).into_owned();
+                row.styled.text = engine::model::unsupported_kind(locale(), what).into_owned();
             }
             // The details make a card of it below, only a deleted one that is shown again has none
             Content::GroupInvitation { .. } => {
                 row.kind = "unknown";
-                row.styled.text = message.content.summary();
+                row.styled.text = symbol(&message.content.summary()).1;
             }
             Content::PhoneOnly { view_once, live_location, once } => {
                 row.kind = "phone";
-                let what = match once {
-                    Some(OnceMedia::Photo) => "photo",
-                    Some(OnceMedia::Video) => "video",
-                    Some(OnceMedia::Voice | OnceMedia::Audio) => "voice message",
-                    None => "message",
-                };
                 row.styled.text = match (view_once, message.from_me) {
-                    _ if *live_location => "Live location. Open WhatsApp on your phone to see it".into(),
-                    (true, true) => format!("You sent a view once {what}. View once messages only open on your phone"),
-                    (true, false) => {
-                        format!("You received a view once {what}. For added privacy, you can only open it on your phone")
-                    }
-                    (false, _) => "This message can only be opened on your phone".into(),
-                };
+                    _ if *live_location => tr("Live location. Open WhatsApp on your phone to see it"),
+                    (true, true) => match once {
+                        Some(OnceMedia::Photo) => tr("You sent a view once photo. View once messages only open on your phone"),
+                        Some(OnceMedia::Video) => tr("You sent a view once video. View once messages only open on your phone"),
+                        Some(OnceMedia::Voice | OnceMedia::Audio) => {
+                            tr("You sent a view once voice message. View once messages only open on your phone")
+                        }
+                        None => tr("You sent a view once message. View once messages only open on your phone"),
+                    },
+                    (true, false) => match once {
+                        Some(OnceMedia::Photo) => {
+                            tr("You received a view once photo. For added privacy, you can only open it on your phone")
+                        }
+                        Some(OnceMedia::Video) => {
+                            tr("You received a view once video. For added privacy, you can only open it on your phone")
+                        }
+                        Some(OnceMedia::Voice | OnceMedia::Audio) => {
+                            tr("You received a view once voice message. For added privacy, you can only open it on your phone")
+                        }
+                        None => tr("You received a view once message. For added privacy, you can only open it on your phone"),
+                    },
+                    (false, _) => tr("This message can only be opened on your phone"),
+                }
+                .into();
                 row.extra = json!({ "once": view_once });
             }
             Content::Call { video, status, duration, group, participants } => {
@@ -802,8 +819,9 @@ impl App {
             }
             if let Some(end) = rules.get("end").and_then(Value::as_i64) {
                 put(&mut row.extra, "over", json!(end <= now));
-                let word = if end <= now { "Ended" } else { "Ends" };
-                put(&mut row.extra, "endText", json!(format!("{word} {}", util::moment_stamp(LOCALE, end))));
+                let when = util::moment_stamp(locale(), end);
+                let text = if end <= now { say!("Ended {when}", when) } else { say!("Ends {when}", when) };
+                put(&mut row.extra, "endText", json!(text));
             }
         }
         if !matches!(message.content, Content::Unsupported { .. } | Content::GroupInvitation { .. }) {
@@ -833,7 +851,7 @@ impl App {
                 .sum();
             event["going"] = json!(going);
             event["answers"] = json!(answers);
-            event["creator"] = json!(if message.from_me { "You".into() } else {
+            event["creator"] = json!(if message.from_me { tr("You").into() } else {
                 self.person(&message.sender, message.sender_name.as_deref())
             });
             row.extra = event;
@@ -910,24 +928,27 @@ impl App {
         people: Option<u32>,
     ) -> Value {
         let missed = !outgoing && matches!(status, CallStatus::Missed | CallStatus::NoAnswer | CallStatus::ConnectionLost);
-        let what = if video { "video" } else { "voice" };
-        let title = match (missed, group) {
-            (true, false) => format!("Missed {what} call"),
-            (true, true) => format!("Missed group {what} call"),
-            (false, true) => format!("Group {what} call"),
-            (false, false) => format!("{}{} call", what[..1].to_uppercase(), &what[1..]),
+        let title = match (missed, group, video) {
+            (true, false, false) => tr("Missed voice call"),
+            (true, false, true) => tr("Missed video call"),
+            (true, true, false) => tr("Missed group voice call"),
+            (true, true, true) => tr("Missed group video call"),
+            (false, true, false) => tr("Group voice call"),
+            (false, true, true) => tr("Group video call"),
+            (false, false, false) => tr("Voice call"),
+            (false, false, true) => tr("Video call"),
         };
+        let length = (duration > 0).then(|| util::call_length(locale(), duration));
         let text = match status {
-            CallStatus::Answered if duration > 0 => util::call_length(LOCALE, duration),
-            CallStatus::Answered => "Answered".into(),
-            CallStatus::AnsweredElsewhere => "Answered on another device".into(),
-            CallStatus::DeclinedElsewhere => "Declined on another device".into(),
-            CallStatus::Declined => "Declined".into(),
-            CallStatus::Busy => "Line busy".into(),
-            CallStatus::Failed => "Could not connect".into(),
-            CallStatus::ConnectionLost => "Connection lost".into(),
-            CallStatus::Missed | CallStatus::NoAnswer if outgoing => "No answer".into(),
-            CallStatus::Missed | CallStatus::NoAnswer => "Click to call back".into(),
+            CallStatus::Answered => length.as_deref().unwrap_or(tr("Answered")),
+            CallStatus::AnsweredElsewhere => tr("Answered on another device"),
+            CallStatus::DeclinedElsewhere => tr("Declined on another device"),
+            CallStatus::Declined => tr("Declined"),
+            CallStatus::Busy => tr("Line busy"),
+            CallStatus::Failed => tr("Could not connect"),
+            CallStatus::ConnectionLost => tr("Connection lost"),
+            CallStatus::Missed | CallStatus::NoAnswer if outgoing => tr("No answer"),
+            CallStatus::Missed | CallStatus::NoAnswer => tr("Click to call back"),
         };
         json!({ "title": title, "text": text, "video": video, "missed": missed, "group": group, "people": people })
     }
@@ -1163,16 +1184,16 @@ impl App {
 
     /// Without a message on that day it is the nearest one, and a word about it.
     pub(crate) fn found_day(&mut self, chat: &str, from: i64, found: Option<(String, i64, bool)>) {
-        let date = |at: i64| util::day_key(at).map(|day| util::short_date(LOCALE, day)).unwrap_or_default();
-        let Some((message, at, begins)) = found else { return self.toast("There are no messages in this chat") };
+        let date = |at: i64| util::day_key(at).map(|day| util::short_date(locale(), day)).unwrap_or_default();
+        let Some((message, at, begins)) = found else { return self.toast(tr("There are no messages in this chat")) };
         let until = util::day_key(from).and_then(util::day_bounds).map_or(from, |(_, until)| until);
         if at < from {
-            self.toast(format!("Nothing was written since {}", date(from)));
+            self.toast(say!("Nothing was written since {day}", day = date(from)));
         } else if at >= until {
             self.toast(if begins {
-                format!("The messages on this computer start on {}", date(at))
+                say!("The messages on this computer start on {day}", day = date(at))
             } else {
-                format!("Nothing was written on {}, this is the next message", date(from))
+                say!("Nothing was written on {day}, this is the next message", day = date(from))
             });
         }
         self.in_pane_of(chat, |app| app.go_to(message));
@@ -1191,7 +1212,7 @@ impl App {
             // Asked already and still not here: it was deleted or never reached this computer
             if asked && !conversation.loading_older {
                 self.wanted = None;
-                self.toast("This message is not on this computer");
+                self.toast(tr("This message is not on this computer"));
             }
             return;
         };
@@ -1256,7 +1277,7 @@ fn put(extra: &mut Value, name: &str, value: Value) {
 
 /// "Saturday, 27 December · 19:00 – 21:00"
 pub(crate) fn when(start: i64, end: Option<i64>) -> String {
-    let day = |at: i64| util::day_key(at).map(|day| util::long_date(LOCALE, day)).unwrap_or_default();
+    let day = |at: i64| util::day_key(at).map(|day| util::long_date(locale(), day)).unwrap_or_default();
     let from = format!("{} · {}", day(start), util::clock(start));
     match end.filter(|end| *end > start) {
         Some(end) if util::day_key(end) == util::day_key(start) => format!("{from} – {}", util::clock(end)),
@@ -1267,17 +1288,18 @@ pub(crate) fn when(start: i64, end: Option<i64>) -> String {
 
 /// "998", "1.2K", "34K", "1.5M", as WhatsApp counts views and followers.
 pub(crate) fn short_number(number: u64) -> String {
-    let (unit, sign) = match number {
+    let (unit, text) = match number {
         0..1_000 => return number.to_string(),
-        1_000..1_000_000 => (1_000, "K"),
-        _ => (1_000_000, "M"),
+        1_000..1_000_000 => (1_000, tr_in("a thousand", "{number}K")),
+        _ => (1_000_000, tr_in("a million", "{number}M")),
     };
     let tenths = number * 10 / unit;
-    if tenths < 100 && tenths % 10 > 0 {
-        format!("{}.{}{sign}", tenths / 10, tenths % 10)
+    let number = if tenths < 100 && tenths % 10 > 0 {
+        decimal(&format!("{}.{}", tenths / 10, tenths % 10))
     } else {
-        format!("{}{sign}", tenths / 10)
-    }
+        (tenths / 10).to_string()
+    };
+    engine::i18n::fill(text, &[("number", &number)])
 }
 
 /// The caption of a picture, video or document, to change it.

@@ -65,6 +65,11 @@ git merge vendor/zapfast
 The branch `vendor/zapfast` holds the original files, so git merges them into the changed ones, see
 [Engine](ARCHITECTURE.md#engine). Push the branch as well, the next update needs it. Then change `version` in `engine/Cargo.toml`.
 
+## Newer dictionaries
+
+`tools/dictionaries.py` writes the list of the dictionaries that can be downloaded anew, from the newest state of LibreOffice's collection.
+Once a year is enough. Downloaded ones stay as they are until somebody deletes and loads them again.
+
 ## Requests
 
 GraphQL requests have a number that changes when WhatsApp changes the request. The numbers come from whatsapp-rust
@@ -82,7 +87,8 @@ These files belong to WhatsApp. They stay in `reference/`, which git ignores, an
 2. Write what is new for the users into `CHANGELOG.md`, under a heading such as `## 0.6.0 (15 January 2027)`. WhatsLight shows the first
    list of the section before somebody updates: at most 8 lines of 95 characters. The rest goes into a second list below another
    sentence. Add the version to `packaging/net.devemperor.whatslight.metainfo.xml`.
-3. Change `docs/FEATURES.md` if a function came or went.
+3. Change `docs/FEATURES.md` if a function came or went. `tools/translations.py --check` says whether a text has no translation yet, see
+   [Languages](ARCHITECTURE.md#languages).
 4. Bring the [wiki](https://github.com/DevEmperor/WhatsLight/wiki) up to date. Its pages are in `docs/wiki`, and every larger change that people
    notice belongs there. Take new pictures with `tools/pictures.sh` if one can see it. `tools/publish-wiki.sh --check` looks for broken
    links.

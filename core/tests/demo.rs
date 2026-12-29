@@ -173,7 +173,7 @@ fn a_reaction_notifies_unless_it_is_not_wanted() {
     window.wait("a notification", |window| window.happened("notify").is_some());
     let told = window.happened("notify").unwrap();
     assert_eq!(told["title"], "Emma Clarke");
-    assert_eq!(told["body"], "Reacted ❤️ to: \"Done 🎉\"");
+    assert_eq!(told["body"], "Reacted ❤️ to: “Done 🎉”");
 
     window.events.clear();
     window.ask(json!({ "do": "set", "key": "notify_reactions", "value": false }));

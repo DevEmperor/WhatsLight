@@ -14,8 +14,8 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         size: 13.5
         dim: true
-        text: note.audience.mode === "only" ? (note.people === 1 ? qsTr("Shared with 1 contact") : qsTr("Shared with %1 contacts").arg(note.people))
-              : note.audience.mode === "except" && note.people ? (note.people === 1 ? qsTr("Shared with your contacts except 1") : qsTr("Shared with your contacts except %1").arg(note.people))
+        text: note.audience.mode === "only" ? qsTr("Shared with %n contacts", "Shared with 1 contact", note.people)
+              : note.audience.mode === "except" && note.people ? qsTr("Shared with your contacts except %n", "Shared with your contacts except 1", note.people)
               : qsTr("Shared with your contacts")
     }
 }

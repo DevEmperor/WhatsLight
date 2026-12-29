@@ -79,6 +79,30 @@ in which one they are. The core has a `View` for every window: the open chat and
 - Each window takes about 40 MB. Half a second after it closed, the memory goes back to the system
 - A locked chat gets no window, because the lock could not cover it
 
+### Languages
+
+One catalog per language has all texts, those of the window, of the core and of the engine: `i18n/<code>.po`, with
+`i18n/whatslight.pot` as the template. `core/build.rs` puts them into the program, and `core/src/language.rs` chooses one
+when it starts. Every other part asks there: Qt through `app/desktop/words.cpp`, the engine through `engine::i18n::MORE`.
+
+```bash
+tools/translations.py                 # after a text has changed: collects all of them and updates the catalogs
+tools/translations.py --missing de    # what is still to translate, one numbered line for each text
+tools/translations.py --fill de FILE  # takes such lines with the translations
+tools/translations.py --new fr Français
+tools/translations.py --check         # whether something is missing or does not fit, also part of the automatic tests
+```
+
+- A text in QML is `qsTr("…")`, with a number `qsTr("%n votes", "1 vote", n)`. A second argument without a number tells
+  apart what is the same only in English: `qsTr("None", "files")`
+- In Rust it is `tr("…")`, `tr_in("context", "…")`, `counted(n, "1 vote", "{n} votes")` or `say!("{name} left", name)`
+- The made-up chats are always in English, except with `--demo --language de`
+
+Spelling is apart from that. `app/desktop/spelling.cpp` reads the dictionaries with Hunspell once somebody writes the
+first word, in a thread of its own, and all windows share them. A word is wrong if all chosen dictionaries for its letters
+say so. `tools/dictionaries.py` writes `app/desktop/dictionaries.tsv`, the list of what can be downloaded, with the size
+and the checksum of every file in one fixed state of LibreOffice's collection.
+
 ### Little memory
 
 `tools/memory.sh` runs the same steps every time and says how much memory the program takes after each. What it showed:
@@ -282,7 +306,8 @@ tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight-benchmark
 | PDFs | `app/pictures/paper.cpp` asks Poppler's command line tools for one page after the other. A damaged file can only end that program |
 | Picture editor | `app/desktop/pictureeditor.cpp` applies every step to a copy, undo starts again from the original file |
 | Videos to send | `app/desktop/outbox.cpp` trims and converts them with FFmpeg before they are handed over |
-| Text while typing | `app/desktop/composerformat.cpp`: formatting, mentions, spelling with Sonnet |
+| Text while typing | `app/desktop/composerformat.cpp`: formatting, mentions, and which words are checked |
+| Spelling | `app/desktop/spelling.cpp`, see [Languages](#languages) |
 | Place search | `app/desktop/placesearch.cpp` asks OpenStreetMap, only when somebody types into it |
 | Keys for the whole desktop | `app/desktop/globalkeys.cpp` through KDE's service, none is set from the start. An installed WhatsLight leaves them to `packaging/net.devemperor.whatslight.window.desktop`, whose actions call `whatslight --toggle` and `--call`. So the settings of the desktop have one entry, and the keys work without a running WhatsLight |
 | Media keys | `app/desktop/mediakeys.cpp`, only while there is a voice message to hear |
@@ -366,7 +391,7 @@ makes it, on any system, with a compiler, Qt and libraries from conda-forge in a
 
 | Part | How |
 |---|---|
-| Libraries | `collect.py` puts in what WhatsLight needs: Qt, the parts of KDE Frameworks for tray, notifications, keys and spelling, FFmpeg, and Poppler for PDFs. The C library, the graphics driver, Vulkan, X11 and D-Bus come from the system, others would not fit to its drivers |
+| Libraries | `collect.py` puts in what WhatsLight needs: Qt, the parts of KDE Frameworks for tray, notifications and keys, Hunspell, FFmpeg, and Poppler for PDFs. The C library, the graphics driver, Vulkan, X11 and D-Bus come from the system, others would not fit to its drivers |
 | Old and new systems | `launcher.c` starts the program. For a few libraries, such as libstdc++, it takes the newer one of the system and the AppImage. Those for sound and PipeWire always come from the system if it has them |
 | Programs it calls | `ffmpeg`, `pdfinfo`, `pdftoppm` and the transcription helper are in the file too. `usr/tools` has links to the launcher for them, so they find their libraries. `engine/src/tools.rs` and `Installation::tool` know the place |
 | Programs of the system | Browser, file manager and others get the environment back that was there before the start, see `Installation::begin` |

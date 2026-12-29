@@ -34,6 +34,8 @@ ffmpeg -v error -f lavfi -i gradients=size=1600x1000:c0=0x3b6e8f:c1=0xe8c39e:x0=
 ffmpeg -v error -f lavfi -i "color=0xc1121f:size=600x600,format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lt(hypot(X-300,Y-300),180),0,255)'" -frames:v 1 "$work/ring.png"
 # And files nobody can open
 for broken in broken.jpg broken.mkv hopeless.jpg; do head -c 5000 /dev/urandom >"$work/$broken"; done
+mkdir "$work/dictionaries"
+bash "$root/tests/click/dictionaries.sh" "$work/dictionaries"
 for name in "${tests[@]}"; do
     { echo "const aloud = ${ALOUD:-0}, shots =\"${SHOTS:+$(realpath "$SHOTS")/}\", work = \"$work/\", clip = \"$work/clip.mkv\", painting = \"$work/painting.png\""; cat "$root/tests/click/prelude.js" "$root/tests/click/$name.js"; } >"$work/$name.js"
 done
@@ -43,6 +45,7 @@ mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json
 export root app size work
 printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-2}" -I{} bash -c '
     # On a busy computer the invisible screen stands still at times, that says nothing about the program
+    [[ {} != spelling ]] || export WHATSLIGHT_TEST_DICTIONARIES=$work/dictionaries
     for try in 1 2 3; do
         status=0
         SOUND=1 timeout "${PATIENCE:-80}" "$root/tools/headless.sh" "$size" "$app" --demo --size "$size" --theme "${THEME:-light}" \

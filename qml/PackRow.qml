@@ -23,7 +23,7 @@ Bubble {
         Label { width: parent.width; text: row.pack.name || qsTr("Sticker pack"); size: 15; strong: true }
         Label {
             width: parent.width
-            text: [row.pack.publisher, row.pack.count ? qsTr("%1 stickers").arg(row.pack.count) : ""].filter(part => part).join(" • ")
+            text: [row.pack.publisher, row.pack.count ? qsTr("%n stickers", "1 sticker", row.pack.count) : ""].filter(part => part).join(" • ")
             size: 13
             dim: true
         }

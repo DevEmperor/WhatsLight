@@ -12,6 +12,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::language::{counted, say, tr};
 use crate::requests::references;
 
 /// More than the window offers makes no sense, a file somebody wrote by hand may still say so.
@@ -134,7 +135,7 @@ impl App {
                 self.voice.keep(samples);
                 self.changes.side = true;
             }
-            _ => self.toast("Not sent"),
+            _ => self.toast(tr("Not sent")),
         }
     }
 
@@ -217,12 +218,13 @@ fn words(command: &Command) -> (&'static str, String, &[String], Option<&ReplyTa
         Command::SendText { text, mentions, quoting, .. } => ("", text.clone(), mentions, quoting.as_ref()),
         Command::SendVoice { samples, quoting, .. } => {
             let seconds = samples.len() as u64 / u64::from(engine::voice::RATE);
-            ("mic-filled", format!("Voice message, {}:{:02}", seconds / 60, seconds % 60), &[], quoting.as_ref())
+            let length = format!("{}:{:02}", seconds / 60, seconds % 60);
+            ("mic-filled", say!("Voice message, {length}", length), &[], quoting.as_ref())
         }
-        Command::SendSticker { quoting, .. } => ("sticker", "Sticker".into(), &[], quoting.as_ref()),
+        Command::SendSticker { quoting, .. } => ("sticker", tr("Sticker").into(), &[], quoting.as_ref()),
         Command::SendGif { quoting, .. } => ("gif", "GIF".into(), &[], quoting.as_ref()),
         Command::CreatePoll { draft, .. } => ("poll-filled", draft.question.clone(), &[], None),
-        Command::SendLocation { .. } => ("location-filled", "Location".into(), &[], None),
+        Command::SendLocation { .. } => ("location-filled", tr("Location").into(), &[], None),
         Command::More(ask) => match ask {
             Ask::PostToChannel { text, .. } => ("", text.clone(), &[], None),
             Ask::SendSet(set) => {
@@ -231,24 +233,26 @@ fn words(command: &Command) -> (&'static str, String, &[String], Option<&ReplyTa
                     _ => "document-filled",
                 };
                 let what = match (set.files.as_slice(), symbol) {
-                    ([_], "images-filled") => "Photo".to_owned(),
-                    ([_], "video-filled") => "Video".to_owned(),
+                    ([_], "images-filled") => tr("Photo").to_owned(),
+                    ([_], "video-filled") => tr("Video").to_owned(),
                     ([file], _) => file.path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
-                    (files, "images-filled") => format!("{} photos", files.len()),
-                    (files, _) => format!("{} files", files.len()),
+                    (files, "images-filled") => counted(files.len() as u64, "1 photo", "{n} photos"),
+                    (files, _) => counted(files.len() as u64, "1 file", "{n} files"),
                 };
                 let caption = set.files.first().and_then(|file| file.caption.as_deref());
                 let mentions = set.files.first().map(|file| file.mentions.as_slice()).unwrap_or_default();
                 let text = caption.map_or(what.clone(), |caption| format!("{what}\n{caption}"));
                 (symbol, text, mentions, set.quoting.as_ref())
             }
-            Ask::SendCards { people, .. } if people.len() > 1 => ("person-filled", format!("{} contacts", people.len()), &[], None),
-            Ask::SendCards { .. } => ("person-filled", "Contact".into(), &[], None),
-            Ask::SendPollWith { .. } => ("poll-filled", "Poll".into(), &[], None),
-            Ask::SendEvent { .. } => ("", "Event".into(), &[], None),
-            _ => ("location-filled", "Location".into(), &[], None),
+            Ask::SendCards { people, .. } if people.len() > 1 => {
+                ("person-filled", counted(people.len() as u64, "1 contact", "{n} contacts"), &[], None)
+            }
+            Ask::SendCards { .. } => ("person-filled", tr("Contact").into(), &[], None),
+            Ask::SendPollWith { .. } => ("poll-filled", tr("Poll").into(), &[], None),
+            Ask::SendEvent { .. } => ("", tr("Event").into(), &[], None),
+            _ => ("location-filled", tr("Location").into(), &[], None),
         },
-        _ => ("sticker", "Stickers".into(), &[], None),
+        _ => ("sticker", tr("Stickers").into(), &[], None),
     }
 }
 

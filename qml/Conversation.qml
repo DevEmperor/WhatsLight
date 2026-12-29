@@ -125,7 +125,7 @@ Item {
         visible: scale > 0
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Newest messages")
-        Accessible.description: root.unread === 1 ? qsTr("1 unread message") : root.unread ? qsTr("%1 unread messages").arg(root.unread) : ""
+        Accessible.description: root.unread ? qsTr("%n unread messages", "1 unread message", root.unread) : ""
         Accessible.onPressAction: view.showEnd()
         Behavior on scale { NumberAnimation { duration: Theme.time(120); easing.type: Easing.OutCubic } }
 

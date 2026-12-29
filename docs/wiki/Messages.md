@@ -9,8 +9,7 @@ Select text for the bar with bold, italic, strikethrough, code, lists and quotes
 
 - `@` lists the people of a group, and `@all` reaches everybody
 - `:` and a word suggest [emoji](Emoji-GIFs-and-stickers#while-typing)
-- Words that are spelled wrong are underlined, and the right mouse button suggests others. It uses the dictionaries for Hunspell that
-  are installed on your system
+- Words that are spelled wrong are underlined, and the right mouse button suggests others, in [several languages at once](Languages#spelling)
 
 ## Work with a message
 

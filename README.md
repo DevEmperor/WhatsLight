@@ -52,7 +52,8 @@ their own, sending that can be undone, and the earlier words of messages that we
 before they are sent. The app can ask for a code and blur the chats while you use another window.
 
 **Your own taste.** One accent colour replaces the green everywhere, chats can have their own background, and there is a light and a dark
-theme. Several accounts run at once, and a command palette finds everything.
+theme. Several accounts run at once, and a command palette finds everything. The app speaks English and German, and it checks the spelling in
+several languages at once.
 
 | ![A voice message with its text](docs/pictures/voice-dark.webp) | ![Settings in another accent colour](docs/pictures/accent.webp) |
 |:---:|:---:|

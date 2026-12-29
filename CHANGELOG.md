@@ -2,6 +2,16 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.9.0 (29 December 2026)
+
+- **German:** the whole app, chosen in Settings → General, or like the desktop by itself
+- **Spelling in several languages at once,** whatever the language of the app is
+- Dictionaries for about 80 more languages and countries can be downloaded in the settings
+- Words you added to your dictionary can be removed again
+- Emoticons such as :p wait for a space, so `:party` finds the party emoji
+- A second emoji can be typed with a colon right after the first one
+- Escape closes the chat you found, and the next Escape the search
+
 ## 0.8.2 (28 December 2026)
 
 - The votes of a poll stand beside the chat, the leading answer first, and a click shows names

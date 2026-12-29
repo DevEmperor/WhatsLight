@@ -273,6 +273,8 @@ Item {
             else if (Ui.top) Ui.pop()
             // A whole window would be gone too easily
             else if (face.chat && !Ui.single) Ui.closeChat()
+            // The one the chat was found with
+            else if (left.item) left.item.sidebar.endSearch()
         }
     }
     Shortcut { sequences: [StandardKey.Quit]; enabled: !face.keys; onActivated: Qt.quit() }

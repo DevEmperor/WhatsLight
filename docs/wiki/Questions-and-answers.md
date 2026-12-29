@@ -36,7 +36,8 @@ No, on purpose. WhatsApp bans accounts for that.
 No.
 
 **Which languages does it speak?**
-The program is in English. Transcribing understands 25 European languages.
+English and German. Spelling is checked in as many languages as you like, see [Languages](Languages). Transcribing understands 25 European
+languages.
 
 **Where are my chats?**
 On your computer, see [Storage and backup](Storage-and-backup#where-everything-is). They are encrypted there, see

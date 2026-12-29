@@ -33,7 +33,7 @@ Item {
         next[index] = !next[index]
         unfolded = next
     }
-    function count(votes) { return votes === 1 ? qsTr("1 vote") : qsTr("%1 votes").arg(votes) }
+    function count(votes) { return qsTr("%n votes", "1 vote", votes) }
 
     DrawerHeader { id: header; title: drawer.poll.quiz ? qsTr("Quiz answers") : qsTr("Poll details"); onClosed: Ui.closeDrawer() }
     SmoothPage {
@@ -52,7 +52,7 @@ Item {
                 bottomPadding: 16
                 readonly property int voters: drawer.poll.voters || 0
                 text: [drawer.poll.members ? qsTr("%1 of %2 members voted").arg(voters).arg(drawer.poll.members)
-                                           : voters === 1 ? qsTr("1 person voted") : qsTr("%1 people voted").arg(voters),
+                                           : qsTr("%n people voted", "1 person voted", voters),
                        drawer.poll.endText || "", drawer.poll.hidden ? qsTr("Names are hidden") : ""].filter(part => part).join(" · ")
                 size: 13.5
                 dim: true

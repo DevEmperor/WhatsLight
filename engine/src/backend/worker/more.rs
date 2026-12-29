@@ -26,7 +26,7 @@ mod storage;
 mod tests;
 
 pub(super) use notices::stub as notice_from_history;
-pub(super) use people::{PASSKEY_WANTED, ban_text};
+pub(super) use people::{ban_text, passkey_wanted};
 pub(super) use portraits::set_aside;
 pub(super) use sending::{as_sent, join_album, large, make_note, prepare_large};
 
@@ -74,15 +74,17 @@ impl Voice {
     }
 
     fn done(&self, what: &str) {
-        self.tell(Tell::Done(what.to_owned()));
+        self.tell(Tell::Done(crate::i18n::told(self.locale, what)));
     }
 
     /// Says that something asked for could not be done.
     fn sorry(&self, what: &str, error: impl std::fmt::Display) {
+        let what = crate::i18n::told(self.locale, what);
         let error = failure_text(self.locale, &error.to_string());
-        self.say(Event::Error(
-            crate::i18n::gettext(self.locale, "{what}: {error}").replace("{what}", what).replace("{error}", &error),
-        ));
+        self.say(Event::Error(crate::i18n::fill(
+            &crate::i18n::gettext(self.locale, "{what}: {error}"),
+            &[("what", &what), ("error", &error)],
+        )));
     }
 
     fn offline(&self) {
@@ -442,6 +444,7 @@ impl Worker {
         };
         let (files, restore) = self.start_revoke(&chat, &id);
         let commands = self.commands.clone();
+        let locale = self.locale;
         tokio::spawn(async move {
             let answer = client.revoke_message_raw(jid, id.clone(), RevokeType::Admin { original_sender: sender }).await;
             let _ = commands.send(match answer {
@@ -450,7 +453,8 @@ impl Worker {
                     chat,
                     id,
                     restore,
-                    error: format!("Could not delete the message for everyone: {error}"),
+                    error: crate::i18n::gettext(locale, "Could not delete the message for everyone: {error}")
+                        .replace("{error}", &failure_text(locale, &error.to_string())),
                 },
             });
         });

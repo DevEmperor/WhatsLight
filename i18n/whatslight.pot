@@ -1,0 +1,10122 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: WhatsLight\n"
+"Report-Msgid-Bugs-To: https://github.com/DevEmperor/WhatsLight/issues\n"
+"Language: \n"
+"X-Language-Name: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: qml/AboutMeDialog.qml
+#: qml/Dialogs.qml
+msgid "Always"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+#: qml/SpeechSettings.qml
+msgid "1 hour"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+#: qml/Dialogs.qml
+msgid "8 hours"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+msgid "1 day"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+#: qml/Dialogs.qml
+msgid "1 week"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+#: qml/InfoDrawer.qml
+#: qml/ProfilePage.qml
+msgid "About"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+#: qml/AudienceDialog.qml
+#: qml/CodeDialog.qml
+#: qml/Composer.qml
+#: qml/Dialogs.qml
+#: qml/EditableLine.qml
+#: qml/ExceptDialog.qml
+#: qml/ListDialog.qml
+#: qml/NewContactPage.qml
+#: qml/ProxyDialog.qml
+#: qml/TagDialog.qml
+#: qml/ToneDialog.qml
+#: qml/UsernameDialog.qml
+msgid "Save"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+msgid "Add an emoji"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+#: qml/PeopleList.qml
+msgid "Remove %1"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+msgid "What others can read about you"
+msgstr ""
+
+#: qml/AboutMeDialog.qml
+msgid "Show it for"
+msgstr ""
+
+#: qml/AccentDialog.qml
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Accent color"
+msgstr ""
+
+#: qml/AccentDialog.qml
+msgid "For buttons, badges, links and your own messages"
+msgstr ""
+
+#: qml/AccentDialog.qml
+#: qml/CallPeople.qml
+#: qml/ChatFilesDialog.qml
+#: qml/ChatThemeDialog.qml
+#: qml/CornerVideo.qml
+#: qml/Dialogs.qml
+#: qml/DrawerHeader.qml
+#: qml/EventDialog.qml
+#: qml/FavoritesDialog.qml
+#: qml/ListsDialog.qml
+#: qml/MediaViewer.qml
+#: qml/MyCodeDialog.qml
+#: qml/NewsDialog.qml
+#: qml/PdfViewer.qml
+#: qml/ScheduledDialog.qml
+#: qml/SecurityCodeDialog.qml
+#: qml/ShortcutsDialog.qml
+#: qml/SpellingDialog.qml
+#: qml/StatusViewer.qml
+#: qml/StatusViewersDialog.qml
+#: qml/StickerPackDialog.qml
+#: qml/StrangerCard.qml
+#: qml/TitleBar.qml
+#: qml/VersionsDialog.qml
+msgid "Close"
+msgstr ""
+
+#: qml/AccentDialog.qml
+msgid "Your messages have the color of your chat theme"
+msgstr ""
+
+#: qml/AccentDialog.qml
+msgid "Your own color"
+msgstr ""
+
+#: qml/AccentDialog.qml
+msgid "Color as a number"
+msgstr ""
+
+#: qml/AcceptInviteDialog.qml
+#: qml/Dialogs.qml
+msgid "Join \"%1\"?"
+msgstr ""
+
+#: qml/AcceptInviteDialog.qml
+#: qml/InviteRow.qml
+#: core/src/chats.rs
+#: core/src/names.rs
+msgid "Group"
+msgstr ""
+
+#: qml/AcceptInviteDialog.qml
+msgid "Everyone in the group will see your phone number"
+msgstr ""
+
+#: qml/AcceptInviteDialog.qml
+#: qml/CommunityPage.qml
+#: qml/Dialogs.qml
+#: qml/InviteRow.qml
+msgid "Join group"
+msgstr ""
+
+#: qml/AddGroupsDialog.qml
+msgid "Add groups to %1"
+msgstr ""
+
+#: qml/AddGroupsDialog.qml
+msgid "Members of these groups join the community and get its announcements"
+msgstr ""
+
+#: qml/AddGroupsDialog.qml
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Add"
+msgstr ""
+
+#: qml/AlbumRow.qml
+msgid "Open video %1 of %2"
+msgstr ""
+
+#: qml/AlbumRow.qml
+msgid "Open photo %1 of %2"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/DocumentRow.qml
+#: qml/Ui.qml
+#: engine/src/model.rs
+msgid "Document"
+msgstr ""
+
+#: qml/AttachMenu.qml
+msgid "Photos & videos"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/CallSettings.qml
+#: qml/CameraDialog.qml
+#: qml/Commands.qml
+#: qml/SettingsPage.qml
+msgid "Camera"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/ChatFilesDialog.qml
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+#: qml/Ui.qml
+#: engine/src/backend/worker.rs
+#: engine/src/model.rs
+msgid "Audio"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/Ui.qml
+#: core/src/held.rs
+#: engine/src/model.rs
+msgid "Contact"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/Ui.qml
+#: core/src/held.rs
+#: engine/src/model.rs
+msgid "Poll"
+msgstr ""
+
+#: qml/AttachMenu.qml
+msgid "Quiz"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/Ui.qml
+#: core/src/chats.rs
+#: core/src/held.rs
+msgid "Event"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/Ui.qml
+#: core/src/held.rs
+#: engine/src/model.rs
+msgid "Location"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/NewStickerDialog.qml
+#: qml/StickerPage.qml
+msgid "New sticker"
+msgstr ""
+
+#: qml/AttachMenu.qml
+#: qml/ChatFilesDialog.qml
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Documents"
+msgstr ""
+
+#: qml/AttachMenu.qml
+msgid "Photos and videos (%1)"
+msgstr ""
+
+#: qml/AttachMenu.qml
+msgid "Audio (%1)"
+msgstr ""
+
+#: qml/AudienceDialog.qml
+#: qml/StatusPage.qml
+msgid "Status privacy"
+msgstr ""
+
+#: qml/AudienceDialog.qml
+msgid "Changes don't affect status updates you've already sent"
+msgstr ""
+
+#: qml/AudienceDialog.qml
+msgid "My contacts"
+msgstr ""
+
+#: qml/AudienceDialog.qml
+#: qml/ExceptDialog.qml
+#: qml/PrivacySettings.qml
+msgid "My contacts except…"
+msgstr ""
+
+#: qml/AudienceDialog.qml
+msgid "Only share with…"
+msgstr ""
+
+#: qml/AudienceNote.qml
+msgid "Shared with 1 contact"
+msgid_plural "Shared with %n contacts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/AudienceNote.qml
+msgid "Shared with your contacts except 1"
+msgid_plural "Shared with your contacts except %n"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/AudienceNote.qml
+msgid "Shared with your contacts"
+msgstr ""
+
+#: qml/BackupDialog.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Restore backup"
+msgstr ""
+
+#: qml/BackupDialog.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Back up chats"
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "Messages that are missing here are added. What you deleted since the backup stays deleted."
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "All messages of this account go into one file, without photos and other files. Only this password opens it, and nobody can recover it."
+msgstr ""
+
+#: qml/BackupDialog.qml
+#: qml/TitleBar.qml
+msgid "Restore"
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "Choose a place"
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "Use at least 8 characters"
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "The two passwords are not the same"
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "Password"
+msgstr ""
+
+#: qml/BackupDialog.qml
+msgid "Password once more"
+msgstr ""
+
+#: qml/BackupDialog.qml
+#: qml/StorageSettings.qml
+msgid "Adding the messages"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/LinkPage.qml
+#: qml/Toasts.qml
+#: qml/TransferButton.qml
+#: qml/UpdateNotice.qml
+msgid "Try again"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/ReceiptsDrawer.qml
+msgid "Message info"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/ChatPane.qml
+#: qml/Commands.qml
+#: qml/MediaViewer.qml
+#: qml/StatusViewer.qml
+#: app/desktop/desktop.cpp
+msgid "Reply"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Comment"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Comment on this announcement"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Everybody in the community can read it"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Composer.qml
+#: qml/Dialogs.qml
+#: qml/LocationDialog.qml
+#: qml/NewEventDialog.qml
+#: qml/NewStickerDialog.qml
+#: qml/PollDialog.qml
+#: qml/SendContactsDialog.qml
+#: qml/StatusViewer.qml
+msgid "Send"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Commands.qml
+msgid "Reply privately"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/InfoDrawer.qml
+#: qml/StatusPage.qml
+#: qml/StatusViewer.qml
+#: qml/Ui.qml
+msgid "Message %1"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Copy selection"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Composer.qml
+#: qml/MediaViewer.qml
+#: qml/SelectionBar.qml
+msgid "Copy"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Transcribe"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Copy transcript"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Copy image"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/MediaViewer.qml
+#: qml/PdfViewer.qml
+#: qml/SharedMedia.qml
+msgid "Save as…"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Interface.qml
+#: qml/SharedMedia.qml
+msgid "Show in folder"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/ChatPicker.qml
+#: qml/GifPage.qml
+#: qml/InfoDrawer.qml
+#: qml/StickerPage.qml
+#: qml/Ui.qml
+msgid "Add to favorites"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/EditableLine.qml
+msgid "Edit"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Commands.qml
+#: qml/MediaViewer.qml
+#: qml/PdfViewer.qml
+#: qml/SelectionBar.qml
+#: qml/SharedMedia.qml
+msgid "Forward"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/CallTile.qml
+#: qml/ChatPicker.qml
+#: qml/PinBar.qml
+msgid "Unpin"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/CallTile.qml
+#: qml/ChatPicker.qml
+#: qml/PinMessageDialog.qml
+msgid "Pin"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/StrangerCard.qml
+msgid "Keep"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Unkeep"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/MediaViewer.qml
+#: qml/StarredRow.qml
+msgid "Unstar"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Commands.qml
+#: qml/MediaViewer.qml
+#: qml/SelectionBar.qml
+#: qml/SharedMedia.qml
+#: qml/StarredRow.qml
+msgid "Star"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/StarredRow.qml
+#: qml/Ui.qml
+#: core/src/keep.rs
+msgid "Reminder"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Commands.qml
+#: qml/ReminderDialog.qml
+#: qml/StarredRow.qml
+#: qml/Ui.qml
+msgid "Remind me"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/SelectionBar.qml
+#: qml/StarredRow.qml
+#: qml/Ui.qml
+msgid "Tag"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/VersionsDialog.qml
+msgid "Edit history"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Hide deleted message"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Show deleted message"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/SharedMedia.qml
+msgid "Select"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Copy as image"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Message copied as an image"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/ReportDialog.qml
+#: qml/SelectionBar.qml
+#: qml/StrangerCard.qml
+#: qml/Ui.qml
+msgid "Report"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/ChatFilesDialog.qml
+#: qml/ChatPicker.qml
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/MediaViewer.qml
+#: qml/RecordingBar.qml
+#: qml/SelectionBar.qml
+#: qml/SharedMedia.qml
+#: qml/StatusViewer.qml
+msgid "Delete"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Deleted · %1"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Deleted"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Hide"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Forwarded many times"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Forwarded"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/OddLinkDialog.qml
+#: qml/Ui.qml
+msgid "Suspicious link"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Ui.qml
+msgid "1 suspicious link"
+msgid_plural "%n suspicious links"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Bubble.qml
+#: qml/ChatRow.qml
+#: qml/StarredRow.qml
+#: qml/Ui.qml
+msgid "Reminder: %1"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/Ui.qml
+msgid "Edited"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Edited, show the edit history"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/CallsPage.qml
+#: qml/ChatHeader.qml
+#: qml/ChatList.qml
+#: qml/ChatRow.qml
+#: qml/CommunityPage.qml
+#: qml/PinBar.qml
+#: qml/StarredPage.qml
+#: qml/StatusPage.qml
+#: qml/StatusViewer.qml
+msgid "Menu"
+msgstr ""
+
+#: qml/Bubble.qml
+#: qml/CallWindow.qml
+#: qml/Commands.qml
+#: qml/MediaViewer.qml
+msgid "React"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Message menu"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Photo of %1"
+msgstr ""
+
+#: qml/Bubble.qml
+msgid "Reactions: %1"
+msgstr ""
+
+#: qml/BusinessInfo.qml
+msgid "Business account"
+msgstr ""
+
+#: qml/BusinessInfo.qml
+msgid "Today: %1"
+msgstr ""
+
+#: qml/BusinessRow.qml
+msgid "Copied"
+msgstr ""
+
+#: qml/BusinessRow.qml
+msgid "This only works on your phone"
+msgstr ""
+
+#: qml/CallButton.qml
+msgid "Choose a device"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Add people"
+msgstr ""
+
+#: qml/CallPeople.qml
+#: qml/CallWindow.qml
+#: qml/FindChannelsPage.qml
+#: qml/PrivacySettings.qml
+msgid "People"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Waiting room"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "You let everybody in who joins with the link"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Waiting to join"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Turn away"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Let in"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "In the call"
+msgstr ""
+
+#: qml/CallPeople.qml
+#: qml/CallTile.qml
+#: qml/CallWindow.qml
+#: qml/InfoDrawer.qml
+#: qml/SearchDrawer.qml
+#: qml/Ui.qml
+#: core/src/calls.rs
+#: core/src/chats.rs
+#: core/src/events.rs
+#: core/src/info.rs
+#: core/src/media.rs
+#: core/src/names.rs
+#: core/src/requests.rs
+#: core/src/timeline.rs
+#: core/src/voice.rs
+msgid "You"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Not in the call"
+msgstr ""
+
+#: qml/CallPeople.qml
+msgid "Ring"
+msgstr ""
+
+#: qml/CallPeople.qml
+#: qml/Dialogs.qml
+msgid "Call"
+msgstr ""
+
+#: qml/CallRow.qml
+#: qml/CallsPage.qml
+msgid "Call again"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CallWindow.qml
+#: qml/ChatSettings.qml
+#: qml/GeneralSettings.qml
+msgid "System default"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "Test"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "Devices"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CallWindow.qml
+#: qml/SettingsPage.qml
+msgid "Microphone"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "Say something, you hear it afterwards"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "This is what others hear"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CameraDialog.qml
+#: qml/Dialogs.qml
+#: qml/SpellingDialog.qml
+#: qml/Spoken.qml
+#: qml/UpdateNotice.qml
+#: qml/VideoNoteRow.qml
+#: qml/VoiceBar.qml
+msgid "Stop"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CallWindow.qml
+#: qml/SettingsPage.qml
+msgid "Speaker"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CodeDialog.qml
+msgid "Turn off"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CameraDialog.qml
+msgid "No camera found"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "During a call"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CallWindow.qml
+#: qml/SettingsPage.qml
+msgid "Noise suppression"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "Filters out steady noise around your microphone"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/SettingsPage.qml
+msgid "Pause other players"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "Music and videos stop during calls and voice messages and go on afterwards"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/CallWindow.qml
+#: qml/SettingsPage.qml
+msgid "Always in front"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "The call stays above all other windows"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Incoming calls"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Ringtone"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+msgid "Notifications"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/NotificationSettings.qml
+msgid "With buttons to accept and decline"
+msgstr ""
+
+#: qml/CallSettings.qml
+#: qml/SettingsPage.qml
+msgid "Silence unknown callers"
+msgstr ""
+
+#: qml/CallSettings.qml
+msgid "Calls of people who are not in your contacts do not ring here. You still see them on the calls page."
+msgstr ""
+
+#: qml/CallTile.qml
+#: qml/ChatRow.qml
+#: qml/ProfilePage.qml
+#: qml/StatusPage.qml
+msgid "Muted"
+msgstr ""
+
+#: qml/CallTile.qml
+msgid "Hand raised"
+msgstr ""
+
+#: qml/CallTile.qml
+msgid "Shares the screen"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: core/src/calls.rs
+msgid "Call ended"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Stop sharing"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/Commands.qml
+msgid "Share screen"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Lower hand"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/Commands.qml
+msgid "Raise hand"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "%1 is muted"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Swap pictures"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Not always in front"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/VideoPlayer.qml
+msgid "Leave full screen"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/VideoPlayer.qml
+msgid "Full screen"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/IncomingCall.qml
+#: app/desktop/desktop.cpp
+msgid "Decline"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "End this call and accept"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "You are sharing your screen"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "%1 is no longer connected"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Somebody waits to be let in"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Switch to video call?"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Switch"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Turn camera off"
+msgstr ""
+
+#: qml/CallWindow.qml
+msgid "Turn camera on"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/ChatPicker.qml
+msgid "Unmute"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+msgid "Mute"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/VideoPlayer.qml
+msgid "Turn sound on"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/VideoPlayer.qml
+msgid "Turn sound off"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/ChatPicker.qml
+msgid "More"
+msgstr ""
+
+#: qml/CallWindow.qml
+#: qml/Commands.qml
+msgid "End call"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/ChatHeader.qml
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+#: qml/OfferRow.qml
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "Voice call"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/ChatHeader.qml
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+#: qml/OfferRow.qml
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "Video call"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/CommunityPage.qml
+#: qml/Dialogs.qml
+#: qml/InviteRow.qml
+#: qml/StarredRow.qml
+msgid "Open chat"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/StickerPage.qml
+msgid "Remove from the list"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/Commands.qml
+#: qml/NavBar.qml
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+#: app/desktop/traymenu.cpp
+msgid "Calls"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+msgid "New call"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/Dialogs.qml
+msgid "New call link"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+msgid "Join with a link"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Schedule a call"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Schedule a call with"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Clear call history"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Search calls"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: qml/ChatList.qml
+#: engine/src/model.rs
+msgid "All"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: core/src/info.rs
+#: engine/src/model.rs
+msgid "Missed"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: core/src/info.rs
+msgid "Incoming"
+msgstr ""
+
+#: qml/CallsPage.qml
+#: core/src/info.rs
+msgid "Outgoing"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "No calls found"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "No missed calls"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "No calls yet"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Try another name or number"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Calls you did not answer appear here"
+msgstr ""
+
+#: qml/CallsPage.qml
+msgid "Your calls appear here"
+msgstr ""
+
+#: qml/CameraDialog.qml
+#: qml/InfoDrawer.qml
+#: qml/MediaTile.qml
+#: qml/MediaViewer.qml
+#: qml/PictureTools.qml
+#: qml/StatusPage.qml
+#: qml/Ui.qml
+#: core/src/held.rs
+#: engine/src/model.rs
+msgid "Photo"
+msgstr ""
+
+#: qml/CameraDialog.qml
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/MediaTile.qml
+#: qml/MediaViewer.qml
+#: qml/NewEventDialog.qml
+#: qml/StatusPage.qml
+#: qml/Ui.qml
+#: qml/VideoPlayer.qml
+#: core/src/held.rs
+#: engine/src/model.rs
+msgid "Video"
+msgstr ""
+
+#: qml/CameraDialog.qml
+#: qml/Ui.qml
+#: engine/src/model.rs
+msgid "Video message"
+msgstr ""
+
+#: qml/CameraDialog.qml
+msgid "Record video"
+msgstr ""
+
+#: qml/CameraDialog.qml
+msgid "Take photo"
+msgstr ""
+
+#: qml/CameraDialog.qml
+msgid "Choose camera"
+msgstr ""
+
+#: qml/ChannelDialog.qml
+#: qml/InviteRow.qml
+msgid "Open channel"
+msgstr ""
+
+#: qml/ChannelDialog.qml
+msgid "Follow"
+msgstr ""
+
+#: qml/ChannelDialog.qml
+#: qml/InfoDrawer.qml
+#: qml/InviteRow.qml
+#: core/src/chats.rs
+#: core/src/info.rs
+msgid "Channel"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "Insights for the last 30 days"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "Accounts reached"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "Net follows"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "Growth"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "%1: %2 follows, %3 unfollows"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "Accounts reached by country"
+msgstr ""
+
+#: qml/ChannelInsights.qml
+msgid "%1 %"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+#: qml/Ui.qml
+#: core/src/info.rs
+msgid "Photos"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+#: core/src/info.rs
+msgid "Videos"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+msgid "Stickers and others"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+msgid "Files from %1"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+#: qml/Dialogs.qml
+#: qml/FindChannelsPage.qml
+#: qml/GeneralSettings.qml
+#: qml/PrivacySettings.qml
+#: qml/SecurityCodeDialog.qml
+#: qml/SharedMedia.qml
+#: qml/StatusViewersDialog.qml
+#: qml/TransferButton.qml
+msgid "Loading"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+msgid "No files of this chat are on this computer"
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+msgid "They are loaded again when you open them, as long as your phone still has them. Messages stay."
+msgstr ""
+
+#: qml/ChatFilesDialog.qml
+#: qml/ChatPicker.qml
+#: qml/Dialog.qml
+#: qml/Dialogs.qml
+#: qml/EditableLine.qml
+#: qml/FilesPanel.qml
+#: qml/OddLinkDialog.qml
+#: qml/ReplyBar.qml
+#: qml/SelectionBar.qml
+#: qml/SharedMedia.qml
+#: qml/Toasts.qml
+msgid "Cancel"
+msgstr ""
+
+#: qml/ChatHeader.qml
+#: qml/ChatList.qml
+#: qml/InfoDrawer.qml
+#: qml/LocationDialog.qml
+#: qml/SearchDrawer.qml
+#: qml/Ui.qml
+msgid "Search"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Change the order"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No answer needed in all"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/ListDialog.qml
+msgid "Edit list"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "All lists"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Dialogs.qml
+msgid "Delete list"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+msgid "Show chat list"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Your chats are on their way"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/ConnectionNotice.qml
+msgid "Not connected"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+msgid "Archived"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/CodeDialog.qml
+msgid "Locked chats"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/NavBar.qml
+#: engine/src/model.rs
+msgid "Channels"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/NavBar.qml
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+#: qml/ShortcutsDialog.qml
+#: core/src/chats.rs
+msgid "Chats"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/NewChatPage.qml
+#: qml/Welcome.qml
+#: app/desktop/traymenu.cpp
+msgid "New chat"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/NewChatPage.qml
+#: qml/NewGroupPage.qml
+#: qml/Welcome.qml
+msgid "New group"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/InfoDrawer.qml
+#: qml/StarredPage.qml
+msgid "Starred messages"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/StarredPage.qml
+msgid "Reminders"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Ui.qml
+msgid "Select chats"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/InfoDrawer.qml
+#: qml/ListsDialog.qml
+msgid "Lists"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+msgid "Mark all as read"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+msgid "Hide chat list"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/CodeDialog.qml
+#: qml/Commands.qml
+msgid "Lock WhatsLight"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Dialogs.qml
+#: qml/LockScreen.qml
+#: qml/SettingsPage.qml
+#: qml/Ui.qml
+msgid "Log out"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Add channel"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/FindChannelsPage.qml
+msgid "Find channels"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Open a channel by its link"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Dialogs.qml
+msgid "Create channel"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Change secret code"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Show locked chats in the list"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Hide locked chats from the list"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Type your secret code into the search to find them"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Search or start a new chat"
+msgstr ""
+
+#: qml/ChatList.qml
+#: engine/src/model.rs
+msgid "Unread"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Unanswered"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/FavoritesDialog.qml
+#: qml/StickerPage.qml
+#: core/src/info.rs
+#: engine/src/model.rs
+msgid "Favorites"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+#: engine/src/model.rs
+#: engine/src/settings.rs
+msgid "Groups"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Commands.qml
+#: qml/ListDialog.qml
+#: qml/ListsDialog.qml
+msgid "New list"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+#: qml/SharedMedia.qml
+msgid "Links"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/ChatSettings.qml
+#: qml/Commands.qml
+#: qml/MediaPanel.qml
+#: qml/SearchDrawer.qml
+#: qml/SettingsPage.qml
+msgid "GIFs"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+msgid "Voice messages"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+msgid "Polls"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/SearchDrawer.qml
+msgid "Events"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/Palette.qml
+msgid "Nothing found"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No chat, contact or message fits your search"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No archived chats"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Archive a chat from its menu to take it out of the list"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No locked chats"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Lock a chat from its menu to hide it behind a code"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No channels yet"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Channels you follow appear here"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No unread chats"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "You have read everything"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Everything answered"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Chats where somebody waits for your answer appear here"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No favorites yet"
+msgstr ""
+
+#: qml/ChatList.qml
+#: qml/FavoritesDialog.qml
+msgid "Add people and groups to your favorites from their menu"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No groups yet"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Groups you are in appear here"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No chats in this list"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Add a chat to the list from its menu"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Your phone is sending them, this can take a few minutes"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "No chats yet"
+msgstr ""
+
+#: qml/ChatList.qml
+msgid "Start one with the button at the top"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "Drop files here to send them"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "You blocked this contact. Click to unblock"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "You can't send messages to this group because you're no longer a member"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "Only admins can write in this channel"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "Only admins can send messages"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "You are only looking"
+msgstr ""
+
+#: qml/ChatPane.qml
+msgid "The chat stays unread and no read receipt is sent"
+msgstr ""
+
+#: qml/ChatPane.qml
+#: qml/ChatPicker.qml
+#: qml/Dialogs.qml
+#: qml/Ui.qml
+#: app/desktop/desktop.cpp
+msgid "Mark as read"
+msgstr ""
+
+#: qml/ChatPicker.qml
+#: qml/SelectionBar.qml
+#: qml/SharedMedia.qml
+msgid "%1 selected"
+msgstr ""
+
+#: qml/ChatPicker.qml
+msgid "Archive"
+msgstr ""
+
+#: qml/ChatPicker.qml
+msgid "Unarchive"
+msgstr ""
+
+#: qml/ChatPicker.qml
+msgid "Chat archived"
+msgid_plural "%n chats archived"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/ChatPicker.qml
+msgid "Chat unarchived"
+msgid_plural "%n chats unarchived"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/ChatPicker.qml
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Mark as unread"
+msgstr ""
+
+#: qml/ChatPicker.qml
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Add to lists"
+msgstr ""
+
+#: qml/ChatPicker.qml
+msgid "Mute always"
+msgstr ""
+
+#: qml/ChatPicker.qml
+msgid "Chat muted"
+msgid_plural "%n chats muted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/ChatPicker.qml
+#: qml/GifPage.qml
+#: qml/InfoDrawer.qml
+#: qml/StickerPage.qml
+#: qml/Ui.qml
+msgid "Remove from favorites"
+msgstr ""
+
+#: qml/ChatRow.qml
+#: qml/Conversation.qml
+#: qml/ProfilePage.qml
+#: app/desktop/desktop.cpp
+msgid "1 unread message"
+msgid_plural "%n unread messages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/ChatRow.qml
+msgid "Pinned"
+msgstr ""
+
+#: qml/ChatRow.qml
+msgid "Open in its own window"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Display"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: engine/src/settings.rs
+msgid "Light"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: engine/src/settings.rs
+msgid "Dark"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Theme"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Buttons, badges, links and your messages"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Compact chat list"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Lower rows, so you see more chats at once"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/ChatThemeDialog.qml
+#: qml/SettingsPage.qml
+msgid "Default chat theme"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Color of your messages and what is behind them"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/ShortcutsDialog.qml
+msgid "Writing"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Enter is send"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Shift and enter starts a new line"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Replace text with emoji"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "For example :-) with 🙂"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Undo sending"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Messages wait this long before they go out, so you can still take them back"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/Dialogs.qml
+#: qml/GeneralSettings.qml
+#: qml/InfoDrawer.qml
+#: qml/NewGroupPage.qml
+#: qml/PrivacySettings.qml
+#: engine/src/settings.rs
+#: engine/src/util.rs
+msgid "Off"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/VideoStatusDialog.qml
+msgid "1 second"
+msgid_plural "%n seconds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Remove tracking from links"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Takes out what only says who shared or clicked a link, when you paste or open one"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Send photos in HD"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Sharper pictures that take longer to send"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Animations"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Window"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Chats, menus and dialogs slide and fade in"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/Commands.qml
+#: qml/MediaPanel.qml
+#: qml/SearchDrawer.qml
+#: qml/SettingsPage.qml
+#: core/src/held.rs
+#: core/src/info.rs
+msgid "Stickers"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Otherwise they only move under the pointer"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "They play as soon as you see them"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Chat history"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Load older messages"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Asks your phone for a few of them every 5 minutes, so the search finds more"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Keep deleted messages"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "What others delete for everyone can still be shown here, if it had arrived before"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Keep earlier profile photos"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "When somebody changes their photo, the one before stays in their contact info"
+msgstr ""
+
+#: qml/ChatSettings.qml
+#: qml/SettingsPage.qml
+msgid "Keep chats archived"
+msgstr ""
+
+#: qml/ChatSettings.qml
+msgid "Archived chats stay archived when a new message arrives"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Theme of %1"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Only you see your chat themes"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Themes"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Wallpaper"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Color of the theme"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Picture of your own"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "In use, click to choose another one"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Photo from this computer"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Doodles"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Not with a picture"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "In all chats"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Same as in all chats"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Reset theme"
+msgstr ""
+
+#: qml/ChatThemeDialog.qml
+msgid "Pictures (*.jpg *.jpeg *.png *.webp)"
+msgstr ""
+
+#: qml/Chip.qml
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Go to a date"
+msgstr ""
+
+#: qml/ChipRow.qml
+msgid "Messages and calls are end-to-end encrypted. Only people in this chat can read, listen to, or share them."
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "Turn off the code"
+msgstr ""
+
+#: qml/CodeDialog.qml
+#: qml/PrivacySettings.qml
+msgid "Change the code"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "Create a secret code"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "Type your secret code to open them"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "Type the code once more"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "WhatsLight asks for this code when it starts and after a while without use. It cannot be recovered: without it you have to link this computer again."
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "It opens the locked chats on this computer. It is not sent to your phone."
+msgstr ""
+
+#: qml/CodeDialog.qml
+#: qml/LargeFiles.qml
+#: qml/Ui.qml
+#: app/desktop/desktop.cpp
+msgid "Open"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "The two codes are not the same"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "Current code"
+msgstr ""
+
+#: qml/CodeDialog.qml
+#: qml/Composer.qml
+#: qml/FormatBar.qml
+#: qml/LockScreen.qml
+msgid "Code"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "New code"
+msgstr ""
+
+#: qml/CodeDialog.qml
+msgid "New code once more"
+msgstr ""
+
+#: qml/ColourRow.qml
+#: qml/PictureTools.qml
+msgid "Color %1"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/GeneralSettings.qml
+msgid "Zoom %1 % from the next start"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/GeneralSettings.qml
+#: qml/UpdateNotice.qml
+msgid "Restart"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Search chats"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Next chat"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Previous chat"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Open chat 1 to 9"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Open chat in own window"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Close chat"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Archive chat"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Mute notifications"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Pin chat"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Chat info"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+#: qml/StrangerCard.qml
+#: qml/Ui.qml
+msgid "Block"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Search in chat"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Take back a message that waits"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Edit last message"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Composer.qml
+msgid "Attach"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/MediaPanel.qml
+#: qml/NewStickerDialog.qml
+msgid "Emoji"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Record a voice message"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Pause recording"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Send voice message"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Voice message faster"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Voice message slower"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Composer.qml
+#: qml/FormatBar.qml
+#: qml/TextStatusDialog.qml
+msgid "Bold"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Composer.qml
+#: qml/FormatBar.qml
+msgid "Italic"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Composer.qml
+#: qml/FormatBar.qml
+msgid "Strikethrough"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Inline code"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Code block"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/FormatBar.qml
+msgid "Quote"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/FormatBar.qml
+msgid "Numbered list"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/FormatBar.qml
+msgid "Bulleted list"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Command palette"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/NavBar.qml
+#: qml/ProfilePage.qml
+msgid "Profile"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/NavBar.qml
+#: qml/SettingsPage.qml
+#: app/desktop/traymenu.cpp
+msgid "Settings"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Next account"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/PdfViewer.qml
+msgid "Zoom in"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/PdfViewer.qml
+msgid "Zoom out"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Reset zoom"
+msgstr ""
+
+#: qml/Commands.qml
+#: app/desktop/traymenu.cpp
+msgid "Quit"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/ProfilePage.qml
+msgid "Add account"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/NewChatPage.qml
+#: qml/NewContactPage.qml
+#: qml/Welcome.qml
+msgid "New contact"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/CommunitiesPage.qml
+#: qml/NewChatPage.qml
+#: qml/NewCommunityPage.qml
+msgid "New community"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Unanswered chats"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/NavBar.qml
+#: qml/StatusPage.qml
+#: app/desktop/traymenu.cpp
+msgid "Status"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/CommunitiesPage.qml
+#: qml/NavBar.qml
+msgid "Communities"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/LibraryPage.qml
+#: qml/NavBar.qml
+#: qml/SharedMedia.qml
+msgid "Media"
+msgstr ""
+
+#: qml/Commands.qml
+#: app/desktop/traymenu.cpp
+msgid "Turn off do not disturb"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+#: app/desktop/traymenu.cpp
+msgid "Do not disturb"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Light theme"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Dark theme"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/InfoDrawer.qml
+msgid "Chat theme"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/SettingsPage.qml
+#: qml/ShortcutsDialog.qml
+msgid "Keyboard shortcuts"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Ui.qml
+msgid "Select messages"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Remind me of this chat"
+msgstr ""
+
+#: qml/Commands.qml
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/NewGroupPage.qml
+#: qml/Ui.qml
+#: engine/src/model.rs
+#: engine/src/util.rs
+msgid "Disappearing messages"
+msgstr ""
+
+#: qml/Commands.qml
+msgid "Switch to %1"
+msgstr ""
+
+#: qml/CommunitiesPage.qml
+msgid "View all groups of %1"
+msgstr ""
+
+#: qml/CommunitiesPage.qml
+#: qml/ContactRow.qml
+msgid "View all"
+msgstr ""
+
+#: qml/CommunitiesPage.qml
+msgid "No communities yet"
+msgstr ""
+
+#: qml/CommunitiesPage.qml
+msgid "Communities bring groups together. The ones you are in appear here"
+msgstr ""
+
+#: qml/CommunityPage.qml
+#: qml/GroupChooser.qml
+#: qml/InfoDrawer.qml
+msgid "1 member"
+msgid_plural "%n members"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/CommunityPage.qml
+#: qml/Dialogs.qml
+msgid "Join"
+msgstr ""
+
+#: qml/CommunityPage.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Group info"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Remove from community"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Community"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Create new group"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Add existing groups"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Deactivate community"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "1 group"
+msgid_plural "%n groups"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/CommunityPage.qml
+msgid "Groups you're in"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Groups you can join"
+msgstr ""
+
+#: qml/CommunityPage.qml
+msgid "Add group"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Tracking removed from the link"
+msgid_plural "Tracking removed from %n links"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Composer.qml
+#: qml/HeldBar.qml
+#: qml/PictureTools.qml
+#: qml/Toasts.qml
+msgid "Undo"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "1 scheduled message"
+msgid_plural "%n scheduled messages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Composer.qml
+msgid "Remove preview"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Emoji, GIFs and stickers"
+msgstr ""
+
+#: qml/Composer.qml
+#: app/desktop/desktop.cpp
+msgid "Type a message"
+msgstr ""
+
+#: qml/Composer.qml
+#: qml/Ui.qml
+#: app/desktop/mediakeys.cpp
+#: engine/src/model.rs
+#: engine/src/backend/worker.rs
+msgid "Voice message"
+msgstr ""
+
+#: qml/Composer.qml
+#: qml/ScheduleDialog.qml
+msgid "Schedule message"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Add to dictionary"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Spelling languages"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Remove from dictionary"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Cut"
+msgstr ""
+
+#: qml/Composer.qml
+msgid "Paste"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "Loading your messages"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "Your account is restricted"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "WhatsLight needs an update soon"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "Connecting"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "%1 % done, keep your phone online"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "WhatsApp lets you write only to people you already have a chat with until %1"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "WhatsApp accepts this version until %1"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "This takes a moment"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+#: qml/LinkPage.qml
+msgid "Check your internet connection"
+msgstr ""
+
+#: qml/ConnectionNotice.qml
+msgid "Reconnect"
+msgstr ""
+
+#: qml/ContactRow.qml
+msgid "%1 and %2 more"
+msgstr ""
+
+#: qml/ContactRow.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Message"
+msgstr ""
+
+#: qml/ContactRow.qml
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Save contact"
+msgstr ""
+
+#: qml/ContactRow.qml
+msgid "Copy number"
+msgstr ""
+
+#: qml/Conversation.qml
+msgid "Newest messages"
+msgstr ""
+
+#: qml/CornerVideo.qml
+msgid "Back to the large view"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Choose a day"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgctxt "date format"
+msgid "MMMM yyyy"
+msgstr ""
+
+#: qml/DayPicker.qml
+#: qml/MomentField.qml
+msgctxt "date format"
+msgid "dddd, d MMMM yyyy"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Previous year"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Previous month"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Back to the days"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Choose month and year"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Next year"
+msgstr ""
+
+#: qml/DayPicker.qml
+msgid "Next month"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "No one else in this chat will see that you muted it, and you will still be notified if you are mentioned"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Remove WhatsLight from this computer?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The program and its entry in the menu are deleted, and WhatsLight quits. Your chats and settings stay for the next time."
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/FilesPanel.qml
+#: qml/GeneralSettings.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Remove"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Transcribe voice messages"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Voice messages are turned into text on this computer and are never sent anywhere. This needs a speech model, which is downloaded once from Hugging Face and can be deleted in the settings."
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/DocumentRow.qml
+#: qml/SpeechSettings.qml
+#: qml/SpellingDialog.qml
+msgid "Download %1"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "If you dictate with the program Handy and this model, WhatsLight shares it and there is nothing to download."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Downloading %1, %2 %"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Continue in the background"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "New messages in this chat disappear for everyone after this time"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/NewGroupPage.qml
+#: qml/PinMessageDialog.qml
+#: qml/PrivacySettings.qml
+#: engine/src/util.rs
+msgid "24 hours"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/NewGroupPage.qml
+#: qml/PinMessageDialog.qml
+#: qml/PrivacySettings.qml
+#: engine/src/util.rs
+msgid "7 days"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/NewGroupPage.qml
+#: qml/PrivacySettings.qml
+#: engine/src/util.rs
+msgid "90 days"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Block %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "This person won't be able to message or call you. They won't know you blocked them."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Clear \"%1\" chat?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Clear chat with %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "This chat will be empty but will remain in your chat list"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Clear chat"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Keep starred messages"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete this chat?"
+msgid_plural "Delete %n chats?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Dialogs.qml
+msgid "Messages will be removed from all devices. You stay in the groups among them."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Chat deleted"
+msgid_plural "%n chats deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Dialogs.qml
+msgid "Delete list \"%1\"?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The chats in it are not deleted"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete tag \"%1\"?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The messages with it stay where they are and only lose the tag"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/StarredPage.qml
+msgid "Delete tag"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "WhatsApp creates a report of updates and information from channels you interact with or manage."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "WhatsApp creates a report of your account information and settings. This report doesn't include your messages."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "It will be ready in about 3 days and stays available for a few weeks."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Your other report is deleted, because WhatsApp makes only one at a time."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Request report"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete your username?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "If you continue, your phone number will show in existing chats and calls instead of your username. Deleted usernames may be available for others to use."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Username deleted"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete %1 from your contacts?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The contact is also deleted from the address book of your phone if it was synced. The chat stays."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Unfollow %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Exit \"%1\" group?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Only group admins will be notified that you left the group"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Unfollow"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/StrangerCard.qml
+#: qml/Ui.qml
+msgid "Exit group"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete \"%1\" group?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete chat with %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Messages will be removed from all devices"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Delete chat"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Mark all chats as read?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Log out of %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Log out?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "WhatsLight is removed from the linked devices of this account, and its messages on this computer are deleted. Your other accounts stay, and nothing changes on your phone."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "WhatsLight is removed from your linked devices, and the messages on this computer are deleted. Nothing changes on your phone."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Forward messages to"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Forward message to"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Add a message (optional)"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete message?"
+msgid_plural "Delete %n messages?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Dialogs.qml
+msgid "As a group admin you can delete this message for everyone. They will see that you did."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete for everyone"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete for me"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/PeopleList.qml
+#: qml/SearchDrawer.qml
+#: core/src/chats.rs
+msgid "Contacts"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/NewContactPage.qml
+#: qml/ProfilePage.qml
+#: qml/StickerPage.qml
+#: qml/Ui.qml
+msgid "Name"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/NewContactPage.qml
+msgid "Sync contact to phone"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Video call %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Call %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "It rings for everyone in this group"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Sent to 1 chat"
+msgid_plural "Sent to %n chats"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Dialogs.qml
+msgid "Mute the status of %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "New status updates of this person move to the muted ones at the bottom of the list"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete this status update?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "It is also deleted for everyone who received it"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Remove \"%1\" from %2?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The group goes on by itself, with its members and messages"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Deactivate %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The community and its announcements are closed for everybody. Its groups go on by themselves. This can't be undone."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Deactivate"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Find a channel"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Paste the link of a channel to see it and to follow it"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Find"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "New channel"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Everybody can find and follow a channel. Followers see neither your phone number nor each other."
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Channel name"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/NewEventDialog.qml
+msgid "Description (optional)"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The channel disappears for all of its followers. This can't be undone."
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Delete channel"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Delete downloaded files?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Photos, videos and stickers are loaded again when you open them, as long as your phone still has them. Files you saved elsewhere stay."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "WhatsLight %1"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "A native client for WhatsApp on Linux"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "This is an independent project and not connected to WhatsApp or Meta. WhatsApp is a trademark of its owner."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Built with Qt, whatsapp-rust, parts of ZapFast and Material Icons"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Photo status"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/TextStatusDialog.qml
+#: qml/VideoStatusDialog.qml
+#: qml/VoiceStatusDialog.qml
+msgid "Post"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/FilesPanel.qml
+#: qml/VideoStatusDialog.qml
+msgid "Add a caption"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Add member"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Send them the latest messages of the group"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Invite admins"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Invite"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Accept this invitation to be an admin for my WhatsApp channel, %1"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InviteRow.qml
+msgid "Invitation sent"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Invitations sent"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Become an admin of %1?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "You can post in this channel and change its name, photo and description. The other admins see your name and phone number."
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InviteRow.qml
+msgid "Accept invitation"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Invite to group via link"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Anyone with WhatsApp can use this link to join the group. Only share it with people you trust."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Send link via WhatsApp"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Send link to"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/SharedMedia.qml
+msgid "Copy link"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/SharedMedia.qml
+msgid "Link copied"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Reset link"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Remove %1 from \"%2\" group?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Couldn't open the invite"
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+msgid "Group · 1 member"
+msgid_plural "Group · %n members"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Dialogs.qml
+msgid "Request to join"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Join this video call?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Join this voice call?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Clear call history?"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "The list on this computer becomes empty. Your phone keeps its own."
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Clear"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Anybody with WhatsApp can use this link to join the call. Share it only with people you trust."
+msgstr ""
+
+#: qml/Dialogs.qml
+#: qml/InfoDrawer.qml
+#: qml/NewEventDialog.qml
+#: qml/StatusPage.qml
+msgid "Voice"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Creating the link…"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Send in a chat"
+msgstr ""
+
+#: qml/Dialogs.qml
+msgid "Join the call"
+msgstr ""
+
+#: qml/DocumentRow.qml
+msgid "1 page"
+msgid_plural "%n pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/DocumentRow.qml
+#: qml/ImageRow.qml
+msgid "Open %1"
+msgstr ""
+
+#: qml/DocumentRow.qml
+#: qml/MediaViewer.qml
+#: qml/Spoken.qml
+#: qml/VoiceRow.qml
+msgid "Asking your phone…"
+msgstr ""
+
+#: qml/DrawerHeader.qml
+#: qml/LockScreen.qml
+#: qml/PageHeader.qml
+msgid "Back"
+msgstr ""
+
+#: qml/EditableLine.qml
+msgid "Edit %1"
+msgstr ""
+
+#: qml/EmojiGrid.qml
+msgid "Search emoji"
+msgstr ""
+
+#: qml/EmojiGrid.qml
+msgid "Skin tone"
+msgstr ""
+
+#: qml/EmojiGrid.qml
+msgid "No emoji found"
+msgstr ""
+
+#: qml/EmojiPictureDialog.qml
+msgid "Emoji as group icon"
+msgstr ""
+
+#: qml/EmojiPictureDialog.qml
+msgid "Use"
+msgstr ""
+
+#: qml/EmojiPictureDialog.qml
+msgid "The picture could not be saved"
+msgstr ""
+
+#: qml/EmojiPictureDialog.qml
+msgid "Group icon with %1"
+msgstr ""
+
+#: qml/EventDialog.qml
+#: qml/EventRow.qml
+msgid "Going"
+msgstr ""
+
+#: qml/EventDialog.qml
+#: qml/EventRow.qml
+msgid "Maybe"
+msgstr ""
+
+#: qml/EventDialog.qml
+#: qml/EventRow.qml
+msgid "Can't go"
+msgstr ""
+
+#: qml/EventDialog.qml
+msgid "This event was canceled"
+msgstr ""
+
+#: qml/EventDialog.qml
+msgid "Created by %1"
+msgstr ""
+
+#: qml/EventDialog.qml
+msgid "and 1 guest"
+msgid_plural "and %n guests"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/EventRow.qml
+msgid "Going, with one guest"
+msgstr ""
+
+#: qml/EventRow.qml
+msgid "Event canceled"
+msgstr ""
+
+#: qml/EventRow.qml
+msgid "WhatsApp video call"
+msgstr ""
+
+#: qml/EventRow.qml
+msgid "WhatsApp voice call"
+msgstr ""
+
+#: qml/EventRow.qml
+msgid "1 going"
+msgid_plural "%n going"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/EventRow.qml
+msgid "Respond"
+msgstr ""
+
+#: qml/EventRow.qml
+msgid "View details"
+msgstr ""
+
+#: qml/ExceptDialog.qml
+msgid "Unknown contact"
+msgstr ""
+
+#: qml/ExportChatDialog.qml
+#: qml/InfoDrawer.qml
+#: engine/src/backend/worker/chat_export.rs
+msgid "Export chat"
+msgstr ""
+
+#: qml/ExportChatDialog.qml
+msgid "Saves the messages of \"%1\" that are on this computer. The file is not encrypted, so keep it in a safe place."
+msgstr ""
+
+#: qml/ExportChatDialog.qml
+msgid "Export"
+msgstr ""
+
+#: qml/ExportChatDialog.qml
+msgid "Messages only, as a text file"
+msgstr ""
+
+#: qml/ExportChatDialog.qml
+msgid "With photos, videos and files, as a ZIP archive"
+msgstr ""
+
+#: qml/FavoritesDialog.qml
+#: qml/ListsDialog.qml
+msgid "Move %1 up"
+msgstr ""
+
+#: qml/FavoritesDialog.qml
+#: qml/ListsDialog.qml
+msgid "Move %1 down"
+msgstr ""
+
+#: qml/FavoritesDialog.qml
+msgid "Remove %1 from favorites"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "With sound"
+msgstr ""
+
+#: qml/FilesPanel.qml
+#: qml/VideoStatusDialog.qml
+msgid "Without sound"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "Send as GIF"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "HD quality"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "Standard quality"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "Add a caption to this file"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "Can be opened once"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "View once"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "Add file"
+msgstr ""
+
+#: qml/FilesPanel.qml
+msgid "Send"
+msgid_plural "Send %n files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/FindChannelsPage.qml
+msgid "Recommended"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Trending"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Most popular"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "New"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "All categories"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "News & information"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Entertainment"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Sports"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Lifestyle"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Business"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Organizations"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Search or paste a link"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Show %1"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Category %1"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "Following"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "The channels can't be loaded right now, please try again later"
+msgstr ""
+
+#: qml/FindChannelsPage.qml
+msgid "No channels found"
+msgstr ""
+
+#: qml/Flyout.qml
+msgid "1 reaction"
+msgid_plural "%n reactions"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Flyout.qml
+msgid "All %1"
+msgstr ""
+
+#: qml/Flyout.qml
+msgid "Click to remove"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Language"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Language of the app"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Used from the next start"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "The language changes with the next start"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SpellingDialog.qml
+msgid "Spelling"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "There is no dictionary for your language yet"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Start"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Start with the desktop"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Start without a window"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Only the tray icon appears when the desktop starts"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Find chats in the start menu"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "In KDE Plasma, typing the name of a chat there opens it, except for locked chats"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Tray"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Keep running in the tray"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Closing the window leaves WhatsLight connected"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Tray icon in one color"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Fits the other icons of your panel, light or dark"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Dot only for new messages"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Goes when you open WhatsLight, even if chats stay unread"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/MediaViewer.qml
+#: qml/SettingsPage.qml
+msgid "Zoom"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Scroll speed"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "For the mouse wheel and the touchpad"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Own title bar"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "In the colors of WhatsLight instead of the one of your desktop"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "New versions"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Check once a day"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Asks GitHub for the newest version and installs nothing without your click"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Asks GitHub for the newest version"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "today at %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgctxt "date format"
+msgid "d MMMM"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/UpdateNotice.qml
+msgid "New version %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/NewsDialog.qml
+#: qml/SettingsPage.qml
+msgid "Version %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Asking GitHub"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Ready for the next start"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "You have version %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "The newest one, checked %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Not checked yet"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Check now"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/NewsDialog.qml
+#: qml/UpdateNotice.qml
+#: app/desktop/updater.cpp
+msgid "Update"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/NewsDialog.qml
+#: qml/TransferButton.qml
+#: qml/UpdateNotice.qml
+msgid "Download"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/NewsDialog.qml
+#: qml/SettingsPage.qml
+#: app/desktop/updater.cpp
+msgid "What is new"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "In this version and the ones before"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Installation"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "WhatsLight is in %1 and in the menu of your programs"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Another version is installed, this one runs from %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Not installed yet, it runs from %1"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/InstallDialog.qml
+msgid "Replace"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/InstallDialog.qml
+msgid "Install"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Connections"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+msgid "Global shortcuts"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "One key to start, show and hide WhatsLight, others for calls"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/ProxyDialog.qml
+#: qml/SettingsPage.qml
+msgid "Proxy"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgctxt "proxy"
+msgid "None"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+#: qml/SettingsPage.qml
+#: qml/Ui.qml
+msgid "KLIPY key"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Set"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Included, your own key replaces it"
+msgstr ""
+
+#: qml/GeneralSettings.qml
+msgid "Needed to search for GIFs"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "Search KLIPY"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "All GIFs"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "Favorite GIFs"
+msgstr ""
+
+#: qml/GifPage.qml
+#: qml/Ui.qml
+#: engine/src/model.rs
+msgid "GIF"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "No favorite GIFs yet"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "Star a GIF to find it here"
+msgstr ""
+
+#: qml/GifPage.qml
+#: qml/LocationDialog.qml
+msgid "Searching"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "Search for GIFs"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "GIFs come from KLIPY and need a free key"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "KLIPY does not know this key"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "Compare it with the one in your KLIPY account"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "The search does not work"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "No GIFs found"
+msgstr ""
+
+#: qml/GifPage.qml
+#: qml/SettingsPage.qml
+#: qml/StickerPage.qml
+msgid "Try another word"
+msgstr ""
+
+#: qml/GifPage.qml
+msgid "Enter key"
+msgstr ""
+
+#: qml/GroupChooser.qml
+msgid "Search groups"
+msgstr ""
+
+#: qml/GroupChooser.qml
+msgid "Only groups you are an admin of can be added, and only if they are in no other community"
+msgstr ""
+
+#: qml/HeldBar.qml
+msgid "Sends in %1 s"
+msgstr ""
+
+#: qml/HeldBar.qml
+msgid "Send now"
+msgstr ""
+
+#: qml/ImageRow.qml
+msgid "Live"
+msgstr ""
+
+#: qml/ImageRow.qml
+msgid "Play live photo"
+msgstr ""
+
+#: qml/ImageRow.qml
+#: qml/LongText.qml
+#: qml/TextRow.qml
+msgid "Read more"
+msgstr ""
+
+#: qml/IncomingCall.qml
+msgid "For %1"
+msgstr ""
+
+#: qml/IncomingCall.qml
+#: app/desktop/desktop.cpp
+msgid "Accept"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Channel photo"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/StatusPage.qml
+msgid "Photos (%1)"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Member tag"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "For example Goalkeeper or Anna's father"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Everyone in this group sees your tag next to your name"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Change member tag"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Add member tag"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "View contact"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Make group admin"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Dismiss as admin"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Media, links and docs"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/NewGroupPage.qml
+msgid "Group permissions"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Past members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Requests to join"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Channel info"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/StatusPage.qml
+#: qml/Ui.qml
+msgid "Contact info"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/StarredPage.qml
+msgid "No starred messages"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/StarredPage.qml
+msgid "Star a message in its menu to find it again here"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Members can"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: engine/src/group_admin.rs
+msgid "Edit group settings"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Name, icon, description, disappearing messages and pinned messages"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: engine/src/group_admin.rs
+msgid "Send new messages"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: engine/src/group_admin.rs
+msgid "Add other members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Invite via link"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Members can see and share the invite link"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Send message history to new members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Admins can"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: engine/src/group_admin.rs
+msgid "Approve new members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Admins have to approve everyone who wants to join"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Search members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Group admin"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "People who left or were removed in the last 60 days"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Reject %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Accept %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Reject all"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Accept all"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "View photo"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Change photo"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/NewGroupPage.qml
+msgid "Use an emoji"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/NewGroupPage.qml
+msgid "Remove photo"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Group in %1 · 1 member"
+msgid_plural "Group in %1 · %n members"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/InfoDrawer.qml
+msgid "Not set or not shared with you"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Description"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Copy channel link"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Followers"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "They can post and change name, photo and description"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/NewGroupPage.qml
+#: qml/NewSubgroupDialog.qml
+msgid "Group subject"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Created on %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Earlier photos"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Earlier photo, %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Files on this computer"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Folder for saved files"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/ToneDialog.qml
+msgid "The same as for all chats"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Choose another folder"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Same as for all chats"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Speed of voice messages"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Notification tone"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/PrivacySettings.qml
+msgid "When I open the chat"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/PrivacySettings.qml
+msgid "With an answer"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/PrivacySettings.qml
+#: qml/SpeechSettings.qml
+msgid "Never"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/PrivacySettings.qml
+msgid "Send read receipts"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Advanced chat privacy"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Keeps others from exporting this chat and from saving its media automatically"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Encryption"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Messages and calls are end-to-end encrypted. Click to verify"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Messages and calls are end-to-end encrypted"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "1 group in common"
+msgid_plural "%n groups in common"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/InfoDrawer.qml
+msgid "View all (%1 more)"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "View past members"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Edit contact"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Delete contact"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Stop the export"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "1 message"
+msgid_plural "%n messages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/InfoDrawer.qml
+#: qml/StorageSettings.qml
+msgid "1 file"
+msgid_plural "%n files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/InfoDrawer.qml
+msgid "Unblock %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/ReportDialog.qml
+msgid "Block %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Report group"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+msgid "Report %1"
+msgstr ""
+
+#: qml/InfoDrawer.qml
+#: qml/Ui.qml
+msgid "Delete group"
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "Replace the installed WhatsLight?"
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "Install WhatsLight on this computer?"
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "Version %1 is installed, this file is version %2. Your chats and settings stay."
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "The installed one does not start, this file is version %1. Your chats and settings stay."
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "The file is copied to %1, and WhatsLight appears in the menu of your programs. The settings can undo this."
+msgstr ""
+
+#: qml/InstallDialog.qml
+#: qml/UpdateNotice.qml
+msgid "Not now"
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "WhatsLight is installed"
+msgstr ""
+
+#: qml/InstallDialog.qml
+msgid "Keep the downloaded file"
+msgstr ""
+
+#: qml/Interface.qml
+msgid "Chat exported"
+msgstr ""
+
+#: qml/Interface.qml
+msgid "Report saved"
+msgstr ""
+
+#: qml/Interface.qml
+msgid "Backup saved"
+msgstr ""
+
+#: qml/Interface.qml
+msgid "Loading your chats"
+msgstr ""
+
+#: qml/InviteRow.qml
+#: core/src/chats.rs
+msgid "Channel admin invite"
+msgstr ""
+
+#: qml/InviteRow.qml
+msgid "WhatsApp group invite"
+msgstr ""
+
+#: qml/InviteRow.qml
+msgid "Invitation expired"
+msgstr ""
+
+#: qml/KeyCaps.qml
+msgid "Enter"
+msgstr ""
+
+#: qml/LargeFiles.qml
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Large files"
+msgstr ""
+
+#: qml/LargeFiles.qml
+msgid "Choose none"
+msgstr ""
+
+#: qml/LargeFiles.qml
+msgid "Choose all"
+msgstr ""
+
+#: qml/LargeFiles.qml
+#: qml/MediaViewer.qml
+#: qml/PinBar.qml
+#: qml/SharedMedia.qml
+#: qml/StarredRow.qml
+msgid "Go to message"
+msgstr ""
+
+#: qml/LargeFiles.qml
+msgid "No large files"
+msgstr ""
+
+#: qml/LargeFiles.qml
+msgid "Files over 5 MB appear here, so you can delete the ones you no longer need"
+msgstr ""
+
+#: qml/LargeFiles.qml
+msgid "Delete %1"
+msgstr ""
+
+#: qml/LibraryPage.qml
+msgid "Newest first"
+msgstr ""
+
+#: qml/LibraryPage.qml
+msgid "Oldest first"
+msgstr ""
+
+#: qml/LibraryPage.qml
+msgid "Largest first"
+msgstr ""
+
+#: qml/LibraryPage.qml
+msgid "Choose a sender"
+msgstr ""
+
+#: qml/LibraryPage.qml
+msgid "Media from"
+msgstr ""
+
+#: qml/LibraryPage.qml
+msgid "Sort"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Back to %1"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "The password store is locked"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "The key to your messages is missing"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "No connection to WhatsApp"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "WhatsLight stores your messages encrypted and keeps the key in the password store of your desktop, for example KWallet or GNOME Keyring. Unlock it or set it up, then try again."
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Your messages on this computer are encrypted, and their key is no longer in the password store of your desktop. Restore the password store and try again, or start over and link your phone once more."
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Start over"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Scan to log in"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Open WhatsApp on your phone"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "On Android tap Menu · On iPhone tap Settings"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Tap Linked devices, then Link device"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Scan the QR code to confirm"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Log in with phone number"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Enter code on phone"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Enter phone number"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Linking %1"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "With its country code, for example +49 for Germany"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "On your phone, open WhatsApp → Linked devices → Link device → Link with phone number instead, then enter this code"
+msgstr ""
+
+#: qml/LinkPage.qml
+#: qml/MediaViewer.qml
+#: qml/NewGroupPage.qml
+msgid "Next"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Log in with QR code"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Load my whole chat history"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Proxy is on"
+msgstr ""
+
+#: qml/LinkPage.qml
+msgid "Use a proxy"
+msgstr ""
+
+#: qml/LinkPage.qml
+#: qml/Welcome.qml
+msgid "Your personal messages are end-to-end encrypted"
+msgstr ""
+
+#: qml/ListDialog.qml
+msgid "A list you create becomes a filter at the top of your chats"
+msgstr ""
+
+#: qml/ListDialog.qml
+msgid "Create list"
+msgstr ""
+
+#: qml/ListDialog.qml
+msgid "List name, for example Work or Friends"
+msgstr ""
+
+#: qml/ListsDialog.qml
+msgid "Add %1 chats to lists"
+msgstr ""
+
+#: qml/ListsDialog.qml
+msgid "Add %1 to lists"
+msgstr ""
+
+#: qml/ListsDialog.qml
+msgid "There are no lists yet. A list keeps chats together that belong together, such as work, family or a project."
+msgstr ""
+
+#: qml/ListsDialog.qml
+#: app/desktop/desktop.cpp
+msgid "1 chat"
+msgid_plural "%n chats"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/ListsDialog.qml
+msgid "Delete list %1"
+msgstr ""
+
+#: qml/LocationDialog.qml
+msgid "Send location"
+msgstr ""
+
+#: qml/LocationDialog.qml
+msgid "Search for a place, or paste coordinates or a link from a map. A search is sent to OpenStreetMap."
+msgstr ""
+
+#: qml/LocationDialog.qml
+msgid "Place, address or coordinates"
+msgstr ""
+
+#: qml/LocationDialog.qml
+msgid "Couldn't search. Check your connection."
+msgstr ""
+
+#: qml/LocationDialog.qml
+msgid "No places found"
+msgstr ""
+
+#: qml/LockScreen.qml
+msgid "WhatsLight is locked"
+msgstr ""
+
+#: qml/LockScreen.qml
+msgid "Without the code you can only log out of all your accounts. The messages on this computer are deleted, and you link your phone again. Nothing changes on your phone."
+msgstr ""
+
+#: qml/LockScreen.qml
+msgid "Without the code you can only log out. The messages on this computer are deleted, and you link your phone again. Nothing changes on your phone."
+msgstr ""
+
+#: qml/LockScreen.qml
+msgid "Type your code to open it"
+msgstr ""
+
+#: qml/LockScreen.qml
+msgid "Unlock"
+msgstr ""
+
+#: qml/LockScreen.qml
+msgid "Forgot the code?"
+msgstr ""
+
+#: qml/LongText.qml
+msgid "Read less"
+msgstr ""
+
+#: qml/LookPreview.qml
+msgid "Does it look good?"
+msgstr ""
+
+#: qml/LookPreview.qml
+msgid "I like this one"
+msgstr ""
+
+#: qml/Looks.qml
+#: qml/Tones.qml
+msgid "Default"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Purple"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Magenta"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Pink"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Plum"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Red"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Sunrise"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Sunset"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Brown"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Cream"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Warm yellow"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Lemon"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Lime"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Olive"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Emerald"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Teal"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Sky blue"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Navy"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Blue"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Grey"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Soft teal"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Soft mint"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Sage"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Pale teal"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Sky cyan"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Muted cyan"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Soft green"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Pale olive"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Warm tan"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Pale yellow"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Yellow green"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Peach"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Blush"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Rose blush"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Lavender"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Periwinkle"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Orchid"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Baby pink"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Coral"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Salmon"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Warm red"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Rose red"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Terracotta"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Dark plum"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Gray brown"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Steel blue"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Indigo"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Royal blue"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Deep teal"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Blue gray"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Light gray"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Silver"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Charcoal"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Green"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Orange"
+msgstr ""
+
+#: qml/Looks.qml
+msgid "Yellow"
+msgstr ""
+
+#: qml/Main.qml
+msgid "Send to"
+msgstr ""
+
+#: qml/MediaViewer.qml
+#: qml/PictureTools.qml
+msgid "Rotate"
+msgstr ""
+
+#: qml/MediaViewer.qml
+msgid "Image copied"
+msgstr ""
+
+#: qml/MediaViewer.qml
+#: qml/ReactionBar.qml
+#: qml/StatusViewer.qml
+msgid "React with %1"
+msgstr ""
+
+#: qml/MediaViewer.qml
+#: qml/ReactionBar.qml
+msgid "More reactions"
+msgstr ""
+
+#: qml/MediaViewer.qml
+msgid "Previous"
+msgstr ""
+
+#: qml/MediaViewer.qml
+msgid "Video %1 of %2"
+msgstr ""
+
+#: qml/MediaViewer.qml
+msgid "Photo %1 of %2"
+msgstr ""
+
+#: qml/MomentField.qml
+msgctxt "date format"
+msgid "ddd, d MMMM yyyy"
+msgstr ""
+
+#: qml/MomentField.qml
+msgid "Time"
+msgstr ""
+
+#: qml/MyCodeDialog.qml
+#: qml/ProfilePage.qml
+msgid "Your QR code"
+msgstr ""
+
+#: qml/MyCodeDialog.qml
+msgid "Someone who scans it with the camera of a phone can write to you. The code contains your phone number."
+msgstr ""
+
+#: qml/NavBar.qml
+msgid "%1, %2 unread"
+msgstr ""
+
+#: qml/NewCommunityPage.qml
+msgid "A community brings groups together under one name. Its announcements reach everybody in it."
+msgstr ""
+
+#: qml/NewCommunityPage.qml
+msgid "Community name"
+msgstr ""
+
+#: qml/NewCommunityPage.qml
+msgid "Community description (optional)"
+msgstr ""
+
+#: qml/NewCommunityPage.qml
+msgid "Groups to add"
+msgstr ""
+
+#: qml/NewCommunityPage.qml
+msgid "Create community"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "The username key is not right"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "Nobody uses this username"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "Phone number"
+msgstr ""
+
+#: qml/NewContactPage.qml
+#: qml/ProfilePage.qml
+#: qml/UsernameDialog.qml
+msgid "Username"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "Phone number with country code"
+msgstr ""
+
+#: qml/NewContactPage.qml
+#: qml/ProfilePage.qml
+#: qml/UsernameKeyDialog.qml
+msgid "Username key"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "This person only gets messages from people who know their username key"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "This contact is added to the address book of your phone"
+msgstr ""
+
+#: qml/NewContactPage.qml
+msgid "Chat without saving"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+#: qml/Ui.qml
+msgid "Create event"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Event name"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Starts"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Ends"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Add end time"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Location (optional)"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "WhatsApp call link"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgctxt "link"
+msgid "None"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Allow guests"
+msgstr ""
+
+#: qml/NewEventDialog.qml
+msgid "Members can bring one guest"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Choose a photo"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Add group members"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Change group icon"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Add group icon"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Members: %1"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Members can edit group settings"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Members can send messages"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Members can add others"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Members can invite via link"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Members can send message history to new members"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+msgid "Admins approve new members"
+msgstr ""
+
+#: qml/NewGroupPage.qml
+#: qml/NewSubgroupDialog.qml
+msgid "Create group"
+msgstr ""
+
+#: qml/NewStickerDialog.qml
+msgid "Choose a picture or drop one here"
+msgstr ""
+
+#: qml/NewStickerDialog.qml
+msgid "Choose picture"
+msgstr ""
+
+#: qml/NewStickerDialog.qml
+msgid "Only add to favorites"
+msgstr ""
+
+#: qml/NewStickerDialog.qml
+msgid "Keep transparent parts"
+msgstr ""
+
+#: qml/NewStickerDialog.qml
+msgid "Pictures (%1)"
+msgstr ""
+
+#: qml/NewSubgroupDialog.qml
+msgid "New group in %1"
+msgstr ""
+
+#: qml/NewsDialog.qml
+#: app/desktop/updater.cpp
+msgid "Later"
+msgstr ""
+
+#: qml/NewsDialog.qml
+msgid "available"
+msgstr ""
+
+#: qml/NewsDialog.qml
+msgid "installed, %1"
+msgstr ""
+
+#: qml/NoteRow.qml
+msgid "Show"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Show notifications"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "No notifications and no sounds for a while"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: app/desktop/traymenu.cpp
+msgid "For 1 hour"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: app/desktop/traymenu.cpp
+msgid "Until tomorrow"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: app/desktop/traymenu.cpp
+#: core/src/more.rs
+msgid "Until you turn it off"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "Tell me about"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Quieter groups"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "After a notification a group stays quiet for 10 minutes, unless you are mentioned"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Reactions"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "To your own messages"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Show previews"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "Name and text of the message"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Button to react"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "Answers a message with an emoji, right from its notification"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+msgid "Sounds"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Tone for messages"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Tone for groups"
+msgstr ""
+
+#: qml/NotificationSettings.qml
+#: qml/SettingsPage.qml
+msgid "Sent messages"
+msgstr ""
+
+#: qml/OddLinkDialog.qml
+msgid "This link contains unusual characters. It may be trying to appear as another site."
+msgstr ""
+
+#: qml/OddLinkDialog.qml
+msgid "Open link"
+msgstr ""
+
+#: qml/OfferRow.qml
+msgid "Order"
+msgstr ""
+
+#: qml/OfferRow.qml
+#: qml/Ui.qml
+#: core/src/chats.rs
+msgid "Product"
+msgstr ""
+
+#: qml/OfferRow.qml
+msgid "1 item"
+msgid_plural "%n items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/OfferRow.qml
+msgid "View"
+msgstr ""
+
+#: qml/OfferRow.qml
+msgid "Message business"
+msgstr ""
+
+#: qml/PackRow.qml
+#: qml/StickerPackDialog.qml
+#: engine/src/model.rs
+msgid "Sticker pack"
+msgstr ""
+
+#: qml/PackRow.qml
+msgid "1 sticker"
+msgid_plural "%n stickers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/PackRow.qml
+msgid "View sticker pack"
+msgstr ""
+
+#: qml/Palette.qml
+msgid "Search chats and commands"
+msgstr ""
+
+#: qml/PdfViewer.qml
+msgid "Page %1 of %2"
+msgstr ""
+
+#: qml/PdfViewer.qml
+msgid "Open with another app"
+msgstr ""
+
+#: qml/PdfViewer.qml
+msgid "Page %1"
+msgstr ""
+
+#: qml/PdfViewer.qml
+msgid "This PDF can't be shown here. It may be damaged or need a password."
+msgstr ""
+
+#: qml/PeopleList.qml
+msgid "You can choose up to %1 chats"
+msgstr ""
+
+#: qml/PeopleList.qml
+#: app/desktop/traymenu.cpp
+msgid "Recent chats"
+msgstr ""
+
+#: qml/PeopleList.qml
+msgid "Looking for the number…"
+msgstr ""
+
+#: qml/PeopleList.qml
+msgid "Not in your contacts"
+msgstr ""
+
+#: qml/PeopleList.qml
+msgid "Search name or number"
+msgstr ""
+
+#: qml/PeopleList.qml
+msgid "No contacts found"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Crop"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Mirror"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Draw"
+msgstr ""
+
+#: qml/PictureTools.qml
+#: qml/ShortcutsDialog.qml
+#: qml/StatusPage.qml
+msgid "Text"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Add emoji"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Redo"
+msgstr ""
+
+#: qml/PictureTools.qml
+#: qml/StarredRow.qml
+#: qml/Ui.qml
+#: core/src/keep.rs
+msgid "Done"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Pen"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Marker"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Make unreadable"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Line"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Arrow"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Rectangle"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Circle"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Thin"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Medium"
+msgstr ""
+
+#: qml/PictureTools.qml
+msgid "Thick"
+msgstr ""
+
+#: qml/PinBar.qml
+msgid "Pinned: %1"
+msgstr ""
+
+#: qml/PinMessageDialog.qml
+msgid "Choose how long your pin lasts"
+msgstr ""
+
+#: qml/PinMessageDialog.qml
+msgid "You can unpin at any time"
+msgstr ""
+
+#: qml/PinMessageDialog.qml
+msgid "30 days"
+msgstr ""
+
+#: qml/PlaceRow.qml
+msgid "Show on the map"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Create quiz"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Create poll"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Mark the right answer. People see it after they answered."
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Question"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Ask question"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Options"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Option %1 is right"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Add option"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Allow multiple answers"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Set an end time"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Hide who voted"
+msgstr ""
+
+#: qml/PollDialog.qml
+msgid "Only the number of votes is shown"
+msgstr ""
+
+#: qml/PollRow.qml
+msgid "Quiz · Select one"
+msgstr ""
+
+#: qml/PollRow.qml
+msgid "Select one or more"
+msgstr ""
+
+#: qml/PollRow.qml
+msgid "Select one"
+msgstr ""
+
+#: qml/PollRow.qml
+#: qml/VotesDrawer.qml
+msgid "1 vote"
+msgid_plural "%n votes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/PollRow.qml
+msgid "View votes"
+msgstr ""
+
+#: qml/PopupMenu.qml
+msgid "On"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Only when you lock it"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: engine/src/settings.rs
+msgid "After 1 minute"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: engine/src/settings.rs
+msgid "After 15 minutes"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: engine/src/settings.rs
+msgid "After 1 hour"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "After 8 hours"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Who can see my personal info"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/StorageSettings.qml
+msgid "Saving"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/ShortcutsDialog.qml
+#: core/src/chats.rs
+msgid "Messages"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Default message timer"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "New chats start with disappearing messages"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Link previews"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Loading a preview shows your IP address to the website"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "If unknown accounts send very many messages, WhatsApp holds them back"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Security notifications"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Tells you in the chat when the security code of a contact changes"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "What others notice from this computer"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "When you open the chat"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "With an answer, nobody sees that you have read their message until you write back"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Never. Turn on Read receipts further up, or WhatsApp doesn't tell you when others have read your messages."
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Never, but you still see when others have read your messages"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Show that I listened to voice messages"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Show that I viewed a status"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Show when I am typing"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Appear online"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Without it you do not see who else is online or typing, and your phone keeps notifying you"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SpellingDialog.qml
+msgid "On this computer"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "App lock"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Asks for a code when WhatsLight starts"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Lock by itself"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "After a while without use, and always together with the screen"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Privacy screen"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Blurs the chats while you use another window"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Hide locked chats"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "They leave the chat list. Type your secret code into the search to open them."
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+msgid "Blocked contacts"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgctxt "contacts"
+msgid "None"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Reports from WhatsApp"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Account information"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Your account and its settings, without your messages"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+#: qml/SettingsPage.qml
+msgid "Channels activity"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Updates and information from the channels you follow or run"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Request sent, ready by %1"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Ready to download until %1"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Delete report"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Cancel request"
+msgstr ""
+
+#: qml/PrivacySettings.qml
+msgid "Download report"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Copy username"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Username copied"
+msgstr ""
+
+#: qml/ProfilePage.qml
+#: qml/UsernameDialog.qml
+msgid "Change username"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Delete username"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Change your picture"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Change"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Not set, click to write something"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Phone"
+msgstr ""
+
+#: qml/ProfilePage.qml
+#: qml/Ui.qml
+msgid "Phone number copied"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Reserved username"
+msgstr ""
+
+#: qml/ProfilePage.qml
+#: qml/UsernameDialog.qml
+msgid "Create username"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "%1, with the key %2"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "So people can write to you without your number"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "For people who want to write to you"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Two-step verification and the list of linked devices can only be changed on your phone"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Accounts"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Not linked"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Shown"
+msgstr ""
+
+#: qml/ProfilePage.qml
+msgid "Another number, linked beside this one"
+msgstr ""
+
+#: qml/ProxyDialog.qml
+msgid "For networks that block WhatsApp. HTTP and SOCKS5 proxies work, with a name and password if needed."
+msgstr ""
+
+#: qml/ProxyDialog.qml
+msgid "Trying…"
+msgstr ""
+
+#: qml/ProxyDialog.qml
+msgid "Save anyway"
+msgstr ""
+
+#: qml/ProxyDialog.qml
+msgid "Try and save"
+msgstr ""
+
+#: qml/Quote.qml
+msgid "Reply to %1: %2"
+msgstr ""
+
+#: qml/Readers.qml
+msgid "Read by %1"
+msgstr ""
+
+#: qml/Readers.qml
+msgid "Delivered to %1"
+msgstr ""
+
+#: qml/Readers.qml
+msgid "%1 · Read %2"
+msgstr ""
+
+#: qml/Readers.qml
+msgid "%1 · Delivered %2"
+msgstr ""
+
+#: qml/ReceiptsDrawer.qml
+msgid "%1 remaining"
+msgstr ""
+
+#: qml/ReceiptsDrawer.qml
+msgid "Played by"
+msgstr ""
+
+#: qml/ReceiptsDrawer.qml
+msgid "Read by"
+msgstr ""
+
+#: qml/ReceiptsDrawer.qml
+msgid "Delivered to"
+msgstr ""
+
+#: qml/ReceiptsDrawer.qml
+#: qml/Ui.qml
+msgid "Read"
+msgstr ""
+
+#: qml/ReceiptsDrawer.qml
+#: qml/Ui.qml
+msgid "Delivered"
+msgstr ""
+
+#: qml/RecordingBar.qml
+#: qml/StatusViewer.qml
+#: qml/VideoPlayer.qml
+#: qml/VideoTrim.qml
+#: qml/VoiceBar.qml
+#: qml/VoiceRow.qml
+msgid "Pause"
+msgstr ""
+
+#: qml/RecordingBar.qml
+msgid "Listen"
+msgstr ""
+
+#: qml/RecordingBar.qml
+msgid "Go on recording"
+msgstr ""
+
+#: qml/RecordingBar.qml
+msgid "Can be played once"
+msgstr ""
+
+#: qml/RecordingBar.qml
+msgid "Play once"
+msgstr ""
+
+#: qml/ReminderDialog.qml
+msgid "A notification brings the message back at this time. If WhatsLight is not running then, it comes with the next start."
+msgstr ""
+
+#: qml/ReminderDialog.qml
+msgid "A notification brings you back to this chat at this time. If WhatsLight is not running then, it comes with the next start."
+msgstr ""
+
+#: qml/ReplyBar.qml
+msgid "Edit message"
+msgstr ""
+
+#: qml/ReportDialog.qml
+msgid "Report these messages to WhatsApp?"
+msgstr ""
+
+#: qml/ReportDialog.qml
+msgid "Report this message to WhatsApp?"
+msgstr ""
+
+#: qml/ReportDialog.qml
+msgid "Report %1 to WhatsApp?"
+msgstr ""
+
+#: qml/ReportDialog.qml
+msgid "The chosen messages are forwarded to WhatsApp. The sender won't be notified."
+msgstr ""
+
+#: qml/ReportDialog.qml
+msgid "The last 5 messages of this chat are forwarded to WhatsApp. No one in this chat will be notified."
+msgstr ""
+
+#: qml/ReportDialog.qml
+msgid "Exit the group"
+msgstr ""
+
+#: qml/ScheduleDialog.qml
+msgid "WhatsApp sends it at the chosen time, up to 14 days ahead. You can cancel it until then."
+msgstr ""
+
+#: qml/ScheduleDialog.qml
+msgid "Schedule"
+msgstr ""
+
+#: qml/ScheduledDialog.qml
+msgid "Scheduled messages"
+msgstr ""
+
+#: qml/ScheduledDialog.qml
+msgid "Cancel message"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "Search messages"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "Search by day"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgctxt "date format"
+msgid "d MMM yyyy"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "From %1"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "From"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "Locations"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "No messages found"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "Search in this chat"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "Try another word or day"
+msgstr ""
+
+#: qml/SearchDrawer.qml
+msgid "Search for messages with %1"
+msgstr ""
+
+#: qml/SearchField.qml
+msgid "Clear search"
+msgstr ""
+
+#: qml/SecurityCodeDialog.qml
+msgid "Verify security code"
+msgstr ""
+
+#: qml/SecurityCodeDialog.qml
+msgid "Open the contact info of this chat on the phone of %1 and choose Encryption. The chat is safe if both numbers are the same."
+msgstr ""
+
+#: qml/SecurityCodeDialog.qml
+msgid "The code couldn't be loaded. Try again when you are connected"
+msgstr ""
+
+#: qml/SecurityCodeDialog.qml
+msgid "Copy code"
+msgstr ""
+
+#: qml/SecurityCodeDialog.qml
+msgid "Security code copied"
+msgstr ""
+
+#: qml/SelectionBar.qml
+#: qml/SharedMedia.qml
+msgid "Save files"
+msgstr ""
+
+#: qml/SendContactsDialog.qml
+msgid "Send contacts"
+msgstr ""
+
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+msgid "General"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Start with the desktop, tray, zoom"
+msgstr ""
+
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+msgid "Privacy"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Last seen, app lock, blocked contacts"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Theme, accent color, wallpaper, enter key"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Messages, sounds, do not disturb"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Microphone, speaker, camera"
+msgstr ""
+
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+msgid "Transcription"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Voice messages as text, on this computer"
+msgstr ""
+
+#: qml/SettingsPage.qml
+#: qml/SettingsPart.qml
+msgid "Storage"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Downloads and space on this computer"
+msgstr ""
+
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Downloaded files"
+msgstr ""
+
+#: qml/SettingsPage.qml
+#: qml/StorageSettings.qml
+msgid "Upper limit"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "size font text scale"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "wheel mouse touchpad faster"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "keys keyboard hotkey"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "password code pin"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "disappearing messages"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "wallpaper background color colour doodles"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "dark light mode"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "mute quiet silent"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "sound"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "quality resolution pictures"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "autostart login"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "blur hide"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "audio device input"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "audio device output"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "downloads"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "storage space cache delete"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "window frame decoration border"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "background history archive"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "green colour red blue"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "monochrome symbolic panel colour"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "tray icon badge unread indicator"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "dense small rows height"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "animations motion movement effects"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "animations"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "delay cancel seconds unsend"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "privacy url clean"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "show revoked unsent recover"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "krunner launcher search plasma"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "emoji quick reaction"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "mute calm"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "update new version upgrade release"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "changelog version update"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "install uninstall remove appimage"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "report request data gdpr"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "backup export save"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "backup import"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "Search settings"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "No settings found"
+msgstr ""
+
+#: qml/SettingsPage.qml
+msgid "About WhatsLight"
+msgstr ""
+
+#: qml/SettingsPart.qml
+#: qml/Ui.qml
+msgid "Unblock"
+msgstr ""
+
+#: qml/SettingsPart.qml
+msgid "No blocked contacts"
+msgstr ""
+
+#: qml/SettingsPart.qml
+msgid "You can block somebody from the menu of their chat. They can no longer call you or send you messages."
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "Docs"
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "No media"
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "No docs"
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "No links"
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "Photos, videos and GIFs appear here"
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "Files appear here"
+msgstr ""
+
+#: qml/SharedMedia.qml
+msgid "Links from messages appear here"
+msgstr ""
+
+#: qml/ShortcutsDialog.qml
+msgid "In a call"
+msgstr ""
+
+#: qml/ShortcutsDialog.qml
+msgid "App"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Move the pointer over a voice message and click the button beside it. The text is made on this computer and never sent anywhere."
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Speech model"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Downloading, %1 % of %2"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Shared with Handy, nothing to download"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Downloaded, %1. Handy has it as well, so this copy can go."
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Downloaded, %1"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Stop download"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Delete from this computer"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Do you dictate with Handy?"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "WhatsLight shares its model, so there is nothing to download"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Automatic"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Processor"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Runs on"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "A graphics card is faster than the processor"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Right away"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "1 minute"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "3 minutes"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "5 minutes"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "10 minutes"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "30 minutes"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Unload the model"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "After this time without use"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Transcripts"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "Delete all transcripts"
+msgstr ""
+
+#: qml/SpeechSettings.qml
+msgid "1 on this computer, the voice message stays"
+msgid_plural "%n on this computer, the voice messages stay"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/SpellingDialog.qml
+msgid "To download"
+msgstr ""
+
+#: qml/SpellingDialog.qml
+msgid "Words that none of these languages knows get a wavy line, whatever the language of the app is"
+msgstr ""
+
+#: qml/SpellingDialog.qml
+msgid "Check spelling"
+msgstr ""
+
+#: qml/SpellingDialog.qml
+msgid "Search languages"
+msgstr ""
+
+#: qml/SpellingDialog.qml
+msgid "Delete the dictionary for %1"
+msgstr ""
+
+#: qml/SpellingDialog.qml
+msgid "No languages found"
+msgstr ""
+
+#: qml/Spoken.qml
+msgid "No words recognized"
+msgstr ""
+
+#: qml/Spoken.qml
+msgid "Loading the message…"
+msgstr ""
+
+#: qml/Spoken.qml
+msgid "Loading the speech model…"
+msgstr ""
+
+#: qml/Spoken.qml
+msgid "Waiting…"
+msgstr ""
+
+#: qml/Spoken.qml
+msgid "Transcribing…"
+msgstr ""
+
+#: qml/StarredPage.qml
+#: qml/TagDialog.qml
+msgid "Edit tag"
+msgstr ""
+
+#: qml/StarredPage.qml
+msgid "Starred"
+msgstr ""
+
+#: qml/StarredPage.qml
+#: qml/TagDialog.qml
+#: qml/Ui.qml
+msgid "New tag"
+msgstr ""
+
+#: qml/StarredPage.qml
+msgid "No messages with this tag"
+msgstr ""
+
+#: qml/StarredPage.qml
+msgid "Tag a message in its menu to find it again here"
+msgstr ""
+
+#: qml/StarredPage.qml
+msgid "No reminders"
+msgstr ""
+
+#: qml/StarredPage.qml
+msgid "Choose \"Remind me\" in the menu of a message or a chat, and it comes back at the right time"
+msgstr ""
+
+#: qml/StarredRow.qml
+#: qml/TagLabel.qml
+msgid "Tag %1"
+msgstr ""
+
+#: qml/StarredRow.qml
+#: qml/Ui.qml
+#: core/src/keep.rs
+msgid "In an hour"
+msgstr ""
+
+#: qml/StatusPage.qml
+#: qml/StatusViewer.qml
+msgid "Unmute status"
+msgstr ""
+
+#: qml/StatusPage.qml
+#: qml/StatusViewer.qml
+msgid "Mute status"
+msgstr ""
+
+#: qml/StatusPage.qml
+msgid "Add status"
+msgstr ""
+
+#: qml/StatusPage.qml
+#: core/src/info.rs
+msgid "My status"
+msgstr ""
+
+#: qml/StatusPage.qml
+msgid "Click to add a status update"
+msgstr ""
+
+#: qml/StatusPage.qml
+msgid "No status updates"
+msgstr ""
+
+#: qml/StatusPage.qml
+msgid "What your contacts post appears here for 24 hours"
+msgstr ""
+
+#: qml/StatusPage.qml
+#: qml/StickerPage.qml
+#: app/core/emojimodel.cpp
+#: core/src/info.rs
+msgid "Recent"
+msgstr ""
+
+#: qml/StatusPage.qml
+msgid "Viewed"
+msgstr ""
+
+#: qml/StatusPage.qml
+msgid "Videos (%1)"
+msgstr ""
+
+#: qml/StatusViewer.qml
+msgid "Reaction sent"
+msgstr ""
+
+#: qml/StatusViewer.qml
+msgid "This status update couldn't be loaded"
+msgstr ""
+
+#: qml/StatusViewer.qml
+msgid "Sound on"
+msgstr ""
+
+#: qml/StatusViewer.qml
+msgid "Sound off"
+msgstr ""
+
+#: qml/StatusViewer.qml
+#: qml/TransferButton.qml
+#: qml/VideoPlayer.qml
+#: qml/VideoTrim.qml
+#: qml/VoiceBar.qml
+#: qml/VoiceRow.qml
+msgid "Play"
+msgstr ""
+
+#: qml/StatusViewer.qml
+msgid "1 view"
+msgid_plural "%n views"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/StatusViewersDialog.qml
+msgid "Viewed by 1 person"
+msgid_plural "Viewed by %n people"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/StatusViewersDialog.qml
+msgid "Nobody has seen this status yet"
+msgstr ""
+
+#: qml/StickerPackDialog.qml
+msgid "Add to my stickers"
+msgstr ""
+
+#: qml/StickerPackDialog.qml
+msgid "This pack is among your stickers"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "New pack"
+msgstr ""
+
+#: qml/StickerPage.qml
+#: qml/Ui.qml
+msgid "New sticker pack"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Add pack from a file"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Add pack from Signal"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Send pack to this chat"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Move up"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Move down"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Delete pack"
+msgstr ""
+
+#: qml/StickerPage.qml
+#: qml/Ui.qml
+msgid "Remove from “%1”"
+msgstr ""
+
+#: qml/StickerPage.qml
+#: qml/Ui.qml
+msgid "Add to “%1”"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Search stickers"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "New sticker or pack"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Received"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Menu of %1"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Sticker %1"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "No stickers found"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "No stickers yet"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Stickers you receive or favorite appear here"
+msgstr ""
+
+#: qml/StickerPage.qml
+msgid "Sticker packs (%1)"
+msgstr ""
+
+#: qml/StickerRow.qml
+msgid "Play sound"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Download automatically"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Only in the chat you are reading"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Voice messages are always included"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Saved files"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Downloads"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Only for %1"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Save like all others"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Space on this computer"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Over 5 MB"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgctxt "files"
+msgid "None"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "%1 GB"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgctxt "limit"
+msgid "None"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "The oldest files are deleted when it is reached"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Delete downloaded files"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Chats with the most files"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Show all %1 chats"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Backup"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Last one: %1"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "In one file that only your password opens"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Adds the messages that are missing here"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Backups of WhatsLight (%1)"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "Chats %1"
+msgstr ""
+
+#: qml/StorageSettings.qml
+msgid "All files (%1)"
+msgstr ""
+
+#: qml/StrangerCard.qml
+msgid "%1 added you to this group"
+msgstr ""
+
+#: qml/StrangerCard.qml
+msgid "%1 is not in your contacts"
+msgstr ""
+
+#: qml/StrangerCard.qml
+msgid "Not in your contacts. Groups in common: %1"
+msgstr ""
+
+#: qml/StrangerCard.qml
+msgid "Not in your contacts. No groups in common"
+msgstr ""
+
+#: qml/StrangerCard.qml
+msgid "Add contact"
+msgstr ""
+
+#: qml/TagDialog.qml
+msgid "Tags are only for you and stay on this computer"
+msgstr ""
+
+#: qml/TagDialog.qml
+msgid "Create tag"
+msgstr ""
+
+#: qml/TagDialog.qml
+msgid "Name, for example To pay or Ideas"
+msgstr ""
+
+#: qml/TextStatusDialog.qml
+msgid "Text status"
+msgstr ""
+
+#: qml/TextStatusDialog.qml
+msgid "Type a status"
+msgstr ""
+
+#: qml/TextStatusDialog.qml
+msgid "Plain"
+msgstr ""
+
+#: qml/TextStatusDialog.qml
+msgid "Serif"
+msgstr ""
+
+#: qml/TextStatusDialog.qml
+msgid "Script"
+msgstr ""
+
+#: qml/TextStatusDialog.qml
+msgid "Typewriter"
+msgstr ""
+
+#: qml/TitleBar.qml
+msgid "Minimize"
+msgstr ""
+
+#: qml/TitleBar.qml
+msgid "Maximize"
+msgstr ""
+
+#: qml/Toasts.qml
+msgid "Discard"
+msgstr ""
+
+#: qml/Toasts.qml
+msgid "Preparing files…"
+msgstr ""
+
+#: qml/ToneDialog.qml
+msgid "File from this computer"
+msgstr ""
+
+#: qml/ToneDialog.qml
+msgid "Sounds (*.ogg *.oga *.opus *.mp3 *.wav *.flac *.m4a)"
+msgstr ""
+
+#: qml/Tones.qml
+msgid "Chime"
+msgstr ""
+
+#: qml/Tones.qml
+msgid "Marimba"
+msgstr ""
+
+#: qml/Tones.qml
+msgid "Glass"
+msgstr ""
+
+#: qml/Tones.qml
+msgid "Knock"
+msgstr ""
+
+#: qml/Tones.qml
+msgid "Bell"
+msgstr ""
+
+#: qml/Tones.qml
+msgid "Pebble"
+msgstr ""
+
+#: qml/Tones.qml
+msgctxt "tone"
+msgid "None"
+msgstr ""
+
+#: qml/Transcript.qml
+msgid "Transcript: %1"
+msgstr ""
+
+#: qml/TransferButton.qml
+msgid "Asking your phone for it"
+msgstr ""
+
+#: qml/Ui.qml
+#: app/desktop/traymenu.cpp
+#: core/src/accounts.rs
+msgid "New account"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Unmute account"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Mute account"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Sticker removed from favorites"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Sticker removed from “%1”"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Sticker added to “%1”"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "New pack with this sticker"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "This morning"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "This evening"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Tomorrow morning"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Next week"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Remove reminder"
+msgstr ""
+
+#: qml/Ui.qml
+msgctxt "date format"
+msgid "ddd HH:mm"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Pick a time"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Key"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "KLIPY finds the GIFs. A key is free: sign up at partner.klipy.com and create one under API Keys."
+msgstr ""
+
+#: qml/Ui.qml
+msgid "1 follower"
+msgid_plural "%n followers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/Ui.qml
+#: core/src/held.rs
+#: engine/src/model.rs
+msgid "Sticker"
+msgstr ""
+
+#: qml/Ui.qml
+#: core/src/chats.rs
+#: engine/src/backend/worker/group_invites.rs
+msgid "Group invite"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "in reply to %1"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Waiting"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Sent"
+msgstr ""
+
+#: qml/Ui.qml
+#: core/src/held.rs
+msgid "Not sent"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Add to contacts"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Copy phone number"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Write mail"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Copy address"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Address copied"
+msgstr ""
+
+#: qml/Ui.qml
+msgctxt "date format"
+msgid "ddd, d MMMM yyyy, HH:mm"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Copy date"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Date copied"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Unarchive chat"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Show its window"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Open in own window"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Unmute notifications"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Unpin chat"
+msgstr ""
+
+#: qml/Ui.qml
+#: app/desktop/chatsearch.cpp
+msgid "Read without receipt"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Send read receipt"
+msgstr ""
+
+#: qml/Ui.qml
+#: core/src/keep.rs
+msgid "No answer needed"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Unlock chat"
+msgstr ""
+
+#: qml/Ui.qml
+msgid "Lock chat"
+msgstr ""
+
+#: qml/UpdateNotice.qml
+msgid "The update failed"
+msgstr ""
+
+#: qml/UpdateNotice.qml
+msgid "Version %1 is ready"
+msgstr ""
+
+#: qml/UpdateNotice.qml
+msgid "Loading version %1"
+msgstr ""
+
+#: qml/UpdateNotice.qml
+msgid "It starts as soon as you are done here"
+msgstr ""
+
+#: qml/UpdateNotice.qml
+msgid "%1 of %2 MB"
+msgstr ""
+
+#: qml/UpdateNotice.qml
+msgid "See what is new"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "People in your conversations will see your new username after you change it"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "People will be able to find you with this username"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Usernames can only have a-z, 0-9, periods and underscores"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Use between %1-%2 characters for your username"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Choose a username with at least one letter"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Usernames can't start or end with a period or have 2 periods in a row"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Usernames can't start with www."
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Usernames can't end with a domain"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+#: engine/src/backend/worker/more/people.rs
+msgid "This username is not available"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "You changed your username to @%1"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "You’re @%1"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "Add key"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "This username is available"
+msgstr ""
+
+#: qml/UsernameDialog.qml
+msgid "One moment…"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "This key is meant to be shared along with your username. Contacts, people who know your phone number and people you're already talking to won't need your key."
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Save key"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Username key removed"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Username key changed"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Username key added"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Key %1"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Suggest a different key"
+msgstr ""
+
+#: qml/UsernameKeyDialog.qml
+msgid "Remove key"
+msgstr ""
+
+#: qml/VersionsDialog.qml
+msgid "What this message said before is not known. WhatsLight keeps the earlier words of edits that arrive while it is linked."
+msgstr ""
+
+#: qml/VersionsDialog.qml
+msgid "added %1"
+msgstr ""
+
+#: qml/VersionsDialog.qml
+msgid "removed %1"
+msgstr ""
+
+#: qml/VersionsDialog.qml
+msgid "Now"
+msgstr ""
+
+#: qml/VersionsDialog.qml
+msgid "First"
+msgstr ""
+
+#: qml/VersionsDialog.qml
+msgid "Earlier"
+msgstr ""
+
+#: qml/VideoPlayer.qml
+msgid "This video can't be played"
+msgstr ""
+
+#: qml/VideoPlayer.qml
+#: qml/VoiceRow.qml
+msgid "Speed"
+msgstr ""
+
+#: qml/VideoPlayer.qml
+msgid "Picture in picture"
+msgstr ""
+
+#: qml/VideoStatusDialog.qml
+msgid "Video status"
+msgstr ""
+
+#: qml/VideoStatusDialog.qml
+msgid "A status video can last %1 seconds. Choose the part to post with the handles."
+msgstr ""
+
+#: qml/VoiceStatusDialog.qml
+msgid "Voice status"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "Quiz answers"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "Poll details"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "%1 of %2 members voted"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "1 person voted"
+msgid_plural "%n people voted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: qml/VotesDrawer.qml
+msgid "Names are hidden"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "Hide who voted for it"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "Show who voted for it"
+msgstr ""
+
+#: qml/VotesDrawer.qml
+msgid "Hide names"
+msgstr ""
+
+#: qml/Welcome.qml
+msgid "WhatsLight for Linux"
+msgstr ""
+
+#: qml/Welcome.qml
+msgid "Choose a chat or start a new one"
+msgstr ""
+
+#: app/core/emojimodel.cpp
+msgid "Search results"
+msgstr ""
+
+#: app/desktop/callsession.cpp
+msgid "Call in progress"
+msgstr ""
+
+#: app/desktop/desktop.cpp
+msgid "No unread messages"
+msgstr ""
+
+#: app/desktop/desktop.cpp
+msgid "Do not disturb. %1"
+msgstr ""
+
+#: app/desktop/globalkeys.cpp
+msgid "Start, show or hide WhatsLight"
+msgstr ""
+
+#: app/desktop/globalkeys.cpp
+msgid "Turn the microphone on or off in a call"
+msgstr ""
+
+#: app/desktop/globalkeys.cpp
+msgid "Accept a call"
+msgstr ""
+
+#: app/desktop/globalkeys.cpp
+msgid "Decline or end a call"
+msgstr ""
+
+#: app/desktop/installation.cpp
+#: app/desktop/updater.cpp
+msgid "%1 can't be written: %2"
+msgstr ""
+
+#: app/desktop/installation.cpp
+msgid "There is another program at %1"
+msgstr ""
+
+#: app/desktop/installation.cpp
+msgid "%1 can't be deleted"
+msgstr ""
+
+#: app/desktop/installation.cpp
+msgid "The new version doesn't start on this computer. %1"
+msgstr ""
+
+#: app/desktop/installation.cpp
+msgid "%1 can't be replaced: %2"
+msgstr ""
+
+#: app/desktop/spelling.cpp
+msgid "The file is not the one it should be"
+msgstr ""
+
+#: app/desktop/spelling.cpp
+msgid "The dictionary could not be downloaded: %1"
+msgstr ""
+
+#: app/desktop/spelling.cpp
+msgid "The dictionary could not be saved in %1"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Open WhatsLight"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Accept call"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Mark all chats as read"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Lock"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Turn microphone on"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Turn microphone off"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Decline call"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "Hang up"
+msgstr ""
+
+#: app/desktop/traymenu.cpp
+msgid "%1 (%2)"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "GitHub can't be reached: %1"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "The answer isn't signed by the developer of WhatsLight, so it is ignored"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "WhatsLight %1 is available"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "Click here to see what is new"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "Open the download page"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "WhatsLight %1 is running"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "The update is complete"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "The download was interrupted: %1"
+msgstr ""
+
+#: app/desktop/updater.cpp
+msgid "The download isn't the file the developer of WhatsLight has signed, so it was deleted"
+msgstr ""
+
+#: core/src/accounts.rs
+msgid "End the call of your other account first"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Group video call from {name}"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Group voice call from {name}"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Incoming group video call"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Incoming group voice call"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Incoming video call"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Incoming voice call"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "{title}: {text}. Answer it on your phone"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "You are already in a call"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Unblock this contact to call them"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Group calls work with up to {most} people"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Calling…"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Ringing…"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Connecting…"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Reconnecting…"
+msgstr ""
+
+#: core/src/calls.rs
+#: core/src/timeline.rs
+msgid "Line busy"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Call declined"
+msgstr ""
+
+#: core/src/calls.rs
+#: core/src/timeline.rs
+msgid "No answer"
+msgstr ""
+
+#: core/src/calls.rs
+#: core/src/timeline.rs
+msgid "Answered on another device"
+msgstr ""
+
+#: core/src/calls.rs
+#: core/src/timeline.rs
+msgid "Declined on another device"
+msgstr ""
+
+#: core/src/calls.rs
+#: core/src/timeline.rs
+msgid "Connection lost"
+msgstr ""
+
+#: core/src/calls.rs
+#: core/src/timeline.rs
+msgid "Could not connect"
+msgstr ""
+
+#: core/src/calls.rs
+msgid "Call link"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "Payment"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "Scheduled call"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "Open your phone to see this message"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "Waiting for this message"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "Draft:"
+msgstr ""
+
+#: core/src/chats.rs
+#: core/src/timeline.rs
+msgid "You deleted this message"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "typing…"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "recording audio…"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "{who} is typing…"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "{who} is recording audio…"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "{one} and {two} are typing…"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "Chat"
+msgstr ""
+
+#: core/src/chats.rs
+#: core/src/keep.rs
+msgid "You:"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "The whole chat"
+msgstr ""
+
+#: core/src/chats.rs
+#: core/src/info.rs
+msgid "Message yourself"
+msgstr ""
+
+#: core/src/chats.rs
+msgid "1 person is typing…"
+msgid_plural "{n} people are typing…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/closed.rs
+#: core/src/events.rs
+msgid "New message"
+msgstr ""
+
+#: core/src/dates.rs
+#: engine/src/util.rs
+msgid "Yesterday at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+msgid "Today at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+msgid "Tomorrow at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+msgid "yesterday at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+msgid "today at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+msgid "tomorrow at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+#: engine/src/util.rs
+msgid "{weekday} at {time}"
+msgstr ""
+
+#: core/src/dates.rs
+#: engine/src/util.rs
+msgid "{date} at {time}"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Smileys & People"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Animals & Nature"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Food & Drink"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Activity"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Travel & Places"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Objects"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Symbols"
+msgstr ""
+
+#: core/src/emoji.rs
+msgid "Flags"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Message starred"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Message unstarred"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Message pinned"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Message unpinned"
+msgstr ""
+
+#: core/src/events.rs
+msgid "The call history could not be cleared"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Your chats can't be opened, so they can't be deleted either. Log out on your phone under Linked devices"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Downloaded files deleted"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Status update sent"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Request sent. An admin has to approve it before you can join"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Invite link reset"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Members added"
+msgstr ""
+
+#: core/src/events.rs
+msgid "The setting could not be saved"
+msgstr ""
+
+#: core/src/events.rs
+msgid "This account was unlinked on your phone"
+msgstr ""
+
+#: core/src/events.rs
+msgid "This device was unlinked from your phone, but its chats could not be deleted from this computer"
+msgstr ""
+
+#: core/src/events.rs
+msgid "This device was unlinked from your phone"
+msgstr ""
+
+#: core/src/events.rs
+msgid "The file could not be downloaded. Check the connection and try again"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Unblock this contact to send messages"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Not connected. Your message was not sent"
+msgstr ""
+
+#: core/src/events.rs
+msgid "The message you reply to is not available anymore"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Only photos and MP4 videos can be sent as view once"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Reacted {emoji} to: “{text}”"
+msgstr ""
+
+#: core/src/events.rs
+msgid "Reacted {emoji} to your message"
+msgstr ""
+
+#: core/src/events.rs
+msgid "New reaction"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Chat locked"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Chat unlocked"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Download these files first"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Asking your phone for older messages"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Call history cleared"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "End the call first"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "The backup was not saved: {error}"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Everything in this backup is here already"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "The picture cannot be used: {error}"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "Use at least {number} characters"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "That is not the right code"
+msgstr ""
+
+#: core/src/extra.rs
+msgid "1 message added"
+msgid_plural "{n} messages added"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/extra.rs
+msgid "Try again in 1 second"
+msgid_plural "Try again in {n} seconds"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/extra.rs
+msgid "Message deleted for me"
+msgid_plural "{n} messages deleted for me"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/held.rs
+msgid "Voice message, {length}"
+msgstr ""
+
+#: core/src/held.rs
+msgid "1 photo"
+msgid_plural "{n} photos"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/held.rs
+msgid "1 file"
+msgid_plural "{n} files"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/held.rs
+msgid "1 contact"
+msgid_plural "{n} contacts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/info.rs
+msgid "Other files"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Total"
+msgstr ""
+
+#: core/src/info.rs
+msgid "{number} followers"
+msgstr ""
+
+#: core/src/info.rs
+msgid "online"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Left {when}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Removed {when}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Created on {day}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Created by you on {day}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Created by {who} on {day}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Asked {when}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Owner"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Admin"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Follows since {day}"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Open 24 hours"
+msgstr ""
+
+#: core/src/info.rs
+msgid "By appointment"
+msgstr ""
+
+#: core/src/info.rs
+msgid "Closed"
+msgstr ""
+
+#: core/src/info.rs
+msgid "This status update can only be opened on your phone"
+msgstr ""
+
+#: core/src/info.rs
+#: core/src/names.rs
+msgid "Announcements"
+msgstr ""
+
+#: core/src/info.rs
+msgid "1 follower"
+msgid_plural "{n} followers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/keep.rs
+msgid "Reminder set for {when}"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "There is already a tag with this name"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "Read receipt sent"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "Until today"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "Until yesterday"
+msgstr ""
+
+#: core/src/keep.rs
+#: core/src/more.rs
+msgid "Until {when}"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "You wanted to come back to this chat"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "Reminder: {title}"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "A chat waits for you"
+msgstr ""
+
+#: core/src/keep.rs
+msgid "A message waits for you"
+msgstr ""
+
+#: core/src/media.rs
+msgid "1 file deleted, {size} free again"
+msgid_plural "{n} files deleted, {size} free again"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/more.rs
+msgid "somebody"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{names} and {last}"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You created this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} created this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You created group “{name}”"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} created group “{name}”"
+msgstr ""
+
+#: core/src/more.rs
+msgid "This group was created"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You added {whom}"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} added {whom}"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You were added"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} was added"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} were added"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You joined using this group's invite link"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} joined using this group's invite link"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You left"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} left"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You removed {whom}"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} removed {whom}"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You were removed"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} was removed"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} were removed"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You are now an admin"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} is now an admin"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} are now admins"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You are no longer an admin"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} is no longer an admin"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} are no longer admins"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed the group name to “{name}”"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed the group name to “{name}”"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed this group's icon"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed this group's icon"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed the group description"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed the group description"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You reset this group's invite link"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} reset this group's invite link"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed this group's settings to allow only admins to edit this group's settings"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed this group's settings to allow only admins to edit this group's settings"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed this group's settings to allow all members to edit this group's settings"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed this group's settings to allow all members to edit this group's settings"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed this group's settings to allow only admins to send messages to this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed this group's settings to allow only admins to send messages to this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed this group's settings to allow all members to send messages to this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed this group's settings to allow all members to send messages to this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You turned on admin approval to join this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} turned on admin approval to join this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You turned off admin approval to join this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} turned off admin approval to join this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You asked to join"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{whom} asked to join"
+msgstr ""
+
+#: core/src/more.rs
+msgid "Your security code with {name} changed. Click to learn more"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You changed your phone number"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} changed their phone number"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You deleted this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} deleted this group"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You sent message history to new members"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} sent message history to new members"
+msgstr ""
+
+#: core/src/more.rs
+msgid "You sent {whom} message history"
+msgstr ""
+
+#: core/src/more.rs
+msgid "{who} sent {whom} message history"
+msgstr ""
+
+#: core/src/more.rs
+msgctxt "object"
+msgid "you"
+msgstr ""
+
+#: core/src/more.rs
+msgctxt "subject"
+msgid "you"
+msgstr ""
+
+#: core/src/more.rs
+msgctxt "several people"
+msgid "{whom} joined using this group's invite link"
+msgstr ""
+
+#: core/src/more.rs
+msgctxt "several people"
+msgid "{whom} left"
+msgstr ""
+
+#: core/src/more.rs
+msgctxt "several people"
+msgid "{whom} asked to join"
+msgstr ""
+
+#: core/src/names.rs
+msgid "AI assistant"
+msgstr ""
+
+#: core/src/names.rs
+msgid "Unknown"
+msgstr ""
+
+#: core/src/names.rs
+msgid "{name} (You)"
+msgstr ""
+
+#: core/src/numbers.rs
+msgctxt "decimal point"
+msgid "."
+msgstr ""
+
+#: core/src/requests.rs
+msgid "Message forwarded"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "This kind of file is shown in its folder instead of being opened"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "The file is being downloaded. Try again in a moment"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "Chat archived"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "Chat unarchived"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "Enter a phone number with its country code"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "This picture can't be read"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "Sticker added to favorites"
+msgstr ""
+
+#: core/src/requests.rs
+msgid "Enter your phone number with its country code"
+msgstr ""
+
+#: core/src/speech.rs
+msgid "Recognizes {number} European languages by itself"
+msgstr ""
+
+#: core/src/speech.rs
+msgid "Transcription could not be started"
+msgstr ""
+
+#: core/src/speech.rs
+msgid "The speech model could not be downloaded"
+msgstr ""
+
+#: core/src/speech.rs
+msgid "Transcription stopped unexpectedly"
+msgstr ""
+
+#: core/src/speech.rs
+msgid "This message could not be transcribed"
+msgstr ""
+
+#: core/src/speech.rs
+msgid "The model could not be deleted: {error}"
+msgstr ""
+
+#: core/src/stickers.rs
+msgid "Opening sticker pack"
+msgstr ""
+
+#: core/src/stickers.rs
+msgid "Loading sticker pack"
+msgstr ""
+
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "Live location ended"
+msgstr ""
+
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "Live location"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Updated {when}"
+msgstr ""
+
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "This message was deleted"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You turned off disappearing messages"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You changed the disappearing messages setting to {duration}"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Live location. Open WhatsApp on your phone to see it"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You sent a view once photo. View once messages only open on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You sent a view once video. View once messages only open on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You sent a view once voice message. View once messages only open on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You sent a view once message. View once messages only open on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You received a view once photo. For added privacy, you can only open it on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You received a view once video. For added privacy, you can only open it on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You received a view once voice message. For added privacy, you can only open it on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "You received a view once message. For added privacy, you can only open it on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "This message can only be opened on your phone"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Ended {when}"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Ends {when}"
+msgstr ""
+
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "Missed voice call"
+msgstr ""
+
+#: core/src/timeline.rs
+#: engine/src/model.rs
+msgid "Missed video call"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Missed group voice call"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Missed group video call"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Group voice call"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Group video call"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Answered"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Declined"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Click to call back"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "There are no messages in this chat"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Nothing was written since {day}"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "The messages on this computer start on {day}"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "Nothing was written on {day}, this is the next message"
+msgstr ""
+
+#: core/src/timeline.rs
+#: engine/src/backend/worker.rs
+#: engine/src/backend/worker/more/marks.rs
+msgid "This message is not on this computer"
+msgstr ""
+
+#: core/src/timeline.rs
+msgctxt "a thousand"
+msgid "{number}K"
+msgstr ""
+
+#: core/src/timeline.rs
+msgctxt "a million"
+msgid "{number}M"
+msgstr ""
+
+#: core/src/timeline.rs
+msgid "1 unread message"
+msgid_plural "{n} unread messages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: core/src/voice.rs
+msgid "Finish your recording first"
+msgstr ""
+
+#: core/src/voice.rs
+msgid "Not possible during a call"
+msgstr ""
+
+#: core/src/voice.rs
+msgid "The recording is too short"
+msgstr ""
+
+#: engine/src/backend/worker/calls.rs
+msgid "Calls are one to one only"
+msgstr ""
+
+#: engine/src/backend/worker/calls.rs
+#: engine/src/backend/worker.rs
+msgid "WhatsLight is not connected to WhatsApp"
+msgstr ""
+
+#: engine/src/backend/worker/calls.rs
+msgid "The call could not be started: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/calls.rs
+msgid "The call link could not be joined: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/calls.rs
+msgid "The call could not be answered: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/calls.rs
+msgid "The call could not be started: {detail}"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+#: engine/src/archive/backup.rs
+msgid "The archive is unavailable"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "This chat is no longer available"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Locked chats cannot be exported"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Choose an export folder"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "This chat is no longer available for export"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "An archived message could not be read"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "An attachment could not be read; try exporting without attachments"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "An attachment is not a regular file"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Export cancelled"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "The export stopped unexpectedly"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Export cancellation is pending while storage finishes responding"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "This chat is not available for export"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Chat with attachments"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Text file"
+msgstr ""
+
+#: engine/src/backend/worker/chat_export.rs
+msgid "Choose a folder outside WhatsLight's application data"
+msgstr ""
+
+#: engine/src/backend/worker/device_store.rs
+msgid "Could not open the device store"
+msgstr ""
+
+#: engine/src/backend/worker/group_invites.rs
+msgid "This group invite is unavailable."
+msgstr ""
+
+#: engine/src/backend/worker/group_invites.rs
+msgid "This group invite has expired."
+msgstr ""
+
+#: engine/src/backend/worker/interactive/replies.rs
+#: engine/src/backend/worker/more/messages.rs
+#: engine/src/backend/worker/more.rs
+#: engine/src/backend/worker/polls.rs
+#: engine/src/backend/worker/statuses.rs
+#: engine/src/backend/worker/stickers.rs
+#: engine/src/backend/worker.rs
+#: engine/src/backend/worker/more/outbox.rs
+msgid "Not connected to WhatsApp"
+msgstr ""
+
+#: engine/src/backend/worker/interactive/replies.rs
+msgid "This option is unavailable in WhatsLight. Open the message in WhatsApp Web or on your phone."
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+#: engine/src/backend/worker.rs
+msgid "WhatsApp refused it (code {code})"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "{n} group is missing"
+msgid_plural "{n} groups are missing"
+msgstr[0] ""
+msgstr[1] ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "You sent too many messages to people who don't have you in their address books"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "Too many people blocked you"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "You created too many groups with people who don't have you in their address books"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "You sent the same message to too many people"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "You sent too many messages to a broadcast list"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "WhatsApp did not say why"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "WhatsApp has blocked your account. {reason}. Time until it is free again: {time}"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "You can't make changes to your username right now. Try again later."
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "Something went wrong. Please try again later."
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "We couldn't complete your request"
+msgstr ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "{n} hour"
+msgid_plural "{n} hours"
+msgstr[0] ""
+msgstr[1] ""
+
+#: engine/src/backend/worker/more/people.rs
+msgid "{n} day"
+msgid_plural "{n} days"
+msgstr[0] ""
+msgstr[1] ""
+
+#: engine/src/backend/worker/more/status.rs
+msgid "A status video can last {n} seconds"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+msgid "{what}: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+#: engine/src/backend/worker.rs
+msgid "Could not delete the message for everyone: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/new_group.rs
+#: engine/src/backend/worker.rs
+msgid "Choose a group photo"
+msgstr ""
+
+#: engine/src/backend/worker/new_group.rs
+#: engine/src/backend/worker/statuses.rs
+#: engine/src/backend/worker.rs
+msgid "Images"
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "Polls cannot be sent to this chat."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "Poll creation in disappearing-message chats is not supported yet."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "Could not load the group recipients"
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "Could not send the poll. Please try again."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "The account changed while the poll was being sent."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "The poll was sent, but its voting key could not be saved."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "This poll is not ready for voting. Reconnect and try again."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "Could not send your vote. Please try again."
+msgstr ""
+
+#: engine/src/backend/worker/polls.rs
+msgid "Your vote was sent, but could not be saved locally."
+msgstr ""
+
+#: engine/src/backend/worker/statuses.rs
+msgid "Your status audience has not reached this device yet"
+msgstr ""
+
+#: engine/src/backend/worker/statuses.rs
+msgid "No contacts to share the status with"
+msgstr ""
+
+#: engine/src/backend/worker/statuses.rs
+msgid "Your status audience names someone this device does not know yet"
+msgstr ""
+
+#: engine/src/backend/worker/statuses.rs
+msgid "Choose a picture for your status"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "This pack has no stickers"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not draw the pack's cover"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not build the pack message"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not add to favorites: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not remove from favorites: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "This sticker pack is no longer available"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Connect to WhatsApp to open this sticker pack"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not download the sticker pack: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+#: engine/src/backend/worker.rs
+msgid "Added sticker pack \"{name}\""
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+#: engine/src/backend/worker.rs
+msgid "Could not add sticker pack: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not send the sticker pack: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+#: engine/src/backend/worker.rs
+msgid "Message not sent: {error}"
+msgstr ""
+
+#: engine/src/backend/worker/stickers.rs
+msgid "Could not send the sticker: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This attachment is larger than the 64 MiB automatic download limit"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not encode the sticker"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This picture could not be read"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This picture is too large to draw on"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "A pack needs a name"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Missing pack_id. Copy the full signal.art link"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Missing or invalid pack_key. Copy the full signal.art link"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The sticker data is incomplete"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not derive the sticker key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The key does not match this pack"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not decrypt the sticker pack"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The sticker manifest is incomplete"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The sticker manifest contains an invalid number"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The sticker manifest contains an unknown field"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This pack contains no stickers"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "No stickers could be read from this pack"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Too many sticker packs have this name"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This picture could not be read: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not write the picture: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not open the file: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This file is not a sticker archive: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This is not a sticker pack: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not write the sticker pack: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not create the pack folder: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read the Signal certificate: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "signal.art request failed: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read the signal.art response: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Archive has no parent directory"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The OS keyring could not open WhatsLight's archive key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Unlock your OS keyring and restart WhatsLight"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The archive key in the OS keyring is invalid"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The archive is encrypted but its OS keyring key is missing. Restore the original keyring; the archive has not been changed"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Windows Credential Manager is full. Remove entries you no longer need in Credential Manager and try again"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not generate an archive key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save the archive key in the OS keyring"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not verify the saved archive key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The OS keyring did not retain the archive key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This build does not support encrypted archives"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The archive could not be unlocked with its OS keyring key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Close other programs using the archive before migrating it"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Archive path is not UTF-8"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The encrypted archive failed its integrity check"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not replace the archive with its encrypted copy"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not verify the copied archive key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The OS keyring did not retain the copied archive key"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Download timed out"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This attachment is no longer in the archive"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not record the downloaded file in the archive. The file has been kept"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not create a unique attachment staging file"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "No longer available on WhatsApp's servers"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+#: engine/src/backend/worker/reupload.rs
+msgid "Still fetching from your phone. Try again in a moment"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Upload cancelled"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The application is shutting down"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save the group message recipients"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Clipboard image data is invalid"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "View once is only available for photos and videos"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not attach the reply context"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp does not allow it"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp cannot find it"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "That was too often for WhatsApp, try again later"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp has a problem at the moment, try again later"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Archive unlock worker failed"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not set the old archive aside: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This link was reset or you are not allowed to join."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This invite link is invalid or has been reset."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This invite link has expired."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "You are already in this group."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This group is full."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp could not open this invite link. Try again later."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Couldn't clear call history."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not open the device store: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not start WhatsApp: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Couldn't confirm which chats are locked on your phone yet. Chats locked there may appear until they sync."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not refresh deleted messages"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not link by phone number: {}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp connection failed ({:?}){detail}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Another WhatsApp Web session replaced this one"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp rejected this version of WhatsLight. Update the app"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to change your profile."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not change your name: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not change your About: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not delete contact: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read part of the chat history: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Your phone did not send older messages. Check that it is online"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This message is no longer in the archive"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not request older messages from your phone: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This conversation is read-only in WhatsLight"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not confirm the deletion. It will be retried after reconnecting"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Send to WhatsApp"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Choose a notification sound"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Choose a folder for downloads"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Choose a wallpaper image"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Choose a profile picture"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not use this picture: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to change your profile picture."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not change your profile picture: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Save attachment"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Saved {}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save the attachment: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This file is no longer on this computer. Download it again."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Save album"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Saved {saved} album attachments"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "{saved} saved; {failed} could not be saved: {names}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Make a sticker"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Pictures"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Added to favorites"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not make the sticker: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Add a sticker pack"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Sticker packs"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save contact: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Added {name} to contacts"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not update privacy settings."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not create the pack: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to delete this chat"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The phone did not delete this chat. Try again when connected"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to clear this chat"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read this chat's messages. Try again"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The phone cleared this chat, but WhatsLight could not clear it here"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The phone did not clear this chat. Try again when connected"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Not connected to WhatsApp yet"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not link by phone number: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "A group name can have at most {} characters."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to change the group's name."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "A group description can have at most {} characters."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to change the group's description."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to change the group's photo."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not rename the group."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not change the group's description."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not change the group's photo."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not remove the group's photo."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not leave the channel."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not leave the group."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This contact has no phone number"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to send this contact"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Messages forwarded many times can be forwarded to only one chat"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Messages can be forwarded to up to {limit} chats at once"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Not connected to WhatsApp: the rest of the forwarded messages were not sent"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+#: engine/src/backend/worker/more.rs
+msgid "This message is not stored on this computer"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This message cannot be forwarded"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The original message data is not available to forward"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The original message data could not be read"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Attachment download keys are missing"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This card has no downloadable image"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This message has no downloadable file"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "The clip has not arrived"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not search: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read the chat: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not prepare the message edit"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not send the edit: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read the message's deletion state"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Connect to WhatsApp to delete this message"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not clear the pending deletion"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not read the message to delete"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not identify the message to delete"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not identify the account for this deletion"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save the pending deletion"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not recover pending deletions"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not recover confirmed deletions"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not identify the account for the confirmed deletion"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save the confirmed deletion for local recovery"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "WhatsApp accepted the deletion, but WhatsLight could not remove its copy. Local cleanup is saved for restart or reconnect"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not send the picture: {error}"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not encode the attachment"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not save the message, so it was not sent"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not send the reaction. If this is an old announcement, choose Reload earlier messages on a newer message and try again."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not send the reaction."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Only admins can change this group's name and photo."
+msgstr ""
+
+#: engine/src/blocking.rs
+msgid "Connect to WhatsApp to block or unblock contacts."
+msgstr ""
+
+#: engine/src/blocking.rs
+msgid "Could not change this contact's block. Try again, or use WhatsApp on your phone."
+msgstr ""
+
+#: engine/src/blocking.rs
+msgid "Unblock this contact to send messages."
+msgstr ""
+
+#: engine/src/blocking.rs
+msgid "Unblock this contact to call them."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Change the group's name, photo, description and disappearing messages."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Write in the group."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Add people to the group."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "When turned on, admins must approve anyone who wants to join."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Connect to WhatsApp to change the group."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "WhatsApp did not answer in time. Try again."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Only group admins can do that."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Too many changes at once. Try again later."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Could not change the group. Try again."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Connect to WhatsApp to see the invite link."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Only group admins can see the invite link."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "Could not get the invite link."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "{names} could not be added to the group. Their privacy settings may not allow it. You can send them the invite link."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "{names} left the group recently and cannot be added back yet."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "The group is full. {names} could not be added."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "{names} could not be added to the group."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "{name} is now a group admin."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "{name} is no longer a group admin."
+msgstr ""
+
+#: engine/src/group_admin.rs
+msgid "{name} was removed from the group."
+msgstr ""
+
+#: engine/src/mentions.rs
+msgctxt "mention"
+msgid "all"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Private"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Enter a question of up to 255 characters."
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Add 2–12 answers, each with 1–100 characters."
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Each answer must be different."
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Invited"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Unsupported message"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "View once photo"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "View once video"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "View once voice message"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "View once audio"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "View once message"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "Message on your phone"
+msgstr ""
+
+#: engine/src/model.rs
+#: engine/src/backend/worker.rs
+msgid "Waiting for this message. Open WhatsApp on your phone"
+msgstr ""
+
+#: engine/src/model.rs
+msgid "edited message"
+msgstr ""
+
+#: engine/src/model.rs
+msgctxt "unsupported message"
+msgid "group invite"
+msgstr ""
+
+#: engine/src/model.rs
+msgctxt "unsupported message"
+msgid "event"
+msgstr ""
+
+#: engine/src/model.rs
+msgctxt "unsupported message"
+msgid "product"
+msgstr ""
+
+#: engine/src/model.rs
+msgctxt "unsupported message"
+msgid "payment"
+msgstr ""
+
+#: engine/src/model.rs
+msgctxt "unsupported message"
+msgid "call"
+msgstr ""
+
+#: engine/src/model.rs
+msgctxt "unsupported message"
+msgid "message"
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "Enter a name for the group."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "A group name can have at most {count} characters."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "Choose at least one person for the group."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "Connect to WhatsApp to create a group."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "WhatsApp did not answer in time. If the group does not appear shortly, try again."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "WhatsApp does not allow this account to create groups right now."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "You have created too many groups recently. Try again later."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "WhatsApp did not accept this group's name or members."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "Could not create the group. Try again."
+msgstr ""
+
+#: engine/src/new_group.rs
+msgid "{names} could not be added to the group. Their privacy settings may not allow it."
+msgstr ""
+
+#: engine/src/opener.rs
+msgid "Could not open {path}: {error}. Open it from its folder instead."
+msgstr ""
+
+#: engine/src/privacy.rs
+msgid "Who can add you to groups."
+msgstr ""
+
+#: engine/src/privacy.rs
+msgid "For your whole account. Groups always send them."
+msgstr ""
+
+#: engine/src/privacy.rs
+msgid "Holds back messages from unknown accounts once there are very many"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Last seen"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Online"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Profile photo"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "About"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Groups"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Read receipts"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Calls"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Block unknown account messages"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Everyone"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "My contacts"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "My contacts except…"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Nobody"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Same as last seen"
+msgstr ""
+
+#: engine/src/privacy.rs
+msgctxt "privacy"
+msgid "Silence unknown callers"
+msgstr ""
+
+#: engine/src/settings.rs
+msgid "Follow system"
+msgstr ""
+
+#: engine/src/settings.rs
+msgid "Direct messages"
+msgstr ""
+
+#: engine/src/settings.rs
+msgid "Direct messages and groups"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Yesterday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "{name} turned off disappearing messages"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "{name} changed the disappearing messages setting to {duration}"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "last seen today at {time}"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "last seen yesterday at {time}"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "last seen {weekday} at {time}"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "last seen {date}"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Today"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Monday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Tuesday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Wednesday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Thursday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Friday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Saturday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "Sunday"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "January"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "February"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "March"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "April"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "May"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "June"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "July"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "August"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "September"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "October"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "November"
+msgstr ""
+
+#: engine/src/util.rs
+msgid "December"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Monday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Tuesday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Wednesday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Thursday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Friday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Saturday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "weekday in a phrase"
+msgid "Sunday"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "January"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "February"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "March"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "April"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "May"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "June"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "July"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "August"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "September"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "October"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "November"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "month in a date"
+msgid "December"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "date"
+msgid "{day} {month} {year}"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "date"
+msgid "{weekday}, {date}"
+msgstr ""
+
+#: engine/src/util.rs
+msgctxt "date"
+msgid "{day} {month}"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+msgid "Could not keep the message"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+msgid "Could not delete the message"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+msgid "Could not report"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+msgid "There is no message to report"
+msgstr ""
+
+#: engine/src/backend/worker/more.rs
+msgid "Report sent to WhatsApp"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "Not possible"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+#: engine/src/backend/worker/more/messages.rs
+msgid "Could not create the call link"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "Could not raise your hand"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+#: engine/src/backend/worker/more/status.rs
+msgid "Could not send the reaction"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "Could not add everybody to the call"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "They are being called"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not answer the request"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "Could not change the waiting room"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "Could not share the screen"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "Could not decline the call"
+msgstr ""
+
+#: engine/src/backend/worker/more/calls.rs
+msgid "There is no call"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not open the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not load the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not load the followers"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not invite the admin"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not accept the invitation"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not dismiss the admin"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not follow the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not react"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not create the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not change the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not delete the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Channel deleted"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not post to the channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not vote"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not change the post"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not delete the post"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "Could not change the picture"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "The picture was changed"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "This is not a link of a channel"
+msgstr ""
+
+#: engine/src/backend/worker/more/channels.rs
+msgid "This post is not known yet"
+msgstr ""
+
+#: engine/src/backend/worker/more/comments.rs
+msgid "Could not comment"
+msgstr ""
+
+#: engine/src/backend/worker/more/comments.rs
+msgid "The announcement is not stored on this computer"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not load the requests"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not change your tag"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Your tag was changed"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not change the permission"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not change the chat's privacy"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not join the group"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "An admin has to let you in"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not share the messages"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Recent messages sent"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Recent messages sent, but WhatsApp has not confirmed them"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not create the community"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not add every group"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Community created"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not change the community"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not create the group"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Could not deactivate the community"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Community deactivated"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Nobody was chosen"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "This group has no recent messages"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Advanced chat privacy is on"
+msgstr ""
+
+#: engine/src/backend/worker/more/groups.rs
+msgid "Advanced chat privacy is off"
+msgstr ""
+
+#: engine/src/backend/worker/more/lists.rs
+msgid "Could not save the list"
+msgstr ""
+
+#: engine/src/backend/worker/more/lists.rs
+msgid "Could not send the list to your phone"
+msgstr ""
+
+#: engine/src/backend/worker/more/lists.rs
+msgid "Could not delete the list on your phone"
+msgstr ""
+
+#: engine/src/backend/worker/more/lists.rs
+msgid "Could not clear the chat"
+msgstr ""
+
+#: engine/src/backend/worker/more/lists.rs
+msgid "Its messages could not be read"
+msgstr ""
+
+#: engine/src/backend/worker/more/lists.rs
+msgid "The phone has cleared it, but it is still on this computer"
+msgstr ""
+
+#: engine/src/backend/worker/more/marks.rs
+msgid "Could not set the reminder"
+msgstr ""
+
+#: engine/src/backend/worker/more/marks.rs
+msgid "Could not save the tag"
+msgstr ""
+
+#: engine/src/backend/worker/more/marks.rs
+msgid "Could not delete the tag"
+msgstr ""
+
+#: engine/src/backend/worker/more/marks.rs
+msgid "Could not tag the message"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+#: engine/src/backend/worker/more/outbox.rs
+msgid "Message not sent"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+#: engine/src/backend/worker/more/status.rs
+msgid "Could not answer"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "Could not change the caption"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "Could not search"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "Could not report to the admins"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "Reported to the group admins"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "Could not schedule the message"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "Could not cancel the message"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "You can't send messages to this chat"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+msgid "The original event is not stored on this computer"
+msgstr ""
+
+#: engine/src/backend/worker/more/messages.rs
+#: engine/src/backend/worker/more/outbox.rs
+msgid "The original message is not stored on this computer"
+msgstr ""
+
+#: engine/src/backend/worker/more/outbox.rs
+msgid "The sticker is not stored on this computer"
+msgstr ""
+
+#: engine/src/backend/worker/more/privacy.rs
+msgid "Could not load the list"
+msgstr ""
+
+#: engine/src/backend/worker/more/privacy.rs
+msgid "Could not change who is left out"
+msgstr ""
+
+#: engine/src/backend/worker/more/reports.rs
+msgid "Could not download the report"
+msgstr ""
+
+#: engine/src/backend/worker/more/reports.rs
+msgid "There is no folder for downloads"
+msgstr ""
+
+#: engine/src/backend/worker/more/reports.rs
+msgid "It is not available any more"
+msgstr ""
+
+#: engine/src/backend/worker/more/reports.rs
+msgid "Could not request the report"
+msgstr ""
+
+#: engine/src/backend/worker/more/reports.rs
+msgid "Could not delete the report"
+msgstr ""
+
+#: engine/src/backend/worker/more/status.rs
+msgid "Could not delete the status update"
+msgstr ""
+
+#: engine/src/backend/worker/more/status.rs
+msgid "Could not mute the updates on your phone"
+msgstr ""
+
+#: engine/src/backend/worker/more/status.rs
+msgid "Could not change who sees your updates"
+msgstr ""
+
+#: engine/src/backend/worker/more/status.rs
+msgid "This status update is no longer there"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "Choose a folder for the backup"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "Could not write into this folder"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "The name of the folder cannot be read"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "Could not write the backup"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "The name of this file cannot be read"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "The password is wrong, or this file is no backup"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "Messages are being loaded right now, try again in a moment"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "This account is not linked yet"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "The backup could not be read again"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "This file is not there any more"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "This file is no backup of WhatsLight"
+msgstr ""
+
+#: engine/src/archive/backup.rs
+msgid "This backup belongs to another account"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Enter a valid international phone number"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not check the number. Please try again."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This number is not on WhatsApp"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Only admins can change disappearing messages."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Could not change disappearing messages."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "This chat already has three pinned messages"
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Couldn't reach KLIPY. Check your internet connection."
+msgstr ""
+
+#: engine/src/backend/worker.rs
+msgid "Only photos, videos and voice messages can be viewed once"
+msgstr ""
+
+#: engine/src/backend/worker/reupload.rs
+msgid "No longer available on WhatsApp's servers or on your phone"
+msgstr ""
+
+#: engine/src/backend/worker/reupload.rs
+msgid "Your phone did not answer. Open WhatsApp there and try again"
+msgstr ""
+
+#: engine/src/backend/worker/reupload.rs
+msgid "Your phone sent a copy that only it can open. Open this message there"
+msgstr ""

@@ -50,6 +50,7 @@ Item {
         field.cursorPosition = text.length
         restoring = false
         wrote = text.length
+        kept = ""
         findSuggestions()
     }
     function replyRequest() {
@@ -63,7 +64,8 @@ Item {
     function used(text) { return mentions.filter(person => text.includes("@" + person.name)) }
 
     function submit() {
-        const text = field.text
+        const last = emoticonBefore(field.text, field.text.length)
+        const text = waits(last) && last !== kept ? field.text.slice(0, -last.length) + emoticons[last] : field.text
         if (!text.trim())
             return
         if (Ui.editing) {
@@ -94,11 +96,13 @@ Item {
         return true
     }
 
+    // A name, an emoji or ":-)" begins at the start, after a space or right after an emoji
+    readonly property string edge: "(?:^|[\\s\\u203c-\\u2bff\\u3030-\\u3299\\ufe0f\\udc00-\\udfff])"
     // "@An" or ":smi" before the cursor
     function findSuggestions() {
         suggestion = 0
         const before = field.text.slice(0, field.cursorPosition)
-        const person = before.match(/(?:^|\s)@([^\s@]{0,30})$/)
+        const person = before.match(new RegExp(edge + "@([^\\s@]{0,30})$"))
         if (person && chat && chat.group) {
             const word = person[1].toLowerCase()
             const found = (chat.members || []).filter(member => member.name.toLowerCase().split(/\s+/).some(part => part.startsWith(word)))
@@ -107,7 +111,7 @@ Item {
             suggestions = found.slice(0, 40).map(member => ({ id: member.id, name: member.name, length: person[1].length + 1 }))
             return
         }
-        const emoji = before.match(/(?:^|\s):([A-Za-z_]{2,20})$/)
+        const emoji = before.match(new RegExp(edge + ":([A-Za-z_\\u00c0-\\u1fff\\u3040-\\ud7ff]{2,20})$"))
         suggestions = emoji ? emojiNames.matching(emoji[1].replace(/_/g, " ")).map(text => ({ emoji: text, length: emoji[1].length + 1 })) : []
     }
     function take(entry) {
@@ -175,35 +179,48 @@ Item {
     // ":-)" and the like become emoji while they are typed
     readonly property var emoticons: ({
         ":-)": "🙂", ":)": "🙂", ";-)": "😉", ";)": "😉", ":-D": "😀", ":D": "😀", ":-(": "🙁", ":(": "🙁", ":'(": "😢", ":-P": "😛", ":P": "😛", ":-p": "😛", ":p": "😛",
-        ":-O": "😮", ":O": "😮", ":-o": "😮", ":-*": "😘", ":*": "😘", ":-/": "😕", ":-|": "😐", ":|": "😐", "8-)": "😎", "B-)": "😎", "<3": "❤️", "(y)": "👍", "(Y)": "👍", "(n)": "👎", "(N)": "👎"
+        ":-O": "😮", ":O": "😮", ":-o": "😮", ":o": "😮", ":-*": "😘", ":*": "😘", ":-/": "😕", ":-|": "😐", ":|": "😐", "8-)": "😎", "B-)": "😎", "<3": "❤️", "(y)": "👍", "(Y)": "👍", "(n)": "👎", "(N)": "👎"
     })
     property int wrote: 0 // length of the text before the last change
-    // The one that has just become an emoji, {at, typed, emoji}, until anything else changes
+    // The one that has just become an emoji, {at, typed, emoji, after}, until anything else changes
     property var replaced: null
+    property string kept: "" // the last one that was taken back
     property bool takingBack: false
+    // The one that ends there, or nothing
+    function emoticonBefore(text, end) {
+        if (Ui.settings && Ui.settings.emoticons === false)
+            return ""
+        return [3, 2].map(length => text.slice(Math.max(0, end - length), end))
+                     .find(word => emoticons[word] && (word.length === end || new RegExp(edge).test(text[end - word.length - 1]))) || ""
+    }
+    // ":p" can still become ":party", so it stays until the word ends
+    function waits(word) { return /^:[A-Za-z]$/.test(word) }
     function replaceEmoticon() {
         const typed = field.text.length === wrote + 1
         wrote = field.text.length
         replaced = null
-        if (!typed || takingBack || Ui.settings && Ui.settings.emoticons === false)
+        if (!typed || takingBack)
             return
         const at = field.cursorPosition
-        const word = field.text.slice(Math.max(0, at - 4), at).match(/(?:^|\s)(\S{2,3})$/)
-        const emoji = word && emoticons[word[1]]
-        if (emoji) {
-            const from = at - word[1].length
-            replace(from, at, emoji)
-            replaced = { at: from, typed: word[1], emoji: emoji }
-        }
+        const after = /\w/.test(field.text[at - 1]) || !waits(emoticonBefore(field.text, at - 1)) ? 0 : 1
+        const word = emoticonBefore(field.text, at - after)
+        if (!word || waits(word) && !after)
+            return
+        const from = at - after - word.length
+        replace(from, at - after, emoticons[word])
+        field.cursorPosition = from + emoticons[word].length + after
+        replaced = { at: from, typed: word, emoji: emoticons[word], after: after }
     }
     // Backspace right after it brings back what was typed
     function keepEmoticon() {
         const last = replaced
-        if (!last || field.selectedText || field.cursorPosition !== last.at + last.emoji.length)
+        if (!last || field.selectedText || field.cursorPosition !== last.at + last.emoji.length + last.after)
             return false
         takingBack = true
         replace(last.at, last.at + last.emoji.length, last.typed)
         takingBack = false
+        field.cursorPosition = last.at + last.typed.length + last.after
+        kept = last.typed
         return true
     }
     function schedule() {
@@ -229,7 +246,7 @@ Item {
         }
         untouched = untouched.concat(done.map(pair => pair[0]))
         if (done.length)
-            Ui.offer(done.length === 1 ? qsTr("Tracking removed from the link") : qsTr("Tracking removed from %1 links").arg(done.length), qsTr("Undo"), () => {
+            Ui.offer(qsTr("Tracking removed from %n links", "Tracking removed from the link", done.length), qsTr("Undo"), () => {
                 for (const [link, cleaned] of done) {
                     const at = field.text.lastIndexOf(cleaned)
                     if (at >= 0)
@@ -388,11 +405,11 @@ Item {
             height: 40
             radius: 20
             Accessible.role: Accessible.Button
-            Accessible.name: count === 1 ? qsTr("1 scheduled message") : qsTr("%1 scheduled messages").arg(count)
+            Accessible.name: scheduled.text
             Accessible.onPressAction: Ui.dialog("scheduled", { chat: composer.chatId })
             color: waitingHover.hovered ? Theme.surfaceHighlight : Theme.composer
             Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; iconName: "schedule"; size: 20 }
-            Label { x: 48; width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter; text: waiting.count === 1 ? qsTr("1 scheduled message") : qsTr("%1 scheduled messages").arg(waiting.count); size: 14 }
+            Label { id: scheduled; x: 48; width: parent.width - 100; anchors.verticalCenter: parent.verticalCenter; text: qsTr("%n scheduled messages", "1 scheduled message", waiting.count); size: 14 }
             Icon { anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } iconName: "chevron-right"; size: 20 }
             HoverHandler { id: waitingHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: Ui.dialog("scheduled", { chat: composer.chatId }) }
@@ -680,6 +697,10 @@ Item {
             for (const word of found.suggestions)
                 entries.push({ icon: "check", text: word, run: () => { field.remove(found.from, found.to); field.insert(found.from, word) } })
             entries.push({ icon: "add", text: qsTr("Add to dictionary"), run: () => spelling.addWord(found.word) })
+            entries.push({ icon: "spellcheck", text: qsTr("Spelling languages"), run: () => Ui.dialog("spelling") })
+            entries.push({ separator: true })
+        } else if (found.learned) {
+            entries.push({ icon: "close", text: qsTr("Remove from dictionary"), run: () => spelling.removeWord(found.learned) })
             entries.push({ separator: true })
         }
         if (field.selectedText) {

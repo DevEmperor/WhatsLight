@@ -12,7 +12,7 @@ use serde_json::json;
 
 use crate::app::{App, Presence, Typing};
 use crate::closed::is_closed;
-use crate::names::LOCALE;
+use crate::language::{locale, say, tr};
 use crate::panes::MAIN;
 
 /// Older messages than this arrive after a time offline and notify nobody.
@@ -105,7 +105,7 @@ impl App {
             Event::Blocklist { state, error } => {
                 self.blocklist = state;
                 if let Some(error) = error {
-                    self.fail(error.message(LOCALE));
+                    self.fail(error.message(locale()));
                 }
                 self.changes.chats = true;
                 self.changes.side = true;
@@ -206,7 +206,7 @@ impl App {
                     stars.remove(&message);
                 }
                 if local {
-                    self.toast(if starred { "Message starred" } else { "Message unstarred" });
+                    self.toast(if starred { tr("Message starred") } else { tr("Message unstarred") });
                 }
                 if self.page == "starred" {
                     self.send(engine::backend::Command::LoadStarred);
@@ -236,7 +236,7 @@ impl App {
                 self.timeline_changed = true;
             }
             Event::PinChanged { chat, duration, .. } => {
-                self.toast(if duration.is_some() { "Message pinned" } else { "Message unpinned" });
+                self.toast(if duration.is_some() { tr("Message pinned") } else { tr("Message unpinned") });
                 self.send(engine::backend::Command::LoadPins(chat));
             }
             Event::SearchHits { query, messages } => {
@@ -271,16 +271,16 @@ impl App {
                     }
                 });
             }
-            Event::CallLogClearFailed => self.fail("The call history could not be cleared"),
+            Event::CallLogClearFailed => self.fail(tr("The call history could not be cleared")),
             Event::UnlinkRefused => {
-                self.fail("Your chats can't be opened, so they can't be deleted either. Log out on your phone under Linked devices");
+                self.fail(tr("Your chats can't be opened, so they can't be deleted either. Log out on your phone under Linked devices"));
             }
             Event::ChatsKept(kept) => self.more.chats_kept = kept,
             Event::ForwardLimit { limit, .. } => self.out.event("forward_limit", json!({ "limit": limit })),
             Event::SendRefused { chat, quoting, unsent, reason } => self.refused(&chat, quoting, unsent, reason),
             Event::PollCreated { error, .. } => {
                 if let Some(error) = error {
-                    let said = engine::model::PollRefusal::of_text(LOCALE, &error).map(|said| said.into_owned());
+                    let said = engine::model::PollRefusal::of_text(locale(), &error).map(|said| said.into_owned());
                     self.fail(said.unwrap_or(error));
                 }
             }
@@ -350,8 +350,8 @@ impl App {
                         json!({
                             "message": item.id, "video": item.video, "path": item.path, "sender": item.sender,
                             "colour": crate::names::colour(&item.sender),
-                            "name": if me { "You".into() } else { self.person(&item.sender, item.sender_name.as_deref()) },
-                            "time": util::moment_stamp(LOCALE, item.timestamp), "chat": chat,
+                            "name": if me { tr("You").into() } else { self.person(&item.sender, item.sender_name.as_deref()) },
+                            "time": util::moment_stamp(locale(), item.timestamp), "chat": chat,
                             "starred": self.stars.get(&chat).is_some_and(|stars| stars.contains(&item.id)),
                             "reaction": self.find(&item.id).and_then(|message| self.own_reaction(message)),
                             "gone": self.find(&item.id).is_some_and(|message| self.is_shown_deleted(message)),
@@ -387,7 +387,7 @@ impl App {
                     }
                     self.timeline_changed = true;
                     self.ask(Ask::LoadFiles);
-                    self.toast("Downloaded files deleted");
+                    self.toast(tr("Downloaded files deleted"));
                 }
                 self.storage = stats.or(self.storage.take());
                 self.changes.side = true;
@@ -455,7 +455,7 @@ impl App {
                 self.changes.side = true;
             }
             Event::StatusPosted { .. } => {
-                self.toast("Status update sent");
+                self.toast(tr("Status update sent"));
                 self.send(engine::backend::Command::LoadStatuses);
             }
             Event::StatusFailed { error, .. } => self.fail(error),
@@ -494,7 +494,7 @@ impl App {
                     Ok((chat, waiting)) => {
                         app.invite = None;
                         if waiting {
-                            app.toast("Request sent. An admin has to approve it before you can join");
+                            app.toast(tr("Request sent. An admin has to approve it before you can join"));
                         } else {
                             app.open_chat(chat, None);
                         }
@@ -516,10 +516,10 @@ impl App {
                         }
                     });
                     if reset {
-                        self.toast("Invite link reset");
+                        self.toast(tr("Invite link reset"));
                     }
                 }
-                Err(error) => self.fail(error.link_message(LOCALE)),
+                Err(error) => self.fail(error.link_message(locale())),
             },
             Event::GroupMembersAdded { chat, result } => match result {
                 Ok(added) => {
@@ -528,46 +528,48 @@ impl App {
                     }
                     let refused: Vec<_> =
                         added.refused.iter().map(|(id, why)| (self.person(id, None), *why)).collect();
-                    for text in group_admin::refused_messages(LOCALE, &refused) {
+                    for text in group_admin::refused_messages(locale(), &refused) {
                         self.fail(text);
                     }
                     if !added.added.is_empty() {
-                        self.toast("Members added");
+                        self.toast(tr("Members added"));
                     }
                 }
                 Err(error) => {
                     self.more.share_with_new.remove(&chat);
-                    self.fail(error.message(LOCALE));
+                    self.fail(error.message(locale()));
                 }
             },
             Event::GroupPermissionSaved { result, .. } => {
                 if let Err(error) = result {
-                    self.fail(error.message(LOCALE));
+                    self.fail(error.message(locale()));
                 }
             }
             Event::GroupMemberChanged { member, change, result, .. } => match result {
                 Ok(()) => {
                     let name = self.person(&member, None);
-                    self.toast(group_admin::changed_message(LOCALE, change, &name));
+                    self.toast(group_admin::changed_message(locale(), change, &name));
                 }
-                Err(error) => self.fail(error.message(LOCALE)),
+                Err(error) => self.fail(error.message(locale())),
             },
             Event::GroupCreated { result, .. } => match result {
                 Ok(created) => {
                     let unadded: Vec<_> = created.unadded.iter().map(|id| self.person(id, None)).collect();
                     if !unadded.is_empty() {
-                        self.toast(new_group::unadded_message(LOCALE, &unadded));
+                        self.toast(new_group::unadded_message(locale(), &unadded));
                     }
                     self.out.event("group", json!({ "chat": created.chat }));
                     self.open_chat(created.chat, None);
                 }
-                Err(error) => self.out.event("group", json!({ "error": error.message(LOCALE) })),
+                Err(error) => self.out.event("group", json!({ "error": error.message(locale()) })),
             },
             Event::NewGroupPicture(result) => match result {
                 Ok(path) => self.out.event("group_picture", json!({ "path": path })),
                 Err(error) => self.fail(error),
             },
-            Event::ContactFailed { error, .. } => self.out.event("contact", json!({ "error": error })),
+            Event::ContactFailed { error, .. } => {
+                self.out.event("contact", json!({ "error": engine::i18n::told(locale(), &error) }))
+            }
             Event::ContactReady { id, name, .. } => {
                 if let Some(name) = name.filter(|_| self.chat(&id).is_none()) {
                     self.chats.push(Chat::new(id.clone(), name));
@@ -594,7 +596,7 @@ impl App {
             Event::AccountPrivacyFailed { kind } => {
                 self.privacy.fail_set(kind);
                 self.changes.side = true;
-                self.fail("The setting could not be saved");
+                self.fail(tr("The setting could not be saved"));
             }
 
             Event::More(tell) => self.told(tell),
@@ -667,16 +669,16 @@ impl App {
                     // Nobody would notice otherwise
                     let view = json!({
                         "chat": "", "message": "", "title": self.out.label, "tone": "none", "reply": false,
-                        "body": "This account was unlinked on your phone",
+                        "body": tr("This account was unlinked on your phone"),
                     });
                     self.out.event("notify", view);
                 }
                 let kept = self.more.chats_kept;
                 self.forget_account();
                 self.fail(if kept {
-                    "This device was unlinked from your phone, but its chats could not be deleted from this computer"
+                    tr("This device was unlinked from your phone, but its chats could not be deleted from this computer")
                 } else {
-                    "This device was unlinked from your phone"
+                    tr("This device was unlinked from your phone")
                 });
             }
             LinkStatus::Failed(error) if !error.contains("keyring") => self.fail(error.clone()),
@@ -884,7 +886,7 @@ impl App {
             // What the library writes about a server helps nobody in the window
             if error.contains("MediaFailure") {
                 log::warn!("a file could not be downloaded: {error}");
-                return "The file could not be downloaded. Check the connection and try again".into();
+                return tr("The file could not be downloaded. Check the connection and try again").into();
             }
             error
         });
@@ -956,10 +958,10 @@ impl App {
         reason: Refusal,
     ) {
         self.fail(match reason {
-            Refusal::Blocked => "Unblock this contact to send messages",
-            Refusal::Offline => "Not connected. Your message was not sent",
-            Refusal::QuoteUnavailable => "The message you reply to is not available anymore",
-            Refusal::UnsupportedViewOnce => "Only photos and MP4 videos can be sent as view once",
+            Refusal::Blocked => tr("Unblock this contact to send messages"),
+            Refusal::Offline => tr("Not connected. Your message was not sent"),
+            Refusal::QuoteUnavailable => tr("The message you reply to is not available anymore"),
+            Refusal::UnsupportedViewOnce => tr("Only photos and MP4 videos can be sent as view once"),
         });
         match unsent {
             Unsent::Text(text) => self.restore(chat, &text, reply.as_ref()),
@@ -1012,7 +1014,7 @@ impl App {
         if group {
             body = format!("{}: {body}", self.short(&message.sender, message.sender_name.as_deref()));
         }
-        self.announce(id, &message.id, &message.sender, body, "New message", true);
+        self.announce(id, &message.id, &message.sender, body, tr("New message"), true);
     }
 
     /// Somebody reacted to a message of ours.
@@ -1030,13 +1032,13 @@ impl App {
         let group = chat.is_group();
         let ours = self.conversations.get(id).and_then(|known| known.get(message)).map(|message| self.plain(message));
         let mut body = match ours.filter(|text| !text.is_empty()) {
-            Some(text) => format!("Reacted {emoji} to: \"{text}\""),
-            None => format!("Reacted {emoji} to your message"),
+            Some(text) => say!("Reacted {emoji} to: “{text}”", emoji, text),
+            None => say!("Reacted {emoji} to your message", emoji),
         };
         if group {
             body = format!("{}: {body}", self.short(sender, None));
         }
-        self.announce(id, message, sender, body, "New reaction", false);
+        self.announce(id, message, sender, body, tr("New reaction"), false);
     }
 
     /// Shows a notification with the sound of the chat. Without previews it only says `what` happened. Nobody can react to

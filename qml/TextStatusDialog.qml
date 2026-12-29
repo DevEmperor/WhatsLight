@@ -11,6 +11,8 @@ Dialog {
 
     title: qsTr("Text status")
     confirm: qsTr("Post")
+    // The names of the fonts are longer in some languages
+    wide: Math.max(480, fonts.implicitWidth + 48)
     ready: words.text.trim() !== ""
     onAboutToShow: words.forceActiveFocus()
     onConfirmed: Core.send({ do: "status_text", text: words.text.trim(), background: colours.number, font: font_ })
@@ -37,6 +39,7 @@ Dialog {
     }
     ColourRow { id: colours; anchors.horizontalCenter: parent.horizontalCenter; topPadding: 6 }
     Row {
+        id: fonts
         anchors.horizontalCenter: parent.horizontalCenter
         topPadding: 4
         spacing: 8

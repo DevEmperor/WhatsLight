@@ -408,22 +408,25 @@ fn failure_text(locale: crate::i18n::Locale, failure: &str) -> String {
             crate::i18n::gettext(locale, "Could not attach the reply context")
         }
         ATTACHMENT_LIMIT_ERROR => std::borrow::Cow::Owned(attachment_limit_text(locale)),
-        written => refusal(written).map_or(std::borrow::Cow::Borrowed(written), std::borrow::Cow::Owned),
+        written => std::borrow::Cow::Owned(
+            refusal(locale, written).unwrap_or_else(|| crate::i18n::told(locale, written)),
+        ),
     }
     .into_owned()
 }
 
 /// What an error code from WhatsApp means, for somebody who does not know the codes.
-fn refusal(failure: &str) -> Option<String> {
+fn refusal(locale: crate::i18n::Locale, failure: &str) -> Option<String> {
     let (_, answer) = failure.split_once("received a server error response: code=")?;
     let code: u16 = answer.split(',').next()?.trim().parse().ok()?;
-    Some(match code {
-        401 | 403 | 405 => "WhatsApp does not allow it".to_owned(),
-        404 | 410 => "WhatsApp cannot find it".to_owned(),
-        419 | 429 => "That was too often for WhatsApp, try again later".to_owned(),
-        500.. => "WhatsApp has a problem at the moment, try again later".to_owned(),
-        _ => format!("WhatsApp refused it (code {code})"),
-    })
+    let said = match code {
+        401 | 403 | 405 => crate::i18n::gettext(locale, "WhatsApp does not allow it"),
+        404 | 410 => crate::i18n::gettext(locale, "WhatsApp cannot find it"),
+        419 | 429 => crate::i18n::gettext(locale, "That was too often for WhatsApp, try again later"),
+        500.. => crate::i18n::gettext(locale, "WhatsApp has a problem at the moment, try again later"),
+        _ => crate::i18n::gettext(locale, "WhatsApp refused it (code {code})"),
+    };
+    Some(said.replace("{code}", &code.to_string()))
 }
 
 /// The deadline of a download of unknown or small size.
@@ -5379,9 +5382,9 @@ impl Worker {
                 ));
             }
             E::TemporaryBan(ban) => {
-                self.set_status(LinkStatus::Failed(more::ban_text(&ban.code, ban.expire)));
+                self.set_status(LinkStatus::Failed(more::ban_text(self.locale, &ban.code, ban.expire)));
             }
-            E::PairPasskeyRequest(_) => self.set_status(LinkStatus::Failed(more::PASSKEY_WANTED.into())),
+            E::PairPasskeyRequest(_) => self.set_status(LinkStatus::Failed(more::passkey_wanted(self.locale))),
             E::ClientExpirationChanged(_) => self.load_limits(),
             E::ClientOutdated(_) => {
                 self.set_status(LinkStatus::Failed(

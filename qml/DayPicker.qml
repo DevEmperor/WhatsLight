@@ -116,7 +116,7 @@ Popup {
                 picker.walk(way[0], way[1])
                 page.forceActiveFocus()
                 if (Desktop.readAloud)
-                    page.Accessible.announce(picker.at.toLocaleDateString(Ui.locale, picker.months ? "MMMM yyyy" : "dddd, d MMMM yyyy"))
+                    page.Accessible.announce(picker.at.toLocaleDateString(Ui.locale, picker.months ? qsTr("MMMM yyyy", "date format") : qsTr("dddd, d MMMM yyyy", "date format")))
             } else if (enter && picker.months) {
                 picker.months = false
             } else if (enter && picker.allowed(picker.at)) {
@@ -185,7 +185,7 @@ Popup {
                 Accessible.ignored: !inside
                 enabled: inside && picker.allowed(day)
                 label: model.day
-                name: day.toLocaleDateString(Ui.locale, "dddd, d MMMM yyyy")
+                name: day.toLocaleDateString(Ui.locale, qsTr("dddd, d MMMM yyyy", "date format"))
                 now: model.today
                 current: inside && picker.same(day, picker.chosen)
                 under: inside && picker.keyed && picker.same(day, picker.at)

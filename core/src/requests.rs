@@ -17,7 +17,7 @@ use crate::extra::Extra;
 use crate::held::HeldRequest;
 use crate::keep::KeepRequest;
 use crate::media::MediaRequest;
-use crate::names::LOCALE;
+use crate::language::{locale, tr};
 use crate::panes::MAIN;
 use crate::settings::KeptGif;
 use crate::stickers::StickerRequest;
@@ -500,7 +500,7 @@ impl App {
                     Ok(draft) => {
                         self.send_out(&chat.clone(), Command::CreatePoll { chat, draft });
                     }
-                    Err(refusal) => self.fail(refusal.said(LOCALE)),
+                    Err(refusal) => self.fail(refusal.said(locale())),
                 }
             }
             Request::Vote { message, choices } => {
@@ -609,7 +609,7 @@ impl App {
                 let only = chats.first().filter(|_| chats.len() == 1).cloned();
                 match only {
                     Some(chat) => self.open_chat(chat, None),
-                    None => self.toast("Message forwarded"),
+                    None => self.toast(tr("Message forwarded")),
                 }
             }
             Request::ForwardLimit { messages } => {
@@ -634,7 +634,7 @@ impl App {
                     .map(|reaction| {
                         json!({
                             "id": reaction.sender, "emoji": reaction.emoji, "me": reaction.from_me,
-                            "name": if reaction.from_me { "You".into() } else { self.person(&reaction.sender, None) },
+                            "name": if reaction.from_me { tr("You").into() } else { self.person(&reaction.sender, None) },
                         })
                     })
                     .collect();
@@ -667,9 +667,9 @@ impl App {
                 if !engine::safety::can_open_attachment(&path) {
                     // Programs and scripts are shown in their folder and never started from here
                     let _ = opener::show_in_folder(&path);
-                    return self.toast("This kind of file is shown in its folder instead of being opened");
+                    return self.toast(tr("This kind of file is shown in its folder instead of being opened"));
                 }
-                if let Err(error) = opener::open_or_reveal(LOCALE, &path) {
+                if let Err(error) = opener::open_or_reveal(locale(), &path) {
                     self.fail(error);
                 }
             }
@@ -681,7 +681,7 @@ impl App {
             Request::SaveAs { message } => {
                 let Some((_, source)) = self.file_of(&message) else {
                     self.download(&message, true);
-                    return self.toast("The file is being downloaded. Try again in a moment");
+                    return self.toast(tr("The file is being downloaded. Try again in a moment"));
                 };
                 let name = self.file_name(&message, &source);
                 self.send(Command::SaveAttachmentAs { source, name });
@@ -777,7 +777,7 @@ impl App {
                 if on && self.pane_of(&chat) == Some(MAIN) {
                     self.in_pane(MAIN, Self::close_chat);
                 }
-                let text = if on { "Chat archived" } else { "Chat unarchived" };
+                let text = if on { tr("Chat archived") } else { tr("Chat unarchived") };
                 self.toast_back(text, json!({ "do": "archive", "chat": chat, "on": !on }));
             }
             Request::Favorite { chat, on } => {
@@ -831,7 +831,7 @@ impl App {
                 self.more.stay = stay;
                 let home = self.me.as_deref().and_then(engine::model::phone_of).and_then(util::home_region);
                 let Some(phone) = util::international_phone_with_default(&phone, home) else {
-                    return self.out.event("contact", json!({ "error": "Enter a phone number with its country code" }));
+                    return self.out.event("contact", json!({ "error": tr("Enter a phone number with its country code") }));
                 };
                 let name = name.trim().to_owned();
                 let request = self.next_request();
@@ -854,7 +854,7 @@ impl App {
             Request::GroupPicture { chat, remove, path } => self.send(match path.map(std::fs::read) {
                 _ if remove => Command::SetGroupPicture { chat, jpeg: None },
                 Some(Ok(jpeg)) => Command::SetGroupPicture { chat, jpeg: Some(jpeg) },
-                Some(Err(_)) => return self.fail("This picture can't be read"),
+                Some(Err(_)) => return self.fail(tr("This picture can't be read")),
                 None => Command::PickGroupPicture(chat),
             }),
             Request::PickGroupPicture => self.send(Command::PickNewGroupPicture),
@@ -910,7 +910,7 @@ impl App {
             Request::FavoriteStickerOf { message } => {
                 if let Some((_, path)) = self.file_of(&message) {
                     self.send(Command::SaveSticker { path });
-                    self.toast("Sticker added to favorites");
+                    self.toast(tr("Sticker added to favorites"));
                 }
             }
             Request::ForgetSticker { path } => self.send(Command::RemoveRecentSticker { path }),
@@ -979,7 +979,7 @@ impl App {
 
             Request::PairPhone { phone } => match util::international_phone(&phone) {
                 Some(phone) => self.send(Command::PairWithPhone(phone)),
-                None => self.fail("Enter your phone number with its country code"),
+                None => self.fail(tr("Enter your phone number with its country code")),
             },
             Request::Relink => self.send(Command::Relink),
             Request::Reconnect => self.send(Command::Reconnect),
@@ -1332,7 +1332,7 @@ impl App {
             .map(|message| {
                 if several {
                     let name = if message.from_me {
-                        self.me_name.clone().unwrap_or_else(|| "You".into())
+                        self.me_name.clone().unwrap_or_else(|| tr("You").into())
                     } else {
                         self.person(&message.sender, message.sender_name.as_deref())
                     };

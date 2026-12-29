@@ -96,7 +96,7 @@ Bubble {
             Label {
                 x: row.going.length ? Math.min(4, row.going.length) * 15 + 14 : 0
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.event.going === 1 ? qsTr("1 going") : qsTr("%1 going").arg(row.event.going || 0)
+                text: qsTr("%n going", "1 going", row.event.going || 0)
                 size: 13
                 dim: true
             }

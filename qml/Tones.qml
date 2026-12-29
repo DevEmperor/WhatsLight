@@ -11,7 +11,7 @@ QtObject {
         { key: "tone-knock", label: qsTr("Knock") },
         { key: "tone-bell", label: qsTr("Bell") },
         { key: "tone-pebble", label: qsTr("Pebble") },
-        { key: "none", label: qsTr("None") }
+        { key: "none", label: qsTr("None", "tone") }
     ]
 
     // A tone is the key of one of them or the path of a file

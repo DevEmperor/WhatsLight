@@ -11,6 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::app::App;
+use crate::language::{counted, say, tr};
 use crate::panes::MAIN;
 use crate::settings::KeptGif;
 
@@ -146,7 +147,7 @@ impl App {
                 }
                 self.expect(&chat, |chat| chat.locked = on);
                 self.send(Command::SetLocked(chat, on));
-                self.toast(if on { "Chat locked" } else { "Chat unlocked" });
+                self.toast(if on { tr("Chat locked") } else { tr("Chat unlocked") });
             }
 
             Extra::RestoreDraft => {
@@ -172,13 +173,13 @@ impl App {
                     })
                     .collect();
                 if files.is_empty() {
-                    return self.toast("Download these files first");
+                    return self.toast(tr("Download these files first"));
                 }
                 self.send(Command::SaveAttachments { files });
             }
             Extra::ReloadHistory { message } => {
                 let Some(chat) = self.open_chat.clone() else { return };
-                self.toast("Asking your phone for older messages");
+                self.toast(tr("Asking your phone for older messages"));
                 self.send(Command::ReloadHistory { chat, message });
             }
             Extra::KeepGif { id, on } => {
@@ -229,7 +230,7 @@ impl App {
                 let mut cleared = self.settings.calls_cleared.clone();
                 cleared.insert(self.out.account.clone(), engine::util::now());
                 self.change_setting("calls_cleared", json!(cleared));
-                self.toast("Call history cleared");
+                self.toast(tr("Call history cleared"));
             }
             Extra::ForgetCalls { messages } => {
                 let mut hidden = self.settings.calls_hidden.clone();
@@ -256,7 +257,7 @@ impl App {
                 self.ask(engine::more::Ask::Backup { path, password: engine::more::Secret::new(password) });
             }
             // The account starts anew afterwards
-            Extra::Restore { .. } if self.call.is_some() => self.not_restored("End the call first"),
+            Extra::Restore { .. } if self.call.is_some() => self.not_restored(tr("End the call first")),
             Extra::Restore { path, password } => {
                 self.more.backup = Some("restoring");
                 self.changes.side = true;
@@ -275,7 +276,7 @@ impl App {
                 self.change_setting("backed_up", json!(all));
                 self.out.event("backed_up", json!({ "path": path }));
             }
-            Err(error) => self.fail(format!("The backup was not saved: {error}")),
+            Err(error) => self.fail(say!("The backup was not saved: {error}", error)),
         }
     }
 
@@ -286,14 +287,11 @@ impl App {
             Err(error) => self.not_restored(&error),
             Ok(added) if added.messages == 0 && added.chats == 0 => {
                 self.out.event("restored", json!({}));
-                self.toast("Everything in this backup is here already");
+                self.toast(tr("Everything in this backup is here already"));
             }
             Ok(added) => {
                 self.out.event("restored", json!({}));
-                self.anew = Some(match added.messages {
-                    1 => "1 message added".into(),
-                    messages => format!("{messages} messages added"),
-                });
+                self.anew = Some(counted(added.messages as u64, "1 message added", "{n} messages added"));
             }
         }
     }
@@ -314,7 +312,7 @@ impl App {
             Ok(picture) => picture.to_string_lossy().into_owned(),
             Err(error) => {
                 let _ = std::fs::remove_dir_all(&folder);
-                return self.fail(format!("The picture cannot be used: {error}"));
+                return self.fail(say!("The picture cannot be used: {error}", error));
             }
         };
         if chat.is_empty() {
@@ -345,7 +343,7 @@ impl App {
             return;
         }
         if !code.is_empty() && code.chars().count() < app_lock::MIN_PASSWORD_CHARS {
-            return self.wrong_code(&format!("Use at least {} characters", app_lock::MIN_PASSWORD_CHARS));
+            return self.wrong_code(&say!("Use at least {number} characters", number = app_lock::MIN_PASSWORD_CHARS));
         }
         let verifier = if code.is_empty() { String::new() } else { app_lock::verifier(code) };
         self.change_setting(key, json!(verifier));
@@ -359,7 +357,7 @@ impl App {
     /// Slow on purpose, and slower after every wrong one.
     fn right_code(&mut self, stored: &str, code: &str) -> bool {
         if let Some(wait) = self.locks.next_try.and_then(|at| at.checked_duration_since(Instant::now())) {
-            self.wrong_code(&format!("Try again in {} seconds", wait.as_secs() + 1));
+            self.wrong_code(&counted(wait.as_secs() + 1, "Try again in 1 second", "Try again in {n} seconds"));
             return false;
         }
         if !stored.is_empty() && app_lock::verifies(stored, code) {
@@ -368,7 +366,7 @@ impl App {
         }
         self.locks.failures += 1;
         self.locks.next_try = Some(Instant::now() + app_lock::wait_after(self.locks.failures));
-        self.wrong_code("That is not the right code");
+        self.wrong_code(tr("That is not the right code"));
         false
     }
 
@@ -392,7 +390,7 @@ impl App {
         if ids.is_empty() {
             return;
         }
-        let text = if ids.len() == 1 { "Message deleted for me".into() } else { format!("{} messages deleted for me", ids.len()) };
+        let text = counted(ids.len() as u64, "Message deleted for me", "{n} messages deleted for me");
         self.deleting = Some(Deleting { ids, chats, until: Instant::now() + WAY_BACK });
         self.timeline_changed = true;
         self.toast_back(&text, json!({ "do": "undo_delete" }));

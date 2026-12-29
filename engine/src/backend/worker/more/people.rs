@@ -3,14 +3,20 @@
 use serde_json::json;
 
 use super::*;
+use crate::i18n::{Locale, fill, gettext, ngettext};
 use whatsapp_rust::types::events::TempBanReason;
 use whatsapp_rust::{SecurityCodeVersion, TextStatusExpiry, UsernameLookup};
 
 /// The passkey lies in the phone, and only a browser with Bluetooth can ask it for an answer. Without these words the
 /// page with the QR code would just stay.
-pub(in crate::backend::worker) const PASSKEY_WANTED: &str = "WhatsApp asks for the passkey of your account, which \
-    WhatsLight cannot use. Remove the passkey on your phone under Settings, Account, Passkeys, link this computer, and \
-    create the passkey again afterwards.";
+pub(in crate::backend::worker) fn passkey_wanted(locale: Locale) -> String {
+    gettext(
+        locale,
+        "WhatsApp asks for the passkey of your account, which WhatsLight cannot use. Remove the passkey on your phone \
+         under Settings, Account, Passkeys, link this computer, and create the passkey again afterwards.",
+    )
+    .into_owned()
+}
 
 /// When WhatsApp stops accepting this version of its web client, as far as it has said so.
 fn expires(client: &Client) -> Option<i64> {
@@ -20,20 +26,31 @@ fn expires(client: &Client) -> Option<i64> {
 }
 
 /// Why and for how long WhatsApp keeps the account out.
-pub(in crate::backend::worker) fn ban_text(code: &TempBanReason, time: std::time::Duration) -> String {
-    let hours = time.as_secs().div_ceil(3600);
-    let time = match hours {
-        0 | 1 => "an hour".to_owned(),
-        2..48 => format!("{hours} hours"),
-        _ => format!("{} days", hours.div_ceil(24)),
+pub(in crate::backend::worker) fn ban_text(locale: Locale, code: &TempBanReason, time: std::time::Duration) -> String {
+    let hours = u32::try_from(time.as_secs().div_ceil(3600)).unwrap_or(u32::MAX).max(1);
+    let (time, count) = if hours < 48 {
+        (ngettext(locale, "{n} hour", "{n} hours", hours), hours)
+    } else {
+        (ngettext(locale, "{n} day", "{n} days", hours.div_ceil(24)), hours.div_ceil(24))
     };
-    let reason = code.to_string();
-    // It starts with the number of the reason
-    let reason = reason.split_once(": ").map_or(reason.as_str(), |(_, words)| words);
-    format!("WhatsApp has blocked your account for {time} because {reason}")
+    let reason = match code {
+        TempBanReason::SentToTooManyPeople => {
+            gettext(locale, "You sent too many messages to people who don't have you in their address books")
+        }
+        TempBanReason::BlockedByUsers => gettext(locale, "Too many people blocked you"),
+        TempBanReason::CreatedTooManyGroups => {
+            gettext(locale, "You created too many groups with people who don't have you in their address books")
+        }
+        TempBanReason::SentTooManySameMessage => gettext(locale, "You sent the same message to too many people"),
+        TempBanReason::BroadcastList => gettext(locale, "You sent too many messages to a broadcast list"),
+        _ => gettext(locale, "WhatsApp did not say why"),
+    };
+    let time = fill(&time, &[("n", &count.to_string())]);
+    fill(
+        &gettext(locale, "WhatsApp has blocked your account. {reason}. Time until it is free again: {time}"),
+        &[("reason", &reason), ("time", &time)],
+    )
 }
-
-const UNREACHABLE: &str = "Not connected to WhatsApp";
 
 /// WhatsApp wants an id for the steps from trying a name to saving it.
 fn session() -> String {
@@ -46,24 +63,27 @@ fn worked(data: Option<serde_json::Value>, part: &str) -> bool {
     data.is_some_and(|data| data[part]["result"] == "SUCCESS")
 }
 
-fn username_trouble(error: &whatsapp_rust::MexError) -> &'static str {
+fn username_trouble(locale: Locale, error: &whatsapp_rust::MexError) -> std::borrow::Cow<'static, str> {
     match error {
-        whatsapp_rust::MexError::GraphQl { code: 40601, .. } => "This username is not available",
+        whatsapp_rust::MexError::GraphQl { code: 40601, .. } => gettext(locale, "This username is not available"),
         whatsapp_rust::MexError::GraphQl { code: 40602 | 40603 | 403 | 429, .. } => {
-            "You can't make changes to your username right now. Try again later."
+            gettext(locale, "You can't make changes to your username right now. Try again later.")
         }
         error => {
             log::warn!("the username was not accepted: {error}");
-            "Something went wrong. Please try again later."
+            gettext(locale, "Something went wrong. Please try again later.")
         }
     }
 }
 
-fn username_error(answer: Result<bool, whatsapp_rust::MexError>) -> Option<&'static str> {
+fn username_error(
+    locale: Locale,
+    answer: Result<bool, whatsapp_rust::MexError>,
+) -> Option<std::borrow::Cow<'static, str>> {
     match answer {
         Ok(true) => None,
-        Ok(false) => Some("We couldn't complete your request"),
-        Err(error) => Some(username_trouble(&error)),
+        Ok(false) => Some(gettext(locale, "We couldn't complete your request")),
+        Err(error) => Some(username_trouble(locale, &error)),
     }
 }
 
@@ -90,10 +110,15 @@ mod tests {
 
     #[test]
     fn a_ban_names_its_time_and_its_reason() {
-        let text = |seconds| ban_text(&TempBanReason::BlockedByUsers, std::time::Duration::from_secs(seconds));
-        assert_eq!(text(60), "WhatsApp has blocked your account for an hour because too many people blocked you");
-        assert!(text(3601).contains("for 2 hours because"));
-        assert!(text(3 * 86_400).contains("for 3 days because"));
+        let text = |seconds| {
+            ban_text(Locale::English, &TempBanReason::BlockedByUsers, std::time::Duration::from_secs(seconds))
+        };
+        assert_eq!(
+            text(60),
+            "WhatsApp has blocked your account. Too many people blocked you. Time until it is free again: 1 hour"
+        );
+        assert!(text(3601).ends_with(": 2 hours"));
+        assert!(text(3 * 86_400).ends_with(": 3 days"));
     }
 }
 
@@ -239,7 +264,8 @@ impl Worker {
     pub(super) fn check_username(&mut self, name: String) {
         let voice = self.voice();
         let Some(client) = self.connected_client() else {
-            return voice.tell(Tell::Event("username_checked", json!({"name": name, "error": UNREACHABLE})));
+            let error = gettext(voice.locale, "Not connected to WhatsApp");
+            return voice.tell(Tell::Event("username_checked", json!({"name": name, "error": error})));
         };
         tokio::spawn(async move {
             let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::username_availability);
@@ -247,7 +273,7 @@ impl Worker {
             let answer = client.mex().execute(ask.raw_request(question)).await;
             let checked = match answer {
                 Ok(answer) => json!({"name": name, "free": worked(answer.data, "xwa2_username_check")}),
-                Err(error) => json!({"name": name, "error": username_trouble(&error)}),
+                Err(error) => json!({"name": name, "error": username_trouble(voice.locale, &error)}),
             };
             voice.tell(Tell::Event("username_checked", checked));
         });
@@ -256,7 +282,8 @@ impl Worker {
     pub(super) fn set_username(&mut self, name: String) {
         let voice = self.voice();
         let Some(client) = self.connected_client() else {
-            return voice.tell(Tell::Event("username_saved", json!({"name": name, "error": UNREACHABLE})));
+            let error = gettext(voice.locale, "Not connected to WhatsApp");
+            return voice.tell(Tell::Event("username_saved", json!({"name": name, "error": error})));
         };
         tokio::spawn(async move {
             use whatsapp_rust::wacore::iq::mex_operations as known;
@@ -275,7 +302,7 @@ impl Worker {
                 let answer = client.mex().execute(ask.raw_request(question)).await?;
                 Ok::<_, whatsapp_rust::MexError>(worked(answer.data, "xwa2_username_set"))
             };
-            let error = username_error(change.await);
+            let error = username_error(voice.locale, change.await);
             voice.tell(Tell::Event("username_saved", json!({"name": name, "error": error})));
             voice.ask(Ask::LoadUsername);
         });
@@ -284,13 +311,14 @@ impl Worker {
     pub(super) fn set_username_key(&mut self, key: String) {
         let voice = self.voice();
         let Some(client) = self.connected_client() else {
-            return voice.tell(Tell::Event("username_key_saved", json!({"key": key, "error": UNREACHABLE})));
+            let error = gettext(voice.locale, "Not connected to WhatsApp");
+            return voice.tell(Tell::Event("username_key_saved", json!({"key": key, "error": error})));
         };
         tokio::spawn(async move {
             let ask = whatsapp_rust::mex_operation!(whatsapp_rust::wacore::iq::mex_operations::set_username_key);
             let question = if key.is_empty() { json!({}) } else { json!({"pin": key}) };
             let answer = client.mex().execute(ask.raw_request(question)).await;
-            let error = username_error(answer.map(|answer| worked(answer.data, "xwa2_username_pin_set")));
+            let error = username_error(voice.locale, answer.map(|answer| worked(answer.data, "xwa2_username_pin_set")));
             voice.tell(Tell::Event("username_key_saved", json!({"key": key, "error": error})));
             voice.ask(Ask::LoadUsername);
         });

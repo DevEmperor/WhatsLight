@@ -35,10 +35,10 @@ Dialog {
     SettingRow {
         margin: -16
         title: qsTr("WhatsApp call link")
-        value: dialog.call === "video" ? qsTr("Video") : dialog.call === "voice" ? qsTr("Voice") : qsTr("None")
+        value: dialog.call === "video" ? qsTr("Video") : dialog.call === "voice" ? qsTr("Voice") : qsTr("None", "link")
         arrow: true
         onClicked: Ui.menu([
-            { icon: "close", text: qsTr("None"), run: () => dialog.call = "" },
+            { icon: "close", text: qsTr("None", "link"), run: () => dialog.call = "" },
             { icon: "video", text: qsTr("Video"), run: () => dialog.call = "video" },
             { icon: "call", text: qsTr("Voice"), run: () => dialog.call = "voice" }
         ], this, width - 200, 40)

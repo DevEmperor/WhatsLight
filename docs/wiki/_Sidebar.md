@@ -22,6 +22,7 @@
 - [Window and tray](Window-and-tray)
 - [Notifications](Notifications)
 - [Looks](Looks)
+- [Languages](Languages)
 - [Privacy and locks](Privacy-and-locks)
 - [Storage and backup](Storage-and-backup)
 - [Several accounts](Several-accounts)
