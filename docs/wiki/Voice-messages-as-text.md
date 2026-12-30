@@ -20,6 +20,13 @@ file.
 
 ![The settings for transcription](pictures/speech.webp)
 
+**Settings → Transcription → Transcribe automatically** turns new voice messages into text as they arrive, even when the chat is closed.
+It is off by default. You need the speech model on your computer. To let WhatsLight download the voice messages, turn on
+**Settings → Storage → Audio**.
+
+Older messages, locked chats, your own messages, audio files and videos are left alone. Turning the switch off stops automatic
+transcriptions in progress and keeps the text you already have. You can still transcribe individual messages by hand.
+
 - **Runs on** names the graphics card or the processor. **Automatic** is right for most computers
 - **Unload the model** says how long the model stays in memory after a message. The next one is faster while it is there
 - **Delete all transcripts** removes the texts, the voice messages stay

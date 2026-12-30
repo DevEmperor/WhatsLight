@@ -713,7 +713,7 @@ impl App {
                 self.changes.side = true;
             }
             Request::Speed { by } => self.next_speed(by),
-            Request::Transcribe { message } => self.transcribe(&message),
+            Request::Transcribe { message } => self.transcribe(&message, false),
             Request::StopTranscribing { message } => self.stop_transcribing(&message),
             Request::LoadModel { model } => self.load_model(&model),
             Request::CancelModel => self.cancel_model(),
@@ -1076,6 +1076,7 @@ impl App {
             }
             "devices" => self.tell_devices(),
             "appear_online" => self.tell_online(),
+            "auto_transcribe" if !self.settings.auto_transcribe => self.stop_automatic_transcriptions(),
             "speech_model" => self.continue_speech(),
             "speech_device" => self.speech_device_changed(),
             "folders" => self.tell_folders(),

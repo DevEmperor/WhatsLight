@@ -331,7 +331,8 @@ click test with `ALOUD=1` fails when something that can be reached has no name.
 | Device | Graphics cards through Vulkan, the processor without one. Every kind of processor has a library of its own in `lib/whatslight`, and the fitting one is loaded. In a laptop with two cards it takes the one in the processor, because the other sleeps and its driver needs up to ten seconds for the first message. The settings can name the card or the processor |
 | Model | Not part of the app. Downloaded only when the user asks for it, continues after an interruption, checked by its hash, can be deleted again |
 | Model of Handy | The same file in the store of Hugging Face, `~/.cache/huggingface/hub`, is used as it is. WhatsLight only reads it and never deletes it. `HF_HUB_CACHE` and `HF_HOME` name another place |
-| Helper | `core/src/speech.rs` starts `whatslight-ai` with a click on Transcribe and ends it after some idle minutes, three unless the settings say otherwise. Sound goes in as numbers, text comes back as JSON lines |
+| Automatic transcription | Off by default. Only `Event::Incoming` queues new voice messages, independently of notifications. It needs a local model and respects the audio download settings. Turning it off cancels only automatic work |
+| Helper | `core/src/speech.rs` starts `whatslight-ai` when a message needs transcription and ends it after some idle minutes, three unless the settings say otherwise. Sound goes in as numbers, text comes back as JSON lines |
 | Long messages | Cut at pauses, at most a minute, so there is progress to show |
 | Progress | The helper says which part it begins. How far it is within that part is worked out from the time the parts before took |
 | Results | In the encrypted archive, part of the search |

@@ -302,7 +302,7 @@ New since the tables below were written, and not in WhatsApp Web:
 | Keep playing | Next voice message follows, playback continues when changing chats, with a bar to pause and jump back | Z | 2 |
 | Played mark | Microphone in the accent colour, sent only when really played | Z | 1 |
 | Record | Waveform, pause, listen before sending, discard. ZapFast has no pause and no preview | Z+ | 1, pause 2 |
-| **Transcribe** | Button in the bubble, only on click, runs on this computer, nothing leaves it. Shows how far it is and can be stopped | N | 2 |
+| **Transcribe** | Click the button in the bubble or turn on automatic transcription for new incoming voice messages. Runs on this computer, shows how far it is and can be stopped | N | 2 |
 | **Optional download** | The app comes without a speech model. The first click on Transcribe or the settings offer the download, with size, progress and a way to delete it | N | 2 |
 | **Text in the bubble** | Under the waveform, a long one scrolls in a small area, can be copied; click a word to jump there | N | 2 |
 | **Search** | Transcripts are found by the normal search | N | 2 |

@@ -26,6 +26,17 @@ Column {
         }
     }
 
+    SettingRow {
+        iconName: "mic"
+        title: qsTr("Transcribe automatically")
+        text: !page.speech.ready ? qsTr("Download the speech model below to get started")
+              : !Ui.settings.auto_audio ? qsTr("Turn on audio downloads in Storage for new voice messages")
+              : qsTr("Turn new voice messages into text as they arrive")
+        toggles: true
+        on: Ui.settings.auto_transcribe
+        onClicked: Ui.set("auto_transcribe", !on)
+    }
+
     SettingTitle { line: false; text: qsTr("Speech model") }
     Repeater {
         model: page.speech.models
