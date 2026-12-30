@@ -638,6 +638,64 @@ async fn the_second_call_stays_when_the_first_one_is_over() {
     assert_eq!(calls, [PEER, GROUP]);
 }
 
+fn named(worker: &Worker, id: &str) -> Option<String> {
+    let kept = worker.archive.contact(id).unwrap().and_then(|contact| contact.push_name);
+    assert_eq!(kept, worker.contacts.get(id).and_then(|contact| contact.push_name.clone()), "archive and memory agree");
+    kept
+}
+
+#[tokio::test]
+async fn whoever_only_reacts_or_votes_has_a_name() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.archive.ensure_chat(GROUP, "Fixture").unwrap();
+    let key = || {
+        let mut key = wa::MessageKey::default();
+        key.id = Some("m".into());
+        key
+    };
+    let mut reaction = wa::Message::default();
+    reaction.reaction_message = MessageField::some({
+        let mut reaction = wa::message::ReactionMessage::default();
+        reaction.key = MessageField::some(key());
+        reaction.text = Some("🙏".into());
+        reaction
+    });
+    let mut vote = wa::Message::default();
+    vote.poll_update_message = MessageField::some({
+        let mut vote = wa::message::PollUpdateMessage::default();
+        vote.poll_creation_message_key = MessageField::some(key());
+        vote
+    });
+    let people = [("15550002222@s.whatsapp.net", "Ada", reaction), ("15550003333@s.whatsapp.net", "Grace", vote)];
+    for (id, name, message) in people {
+        let info = MessageInfo {
+            source: MessageSource {
+                chat: GROUP.parse().unwrap(),
+                sender: id.parse().unwrap(),
+                is_group: true,
+                ..Default::default()
+            },
+            push_name: name.into(),
+            ..Default::default()
+        };
+        worker.ingest(&Arc::new(message), &info);
+        assert_eq!(named(&worker, id).as_deref(), Some(name));
+    }
+}
+
+#[test]
+fn a_name_follows_from_the_privacy_id_to_the_number() {
+    let (mut worker, _events, _inbox, _wa) = worker();
+    worker.remember_push_name("9@lid", "Ada");
+    worker.learn_lid("9", "15550002222");
+    assert_eq!(named(&worker, "15550002222@s.whatsapp.net").as_deref(), Some("Ada"));
+    // The one that is there already came with the number, so it stays
+    worker.remember_push_name("8@lid", "Old");
+    worker.remember_push_name("15550003333@s.whatsapp.net", "Grace");
+    worker.learn_lid("8", "15550003333");
+    assert_eq!(named(&worker, "15550003333@s.whatsapp.net").as_deref(), Some("Grace"));
+}
+
 #[test]
 fn commands_are_read_as_the_window_writes_them() {
     let ask = |text: &str| serde_json::from_str::<Ask>(text).unwrap();

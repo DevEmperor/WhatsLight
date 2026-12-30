@@ -2,6 +2,13 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.9.1 (30 December 2026)
+
+- People who are not in your contacts now have a name too if they only react or vote
+- A name that is known already stays when the number of its owner becomes known later
+
+WhatsApp sends these names only with something new, so older reactions keep the number until the person does something again.
+
 ## 0.9.0 (29 December 2026)
 
 - **German:** the whole app, chosen in Settings → General, or like the desktop by itself

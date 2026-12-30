@@ -123,6 +123,17 @@ mod tests {
 }
 
 impl Worker {
+    /// The name somebody gave themselves often comes under their privacy id, before their number is known. They are shown
+    /// with the number then, so the name has to follow: the id with the number, and the name, if it has none there yet.
+    pub(in crate::backend::worker) fn own_name_under(&self, lid: &str, pn: &str) -> Option<(ChatId, String)> {
+        let name = |id: &str| self.contacts.get(id)?.push_name.clone().filter(|name| !name.is_empty());
+        let id = format!("{pn}@s.whatsapp.net");
+        if name(&id).is_some() {
+            return None;
+        }
+        name(&format!("{lid}@lid")).map(|name| (id, name))
+    }
+
     /// What a contact shares with us, and what a business says about itself.
     pub(super) fn load_person(&mut self, id: ChatId) {
         let Some((client, jid)) = self.line_to(&id) else { return };

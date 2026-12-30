@@ -20,6 +20,10 @@ Yes, see [Other desktops](Other-desktops).
 **How much memory does it need?**
 About 200 MB with the window, 150 MB in the tray, and more with thousands of chats and messages. About half of it are the files of the program itself, which Linux can put aside when memory runs short. The speech model takes more while it is loaded.
 
+**Why do some people only have a number?**
+They are not in your contacts, and WhatsLight has not heard their name yet. The name with a `~` is the one they gave themselves. It comes with
+what they write, with a reaction or with a vote. Your phone has collected these names for years, so it knows more of them at first.
+
 **Can I open messages that can be viewed once?**
 No, WhatsApp does not hand them to linked devices. Open them on the phone.
 

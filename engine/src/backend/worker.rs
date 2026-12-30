@@ -4530,6 +4530,9 @@ impl Worker {
             // without its lock for one frame. Apply both snapshots together.
             self.emit_chats_mapped(Some((lid_chat.clone(), chat.clone())));
         }
+        if let Some((id, name)) = self.own_name_under(lid, pn) {
+            self.remember_push_name(&id, &name);
+        }
         if statuses_moved {
             self.emit_statuses();
         }
@@ -5450,6 +5453,11 @@ impl Worker {
             E::ContactRemoved(removed) => self.on_contact_removed(&removed.jid),
             E::GroupUpdate(update) => {
                 let chat = self.canonical(&update.group_jid);
+                let author = update.participant_pn.as_ref().or(update.participant.as_ref());
+                if let (Some(author), Some(name)) = (author, &update.notify) {
+                    let author = self.canonical(author);
+                    self.remember_push_name(&author, name);
+                }
                 use whatsapp_rust::wacore::stanza::groups::GroupNotificationAction;
                 // A group made on the phone can announce itself before any
                 // message arrives; without a row the metadata has nowhere to land.
@@ -6530,6 +6538,12 @@ impl Worker {
             self.canonical(&info.source.sender)
         };
         let push_name = (!info.push_name.is_empty()).then(|| info.push_name.clone());
+        // Here already, for those who only ever react or vote.
+        if let Some(name) = push_name.as_deref()
+            && !from_me
+        {
+            self.remember_push_name(&sender, name);
+        }
         let base = message.base_message();
         // Our phone's reaction to a contact's list message names the list,
         // and the message is in the chat with them.
