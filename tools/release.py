@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Builds everything that belongs to a release into one folder, and publishes it if asked to.
 
-    tools/release.py              the AppImage and the signed release.json, in ~/.cache/whatslight-build/release
-    tools/release.py --publish    the same, and then a release at GitHub with them. Nothing of it stays on this computer
+    tools/release.py              the AppImage and the signed release.json, in ~/.cache/whatslight-build/release, and beside
+                                  them AppDir-test for the click tests, before anybody is asked whether to publish
+    tools/release.py --publish    a release at GitHub with them. The AppImage is only built again if a file has changed since.
+                                  Nothing of it stays on this computer
     tools/release.py FOLDER       puts them somewhere else, where they stay
 
 What is new comes from the section of this version in CHANGELOG.md, the version itself from the file VERSION. "Updates"
@@ -20,6 +22,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -38,6 +41,15 @@ def run(*command, **options):
 
 def say(*command):
     return run(*command, capture_output=True, text=True).stdout
+
+
+def state():
+    """All files as git would commit them now. A commit of exactly these has the same one."""
+    with tempfile.TemporaryDirectory() as folder:
+        beside = {"env": {**os.environ, "GIT_INDEX_FILE": f"{folder}/index"}, "capture_output": True, "text": True}
+        run("git", "read-tree", "HEAD", **beside)
+        run("git", "add", "--all", **beside)
+        return run("git", "write-tree", **beside).stdout.strip()
 
 
 def section(version):
@@ -98,8 +110,16 @@ def main():
         if f"v{version}" not in say("git", "tag", "--points-at", "HEAD").split():
             sys.exit(f"The current commit does not have the tag v{version}")
 
-    run("packaging/appimage/build.sh", folder)
     image = folder / f"WhatsLight-{version}-x86_64.AppImage"
+    built, now = folder / "built-from", state()
+    if "--publish" in sys.argv and image.exists() and built.exists() and built.read_text() == now:
+        print("The AppImage has been built from exactly these files already")
+    else:
+        built.unlink(missing_ok=True)
+        run("packaging/appimage/build.sh", folder, env={**os.environ, "TEST": "" if "--publish" in sys.argv else "both"})
+        if state() != now:
+            sys.exit("Files were changed while the AppImage was built")
+        built.write_text(now)
     if (said := say(image, "--version").split()) != ["whatslight", version]:
         sys.exit(f"The AppImage says that it is {said}")
 

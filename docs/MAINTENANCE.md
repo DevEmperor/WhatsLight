@@ -92,18 +92,23 @@ These files belong to WhatsApp. They stay in `reference/`, which git ignores, an
 4. Bring the [wiki](https://github.com/DevEmperor/WhatsLight/wiki) up to date. Its pages are in `docs/wiki`, and every larger change that people
    notice belongs there. Take new pictures with `tools/pictures.sh` if one can see it. `tools/publish-wiki.sh --check` looks for broken
    links.
-5. Run `tools/test.sh`. Then try the AppImage, which has a Qt and parts of KDE of its own: `TEST=1 packaging/appimage/build.sh`, and with
-   `APP=~/.cache/whatslight-build/AppDir-test/AppRun` in front `tools/click.sh`, `tests/window.sh` and `tests/dialogs.sh`.
-6. Commit, tag and publish:
+5. Run the tests of what has changed, for example `tools/test.sh groups polls window`. The Rust parts are always among them. Before a
+   version with large changes run `tools/test.sh` without a name, that is everything.
+6. Build the AppImage with `tools/release.py`, and try it, because it has a Qt and parts of KDE of its own: with
+   `APP=~/.cache/whatslight-build/AppDir-test/AppRun` in front, `tests/window.sh` and the click tests of what has changed, for a large
+   version `tests/dialogs.sh` too. From here on it only takes minutes.
+7. Commit, tag and publish:
 
 ```bash
+git commit
 git tag "v$(cat VERSION)"
 tools/release.py --publish
 tools/publish-wiki.sh
 ```
 
-`tools/release.py` builds the AppImage, signs `release.json` with the release key, pushes the tag and makes the release. Every installed
-WhatsLight finds it within a day. Without `--publish` it only builds, for a look before. The key is the one of the Android apps of the
+`tools/release.py --publish` takes the AppImage of step 6 if the commit has exactly the files it was built from, and builds it again
+otherwise. It signs `release.json` with the release key, pushes the tag and makes the release. Every installed WhatsLight finds it
+within a day. GitHub then runs all tests. If one fails there, correct it in a new version, or in the test. The key is the one of the Android apps of the
 developer, and only the setting `whatslight.keystore` of git says where it is. **If it is ever lost, no installed WhatsLight can update
 itself again**, so it needs a backup.
 

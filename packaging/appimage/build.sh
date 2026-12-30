@@ -4,6 +4,8 @@
 #     packaging/appimage/build.sh [folder for the result]
 #     TEST=1 packaging/appimage/build.sh    only the folder AppDir-test, with a WhatsLight that the click tests can use:
 #                                           APP=~/.cache/whatslight-build/AppDir-test/AppRun tools/click.sh
+#     TEST=both packaging/appimage/build.sh   that folder and the file. Hardly slower, because only the start of the program
+#                                             differs and all the rest is built once
 #
 # The system that builds it does not matter: compiler, Qt and an old C library (2.28) come from conda-forge into a folder
 # of their own, ~/.cache/whatslight-build (about 8 GB while it builds, 4 after tools/tidy.sh all, WHATSLIGHT_BUILD names
@@ -16,8 +18,11 @@ root=$(cd "$here/../.." && pwd)
 out=$(mkdir -p "${1:-$root/packaging/out}" && cd "${1:-$root/packaging/out}" && pwd)
 cache=${WHATSLIGHT_BUILD:-$HOME/.cache/whatslight-build}
 version=$(cat "$root/VERSION")
-kind=${TEST:+test}
-kind=${kind:-program}
+case ${TEST:-} in
+"") kinds=(program) ;;
+both) kinds=(test program) ;;
+*) kinds=(test) ;;
+esac
 jobs=${JOBS:-6}
 
 FFMPEG=9.1
@@ -150,36 +155,45 @@ export CFLAGS="-O2 -ffile-prefix-map=$cache=build -ffile-prefix-map=$HOME=~" CXX
 export LIBCLANG_PATH=$clang BINDGEN_EXTRA_CLANG_ARGS="--sysroot=$sysroot -I$("$CC" -print-file-name=include)"
 export VULKAN_SDK=$env CMAKE_PREFIX_PATH="$cache/own:$env" CMAKE_BUILD_PARALLEL_LEVEL=$jobs
 program() {
+    local scripts=OFF
+    [[ $kind == program ]] || scripts=ON
     "$CC" -O2 -Wall -Wextra -c -o compat.o "$here/compat.c"
-    cmake -G Ninja -S "$root" -B "$kind" -DWHATSLIGHT_DEVELOPMENT="${TEST:+ON}" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$cache/own;$env" -DCMAKE_INSTALL_PREFIX=/usr \
+    cmake -G Ninja -S "$root" -B program -DWHATSLIGHT_DEVELOPMENT=$scripts -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$cache/own;$env" -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_EXE_LINKER_FLAGS="$link $cache/compat.o" -DCMAKE_SHARED_LINKER_FLAGS="$link" -DCMAKE_SKIP_INSTALL_RPATH=ON -DWHATSLIGHT_CARGO_DIR="$cache/target"
-    cmake --build "$kind" -j "$jobs"
+    cmake --build program -j "$jobs"
     rm -rf installed
-    DESTDIR=$cache/installed cmake --install "$kind"
+    DESTDIR=$cache/installed cmake --install program
 }
-quietly "$kind" program
 
 # --- one file ------------------------------------------------------------------------------------------------------------
-app=$cache/AppDir${TEST:+-test}
-"$here/collect.py" "$env" "$cache" "$app"
-"$CC" -O2 -Wall -Wextra -s -o "$app/AppRun" "$here/launcher.c" -ldl
-# The compiler notes its own folder in it. Removing alone would leave the text in the file
-"$env/bin/patchelf" --set-rpath / "$app/AppRun"
-"$env/bin/patchelf" --remove-rpath "$app/AppRun"
-cp "$root/icons/app/whatslight.svg" "$app/net.devemperor.whatslight.svg"
-ln -s net.devemperor.whatslight.svg "$app/.DirIcon"
-# Menus see this one only if another program puts the AppImage into them. WhatsLight itself does it better
-sed "s/^Exec=.*/&\nX-AppImage-Version=$version/;/^\[Desktop Action/,\$!b" "$root/packaging/net.devemperor.whatslight.desktop" >"$app/net.devemperor.whatslight.desktop"
-licenses=$app/usr/share/licenses
-cp "$root/LICENSE" "$licenses/WhatsLight.txt"
-cp "$root/THIRD-PARTY.md" "$root/icons/LICENSE-MATERIAL-ICONS" "$licenses/"
-(cd "$root" && tools/licenses.py) >"$licenses/rust-libraries.txt"
-if grep -rlF -e "$HOME/" "$app"; then
-    echo "These files say where they were built" >&2
-    exit 1
-fi
+folder() {
+    app=$cache/AppDir
+    [[ $kind == program ]] || app+=-test
+    "$here/collect.py" "$env" "$cache" "$app"
+    "$CC" -O2 -Wall -Wextra -s -o "$app/AppRun" "$here/launcher.c" -ldl
+    # The compiler notes its own folder in it. Removing alone would leave the text in the file
+    "$env/bin/patchelf" --set-rpath / "$app/AppRun"
+    "$env/bin/patchelf" --remove-rpath "$app/AppRun"
+    cp "$root/icons/app/whatslight.svg" "$app/net.devemperor.whatslight.svg"
+    ln -s net.devemperor.whatslight.svg "$app/.DirIcon"
+    # Menus see this one only if another program puts the AppImage into them. WhatsLight itself does it better
+    sed "s/^Exec=.*/&\nX-AppImage-Version=$version/;/^\[Desktop Action/,\$!b" "$root/packaging/net.devemperor.whatslight.desktop" >"$app/net.devemperor.whatslight.desktop"
+    licenses=$app/usr/share/licenses
+    cp "$root/LICENSE" "$licenses/WhatsLight.txt"
+    cp "$root/THIRD-PARTY.md" "$root/icons/LICENSE-MATERIAL-ICONS" "$licenses/"
+    (cd "$root" && tools/licenses.py) >"$licenses/rust-libraries.txt"
+    if grep -rlF -e "$HOME/" "$app"; then
+        echo "These files say where they were built" >&2
+        exit 1
+    fi
+    echo "$app"
+}
+for kind in "${kinds[@]}"; do
+    quietly "$kind" program
+    folder
+done
 
-[[ $kind == program ]] || { echo "$app"; exit; }
+[[ $kind == program ]] || exit 0
 fetch https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 runtime-x86_64 "$RUNTIME_SHA"
 rm -f app.squashfs
 mksquashfs "$app" app.squashfs -root-owned -noappend -quiet -no-progress -comp zstd -Xcompression-level 19 -b 256K -mkfs-time 0 >/dev/null

@@ -350,7 +350,7 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 
 | Test | What it checks |
 |---|---|
-| `tools/test.sh` | Builds and runs all of the following, before a release |
+| `tools/test.sh [test …]` | Builds, then runs the Rust parts and the named tests of `tests/click` and `tests`, without a name everything |
 | `tools/unit.sh [core\|engine]` | Engine, core and the made-up chats, with `cargo test` in `tools/isolated.sh` |
 | `tools/click.sh [test …]` | The interface: 59 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=840x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
