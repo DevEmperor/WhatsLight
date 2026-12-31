@@ -13,8 +13,10 @@ Item {
     property bool dimmed: false // darker, for a number on it. Something dark in front would leave a bright edge
     readonly property bool ready: image.status === Image.Ready
 
-    readonly property size pixels: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
-    readonly property int pixelRadius: Math.round(radius * Screen.devicePixelRatio)
+    // How many pixels one of the page gets. A picture of messages wants more than the screen has
+    property real sharpness: Screen.devicePixelRatio
+    readonly property size pixels: Qt.size(Math.round(width * sharpness), Math.round(height * sharpness))
+    readonly property int pixelRadius: Math.round(radius * sharpness)
 
     Rectangle {
         anchors.fill: parent

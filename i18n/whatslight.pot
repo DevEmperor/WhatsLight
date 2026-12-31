@@ -420,6 +420,7 @@ msgid "Copy transcript"
 msgstr ""
 
 #: qml/Bubble.qml
+#: qml/MediaViewer.qml
 msgid "Copy image"
 msgstr ""
 
@@ -432,6 +433,7 @@ msgstr ""
 
 #: qml/Bubble.qml
 #: qml/Interface.qml
+#: qml/MediaViewer.qml
 #: qml/SharedMedia.qml
 msgid "Show in folder"
 msgstr ""
@@ -4645,16 +4647,17 @@ msgid "Yellow"
 msgstr ""
 
 #: qml/Main.qml
+#: qml/SelectionBar.qml
 msgid "Send to"
+msgstr ""
+
+#: qml/MediaViewer.qml
+msgid "Image copied"
 msgstr ""
 
 #: qml/MediaViewer.qml
 #: qml/PictureTools.qml
 msgid "Rotate"
-msgstr ""
-
-#: qml/MediaViewer.qml
-msgid "Image copied"
 msgstr ""
 
 #: qml/MediaViewer.qml
@@ -4678,6 +4681,20 @@ msgstr ""
 
 #: qml/MediaViewer.qml
 msgid "Photo %1 of %2"
+msgstr ""
+
+#: qml/MessagesPicture.qml
+msgctxt "date format"
+msgid "d MMMM yyyy"
+msgstr ""
+
+#: qml/MessagesPicture.qml
+msgid "That is too much for one picture. Choose fewer messages."
+msgstr ""
+
+#: qml/MessagesPicture.qml
+#: qml/SelectionBar.qml
+msgid "The picture could not be made"
 msgstr ""
 
 #: qml/MomentField.qml
@@ -5321,7 +5338,7 @@ msgid "With an answer, nobody sees that you have read their message until you wr
 msgstr ""
 
 #: qml/PrivacySettings.qml
-msgid "Never. Turn on Read receipts further up, or WhatsApp doesn't tell you when others have read your messages."
+msgid "Never. Turn on Read receipts further up to see when others have read your messages."
 msgstr ""
 
 #: qml/PrivacySettings.qml
@@ -5723,6 +5740,22 @@ msgstr ""
 
 #: qml/SecurityCodeDialog.qml
 msgid "Security code copied"
+msgstr ""
+
+#: qml/SelectionBar.qml
+msgid "Messages copied as one picture"
+msgstr ""
+
+#: qml/SelectionBar.qml
+msgid "As one picture"
+msgstr ""
+
+#: qml/SelectionBar.qml
+msgid "Copy as one picture"
+msgstr ""
+
+#: qml/SelectionBar.qml
+msgid "Send as one picture"
 msgstr ""
 
 #: qml/SelectionBar.qml

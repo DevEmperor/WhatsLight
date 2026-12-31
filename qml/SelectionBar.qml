@@ -6,10 +6,29 @@ Rectangle {
     id: bar
 
     readonly property var chosen: Object.keys(Ui.selected)
+    // Gets the result of a grab, see MessagesPicture.qml
+    signal pictureWanted(var messages, var run)
 
     function finish(request) {
         Core.send(Object.assign({ messages: chosen }, request))
         Ui.stopSelecting()
+    }
+    // The boxes to tick must not be in the picture
+    function draw(run) {
+        const messages = chosen
+        Ui.stopSelecting()
+        pictureWanted(messages, run)
+    }
+    function copyPicture() {
+        draw(result => { Desktop.copyImage(result.image); Ui.toast(qsTr("Messages copied as one picture")) })
+    }
+    function sendPicture() {
+        draw(result => {
+            const path = Desktop.newFile("Image", "png")
+            if (!result.saveToFile(path))
+                return Ui.toast(qsTr("The picture could not be made"), true)
+            Ui.dialog("person", { title: qsTr("Send to"), chats: true, run: person => Ui.openWith(person.id, [path]) })
+        })
     }
 
     height: 62
@@ -21,6 +40,13 @@ Rectangle {
         anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
         spacing: 6
         IconButton { enabled: bar.chosen.length; iconName: "copy"; hint: qsTr("Copy"); onClicked: bar.finish({ do: "copy" }) }
+        IconButton {
+            enabled: bar.chosen.length
+            iconName: "wallpaper"
+            hint: qsTr("As one picture")
+            onClicked: Ui.menu([{ icon: "copy", text: qsTr("Copy as one picture"), run: bar.copyPicture },
+                                { icon: "send", text: qsTr("Send as one picture"), run: bar.sendPicture }], this, 0, -4)
+        }
         IconButton { enabled: bar.chosen.length; iconName: "star"; hint: qsTr("Star"); onClicked: bar.finish({ do: "star", on: true }) }
         IconButton {
             enabled: bar.chosen.length

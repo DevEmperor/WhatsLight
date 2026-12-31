@@ -32,6 +32,9 @@ Rectangle {
         visible = items.length > 0
         forceActiveFocus()
         load()
+        // The strip only follows once it is laid out, and stayed at the oldest pictures
+        strip.forceLayout()
+        strip.positionViewAtIndex(current, ListView.Center)
     }
     function showPicture(path, name) {
         items = []
@@ -119,6 +122,40 @@ Rectangle {
         Core.send({ do: "star", messages: [item.message], on: !item.starred })
         change(item.message, { starred: !item.starred })
     }
+    function forward() {
+        const message = item.message
+        close()
+        Ui.dialog("forward", { messages: [message] })
+    }
+    function copy() {
+        if (isVideo || !path)
+            return
+        Desktop.copyPicture(path)
+        Ui.toast(qsTr("Image copied"))
+    }
+    function showMenu(x, y) {
+        const message = item && !portrait ? item.message : ""
+        const entries = []
+        if (!isVideo && path)
+            entries.push({ icon: "copy", text: qsTr("Copy image"), run: copy })
+        if (message)
+            entries.push({ icon: "save", text: qsTr("Save as…"), run: () => Core.send({ do: "save_as", message: message }) })
+        if (message && path)
+            entries.push({ icon: "folder", text: qsTr("Show in folder"), run: () => Core.send({ do: "show_in_folder", message: message }) })
+        entries.push({ separator: true })
+        if (message)
+            entries.push({ icon: "chats", text: qsTr("Go to message"), run: goTo })
+        if (canAnswer)
+            entries.push({ icon: "undo", text: qsTr("Reply"), run: reply })
+        if (shared) {
+            entries.push({ icon: "forwarded", text: qsTr("Forward"), run: forward })
+            entries.push({ icon: item.starred ? "star-off" : "star", text: item.starred ? qsTr("Unstar") : qsTr("Star"), run: star })
+        }
+        if (portrait)
+            entries.push({ icon: "delete", text: qsTr("Delete"), danger: true, run: deletePortrait })
+        if (entries.length > 1)
+            Ui.menu(entries, viewer, x, y)
+    }
 
     visible: false
     focus: visible
@@ -132,10 +169,24 @@ Rectangle {
         else if (event.key === Qt.Key_R && !isVideo) frame.turn += 90
         else if (event.key === Qt.Key_Space && isVideo && film.item) film.item.toggle()
         else if (event.key === Qt.Key_F && isVideo) fill(!full)
+        else if (event.matches(StandardKey.Copy)) copy()
         else return
         event.accepted = true
     }
-    MouseArea { anchors.fill: parent; onClicked: reactions.visible ? reactions.visible = false : viewer.close() }
+    // The chat lies below and gets every click that is not taken here. Its menu would be about another message.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.AllButtons
+        onWheel: {}
+        onClicked: mouse => {
+            if (reactions.visible)
+                reactions.visible = false
+            else if (mouse.button === Qt.LeftButton)
+                viewer.close()
+            else if (mouse.button === Qt.RightButton && stage.contains(mapToItem(stage, mouse.x, mouse.y)))
+                viewer.showMenu(mouse.x, mouse.y)
+        }
+    }
 
     Item {
         id: stage
@@ -274,8 +325,8 @@ Rectangle {
                 onClicked: reactions.visible = !reactions.visible
             }
             IconButton { visible: viewer.shared; iconName: viewer.item && viewer.item.starred ? "star-filled" : "star"; hint: viewer.item && viewer.item.starred ? qsTr("Unstar") : qsTr("Star"); onClicked: viewer.star() }
-            IconButton { visible: viewer.shared; iconName: "forwarded"; hint: qsTr("Forward"); onClicked: { const message = viewer.item.message; viewer.close(); Ui.dialog("forward", { messages: [message] }) } }
-            IconButton { visible: !viewer.isVideo && viewer.path !== ""; iconName: "copy"; hint: qsTr("Copy"); onClicked: { Desktop.copyPicture(viewer.path); Ui.toast(qsTr("Image copied")) } }
+            IconButton { visible: viewer.shared; iconName: "forwarded"; hint: qsTr("Forward"); onClicked: viewer.forward() }
+            IconButton { visible: !viewer.isVideo && viewer.path !== ""; iconName: "copy"; hint: qsTr("Copy"); onClicked: viewer.copy() }
             IconButton { visible: !!viewer.item && !viewer.portrait; iconName: "download"; hint: qsTr("Save as…"); onClicked: Core.send({ do: "save_as", message: viewer.item.message }) }
             IconButton { visible: viewer.portrait; iconName: "delete"; hint: qsTr("Delete"); onClicked: viewer.deletePortrait() }
             IconButton { iconName: "close"; hint: qsTr("Close"); onClicked: viewer.close() }

@@ -11,7 +11,6 @@ use jiff::civil::Weekday;
 use serde_json::{Value, json};
 
 use crate::app::App;
-use crate::chats::status;
 use crate::dates::past_in_sentence;
 use crate::language::{counted, locale, say, tr};
 use crate::names::colour;
@@ -618,9 +617,10 @@ impl App {
     pub(crate) fn tell_receipts(&mut self, message: &Message) {
         let group = self.chat(&message.chat).is_some_and(Chat::is_group);
         let stamp = |time: i64| util::moment_stamp(locale(), time);
+        let ticks = self.ticks(&message.chat, message.status);
         let mut view = json!({
-            "message": message.id, "group": group, "status": status(message.status),
-            "read": message.read_at.map(stamp), "delivered": message.delivered_at.map(stamp),
+            "message": message.id, "group": group, "status": ticks,
+            "read": message.read_at.filter(|_| ticks == "read").map(stamp), "delivered": message.delivered_at.map(stamp),
             "voice": matches!(message.content, Content::Audio { voice_note: true, .. }),
         });
         if let Some(receipts) = self.receipts.as_ref().filter(|receipts| group && receipts.message == message.id) {

@@ -420,6 +420,7 @@ msgid "Copy transcript"
 msgstr "Text kopieren"
 
 #: qml/Bubble.qml
+#: qml/MediaViewer.qml
 msgid "Copy image"
 msgstr "Bild kopieren"
 
@@ -432,6 +433,7 @@ msgstr "Speichern unter…"
 
 #: qml/Bubble.qml
 #: qml/Interface.qml
+#: qml/MediaViewer.qml
 #: qml/SharedMedia.qml
 msgid "Show in folder"
 msgstr "Im Ordner anzeigen"
@@ -4645,17 +4647,18 @@ msgid "Yellow"
 msgstr "Gelb"
 
 #: qml/Main.qml
+#: qml/SelectionBar.qml
 msgid "Send to"
 msgstr "Senden an"
+
+#: qml/MediaViewer.qml
+msgid "Image copied"
+msgstr "Bild kopiert"
 
 #: qml/MediaViewer.qml
 #: qml/PictureTools.qml
 msgid "Rotate"
 msgstr "Drehen"
-
-#: qml/MediaViewer.qml
-msgid "Image copied"
-msgstr "Bild kopiert"
 
 #: qml/MediaViewer.qml
 #: qml/ReactionBar.qml
@@ -4679,6 +4682,20 @@ msgstr "Video %1 von %2"
 #: qml/MediaViewer.qml
 msgid "Photo %1 of %2"
 msgstr "Foto %1 von %2"
+
+#: qml/MessagesPicture.qml
+msgctxt "date format"
+msgid "d MMMM yyyy"
+msgstr "d. MMMM yyyy"
+
+#: qml/MessagesPicture.qml
+msgid "That is too much for one picture. Choose fewer messages."
+msgstr "Das ist zu viel für ein Bild. Wähle weniger Nachrichten aus."
+
+#: qml/MessagesPicture.qml
+#: qml/SelectionBar.qml
+msgid "The picture could not be made"
+msgstr "Das Bild konnte nicht erstellt werden"
 
 #: qml/MomentField.qml
 msgctxt "date format"
@@ -5321,8 +5338,8 @@ msgid "With an answer, nobody sees that you have read their message until you wr
 msgstr "Mit einer Antwort: Niemand sieht, dass du die Nachricht gelesen hast, bis du zurückschreibst"
 
 #: qml/PrivacySettings.qml
-msgid "Never. Turn on Read receipts further up, or WhatsApp doesn't tell you when others have read your messages."
-msgstr "Nie. Schalte die Lesebestätigungen weiter oben ein, sonst sagt dir WhatsApp nicht, wenn andere deine Nachrichten gelesen haben."
+msgid "Never. Turn on Read receipts further up to see when others have read your messages."
+msgstr "Nie. Schalte weiter oben die Lesebestätigungen ein, um zu sehen, wann andere deine Nachrichten gelesen haben."
 
 #: qml/PrivacySettings.qml
 msgid "Never, but you still see when others have read your messages"
@@ -5724,6 +5741,22 @@ msgstr "Code kopieren"
 #: qml/SecurityCodeDialog.qml
 msgid "Security code copied"
 msgstr "Sicherheitsnummer kopiert"
+
+#: qml/SelectionBar.qml
+msgid "Messages copied as one picture"
+msgstr "Nachrichten als ein Bild kopiert"
+
+#: qml/SelectionBar.qml
+msgid "As one picture"
+msgstr "Als ein Bild"
+
+#: qml/SelectionBar.qml
+msgid "Copy as one picture"
+msgstr "Als ein Bild kopieren"
+
+#: qml/SelectionBar.qml
+msgid "Send as one picture"
+msgstr "Als ein Bild senden"
 
 #: qml/SelectionBar.qml
 #: qml/SharedMedia.qml

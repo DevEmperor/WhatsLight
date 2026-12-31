@@ -76,11 +76,11 @@ Column {
     SettingRow {
         iconName: "mail-read"
         title: qsTr("Send read receipts")
-        // With them off in the account, WhatsApp does not say either who has read our messages
+        // With them off in the account, we do not show either who has read our messages, as in WhatsApp
         readonly property bool blind: (page.privacy.rows || []).some(row => row.kind === "readreceipts" && row.chosen === "Nobody")
         text: page.settings.receipts === "opened" ? qsTr("When you open the chat")
               : page.settings.receipts === "answered" ? qsTr("With an answer, nobody sees that you have read their message until you write back")
-              : blind ? qsTr("Never. Turn on Read receipts further up, or WhatsApp doesn't tell you when others have read your messages.")
+              : blind ? qsTr("Never. Turn on Read receipts further up to see when others have read your messages.")
               : qsTr("Never, but you still see when others have read your messages")
         arrow: true
         onClicked: Ui.dialog("choose", {

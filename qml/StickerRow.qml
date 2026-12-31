@@ -29,7 +29,8 @@ Bubble {
         anchors.fill: parent
         visible: !picture.ready
         source: Pictures.preview(row.message.thumbnail)
-        sourceSize: Qt.size(width * Screen.devicePixelRatio, height * Screen.devicePixelRatio)
+        property real sharpness: Screen.devicePixelRatio
+        sourceSize: Qt.size(width * sharpness, height * sharpness)
         asynchronous: true
     }
     AnimatedPicture {
@@ -45,10 +46,10 @@ Bubble {
             onTapped: point => Ui.aboutSticker(row.message.messageId, picture, point.position.x, point.position.y)
         }
     }
-    // Some stickers can be heard
+    // Some stickers can be heard, but not in a picture
     Lazy {
         anchors { left: parent.left; top: parent.top }
-        wanted: !!row.message.extra.sound
+        wanted: !!row.message.extra.sound && !row.still
         sourceComponent: IconButton {
             readonly property var sound: row.message.extra.sound || ({})
             onSoundChanged: if (player.awaited === row.shown && sound.path) { player.awaited = ""; player.active = true }

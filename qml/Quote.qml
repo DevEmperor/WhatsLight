@@ -67,8 +67,9 @@ Item {
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
         width: 58
         visible: quote.pictured
-        source: Pictures.preview(quote.message.quoteThumbnail, Math.round(6 * Screen.devicePixelRatio), Pictures.Right)
-        sourceSize: Qt.size(Math.round(58 * Screen.devicePixelRatio), Math.round(quote.implicitHeight * Screen.devicePixelRatio))
+        property real sharpness: Screen.devicePixelRatio
+        source: Pictures.preview(quote.message.quoteThumbnail, Math.round(6 * sharpness), Pictures.Right)
+        sourceSize: Qt.size(Math.round(58 * sharpness), Math.round(quote.implicitHeight * sharpness))
         asynchronous: true
     }
     HoverHandler { cursorShape: Qt.PointingHandCursor }

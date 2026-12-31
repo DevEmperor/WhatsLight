@@ -196,6 +196,12 @@ info("Emma Clarke")
 until(() => hand.sees("Earlier photos"))
 quiet()
 picture("portraits")
+// This one is the picture that somebody would get
+open("Weekend hike 🥾")
+const talk = Array.from({ length: Core.timeline.count }, (_, at) => pane.view.itemAtRow(at)).filter(row => row && row.message.messageId && row.message.can.length)
+let drawn = false
+find(pane, "done").make(talk.slice(-4).map(row => row.message.messageId), result => { result.saveToFile(shots + "one-picture.png"); drawn = true })
+holds("several messages are in one picture", () => drawn)
 END
 take windows light <<'END'
 const waiting = chats().find(row => row.unread > 0 && !row.channel && !row.muted)

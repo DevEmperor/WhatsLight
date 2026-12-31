@@ -1141,7 +1141,11 @@ impl Demo {
                 self.later(80, Event::AccountPrivacy { values, failed: false });
             }
             Command::SetAccountPrivacy { kind, choice } => {
+                use engine::privacy::{PrivacyChoice, PrivacyKind};
                 self.extra.privacy.insert(kind, choice);
+                if kind == PrivacyKind::ReadReceipts {
+                    self.later(200, Event::ReceiptsPrivacy { disabled: choice == PrivacyChoice::Nobody });
+                }
                 self.later(200, Event::AccountPrivacySaved { kind });
             }
             Command::StartCall { chat, video, generation, .. } => self.call(chat, video, generation),

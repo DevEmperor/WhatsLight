@@ -257,6 +257,7 @@ backup, and go with their message.
 | Deleted messages | `engine/src/archive/deleted.rs` copies a message before somebody else's deletion empties it, with what its file is downloaded with. The file stays in use as long as the copy. In the chat, the core puts the copy in the place of the message while it is shown (`Conversation::shown`), so everything that works on messages works on it, except for what needs the others |
 | Still to answer | A person who wrote last, or a group in which somebody named us, since our last message and for at most 14 days. A reaction is an answer. "No answer needed" remembers up to when |
 | Read without a receipt | The messages are noted. The receipts go out later, with an answer or from the menu of the chat |
+| Read receipts turned off | WhatsApp still passes on those of others. `App::ticks` in `core/src/chats.rs` hides them in chats with one person, as WhatsApp does, and shows them again once they are turned on. The engine remembers the setting for the next start |
 
 Two things happen before a message goes to the engine at all: `core/src/held.rs` keeps it for some seconds, so that it can be
 taken back, and `core/src/links.rs` takes the known marks for tracking out of links. The list of marks is short on purpose,
@@ -275,6 +276,9 @@ WhatsLight therefore has its own list element in `app/timeline/`:
 - `MessageText` draws the text and leaves room for the time behind the last word.
 - At the end of a chat, new messages and a growing text field push the others up smoothly (`lively`). While the window
   changes its size they follow at once.
+- `Excerpt` holds copies of some messages without what is private about them, such as stars and tags.
+  `qml/MessagesPicture.qml` draws them beside the window with the rows of the chat (`qml/MessageList.qml`) and makes one
+  picture of them.
 
 `whatslight-benchmark` measures and checks this with a made-up chat. On a Ryzen AI 7 350 with 50,000 messages
 (25 December 2026), computing time per frame in milliseconds, median and worst:
@@ -305,7 +309,7 @@ tools/headless.sh 1400x900 ~/.cache/whatslight-dev/app/whatslight-benchmark
 | Pictures | `app/pictures/pictureprovider.cpp` decodes them on four threads of its own and only as large as they are shown. Animated ones are decoded frame by frame in `animatedpicture.cpp` |
 | PDFs | `app/pictures/paper.cpp` asks Poppler's command line tools for one page after the other. A damaged file can only end that program |
 | Picture editor | `app/desktop/pictureeditor.cpp` applies every step to a copy, undo starts again from the original file |
-| Videos to send | `app/desktop/outbox.cpp` trims and converts them with FFmpeg before they are handed over |
+| Videos to send | `app/desktop/outbox.cpp` trims them with FFmpeg before they are handed over, and converts everything but H.264 with AAC, which is all that every phone can play |
 | Text while typing | `app/desktop/composerformat.cpp`: formatting, mentions, and which words are checked |
 | Spelling | `app/desktop/spelling.cpp`, see [Languages](#languages) |
 | Place search | `app/desktop/placesearch.cpp` asks OpenStreetMap, only when somebody types into it |
@@ -352,7 +356,7 @@ saves pictures: `whatslight --demo --script test.js`, see `app/demo/hand.h`.
 |---|---|
 | `tools/test.sh [test …]` | Builds, then runs the Rust parts and the named tests of `tests/click` and `tests`, without a name everything |
 | `tools/unit.sh [core\|engine]` | Engine, core and the made-up chats, with `cargo test` in `tools/isolated.sh` |
-| `tools/click.sh [test …]` | The interface: 59 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=840x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
+| `tools/click.sh [test …]` | The interface: 62 scripts in `tests/click`, each a tour through one subject. `THEME=dark`, `SIZE=840x600` and `ALOUD=1` change the surroundings, `SHOTS=folder` keeps the pictures |
 | `whatslight-desktop-test` | The C++ parts without a window of their own |
 | `tests/command-line.sh` | What a second start with a link, a page, files or a key for a call does |
 | `tests/restart.sh` | Starting itself again after a restored backup, with a made-up linked account |

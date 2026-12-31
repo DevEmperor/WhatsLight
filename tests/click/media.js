@@ -39,6 +39,17 @@ hand.press("Left")
 const older = viewer.item.message
 hand.press("Right")
 holds("arrows change the picture", () => (older !== photo.messageId && viewer.item.message === photo.messageId))
+// A click with the right button is about the picture, not about the message that lies below it in the chat
+hand.click(window.width / 2, window.height / 2, true)
+sees("the picture has a menu of its own", "Copy image")
+hand.check("and not the one of a message", !hand.sees("Copy as image"))
+picture("viewer-menu")
+click("Copy image")
+sees("it is copied", "Image copied")
+hand.check("as a picture", Desktop.clipboardFiles().length === 1)
+hand.click(30, window.height / 2 + 90, true)
+hand.wait(300)
+hand.check("beside the picture nothing opens", Ui.covers === 0 && viewer.visible)
 const starred = viewer.item.starred
 viewer.star()
 holds("star", () => (viewer.item.starred === !starred))
@@ -53,8 +64,22 @@ holds("reply", () => !viewer.visible && Ui.reply && Ui.reply.id === photo.messag
 picture("viewer-reply")
 Ui.reply = null
 
+// The strip below shows the picture that is open, also in a chat with many
+const own = { path: last().media, sender: Core.state.me.id, name: "You", time: "Today", chat: Ui.chat.id }
+for (const at of [59, 0, 30]) {
+    viewer.showGallery({ title: "Many", around: "many-" + at, items: Array.from({ length: 60 }, (_, one) => Object.assign({ message: "many-" + one }, own)) })
+    const strip = find(viewer, "highlightRangeMode")
+    holds("number " + at + " is in the strip", () => { const item = strip.itemAtIndex(at); return item && item.x >= strip.contentX - 1 && item.x + item.width <= strip.contentX + strip.width + 1 })
+    hand.wait(300)
+    picture("viewer-strip-" + at)
+    viewer.close()
+}
+
 // A video: speed, corner and back
 Ui.filesRequested([clip], false)
+hand.click(window.width - 40, 200, true)
+hand.wait(300)
+hand.check("the messages below a file get no click", Ui.covers === 0)
 // Away from the button of the picture before, or its hint is clicked
 hand.move(700, 300)
 hand.wait(1200)

@@ -77,7 +77,9 @@ Rectangle {
     function react(emoji) {
         Core.send({ do: "react_status", id: item.id, emoji: reacted[item.id] === emoji ? "" : emoji })
     }
-    function menu(from) {
+    function menu(from, x, y) {
+        if (!item)
+            return
         const id = item.id
         const person = owner
         Ui.menu(person.me ? [
@@ -86,7 +88,7 @@ Rectangle {
             { icon: "chats", text: qsTr("Message %1").arg(person.name.replace(/^~/, "")), run: () => { close(); Ui.openChat(person.id) } },
             person.muted ? { icon: "notifications", text: qsTr("Unmute status"), run: () => Core.send({ do: "mute_status", person: person.id, on: false }) }
                          : { icon: "mute", text: qsTr("Mute status"), run: () => Ui.dialog("muteStatus", person) }
-        ], from, from.width, from.height + 4)
+        ], from, x, y)
     }
     // The one on screen was deleted
     onItemsChanged: {
@@ -186,9 +188,17 @@ Rectangle {
     MouseArea {
         anchors.fill: parent
         property bool writing: false
-        onPressed: { writing = answer.activeFocus; viewer.held = true; viewer.forceActiveFocus() }
+        // The list below would open a menu about somebody else
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => { writing = answer.activeFocus; viewer.held = mouse.button === Qt.LeftButton; viewer.forceActiveFocus() }
         // A click beside the answer only ends writing it
-        onReleased: mouse => { viewer.held = false; if (!writing) viewer.step(mouse.x < width / 3 ? -1 : 1) }
+        onReleased: mouse => {
+            viewer.held = false
+            if (mouse.button === Qt.RightButton)
+                viewer.menu(viewer, mouse.x, mouse.y)
+            else if (mouse.button === Qt.LeftButton && !writing)
+                viewer.step(mouse.x < width / 3 ? -1 : 1)
+        }
         onCanceled: viewer.held = false
     }
 
@@ -317,7 +327,7 @@ Rectangle {
         spacing: 6
         IconButton { visible: !!viewer.item && viewer.item.kind === "video"; iconName: viewer.quiet ? "speaker-off" : "speaker"; tint: "white"; hint: viewer.quiet ? qsTr("Sound on") : qsTr("Sound off"); onClicked: viewer.quiet = !viewer.quiet }
         IconButton { iconName: viewer.paused ? "play" : "pause"; tint: "white"; hint: viewer.paused ? qsTr("Play") : qsTr("Pause"); onClicked: viewer.paused = !viewer.paused }
-        IconButton { iconName: "more"; tint: "white"; hint: qsTr("Menu"); onClicked: viewer.menu(this) }
+        IconButton { iconName: "more"; tint: "white"; hint: qsTr("Menu"); onClicked: viewer.menu(this, width, height + 4) }
         IconButton { iconName: "close"; tint: "white"; hint: qsTr("Close"); onClicked: viewer.close() }
     }
 

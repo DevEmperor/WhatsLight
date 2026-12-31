@@ -24,8 +24,9 @@ Item {
         width: parent.width
         height: card.thumbnail ? 150 : 0
         visible: card.thumbnail
-        source: Pictures.preview(card.thumbnail, Math.round(6 * Screen.devicePixelRatio), Pictures.Top)
-        sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(150 * Screen.devicePixelRatio))
+        property real sharpness: Screen.devicePixelRatio
+        source: Pictures.preview(card.thumbnail, Math.round(6 * sharpness), Pictures.Top)
+        sourceSize: Qt.size(Math.round(width * sharpness), Math.round(150 * sharpness))
         asynchronous: true
     }
     Column {

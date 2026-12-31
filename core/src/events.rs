@@ -589,6 +589,11 @@ impl App {
                 self.privacy.apply_fetch(values, failed);
                 self.changes.side = true;
             }
+            Event::ReceiptsPrivacy { disabled } if self.receipts_off != disabled => {
+                self.receipts_off = disabled;
+                self.changes.chats = true;
+                self.in_every_pane(|app| app.timeline_changed = true);
+            }
             Event::AccountPrivacySaved { kind } => {
                 self.privacy.finish_set(kind);
                 self.changes.side = true;

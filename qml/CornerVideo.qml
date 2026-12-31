@@ -27,6 +27,8 @@ Rectangle {
         yAxis { minimum: 8; maximum: corner.parent.height - corner.height - 8 }
     }
     HoverHandler { id: hover }
+    // The message below would open its menu
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.RightButton | Qt.MiddleButton }
     Loader {
         id: player
         anchors.fill: parent

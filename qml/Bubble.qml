@@ -32,9 +32,11 @@ Item {
     default property alias content: contentItem.data
     readonly property alias bubble: bubble
     readonly property real metaWidth: meta.width
+    // In a picture of several messages, see Excerpt
+    readonly property bool still: !!message.extra.still
     // Smaller windows leave less room beside the bubbles, in the steps of WhatsApp Web
-    readonly property int side: width < 460 ? 42 : 63
-    readonly property real maximumBubbleWidth: Math.floor((width - 2 * side) * (Window.width > 1300 ? 0.65 : Window.width > 1024 ? 0.75 : 0.85))
+    readonly property int side: still || width < 460 ? 42 : 63
+    readonly property real maximumBubbleWidth: Math.floor((width - 2 * side) * (still ? 0.92 : Window.width > 1300 ? 0.65 : Window.width > 1024 ? 0.75 : 0.85))
     readonly property real widest: grows ? maximumBubbleWidth : Math.min(maximumBubbleWidth, Math.max(200, contentWidth + paddingLeft + paddingRight))
     readonly property real maximumContentWidth: maximumBubbleWidth - paddingLeft - paddingRight
     readonly property bool hasQuote: message.quoteId.length > 0
@@ -168,7 +170,7 @@ Item {
     Rectangle {
         anchors { fill: parent; bottomMargin: row.message.lastInGroup ? 10 : 0 }
         visible: opacity > 0
-        opacity: row.selected || Ui.highlighted !== "" && Ui.highlighted === row.message.messageId ? 1 : 0
+        opacity: row.selected || Ui.highlighted !== "" && Ui.highlighted === row.message.messageId && !row.still ? 1 : 0
         color: Qt.alpha(Theme.accent, 0.16)
         Behavior on opacity { NumberAnimation { duration: Theme.time(220) } }
     }
@@ -302,6 +304,7 @@ Item {
                 }
                 BubbleLink {
                     id: hide
+                    visible: !row.still
                     x: when.x + when.implicitWidth + 10
                     text: qsTr("Hide")
                     size: 13

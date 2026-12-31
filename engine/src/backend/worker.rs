@@ -1010,6 +1010,9 @@ fn spawn_pin_limit_check(
     });
 }
 
+/// The `meta` key for read receipts that are off in the account.
+const RECEIPTS_OFF: &str = "receipts_off";
+
 fn account_allows_receipts(
     settings: &whatsapp_rust::wacore::iq::privacy::PrivacySettingsResponse,
 ) -> bool {
@@ -3487,6 +3490,11 @@ impl Worker {
         self.me_pn.as_deref() == Some(id) || self.me_lid.as_deref() == Some(id)
     }
 
+    /// Whether read receipts were off in the account when it was last asked.
+    fn receipts_off(&self) -> bool {
+        self.archive.meta(RECEIPTS_OFF).ok().flatten().as_deref() == Some("1")
+    }
+
     fn load_state(&mut self) {
         self.me_pn = self.archive.meta("me_pn").ok().flatten();
         self.me_lid = self.archive.meta("me_lid").ok().flatten();
@@ -3511,6 +3519,9 @@ impl Worker {
         if self.me_pn.is_some() || self.me_lid.is_some() {
             self.emit(self.me_event());
         }
+        self.emit(Event::ReceiptsPrivacy {
+            disabled: self.receipts_off(),
+        });
         self.emit(Event::LinkPreviewsDisabled(self.link_previews_disabled));
         self.emit(Event::Contacts(self.contacts.values().cloned().collect()));
         self.emit_chats();
@@ -4763,6 +4774,11 @@ impl Worker {
         tokio::spawn(async move {
             match client.set_privacy_setting(category, value).await {
                 Ok(_) => {
+                    if kind == PrivacyKind::ReadReceipts {
+                        let _ = commands.send(Command::ReceiptsPrivacy {
+                            disabled: choice == PrivacyChoice::Nobody,
+                        });
+                    }
                     let _ = commands.send(Command::AccountPrivacySaved { kind });
                 }
                 Err(error) => {
@@ -10342,6 +10358,12 @@ impl Worker {
                 });
             }
             Command::ReceiptsPrivacy { disabled } => {
+                // Kept for the next start, when the account cannot be asked yet.
+                if self.receipts_off() != disabled {
+                    let _ = self
+                        .archive
+                        .set_meta(RECEIPTS_OFF, if disabled { "1" } else { "0" });
+                }
                 self.emit(Event::ReceiptsPrivacy { disabled });
             }
             Command::AccountPrivacy { values, failed } => {
@@ -29741,6 +29763,18 @@ mod receipt_tests {
             !account_allows_receipts(&settings),
             "a phone privacy change takes effect without reconnecting"
         );
+    }
+
+    #[tokio::test]
+    async fn receipts_that_are_off_in_the_account_stay_off_at_the_next_start() {
+        let (mut worker, _events, _commands, _wa) = super::receipt_tests::worker();
+        assert!(!worker.receipts_off());
+        for disabled in [true, false, true] {
+            worker
+                .handle_command(Command::ReceiptsPrivacy { disabled })
+                .await;
+            assert_eq!(worker.receipts_off(), disabled);
+        }
     }
 
     fn unread(worker: &Worker) -> u32 {

@@ -10,6 +10,7 @@ Item {
     property string picture
     property bool doodles: true
     property bool dark: false
+    property real sharpness: Screen.devicePixelRatio
 
     clip: true
 
@@ -17,12 +18,12 @@ Item {
     // One pixel of the tile is one pixel of the screen
     Image {
         visible: wallpaper.doodles && !wallpaper.picture
-        width: parent.width * Screen.devicePixelRatio
-        height: parent.height * Screen.devicePixelRatio
-        scale: 1 / Screen.devicePixelRatio
+        width: parent.width * wallpaper.sharpness
+        height: parent.height * wallpaper.sharpness
+        scale: 1 / wallpaper.sharpness
         transformOrigin: Item.TopLeft
         source: visible ? Pictures.tile(wallpaper.pattern) : ""
-        sourceSize: Qt.size(Math.round(412 * Screen.devicePixelRatio), Math.round(412 * Screen.devicePixelRatio))
+        sourceSize: Qt.size(Math.round(412 * wallpaper.sharpness), Math.round(412 * wallpaper.sharpness))
         fillMode: Image.Tile
         horizontalAlignment: Image.AlignLeft
         verticalAlignment: Image.AlignTop

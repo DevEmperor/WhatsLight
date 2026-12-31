@@ -248,6 +248,7 @@ New since the tables below were written, and not in WhatsApp Web:
 | Save as, open, show in folder | Portal dialog, remembers the folder | Z | 1 |
 | Message info | Read, delivered and played per person | Z | 2 |
 | Select several | Forward, star, copy, download, delete; Shift for ranges | Z+ | 2 |
+| Several messages as one picture | Copy or send, as they look in the chat, with the date and without your own stars, tags and reminders | N | – |
 | Report message | Goes to WhatsApp, nobody in the chat is told | L | 4 |
 | Earlier versions of an edited message | Only what arrived on this computer | N | – |
 
@@ -283,7 +284,7 @@ New since the tables below were written, and not in WhatsApp Web:
 | Quality | Standard or HD, default in the settings | N | 2 |
 | Remove metadata | Location and camera data are stripped from photos. ZapFast sends JPEG files unchanged, including GPS | N | 1 |
 | Picture editor | Crop, rotate, draw, text, shapes, stickers, blur, undo | Z+ | 2 |
-| Video | Trim, mute, send as GIF, convert formats phones cannot play | N | 5 |
+| Video | Trim, mute, send as GIF. What phones cannot play is converted, whatever the ending of the file says | N | 5 |
 | Camera | Photo and video, choice of camera | Z+ | 2, video 5 |
 | Send as document | Original file, unchanged | Z | 1 |
 | View once | Photo, video and voice message. ZapFast sends only one photo | Z+ | 2 |

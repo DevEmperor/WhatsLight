@@ -35,8 +35,8 @@ them, but the others hear of it only when you answer. **Send read receipt** in t
 from the others under **Send read receipts** in its info.
 
 With **Never**, nobody hears that you read something on this computer, not even when you answer, and you still see when others read your messages.
-That works as long as **Read receipts** stay switched on further up on the same page. WhatsApp tells you about others only while they are on, and
-WhatsLight simply sends none.
+That works as long as **Read receipts** stay switched on further up on the same page. As in WhatsApp, you see those of others only while they are
+on, and WhatsLight simply sends none.
 
 Your phone knows nothing of these settings. If you open a chat there, it sends receipts as always.
 

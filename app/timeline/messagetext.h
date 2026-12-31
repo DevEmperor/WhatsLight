@@ -5,6 +5,7 @@
 #include <QColor>
 #include <QFont>
 #include <QQuickItem>
+#include <QSGTextNode>
 #include <QTextLayout>
 
 // Text of a message with bold, italic, links and so on. It has a fixed line height and leaves room for the time
@@ -22,6 +23,8 @@ class MessageText : public QQuickItem
     Q_PROPERTY(QColor color READ color WRITE setColor NOTIFY colorsChanged)
     Q_PROPERTY(QColor linkColor READ linkColor WRITE setLinkColor NOTIFY colorsChanged)
     Q_PROPERTY(QColor selectionColor READ selectionColor WRITE setSelectionColor NOTIFY colorsChanged)
+    // As for Text, with the same numbers
+    Q_PROPERTY(int renderType READ renderType WRITE setRenderType NOTIFY renderTypeChanged)
 
 public:
     explicit MessageText(QQuickItem *parent = nullptr);
@@ -42,6 +45,8 @@ public:
     void setLinkColor(const QColor &color);
     QColor selectionColor() const { return m_selectionColor; }
     void setSelectionColor(const QColor &color);
+    int renderType() const { return m_renderType; }
+    void setRenderType(int type);
 
     // The address of the link at this point, empty if there is none
     Q_INVOKABLE QString linkAt(qreal x, qreal y) const;
@@ -56,6 +61,7 @@ Q_SIGNALS:
     void maximumWidthChanged();
     void metaWidthChanged();
     void colorsChanged();
+    void renderTypeChanged();
     void linkActivated(const QString &link, QPointF at);
 
 protected:
@@ -94,5 +100,6 @@ private:
     QColor m_color = Qt::black;
     QColor m_linkColor = Qt::darkGreen;
     QColor m_selectionColor = QColor(0, 120, 215, 90);
+    int m_renderType = QSGTextNode::NativeRendering;
     bool m_dirty = true;
 };

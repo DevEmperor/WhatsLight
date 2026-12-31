@@ -24,6 +24,15 @@ Move the pointer over a message. The smiley beside it reacts, and the arrow open
 - **Message info** shows who has received, read and played it
 - **Select messages** does things with several of them. Hold Shift for a whole range
 
+## Several messages as one picture
+
+Choose **Select messages** in the menu of a message and tick the others. The button with the picture in the bar below then copies them as one
+picture or sends it to somebody. They look as they do in the chat, with the date above them. Your stars, tags and reminders are not in it.
+
+![Four messages in one picture](pictures/one-picture.webp)
+
+If they do not fit into one picture that can still be read, WhatsLight says so. Then choose fewer.
+
 ## Who has read it
 
 In a group, small pictures come up beside your own message when the pointer is on it: with blue ticks those who have read it, with gray ones those

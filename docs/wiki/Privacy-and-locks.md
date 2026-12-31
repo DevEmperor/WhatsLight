@@ -19,6 +19,9 @@ Typing your secret code into the search opens it.
 **Who can see my personal info** has the same switches as WhatsApp: last seen, profile picture, about, status, groups, calls and read receipts.
 They count for your whole account, also on the phone.
 
+**Read receipts** go both ways: set to **Nobody**, others do not see that you have read their messages, and you do not see it of them. Groups always
+have them, and so do voice messages that were listened to.
+
 **What others notice from this computer** changes nothing on your phone:
 
 | Setting | What it does |

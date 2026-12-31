@@ -54,6 +54,8 @@ class TimelineView : public QQuickItem
     // For the scroll bar, both between 0 and 1
     Q_PROPERTY(qreal visiblePosition READ visiblePosition NOTIFY scrolled)
     Q_PROPERTY(qreal visibleSize READ visibleSize NOTIFY scrolled)
+    // Of all rows. Only right once each of them was shown
+    Q_PROPERTY(qreal contentHeight READ contentHeight NOTIFY scrolled)
 
 public:
     explicit TimelineView(QQuickItem *parent = nullptr);
@@ -74,6 +76,7 @@ public:
     bool dayAtTop() const { return m_dayAtTop; }
     qreal visiblePosition() const;
     qreal visibleSize() const;
+    qreal contentHeight() const { return m_topMargin + m_heights.total() + m_bottomMargin; }
 
     Q_INVOKABLE void scrollBy(qreal pixels);
     Q_INVOKABLE void scrollSmoothlyBy(qreal pixels);

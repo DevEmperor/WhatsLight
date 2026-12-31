@@ -30,14 +30,16 @@ Bubble {
         anchors.fill: parent
         visible: still.status !== Image.Ready
         source: visible ? Pictures.preview(row.message.thumbnail, -1) : ""
-        sourceSize: Qt.size(row.diameter * Screen.devicePixelRatio, row.diameter * Screen.devicePixelRatio)
+        property real sharpness: Screen.devicePixelRatio
+        sourceSize: Qt.size(row.diameter * sharpness, row.diameter * sharpness)
         asynchronous: true
     }
     Image {
         id: still
         anchors.fill: parent
         source: Pictures.still(row.message.media, -1)
-        sourceSize: Qt.size(row.diameter * Screen.devicePixelRatio, row.diameter * Screen.devicePixelRatio)
+        property real sharpness: Screen.devicePixelRatio
+        sourceSize: Qt.size(row.diameter * sharpness, row.diameter * sharpness)
         asynchronous: true
     }
     Loader {

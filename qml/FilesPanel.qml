@@ -99,7 +99,8 @@ Rectangle {
     visible: files.length > 0
     color: Theme.dark ? Theme.surface : Theme.surfaceEmphasized
     Keys.onEscapePressed: tools.mode ? tools.settle() : close()
-    MouseArea { anchors.fill: parent }
+    // The messages below get no click, whatever button it is
+    MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
 
     IconButton { x: 14; y: 12; z: 1; iconName: "close"; hint: qsTr("Cancel"); onClicked: panel.close() }
     Label {

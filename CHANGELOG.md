@@ -2,6 +2,18 @@
 
 What changes for the people who use WhatsLight.
 
+## 0.10.0 (31 December 2026)
+
+- **Several messages as one picture:** select messages, then copy or send them as one picture
+- **Videos play on every phone,** also those that apps save in a newer format such as VP9
+- HDR videos keep their colors when they are sent
+- With read receipts off in your account, you no longer see those of others, except in groups
+- The right mouse button has a menu for the open photo or video, and Ctrl+C copies the photo
+- The strip below an open photo shows the photo you opened, not the oldest ones
+- Long screenshots keep enough detail to be read
+
+A video that arrived as "not available" before has to be sent again.
+
 ## 0.9.1 (30 December 2026)
 
 - People who are not in your contacts now have a name too if they only react or vote

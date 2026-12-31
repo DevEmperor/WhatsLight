@@ -125,6 +125,8 @@ public:
     Q_INVOKABLE void clearSelection();
     Q_INVOKABLE void copyPicture(const QString &path);
     Q_INVOKABLE void copyImage(const QVariant &image);
+    // How many pixels one of the page has in this window. Screen.devicePixelRatio rounds up, 2 instead of 1.375
+    Q_INVOKABLE static qreal pixels(QWindow *window) { return window ? window->devicePixelRatio() : 1; }
     // Files on the clipboard, or its picture as a new file. Empty if there is only text.
     Q_INVOKABLE QStringList clipboardFiles();
     Q_INVOKABLE static QStringList localFiles(const QList<QUrl> &urls);

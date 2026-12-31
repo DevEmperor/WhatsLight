@@ -5,7 +5,9 @@
 #include "glide.h"
 #include "globalkeys.h"
 #include "guard.h"
+#include "installation.h"
 #include "mediakeys.h"
+#include "outbox.h"
 
 #include <QDBusConnection>
 #include <QDBusError>
@@ -13,7 +15,9 @@
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QDBusReply>
+#include <QProcess>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QTest>
 #include <QWheelEvent>
@@ -22,6 +26,12 @@
 #include <numeric>
 
 using namespace Qt::StringLiterals;
+
+// The tests do not run from an AppImage
+QString Installation::tool(const QString &name)
+{
+    return name;
+}
 
 class Player : public QObject
 {
@@ -496,6 +506,87 @@ private Q_SLOTS:
         QCOMPARE(above(u"WhatsLight"_s), std::optional(false));
         CallSession::keepAbove(&window, false);
         QTRY_COMPARE(above(u"Emma"_s), std::optional(false));
+    }
+
+    // Every phone plays H.264 with AAC. What else can be in an MP4 has to be converted first
+    void everyPhoneCanPlayAVideo_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QString>("made"); // how ffmpeg makes it
+        QTest::addColumn<bool>("same");    // it can go as it is
+
+        const QString good = u"-pix_fmt yuv420p -c:v libx264"_s;
+        QTest::newRow("H.264") << u"a.mp4"_s << good + u" -c:a aac"_s << true;
+        QTest::newRow("without sound") << u"a.mp4"_s << good + u" -an"_s << true;
+        QTest::newRow("VP9 as in videos from the web") << u"a.mp4"_s << u"-pix_fmt yuv420p -c:v libvpx-vp9 -deadline realtime -cpu-used 8 -c:a aac"_s << false;
+        QTest::newRow("ten bits") << u"a.mp4"_s << u"-pix_fmt yuv420p10le -c:v libx264 -c:a aac"_s << false;
+        QTest::newRow("HDR") << u"a.mp4"_s << u"-vf format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc -c:v libx264 -c:a aac"_s << false;
+        QTest::newRow("another sound") << u"a.mp4"_s << good + u" -c:a libopus"_s << false;
+        QTest::newRow("in many parts") << u"a.mp4"_s << good + u" -c:a aac -movflags frag_keyframe+empty_moov"_s << false;
+        QTest::newRow("another ending") << u"a.m4v"_s << good + u" -c:a aac -f mp4"_s << false;
+        QTest::newRow("another kind of file") << u"a.mkv"_s << good + u" -c:a aac"_s << false;
+    }
+    void everyPhoneCanPlayAVideo()
+    {
+        QFETCH(QString, name);
+        QFETCH(QString, made);
+        QFETCH(bool, same);
+        const QTemporaryDir folder;
+        const QString path = folder.filePath(name);
+        const QStringList source = u"-v error -f lavfi -i testsrc=size=320x240:rate=25:duration=1 -f lavfi -i sine=duration=1"_s.split(u' ');
+        QCOMPARE(QProcess::execute(u"ffmpeg"_s, source + made.split(u' ') + QStringList{path}), 0);
+
+        QString error;
+        const QString sent = Outbox::video(path, {}, false, &error);
+        QCOMPARE(error, QString());
+        QCOMPARE(sent == path, same);
+        QVERIFY(sent.endsWith(u".mp4"_s));
+        QProcess ffprobe;
+        ffprobe.start(u"ffprobe"_s, {u"-v"_s, u"error"_s, u"-show_entries"_s, u"stream=codec_name,pix_fmt,color_transfer"_s, u"-of"_s, u"default=nk=1:nw=1"_s, sent});
+        QVERIFY(ffprobe.waitForFinished());
+        const QByteArrayList inside = ffprobe.readAllStandardOutput().trimmed().split('\n');
+        QCOMPARE(inside.value(0), "h264");
+        QCOMPARE(inside.value(1), "yuv420p");
+        QVERIFY(inside.value(2) != "arib-std-b67");
+        QCOMPARE(inside.contains("aac"), !made.endsWith(u"-an"_s));
+        QFile file(sent);
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QVERIFY(!file.readAll().contains("moof"));
+    }
+
+    void tallPicturesStayReadable_data()
+    {
+        QTest::addColumn<QSize>("size");
+        QTest::addColumn<QSize>("sent");
+        QTest::newRow("photo") << QSize(4000, 3000) << QSize(1600, 1200);
+        QTest::newRow("upright photo") << QSize(3000, 4000) << QSize(1200, 1600);
+        QTest::newRow("small") << QSize(300, 200) << QSize(300, 200);
+        QTest::newRow("several messages") << QSize(1040, 2116) << QSize(1040, 2116);
+        QTest::newRow("screenshot of a phone") << QSize(1080, 2400) << QSize(1080, 2400);
+        QTest::newRow("very long") << QSize(1024, 8192) << QSize(512, 4096);
+    }
+    void tallPicturesStayReadable()
+    {
+        QFETCH(QSize, size);
+        const QTemporaryDir folder;
+        const QString path = folder.filePath(u"a.png"_s);
+        QImage image(size, QImage::Format_RGB32);
+        image.fill(Qt::white);
+        QVERIFY(image.save(path));
+        const QImage sent(Outbox::picture(path, false));
+        QTEST(sent.size(), "sent");
+    }
+
+    void whatNobodyCanPlayIsNotSent()
+    {
+        const QTemporaryDir folder;
+        QFile file(folder.filePath(u"a.mp4"_s));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write(QByteArray(5000, 'x'));
+        file.close();
+        QString error;
+        QCOMPARE(Outbox::video(file.fileName(), {}, false, &error), QString());
+        QVERIFY(!error.isEmpty());
     }
 };
 

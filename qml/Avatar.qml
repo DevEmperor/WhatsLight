@@ -16,6 +16,7 @@ Item {
     property string file
     property int version: 0
     readonly property real corner: square ? size * 0.29 : size / 2
+    property real sharpness: Screen.devicePixelRatio
 
     width: size
     height: size
@@ -23,8 +24,8 @@ Item {
     // The usual picture has 96 pixels
     PersonPicture {
         id: source
-        large: avatar.size > 60 && avatar.size * Screen.devicePixelRatio > 96
-        radius: avatar.square ? Math.round(avatar.corner * Screen.devicePixelRatio) : -1
+        large: avatar.size > 60 && avatar.size * avatar.sharpness > 96
+        radius: avatar.square ? Math.round(avatar.corner * avatar.sharpness) : -1
     }
 
     Rectangle {
@@ -43,7 +44,7 @@ Item {
         id: picture
         anchors.fill: parent
         source: avatar.file ? Pictures.file(avatar.file, source.radius, avatar.version) : source.url
-        sourceSize: Qt.size(avatar.size * Screen.devicePixelRatio, avatar.size * Screen.devicePixelRatio)
+        sourceSize: Qt.size(avatar.size * avatar.sharpness, avatar.size * avatar.sharpness)
         asynchronous: true
         retainWhileLoading: source.large
     }

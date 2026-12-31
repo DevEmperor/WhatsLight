@@ -108,6 +108,7 @@ qt_add_qml_module(whatslight_ui
         app/pictures/paper.cpp app/pictures/paper.h
         app/pictures/personpicture.cpp app/pictures/personpicture.h
         app/pictures/pictureprovider.cpp app/pictures/pictureprovider.h
+        app/timeline/excerpt.cpp app/timeline/excerpt.h
         app/timeline/glide.cpp app/timeline/glide.h
         app/timeline/livetimeline.cpp app/timeline/livetimeline.h
         app/timeline/message.h
@@ -166,6 +167,7 @@ if(WHATSLIGHT_DEVELOPMENT)
         app/desktop/globalkeys.cpp app/desktop/globalkeys.h
         app/desktop/guard.cpp app/desktop/guard.h
         app/desktop/mediakeys.cpp app/desktop/mediakeys.h
+        app/desktop/outbox.cpp app/desktop/outbox.h
         app/desktop/savings.cpp app/desktop/savings.h
         app/timeline/glide.cpp app/timeline/glide.h
     )

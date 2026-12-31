@@ -34,7 +34,7 @@ Bubble {
         if (message.messageId && !message.media && message.mediaState === "")
             Core.send({ do: "want", message: message.messageId })
         // GIFs move by themselves if that is wanted, until somebody stops them
-        if (message.kind === MessageKind.Gif && message.media && !stopped && Ui.settings && Ui.settings.auto_gifs)
+        if (message.kind === MessageKind.Gif && message.media && !stopped && !still && Ui.settings && Ui.settings.auto_gifs)
             gif.active = true
     }
     property bool stopped: false

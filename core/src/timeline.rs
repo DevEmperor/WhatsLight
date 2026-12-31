@@ -489,7 +489,7 @@ impl App {
                     "thumbnail": message.thumbnail.as_ref().map(|bytes| pictures::keep(&message.id, bytes)),
                     "seconds": match message.content { Content::Video { seconds, .. } => seconds, _ => None },
                     "time": util::clock(message.timestamp),
-                    "status": status(message.status),
+                    "status": self.ticks(&message.chat, message.status),
                 })
             })
             .collect();
@@ -500,7 +500,8 @@ impl App {
         }
         if let Some(last) = messages.last() {
             row.time = util::clock(last.timestamp);
-            row.status = if last.from_me { status(messages.iter().map(|m| m.status).min().unwrap_or(last.status)) } else { "" };
+            let least = messages.iter().map(|message| message.status).min().unwrap_or(last.status);
+            row.status = if last.from_me { self.ticks(&last.chat, least) } else { "" };
         }
         row.file = None;
         row.thumbnail.clear();
@@ -546,7 +547,7 @@ impl App {
         let mut row = Row {
             id: message.id.clone(),
             out: message.from_me,
-            status: if message.from_me { status(message.status) } else { "" },
+            status: if message.from_me { self.ticks(&message.chat, message.status) } else { "" },
             sender: message.sender.clone(),
             author: if group && !message.from_me {
                 self.person(&message.sender, message.sender_name.as_deref())

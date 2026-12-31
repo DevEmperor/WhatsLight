@@ -109,6 +109,16 @@ void MessageText::setSelectionColor(const QColor &color)
     Q_EMIT colorsChanged();
 }
 
+void MessageText::setRenderType(int type)
+{
+    if (m_renderType == type)
+        return;
+    m_renderType = type;
+    m_dirty = true;
+    update();
+    Q_EMIT renderTypeChanged();
+}
+
 QString MessageText::linkAt(qreal x, qreal y) const
 {
     const int index = int(std::floor(y / lineHeightNow()));
@@ -319,9 +329,7 @@ QSGNode *MessageText::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
     QSGNode *root = old;
     if (!root) {
         root = new QSGNode;
-        auto *text = window()->createTextNode();
-        text->setRenderType(QSGTextNode::NativeRendering);
-        root->appendChildNode(text);
+        root->appendChildNode(window()->createTextNode());
         m_dirty = true;
     }
     if (!m_dirty)
@@ -357,6 +365,7 @@ QSGNode *MessageText::updatePaintNode(QSGNode *old, UpdatePaintNodeData *)
         }
     }
     text->clear();
+    text->setRenderType(QSGTextNode::RenderType(m_renderType));
     text->setColor(m_color);
     text->setLinkColor(m_linkColor);
     text->addTextLayout({0, 0}, &m_layout);

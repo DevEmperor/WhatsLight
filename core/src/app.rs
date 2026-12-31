@@ -229,6 +229,8 @@ pub(crate) struct App {
 
     pub voice: Voice,
     pub privacy: Snapshot,
+    /// In the account. Nobody hears then what we have read, and we do not show what others have
+    pub receipts_off: bool,
     pub storage: Option<StorageStats>,
     pub requests: u64,
     pub more: More,
@@ -366,6 +368,7 @@ impl App {
             call_slots: HashSet::new(),
             devices: DeviceList::default(),
             privacy: Snapshot::default(),
+            receipts_off: false,
             storage: None,
             requests: 0,
             more: More::default(),

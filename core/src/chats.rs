@@ -116,6 +116,18 @@ pub(crate) fn status(delivery: Delivery) -> &'static str {
     }
 }
 
+impl App {
+    /// What the ticks of an own message say. With read receipts off in the account, WhatsApp still passes on those of
+    /// others and leaves it to the app not to show them. Groups and heard voice messages always tell.
+    pub(crate) fn ticks(&self, chat: &str, delivery: Delivery) -> &'static str {
+        let hidden = self.receipts_off
+            && delivery == Delivery::Read
+            && ChatKind::from_id(chat) == ChatKind::Direct
+            && !self.is_me(chat);
+        status(if hidden { Delivery::Delivered } else { delivery })
+    }
+}
+
 fn unheard(symbol: &str, status: Delivery) -> bool {
     symbol == "mic" && status != Delivery::Played
 }
@@ -388,7 +400,7 @@ impl App {
             row.unheard = unheard(symbol, last.status);
             row.text = one_line(&self.name_tokens(&markup::plain(&text, &[])));
             if last.from_me {
-                row.status = if symbol.contains("call") || symbol == "deleted" || symbol == "timer" { "" } else { status(last.status) };
+                row.status = if symbol.contains("call") || symbol == "deleted" || symbol == "timer" { "" } else { self.ticks(&chat.id, last.status) };
                 if symbol == "deleted" {
                     row.text = tr("You deleted this message").into();
                 }
@@ -561,7 +573,7 @@ impl App {
                 let mut row = self.hit_row(hit, query);
                 row.title = if hit.from_me { tr("You").into() } else { self.person(&hit.sender, hit.sender_name.as_deref()) };
                 row.sender = String::new();
-                row.status = if hit.from_me { status(hit.status) } else { "" };
+                row.status = if hit.from_me { self.ticks(&hit.chat, hit.status) } else { "" };
                 Line::new(row.key.clone(), &row)
             })
             .collect()

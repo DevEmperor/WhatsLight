@@ -84,6 +84,8 @@ Item {
         dark: Theme.dark
     }
 
+    MessagesPicture { id: maker; x: pane.width + 100 }
+
     ChatHeader { id: header; width: parent.width }
     PinBar { id: pins; anchors.top: header.bottom; width: parent.width }
     Entrance { item: pins; on: pins.visible }
@@ -137,7 +139,7 @@ Item {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Ui.selecting ? selection.height : closed.visible || looking.visible ? 62 : composer.height
 
-        SelectionBar { id: selection; width: parent.width; visible: Ui.selecting }
+        SelectionBar { id: selection; width: parent.width; visible: Ui.selecting; onPictureWanted: (messages, run) => maker.make(messages, run) }
         Rectangle {
             id: closed
             width: parent.width

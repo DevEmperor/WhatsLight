@@ -34,8 +34,9 @@ Bubble {
         height: 124
         wanted: row.cardTop > 0
         sourceComponent: Image {
-            source: Pictures.page(row.message.thumbnail, Math.round(6 * Screen.devicePixelRatio))
-            sourceSize: Qt.size(Math.round(width * Screen.devicePixelRatio), Math.round(height * Screen.devicePixelRatio))
+            property real sharpness: Screen.devicePixelRatio
+            source: Pictures.page(row.message.thumbnail, Math.round(6 * sharpness))
+            sourceSize: Qt.size(Math.round(width * sharpness), Math.round(height * sharpness))
             asynchronous: true
         }
     }

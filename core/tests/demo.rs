@@ -183,6 +183,36 @@ fn a_reaction_notifies_unless_it_is_not_wanted() {
     assert!(window.events.iter().all(|(name, told)| name != "notify" || told["chat"] == HIKE));
 }
 
+/// WhatsApp still passes on when others read. Its own apps do not show that while read receipts are off.
+#[test]
+fn without_read_receipts_nobody_sees_who_read() {
+    let (mut window, _folder) = demo();
+    window.ask(json!({ "do": "open_chat", "chat": EMMA }));
+    let mine = |window: &Window, kind: &str| {
+        window.rows("timeline").iter().filter(|row| row["out"] == true && row["status"] == "read" && row["kind"] == kind).count()
+    };
+    let read = |window: &Window| mine(window, "text");
+    window.wait("blue ticks", |window| read(window) > 0);
+    let before = read(&window);
+    window.ask(json!({ "do": "load_privacy" }));
+    window.wait("the settings", |window| {
+        let rows = window.values.get("privacy").and_then(|privacy| privacy["rows"].as_array());
+        rows.is_some_and(|rows| rows.iter().any(|row| row["kind"] == "readreceipts" && row["chosen"] == "Everyone"))
+    });
+    window.ask(json!({ "do": "privacy", "kind": "readreceipts", "choice": "Nobody" }));
+    window.wait("gray ticks", |window| read(window) == 0);
+    assert_eq!(mine(&window, "voice"), 1, "WhatsApp always tells that a voice message was heard");
+    window.ask(json!({ "do": "send_text", "chat": EMMA, "text": "Are you there?" }));
+    let sent = |window: &Window| window.rows("timeline").iter().find(|row| row["text"] == "Are you there?").cloned();
+    window.wait("the answer", |window| {
+        sent(window).is_some() && window.rows("timeline").last().is_some_and(|row| row["kind"] == "text" && row["out"].is_null())
+    });
+    assert_eq!(sent(&window).unwrap()["status"], "delivered");
+
+    window.ask(json!({ "do": "privacy", "kind": "readreceipts", "choice": "Everyone" }));
+    window.wait("all of them again", |window| read(window) == before + 1);
+}
+
 #[test]
 fn contacts_can_be_left_out_of_a_privacy_setting() {
     let (mut window, _folder) = demo();
