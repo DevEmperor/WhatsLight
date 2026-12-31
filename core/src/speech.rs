@@ -112,6 +112,7 @@ struct Download {
 struct Waiting {
     chat: String,
     message: String,
+    automatic: bool,
     /// Missing until the file is downloaded
     file: Option<PathBuf>,
 }
@@ -421,35 +422,58 @@ impl App {
 
     /// Turns what is said in a voice message, a recording or a video into text, or continues where a missing file or
     /// model stopped it.
-    pub(crate) fn transcribe(&mut self, id: &str) {
+    pub(crate) fn transcribe(&mut self, id: &str, automatic: bool) {
         let Some(message) = self.find(id) else { return };
         let speaks = matches!(message.content, Content::Audio { .. } | Content::Video { gif: false, .. });
         if !speaks || self.speech.progress(id).is_some() {
             return;
         }
+        let Some(media) = message.content.media() else { return };
+        let file = media.path.clone().filter(|path| path.exists());
+        // Only a click can ask for a model or override the automatic download settings.
+        if automatic
+            && (self.transcripts.contains_key(id)
+                || self.demo.is_none() && self.speech.program.is_none()
+                || !self.speech.has(self.model())
+                || file.is_none() && (!self.settings.auto_audio || !media.is_within_download_limit()))
+        {
+            return;
+        }
         let chat = message.chat.clone();
-        let file = self.file_of(id).map(|(_, path)| path).filter(|path| path.exists());
         let missing = file.is_none();
-        self.speech.waiting.push_back(Waiting { chat, message: id.to_owned(), file });
+        self.speech.waiting.push_back(Waiting { chat, message: id.to_owned(), automatic, file });
         self.timeline_changed = true;
         if missing && self.demo.is_none() {
-            self.download(id, true);
+            self.download(id, !automatic);
         }
         self.continue_speech();
     }
 
-    /// Somebody changed their mind. The helper cannot stop in the middle, so it starts anew for the next one.
+    pub(crate) fn stop_automatic_transcriptions(&mut self) {
+        self.cancel_transcriptions(|one| one.automatic);
+    }
+
     pub(crate) fn stop_transcribing(&mut self, id: &str) {
-        let Some(at) = self.speech.waiting.iter().position(|waiting| waiting.message == id) else { return };
-        self.speech.waiting.remove(at);
-        if at == 0 && self.speech.idle.is_none() {
-            self.speech.stop();
+        self.cancel_transcriptions(|one| one.message == id);
+    }
+
+    /// The helper cannot stop in the middle, so it starts anew if its message was cancelled.
+    fn cancel_transcriptions(&mut self, cancel: impl Fn(&Waiting) -> bool) {
+        let queue = &self.speech.waiting;
+        let before = queue.len();
+        if let Some(first) = queue.front().filter(|one| cancel(one)) {
+            if let Some(demo) = &mut self.demo {
+                demo.stop_transcribing(&first.message);
+            }
+            if self.speech.idle.is_none() {
+                self.speech.stop();
+            }
         }
-        if let Some(demo) = &mut self.demo {
-            demo.stop_transcribing(id);
+        self.speech.waiting.retain(|one| !cancel(one));
+        if self.speech.waiting.len() != before {
+            self.timeline_changed = true;
+            self.continue_speech();
         }
-        self.timeline_changed = true;
-        self.continue_speech();
     }
 
     /// The file of a voice message is there now, or cannot be had.
@@ -458,9 +482,12 @@ impl App {
         match file {
             Ok(file) => self.speech.waiting[at].file = Some(file.to_owned()),
             Err(why) => {
+                let automatic = self.speech.waiting[at].automatic;
                 self.speech.waiting.remove(at);
                 self.timeline_changed = true;
-                self.fail(why.clone());
+                if !automatic {
+                    self.fail(why.clone());
+                }
             }
         }
         self.continue_speech();
@@ -472,8 +499,19 @@ impl App {
         if !self.speech.has(model) {
             return;
         }
-        let Some(waiting) = self.speech.waiting.front() else { return };
+        // A missing file in another chat must not hold up a message that is ready.
+        let queue = &mut self.speech.waiting;
+        if self.demo.is_none()
+            && queue.front().is_some_and(|one| one.automatic && one.file.is_none())
+            && let Some(at) = queue.iter().position(|one| one.file.is_some())
+        {
+            queue.swap(0, at);
+        }
+        let Some(waiting) = queue.front() else { return };
         if let Some(demo) = &mut self.demo {
+            if self.speech.work.is_some() {
+                return;
+            }
             demo.transcribe(&waiting.message);
             self.speech.work = Some(Work::new((0.0, 1.0), 2.0, 1.0));
             self.timeline_changed = true;
@@ -657,6 +695,10 @@ impl App {
             && let Err(error) = std::fs::remove_dir_all(&folder)
         {
             self.fail(say!("The model could not be deleted: {error}", error));
+        }
+        // A voice message may still be downloading before the helper has even started.
+        if !self.speech.has(self.model()) {
+            self.stop_automatic_transcriptions();
         }
         self.changes.side = true;
     }
@@ -986,13 +1028,126 @@ mod tests {
         assert!(loudest(lower(&tone(10_500.0))) < 0.02);
     }
 
+    fn voice(chat: &str, id: &str) -> engine::model::Message {
+        use engine::model::{Media, MediaState};
+
+        let mut message = crate::demo::text(id, chat, chat, engine::util::now(), "");
+        message.content = Content::Audio {
+            media: Media {
+                mime: "audio/ogg".into(),
+                size: 100,
+                width: None,
+                height: None,
+                album: None,
+                path: None,
+                state: MediaState::Idle,
+            },
+            seconds: Some(5),
+            voice_note: true,
+            waveform: vec![],
+        };
+        message
+    }
+
+    /// The engine sends the message first. Only new arrivals also get Incoming, even in a quiet chat.
+    fn arrive(app: &mut App, message: engine::model::Message) {
+        use engine::backend::Event;
+
+        let chat = message.chat.clone();
+        app.event(Event::Messages { chat: chat.clone(), messages: vec![message.clone()], older: false, complete: false });
+        app.event(Event::Incoming { chat, message: Box::new(message), notify: false });
+    }
+
+    #[test]
+    fn only_new_incoming_voice_messages_are_transcribed_when_asked() {
+        use engine::backend::Event;
+
+        let mut app = crate::app::tests::app();
+        let chat = app.chats.iter().find(|one| !one.locked && !one.is_group()).unwrap().id.clone();
+        app.speech.stores.clear();
+        arrive(&mut app, voice(&chat, "off"));
+        app.change_setting("auto_transcribe", json!(true));
+        arrive(&mut app, voice(&chat, "no model"));
+        assert!(app.speech.download.is_none() && app.speech.waiting.is_empty());
+
+        app.speech.pretended.push(MODELS[0].id);
+        app.event(Event::Messages { chat: chat.clone(), messages: vec![voice(&chat, "history")], older: true, complete: false });
+        let mut audio = voice(&chat, "audio file");
+        if let Content::Audio { voice_note, .. } = &mut audio.content {
+            *voice_note = false;
+        }
+        arrive(&mut app, audio);
+        let mut own = voice(&chat, "own");
+        own.from_me = true;
+        arrive(&mut app, own);
+        app.chat_mut(&chat).unwrap().locked = true;
+        arrive(&mut app, voice(&chat, "locked"));
+        app.chat_mut(&chat).unwrap().locked = false;
+        app.settings.auto_audio = false;
+        arrive(&mut app, voice(&chat, "no download"));
+        app.settings.auto_audio = true;
+        assert!(app.speech.waiting.is_empty());
+
+        arrive(&mut app, voice(&chat, "new"));
+        arrive(&mut app, voice(&chat, "new"));
+        assert_eq!(app.speech.waiting.len(), 1);
+        assert!(app.speech.work.is_some());
+        app.event(Event::Transcripts(vec![("new".into(), Spoken { text: "Hello".into(), times: vec![0] })]));
+        arrive(&mut app, voice(&chat, "new"));
+        assert!(app.speech.waiting.is_empty());
+    }
+
+    #[test]
+    fn incoming_audio_uses_background_downloads_and_waits_for_the_file() {
+        use engine::model::MediaState;
+
+        let mut app = crate::app::tests::app();
+        let chat = app.chats.iter().find(|one| !one.locked && !one.is_group()).unwrap().id.clone();
+        // Keep the detached backend, but exercise the actual download path.
+        app.demo = None;
+        app.speech.stores.clear();
+        app.speech.program = Some("unused".into());
+        app.speech.pretended.push(MODELS[0].id);
+        app.settings.auto_transcribe = true;
+        let mut large = voice(&chat, "large");
+        large.content.media_mut().unwrap().size = u64::MAX;
+        arrive(&mut app, large);
+        assert!(app.speech.waiting.is_empty());
+
+        arrive(&mut app, voice(&chat, "new"));
+        assert!(!app.clicked.contains("new"));
+        assert_eq!(app.find("new").unwrap().content.media().unwrap().state, MediaState::Downloading);
+        assert_eq!(app.speech.progress("new").unwrap()["stage"], "file");
+        app.delete_model(MODELS[0].id);
+        app.speech_file("new", Ok(Path::new("late.ogg")));
+        assert!(app.speech.waiting.is_empty());
+    }
+
+    #[test]
+    fn turning_it_off_stops_automatic_work_but_keeps_manual_requests() {
+        let mut app = crate::app::tests::app();
+        let chat = app.chats.iter().find(|one| !one.locked && !one.is_group()).unwrap().id.clone();
+        app.speech.pretended.push(MODELS[0].id);
+        arrive(&mut app, voice(&chat, "manual"));
+        assert!(app.speech.waiting.is_empty());
+        app.change_setting("auto_transcribe", json!(true));
+        arrive(&mut app, voice(&chat, "first"));
+        app.transcribe("manual", false);
+        arrive(&mut app, voice(&chat, "second"));
+        assert_eq!(app.speech.waiting.len(), 3);
+        app.change_setting("auto_transcribe", json!(false));
+        assert_eq!(app.speech.waiting.len(), 1);
+        assert_eq!(app.speech.waiting[0].message, "manual");
+        assert!(app.speech.work.is_some());
+    }
+
     #[test]
     fn every_message_says_how_far_it_is() {
         let folder = tempfile::tempdir().unwrap();
         let (inputs, _received) = std::sync::mpsc::channel();
         let mut speech = Speech::new(folder.path(), "1", inputs);
         for (message, file) in [("first", Some(PathBuf::from("a.ogg"))), ("second", Some("b.ogg".into())), ("third", None)] {
-            speech.waiting.push_back(Waiting { chat: "chat".into(), message: message.into(), file });
+            speech.waiting.push_back(Waiting { chat: "chat".into(), message: message.into(), automatic: false, file });
         }
         let stage = |speech: &Speech, message| speech.progress(message).map(|progress| progress["stage"].clone());
         assert_eq!(stage(&speech, "first"), Some("model".into()));

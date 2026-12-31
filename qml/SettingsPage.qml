@@ -25,7 +25,7 @@ Item {
         notifications: [qsTr("Show notifications"), qsTr("Do not disturb"), qsTr("Groups"), qsTr("Quieter groups"), qsTr("Reactions"), qsTr("Incoming calls"), qsTr("Show previews"), qsTr("Tone for messages"), qsTr("Tone for groups"),
                         qsTr("Button to react"), qsTr("Sent messages"), qsTr("Ringtone")],
         calls: [qsTr("Microphone"), qsTr("Speaker"), qsTr("Camera"), qsTr("Noise suppression"), qsTr("Pause other players"), qsTr("Always in front"), qsTr("Silence unknown callers")],
-        speech: [],
+        speech: [qsTr("Transcribe automatically")],
         storage: [qsTr("Photos"), qsTr("Audio"), qsTr("Videos"), qsTr("Documents"), qsTr("Folder for saved files"), qsTr("Downloaded files"), qsTr("Upper limit"), qsTr("Large files"), qsTr("Back up chats"), qsTr("Restore backup")]
     })
     // Other words people look for

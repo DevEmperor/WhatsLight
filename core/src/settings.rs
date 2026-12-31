@@ -189,6 +189,8 @@ pub(crate) struct Settings {
     pub keep_portraits: bool,
     pub voice_speed: f32,
     pub voice_speeds: BTreeMap<String, f32>,
+    /// Turn new incoming voice messages into text as they arrive
+    pub auto_transcribe: bool,
     /// The model that turns voice messages into text
     pub speech_model: String,
     /// What it runs on: "cpu" or the id of a graphics card, "" takes the best
@@ -292,6 +294,7 @@ impl Default for Settings {
             keep_portraits: true,
             voice_speed: 1.0,
             voice_speeds: BTreeMap::new(),
+            auto_transcribe: false,
             speech_model: String::new(),
             speech_device: String::new(),
             speech_unload: 3,
@@ -370,6 +373,8 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("deep/settings.json");
         let mut settings = Settings::load(&file);
+        assert!(!settings.auto_transcribe);
+        assert!(settings.change("auto_transcribe", true.into()));
         assert!(settings.change("zoom", 1.25.into()));
         assert!(!settings.change("zoom", "large".into()));
         assert!(!settings.change("unknown", 1.into()));

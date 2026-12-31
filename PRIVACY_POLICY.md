@@ -1,6 +1,6 @@
 # Privacy Policy of WhatsLight
 
-Last updated: 28 December 2026
+Last updated: 30 December 2026
 
 WhatsLight (application ID `net.devemperor.whatslight`) is a WhatsApp client for Linux. It is made by DevEmperor. Questions:
 contact@devemperor.net
@@ -11,7 +11,8 @@ contact@devemperor.net
   of it.
 - There is no account, no server of the developer, no advertising, no analytics and no crash reporting.
 - Messages and keys are encrypted on your disk. Downloaded files are not, so that other programs can open them.
-- Voice messages are turned into text on your computer, only when you ask for it.
+- Voice messages are turned into text on your computer when you click Transcribe. You can also turn on automatic transcription for
+  new incoming voice messages. It is off by default.
 
 WhatsLight is not made or approved by WhatsApp. What WhatsApp itself learns about you when you use its service is described in the
 [privacy policy of WhatsApp](https://www.whatsapp.com/legal/privacy-policy). WhatsApp sees WhatsLight as a linked device with

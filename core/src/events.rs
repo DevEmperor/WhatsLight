@@ -160,6 +160,13 @@ impl App {
             Event::MessageUpdated(message) => self.message_updated(*message),
             Event::MessageDeleted { chat, id } => self.message_deleted(&chat, &id),
             Event::Incoming { chat, message, notify } => {
+                if self.settings.auto_transcribe
+                    && !message.from_me
+                    && matches!(message.content, Content::Audio { voice_note: true, .. })
+                    && self.chat(&chat).is_some_and(|chat| !chat.locked)
+                {
+                    self.transcribe(&message.id, true);
+                }
                 if let Some(typing) = self.typing.get_mut(&chat) {
                     typing.retain(|one| one.sender != message.sender);
                     if typing.is_empty() {
@@ -791,6 +798,7 @@ impl App {
     fn message_updated(&mut self, message: Message) {
         self.words_came(&message);
         if matches!(message.content, Content::Revoked) {
+            self.stop_transcribing(&message.id);
             self.kept_gone(&message.chat, Some(&message.id));
             if let Some(stars) = self.stars.get_mut(&message.chat) {
                 stars.remove(&message.id);
@@ -844,6 +852,7 @@ impl App {
     }
 
     fn message_deleted(&mut self, chat: &str, id: &str) {
+        self.stop_transcribing(id);
         self.kept_gone(chat, Some(id));
         if let Some(conversation) = self.conversations.get_mut(chat) {
             conversation.messages.retain(|message| message.id != id);

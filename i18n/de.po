@@ -5816,6 +5816,11 @@ msgid "Downloads and space on this computer"
 msgstr "Downloads und Platz auf diesem Computer"
 
 #: qml/SettingsPage.qml
+#: qml/SpeechSettings.qml
+msgid "Transcribe automatically"
+msgstr "Automatisch in Text umwandeln"
+
+#: qml/SettingsPage.qml
 #: qml/StorageSettings.qml
 msgid "Downloaded files"
 msgstr "Heruntergeladene Dateien"
@@ -6033,6 +6038,18 @@ msgstr "App"
 #: qml/SpeechSettings.qml
 msgid "Move the pointer over a voice message and click the button beside it. The text is made on this computer and never sent anywhere."
 msgstr "Zeig mit der Maus auf eine Sprachnachricht und klicke auf die Schaltfläche daneben. Der Text entsteht auf diesem Computer und wird nirgendwohin gesendet."
+
+#: qml/SpeechSettings.qml
+msgid "Download the speech model below to get started"
+msgstr "Lade zuerst das Sprachmodell weiter unten herunter"
+
+#: qml/SpeechSettings.qml
+msgid "Turn on audio downloads in Storage for new voice messages"
+msgstr "Aktiviere unter „Speicher“ den automatischen Audio-Download für neue Sprachnachrichten"
+
+#: qml/SpeechSettings.qml
+msgid "Turn new voice messages into text as they arrive"
+msgstr "Neue Sprachnachrichten gleich beim Empfang in Text umwandeln"
 
 #: qml/SpeechSettings.qml
 msgid "Speech model"
